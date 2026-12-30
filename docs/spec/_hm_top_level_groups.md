@@ -97,13 +97,13 @@ déjà enrichi la substitution HM. Continuer l'analyse avec cette substitution
 partielle pouvait contaminer les racines suivantes et produire des diagnostics
 dépendant de l'ordre.
 
-Les API d'enregistrement de bindings conservent leur instantané de
-substitution et leurs mécanismes propres de restauration des schémas.
-`typeOfIsolated`, utilisé pour les expressions racines indépendantes, emploie
-désormais un journal des insertions de substitution : chaque liaison nouvelle
-est enregistrée dans le journal actif. Un point de contrôle mémorise sa longueur.
-En cas d'erreur, seules les clés ajoutées après ce point sont retirées et
-libérées ; en cas de succès, les substitutions restent dans la table.
+Les API `registerTopLevelBinding`, `registerTopLevelBindingGroup` et
+`typeOfIsolated` utilisent désormais le même journal des insertions de
+substitution : chaque liaison nouvelle est enregistrée dans le journal actif.
+Un point de contrôle mémorise sa longueur. En cas d'erreur, seules les clés
+ajoutées après ce point sont retirées et libérées ; en cas de succès, les
+substitutions restent dans la table. Les snapshots complets de substitution
+ont été supprimés de ces chemins transactionnels.
 
 Les appels imbriqués partagent le journal extérieur. Un succès imbriqué conserve
 ses entrées dans le journal parent, afin qu'un échec ultérieur du parent puisse

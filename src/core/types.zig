@@ -360,24 +360,6 @@ pub const Infer = struct {
         substitution.* = .{};
     }
 
-    fn snapshotSubstitution(self: *Infer) TypeError!TypeSubst {
-        var snapshot: TypeSubst = .{};
-        errdefer self.deinitSubstitution(&snapshot);
-        var it = self.subst.iterator();
-        while (it.next()) |entry| {
-            const key = try self.env.allocator.dupe(u8, entry.key_ptr.*);
-            errdefer self.env.allocator.free(key);
-            try snapshot.put(self.env.allocator, key, entry.value_ptr.*);
-        }
-        return snapshot;
-    }
-
-    fn rollbackSubstitution(self: *Infer, snapshot: *TypeSubst) void {
-        self.deinitSubstitution(&self.subst);
-        self.subst = snapshot.*;
-        snapshot.* = .{};
-    }
-
     fn rollbackTrail(self: *Infer, trail: *std.ArrayListUnmanaged([]const u8), checkpoint: usize) void {
         while (trail.items.len > checkpoint) {
             const key = trail.pop().?;
