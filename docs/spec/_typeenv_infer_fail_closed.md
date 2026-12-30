@@ -507,3 +507,10 @@ Le buffer de sortie reste plafonné à 64 Kio : un snapshot qui ne tient pas dan
 Avant d'écrire le snapshot, l'exporteur calcule sa taille encodée avec des additions et multiplications vérifiées : en-têtes, nœuds (9 octets chacun), en-têtes de classes et membres (4 octets chacun). Si le calcul déborde ou si la taille dépasse le buffer fixe de 64 Kio, l'export retourne le pointeur nul avant toute sérialisation.
 
 Cela évite de parcourir et d'écrire un préfixe voué à être rejeté par le writer. Le contrôle ne change pas le format et ne constitue pas une mesure de gain de performance. Le test statique vérifie les calculs et la limite.
+
+
+### Test unitaire du calcul de taille
+
+Le calcul exact de la taille v1 est extrait dans checkedEgraphSnapshotSize, avec checkedAddEgraphClassSize pour chaque classe. Le parcours des classes reste direct, sans tableau temporaire de compteurs ni limite artificielle sur leur nombre. Deux tests Zig couvrent la taille exacte et les débordements arithmétiques. Le contrat statique vérifie que l'exporteur utilise ce calcul et que les tests unitaires sont présents.
+
+Ces tests sont ajoutés au code mais leur exécution doit être confirmée par la CI du HEAD exact.
