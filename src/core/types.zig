@@ -416,28 +416,39 @@ pub const Infer = struct {
         set: *std.StringHashMap(void),
         excluded: []const []const u8,
     ) TypeError!void {
-        const resolved = try self.resolveType(ty);
-        const node = self.store.get(resolved);
-        switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                if (!isTypeVariable(name)) return;
-                for (excluded) |bound| {
-                    if (std.mem.eql(u8, name, bound)) return;
-                }
-                try set.put(name, {});
-            },
-            .apply => {
-                try self.collectTypeVariablesExcept(node.payload, set, excluded);
-                for (self.store.applyArgs(node)) |arg|
-                    try self.collectTypeVariablesExcept(arg, set, excluded);
-            },
-            // HM type terms currently consist only of symbols and
-            // applications. Literals, lambdas, holes and other Core terms
-            // require dependent-type semantics that this collector does not
-            // implement; silently skipping them could under-generalize or
-            // incorrectly accept a malformed type.
-            else => return error.ExtensionNotLowered,
+        // Match occurs-check's explicit traversal so generalization is also
+        // safe for deeply nested Core type terms.
+        var pending = std.ArrayListUnmanaged(Id){};
+        defer pending.deinit(self.env.allocator);
+        try pending.append(self.env.allocator, ty);
+
+        while (pending.items.len != 0) {
+            const current = pending.pop().?;
+            const resolved = try self.resolveType(current);
+            const node = self.store.get(resolved);
+            switch (node.tag) {
+                .sym => {
+                    const name = self.store.interner.resolve(node.payload);
+                    if (!isTypeVariable(name)) continue;
+                    var is_excluded = false;
+                    for (excluded) |bound| {
+                        if (std.mem.eql(u8, name, bound)) {
+                            is_excluded = true;
+                            break;
+                        }
+                    }
+                    if (!is_excluded) try set.put(name, {});
+                },
+                .apply => {
+                    try pending.append(self.env.allocator, node.payload);
+                    for (self.store.applyArgs(node)) |arg|
+                        try pending.append(self.env.allocator, arg);
+                },
+                // HM type terms currently consist only of symbols and
+                // applications. Other Core terms require dependent-type
+                // semantics; reject them instead of silently under-generalizing.
+                else => return error.ExtensionNotLowered,
+            }
         }
     }
 
@@ -1147,6 +1158,26 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM generalization handles deeply nested type terms iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try store.sym("_t_generalize_deep");
+    const int_type = try infer.int();
+    var nested = variable;
+    for (0..4096) |_| {
+        nested = try infer.func(int_type, nested);
+    }
+
+    var scheme = try infer.generalize(nested);
+    defer infer.deinitScheme(&scheme);
+    try std.testing.expectEqual(@as(usize, 1), scheme.quantified.len);
+    try std.testing.expectEqualStrings("_t_generalize_deep", scheme.quantified[0]);
+}
 
 test "HM occurs check handles deeply nested type terms iteratively" {
     const allocator = std.testing.allocator;
