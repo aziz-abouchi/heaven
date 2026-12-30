@@ -128,7 +128,16 @@ pub const ProofCore = struct {
     /// opérateur/fonction, pas une variable libre à vérifier.
     /// NOTE-AUX : bind porte sa valeur dans aux — si aux est un Id
     /// d'expression, l'ajouter au parcours (à confirmer selon l'encodage).
+    fn validSpan(store: *const Store, span: expr.Span) bool {
+        const start: usize = span.start;
+        const len: usize = span.len;
+        return start <= store.pool.items.len and len <= store.pool.items.len - start;
+    }
+
     fn exprIsClosed(store: *const Store, id: expr.Id) bool {
+        // Treat corrupt references as an open/invalid expression rather than
+        // letting Store.get panic while checking a proof candidate.
+        if (id >= store.nodes.items.len) return false;
         const node = store.get(id);
         return switch (node.tag) {
             .lit => true,
@@ -136,13 +145,16 @@ pub const ProofCore = struct {
             // a closed expression eligible for evaluation-based proof.
             .hole, .sym => false,
             .apply => blk: {
+                if (!validSpan(store, node.span_a)) break :blk false;
                 const all = node.span_a.slice(store.pool.items);
+                if (all.len == 0) break :blk false;
                 for (all[1..]) |arg| { // [0] = func_id (convention)
                     if (!exprIsClosed(store, arg)) break :blk false;
                 }
                 break :blk true;
             },
             .bind, .lambda, .relation => blk: {
+                if (!validSpan(store, node.span_a) or !validSpan(store, node.span_b)) break :blk false;
                 for (node.span_a.slice(store.pool.items)) |child| {
                     if (!exprIsClosed(store, child)) break :blk false;
                 }
@@ -623,4 +635,23 @@ test "proof evaluation closure rejects holes and unsupported nodes" {
     try std.testing.expect(!ProofCore.exprIsClosed(&store, hole_id));
     try std.testing.expect(!ProofCore.exprIsClosed(&store, universe_id));
     try std.testing.expect(!ProofCore.exprIsClosed(&store, symbol_id));
+
+    const invalid_span_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = 0,
+        .aux = 0,
+        .span_a = .{ .start = 1, .len = 1 },
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_span_id));
+
+    const invalid_child_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = 0,
+        .aux = 0,
+        .span_a = expr.Span.EMPTY,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, std.math.maxInt(expr.Id)));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_child_id));
 }
