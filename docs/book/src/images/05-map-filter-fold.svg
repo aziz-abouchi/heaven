@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" font-family="Georgia, serif" role="img" aria-labelledby="map-filter-fold-title map-filter-fold-desc">
+  <title id="map-filter-fold-title">Map, filter et fold sur une liste</title>
+  <desc id="map-filter-fold-desc">La liste [1, 2, 3, 4] devient [2, 3, 4, 5] avec map inc, puis [2, 4] avec filter even, et enfin 6 avec foldl somme.</desc>
   <rect width="500" height="400" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Trois operations sur une meme liste
