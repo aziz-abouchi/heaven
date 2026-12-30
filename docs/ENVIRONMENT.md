@@ -89,9 +89,9 @@ HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 - **Options experimentales** : `HEAVEN_SCC_FUSION` et `HEAVEN_NO_STD_FNS` sont des commandes d'implementation, pas des garanties de compatibilite. Reproduisez les tests et relevez les flags dans les benchmarks.
 - **Environnements reproductibles** : une variable non declaree peut modifier le build ou les tests. Les futurs profils de build hermetiques doivent enumerer les variables autorisees et enregistrer leurs valeurs effectives sans divulguer les secrets.
 
-## Variables en cours de developpement (non disponibles sur `main`)
+## Options experimentales et en cours de developpement
 
-Depuis la fusion de la PR [#913](https://github.com/aziz-abouchi/heaven/pull/913), `HEAVEN_VALIDATE_MIR_SSA=1` est disponible sur `main` pour activer opt-in le validateur SSA/dominance pendant le lowering MIR. La variable absente, vide ou egale a `0` laisse le comportement historique inchange. Ce controle n'active aucune optimisation MIR.
+`HEAVEN_VALIDATE_MIR_SSA=1` est disponible sur `main` pour activer opt-in le validateur SSA/dominance pendant le lowering MIR. La variable absente, vide ou egale a `0` laisse le comportement historique inchange. Ce controle n'active aucune optimisation MIR.
 
 La PR [#912](https://github.com/aziz-abouchi/heaven/pull/912) propose egalement `HEAVEN_MIR_CONST_FOLD=1` pour activer une passe experimentale de constant folding certifie, limitee au bloc MIR courant. Elle reste opt-in et ne doit pas etre consideree comme disponible sur `main` avant fusion et validation de ses tests differentiels. Aucun gain de performance n'est presume.
 
