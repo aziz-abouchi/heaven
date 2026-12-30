@@ -66,6 +66,10 @@ const snapshotBody = source.slice(snapshotStart, snapshotEnd < 0 ? source.length
 assert.match(snapshotBody, /global_store\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /global_egraph\.classes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /eclass\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
+assert.match(snapshotBody, /std\.math\.mul\(usize, global_store\.nodes\.items\.len, 9\)/);
+assert.match(snapshotBody, /std\.math\.mul\(usize, eclass\.nodes\.items\.len, 4\)/);
+assert.match(snapshotBody, /encoded_len > 65536/);
+
 
 const transactionalStart = source.indexOf('export fn restore_egraph_state(');
 const transactionalEnd = source.indexOf('\n}', transactionalStart);
