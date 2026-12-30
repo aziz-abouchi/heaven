@@ -1,9 +1,15 @@
 # Chapitre 23 — MPST : des protocoles qui parlent d'eux-mêmes
 
-> **Version 2 (2026-11-04)** — intro from scratch + §2-6 repris
-> de `29-mpst.md` (v1, 47 l. — étoffé). V2a (multipartite +
-> `project_mult`) livré le 2026-11-04 (`stdlib/mpst.hvn`).
-> Référentiel de style : `05-recursion.md` (v2, pilote).
+> **État au 2026-12-30.** La bibliothèque contient une algèbre binaire
+> et des helpers de projection multipartite (`STMulti`, `project_mult`)
+> avec tests ciblés. La vérification des traces reste post-hoc : les
+> messages ne sont pas admis par un checker MPST en ligne, et les tests
+> ne démontrent ni progression, ni absence de deadlock, ni dualité globale.
+> Le runtime d'acteurs, les protocoles et la distribution ne forment pas
+> encore une pile MPST intégrée.
+>
+> **Historique éditorial :** refonte v2 du 2026-11-04 à partir de
+> `29-mpst.md` (v1).
 
 > *« Un protocole, c'est une promesse sur le futur. »*
 > — Robin Milner, *Communication and Mobile Systems*
@@ -169,8 +175,8 @@ sémantique). On déclare les deux specs :
 > **Lien avec les chapitres 19-21** : les acteurs (19) envoient,
 > OTP (20) supervise, MPST (22) **vérifie**. Les trois sont
 > **indépendants** — tu peux utiliser les acteurs sans MPST, et
-> MPST sans OTP. Mais ensemble, ils forment une pile complète :
-> `spawn` → `tell` → `check` → `supervise`.
+> MPST sans OTP. Mais leur composition dans un même exemple ne constitue pas une pile
+> runtime intégrée ni une garantie de conformité de bout en bout.
 
 ## Pourquoi runtime ?
 
