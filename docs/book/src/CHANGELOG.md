@@ -1,10 +1,5 @@
 ## 2026-12-30 — Parcours développeur vérifiable
 
-- Ajoute le chapitre 46 sur la boucle intention → édition → diagnostic → impact → validation → mesure → intégration.
-- Lie le chapitre à la spécification `_developer_experience.md` et à l'issue #877.
-- Précise que recipes, capsules de panne, workspaces isolés et réparation assistée sont des capacités proposées, pas des fonctionnalités livrées.
-- Corrige l'ordre du sommaire pour présenter les premières preuves formelles avant l'intégration de l'expérience développeur.
-
 ## 2026-12-29 — Durcissement du prototype de noyau
 
 - Retire la proof irrelevance de l'égalité définitionnelle : deux habitants distincts de `Prop` ne sont plus fusionnés arbitrairement.
@@ -1822,3 +1817,12 @@ sont déjà intégrées dans les chapitres :
 - Classe des consommateurs supplémentaires de slices Store selon leurs effets transitifs : parcours strictement en lecture, snapshots avant réécriture, ou copie d'IDs scalaires avant mutation.
 - Couvre notamment canonisation, égalité structurelle, règles, preuves Peano, diff AST, formatage, transformations et simplification.
 - Cette classification ciblée ne clôt pas l'audit S0 #38 ; les sites restants et les changements futurs de call graph exigent toujours une revue.
+
+
+## 2026-12-30 — Sortie ASCII du test runner
+
+- Ajout de `asciiTerminalText` dans `src/runtime/test_runner.zig`.
+- Marqueurs de statut et séparateurs ASCII.
+- Échappement réversible des octets non ASCII des chemins, noms et résultats (`\\xHH`), y compris UTF-8 invalide.
+- Tests unitaires sur glyphes, accents/emoji et octet invalide.
+- L'audit global CLI/REPL/daemon reste ouvert (#873) ; cette tranche ne justifie pas une clôture globale.
