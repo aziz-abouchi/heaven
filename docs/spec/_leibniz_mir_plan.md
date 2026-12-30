@@ -68,29 +68,24 @@ métaphysique (théodicée, monadologie cosmologique).
 
 ### Décision 1 — MIR chemin unique (●)
 
-**Énoncé** : à terme, `heaven run` exécute du MIR. L'AST n'est plus
-évalué directement. Un seul chemin sémantique : AST → MIR → soit
-`execute()`, soit `mir_qbe.zig` / `mir_wat.zig`.
+**Énoncé** : `heaven run-mir` est la commande publique canonique et doit remplacer `heaven run`. Le nom `run-mir` est conservé ; il ne sera pas renommé en `run`. L'AST reste le frontend et peut servir temporairement d'oracle interne, mais n'est plus une voie d'exécution publique cible. Un seul chemin de production : AST → MIR → interpréteur MIR / QBE / WASM.
 
 **Séquence** :
 1. ~~Unifier les deux `compileRoot` en un seul `src/core/mir_lower.zig`~~
    **Fait** `3eef653` : fichier final `src/commands/mir_lower.zig` (2026-11-30).
    (nouveau).
-2. Câbler `execute()` sur `heaven run` en mode `--mir-interp`
-   (opt-in d'abord).
+2. Consolider le chemin `run-mir` comme entrée publique unique ; retirer les options transitoires et toute dépendance de production à l'évaluateur AST.
 3. Absorber les 130 magics : en instructions MIR natives (purements
    calculatoires), ou en `host_call` générique (effets : `@net_*`,
    `@fs_read`, `@spawn`). Le mécanisme `call_user` + fallback
    `engine.evalFunction` est l'amorce de `host_call`.
-4. Retirer le fallback `evalFunction` du chemin par défaut
-   (opt-in `--mir-strict`).
-5. `heaven run` sans flag = MIR.
+4. Retirer tout fallback `evalFunction` du chemin MIR : les formes non abaissables échouent explicitement.
+5. Retirer la commande publique `heaven run` (AST) ; conserver `heaven run-mir` comme seule commande publique d'exécution de fichier.
 
 **Critères de sortie** :
-- `heaven run f.hvn` ≡ `heaven compile-qbe f.hvn && ./out` sur 100 %
-  des fixtures `tests/`.
-- Zéro `error.UnsupportedCall` sur les fixtures de référence.
-- Test différentiel `run` vs `compile-qbe` vs `compile-wasm` en CI.
+- `heaven run-mir f.hvn` ≡ `heaven compile-qbe f.hvn && ./out` sur 100 % des fixtures compatibles.
+- Zéro divergence non triée entre l'oracle AST interne, MIR, QBE et WASM.
+- `heaven run` est rejetée avec un message de migration vers `run-mir` ; aucun fallback AST de production.
 
 **Note** : `MIR_CONTRACT.md` §6 est clair — « Un backend doit rejeter
 (error explicite — jamais de repli silencieux) ». Discipline déjà
@@ -209,10 +204,10 @@ spéculatif / recherche longue.
 | **P0** | Ce document + annotation ROADMAP + `spec/README` | mergé |
 | ~~**P1**~~ ✅ | Unifier les 2 `compileRoot` → `mir_lower.zig` | **Fait** `3eef653` (2026-11-30) |
 | **P2a** | Etat d'exécution MIR persistant entre évaluations : globals + région guest stable | une valeur écrite par une Machine est relue par la suivante ; les adresses guest persistent jusqu'au deinit de l'état |
-| **P2b** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
+| **P2b** | Consolider le runtime public `run-mir` et le mode strict | toutes les fixtures prises en charge passent par MIR ; aucun fallback AST de production |
 | **P3** | Absorber magics purement calculatoires en instructions MIR | magics `+`/`-`/`*`/`/`/`^`/`integrate`/`solve`/`expand` en MIR natif |
 | **P4** | `host_call` générique pour effets (`@net_*`, `@spawn`) | zéro `error.UnsupportedCall` sur fixtures |
-| **P5** | `heaven run` = MIR (retrait fallback) | test diff run ≡ qbe ≡ wasm en CI |
+| **P5** | Retirer `heaven run` (AST) du CLI public ; `run-mir` reste canonique | `run` rejeté ; tests différentiels oracle AST interne ≡ MIR ≡ QBE ≡ WASM en CI |
 | **P6** | QTT → runtime (Perceus sur multiplicity 1) | si `usage(x) == .one`, réutilisation destructive |
 
 P1-P5 = MIR chemin unique. P6 = premier item du socle suivant. Pas de
