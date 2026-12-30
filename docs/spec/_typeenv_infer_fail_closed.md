@@ -837,3 +837,6 @@ L'audit des traversées itératives a trouvé des accès indirects qui contourna
 ### Portée et limites
 
 Ces protections couvrent les traversées du moteur Infer et les chemins de rendu concernés. Elles ne constituent pas encore un validateur universel de tous les consommateurs de Store. En particulier, l'API historique typeSize et les autres composants qui accèdent directement à Store doivent être audités séparément. Aucun gain de performance n'est revendiqué : ces contrôles ajoutent des validations de bornes, sans campagne comparative.
+
+
+Le diagnostic distingue désormais InvalidSymbolId d'InvalidExprId : le premier concerne un payload d'interner hors bornes, le second une référence de nœud Core ou un ID enfant invalide. Cette distinction permet aux appelants et aux diagnostics de localiser la corruption sans assimiler les deux espaces d'identifiants.
