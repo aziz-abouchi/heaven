@@ -182,6 +182,11 @@ pub const McpServer = struct {
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
             const params = root.object.get("params") orelse return error.InvalidJson;
+            // JSON-RPC params may be any JSON value at the protocol layer,
+            // but this tool endpoint requires an object. Check the tagged
+            // union before accessing ObjectMap to reject hostile scalar/array
+            // payloads instead of trapping the MCP server.
+            if (params != .object) return error.InvalidJson;
             const tool_name = params.object.get("name") orelse return error.InvalidJson;
             if (tool_name != .string) return error.InvalidJson;
             const args = params.object.get("arguments");
@@ -788,4 +793,26 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     const scalar = try server.validateToolArguments("heaven_eval", scalar_parsed.value);
     try std.testing.expect(scalar != null);
     std.testing.allocator.free(scalar.?);
+}
+
+
+test "MCP tools/call rejects non-object params without trapping" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+
+    const invalid_messages = [_][]const u8{
+        \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":null}
+        ,
+        \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":"not-an-object"}
+        ,
+        \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":7}
+        ,
+        \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":[]}
+        ,
+        \\{"jsonrpc":"2.0","id":1,"method":"tools/call","params":true}
+        ,
+    };
+    for (invalid_messages) |message| {
+        try std.testing.expectError(error.InvalidJson, server.handleMessage(message));
+    }
 }
