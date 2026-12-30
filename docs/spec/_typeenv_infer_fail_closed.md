@@ -680,3 +680,8 @@ Une inférence racine peut unifier plusieurs sous-expressions avant qu'une contr
 Le test de régression construit un appel à deux arguments : le premier unifie une variable de type, le second provoque un conflit. Il vérifie que la substitution partielle `_t0` disparaît, qu'une contrainte antérieure `_t9` reste intacte et que la même instance peut ensuite inférer un littéral. Le rollback concerne l'état d'inférence (`subst`, `next_var`) ; les nœuds Core alloués pendant une tentative échouée restent dans le Store partagé et ne sont pas annoncés comme récupérés.
 
 Coût : une copie de la table de substitutions par inférence racine, proportionnelle au nombre de contraintes déjà présentes. Les appels récursifs n'ajoutent pas de copie. Ce coût n'est pas encore mesuré ; une optimisation ultérieure devra préserver l'atomicité et comparer une journalisation undo à cette copie, sur des charges représentatives.
+
+
+### Correction de syntaxe du fichier de tests HM
+
+La CI du commit parent a échoué pendant la compilation WASM avec `src/core/types.zig:1883:2: expected type expression, found 'invalid token'`. L'inspection de la ligne a montré que les deux caractères `\\n` avaient été écrits littéralement avant une déclaration `test`, au lieu d'un saut de ligne. Le fichier est corrigé ; cette erreur de syntaxe était indépendante de la transaction d'inférence. La validation du correctif reste conditionnée à la CI du nouveau HEAD.
