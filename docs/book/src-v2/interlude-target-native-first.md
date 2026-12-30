@@ -25,6 +25,8 @@ JVM et BEAM ont des capacités précieuses, mais elles ne sont pas automatiqueme
 
 Le MIR actuel est principalement i64 et sa validation structurelle ne prouve ni typage universel ni dominance SSA. MIR-JVM et MIR-BEAM sont des couches futures, pas des implémentations présentes.
 
+**État des backends au 2026-12-30 :** QBE et WASM disposent de chemins de lowering MIR dans le dépôt. LLVM n'a pas encore de backend Heaven livré : son architecture cible et son contrat LLVM/Target IR restent spécifiés et suivis par #775, avec une proposition de contrat dans la PR draft #799. Ne pas confondre l'existence d'un contrat ou d'un fichier de simulation historique avec un backend LLVM opérationnel. La cible JVM/BEAM reste prospective.
+
 ## Contrat bidirectionnel
 
 Chaque format ou backend supporté doit définir un chemin Heaven → cible et un chemin cible → Heaven. La réversibilité est classée **Exact**, **Normalized**, **Partial** ou **Lossy**. Les métadonnées, la provenance, les constructions étrangères et les pertes doivent rester explicites. Cela ne promet pas la reconstruction exacte d'un binaire arbitraire.
