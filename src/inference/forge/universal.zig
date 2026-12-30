@@ -10,6 +10,8 @@ const IngestError = error{
     QueryCompilationFailed,
     OutOfMemory,
     LanguageNotFound,
+    LanguageSetupFailed,
+    SourceTooLarge,
 };
 
 /// Ingesteur universel Tree-sitter — Green & Fast
@@ -43,38 +45,39 @@ pub const UniversalIngestor = struct {
     // ─── Points d'entrée publics ──────────────────────────────
 
     pub fn ingest(self: *UniversalIngestor, file_path: []const u8, content: []const u8) !void {
-        // platform.dbg("[INGEST] fichier={s}\n", .{file_path});
-        const lang_name = self.getLanguageFromExt(file_path) orelse {
-            // platform.dbg("[FORGE] Extension non reconnue: {s}\n", .{file_path});
-            return error.LanguageNotFound;
-        };
+        if (content.len > 10 * 1024 * 1024) return error.SourceTooLarge;
+        const lang_name = self.getLanguageFromExt(file_path) orelse return error.LanguageNotFound;
 
         const ts_lang = self.getTSLanguage(lang_name);
-        const ok = ts.ts_parser_set_language(self.parser, @ptrCast(ts_lang));
-        if (!ok) platform.dbg("[FORGE] ERREUR: set_language ECHEC!\n", .{});
+        if (!ts.ts_parser_set_language(self.parser, @ptrCast(ts_lang))) {
+            return error.LanguageSetupFailed;
+        }
 
         const tree = ts.ts_parser_parse_string(self.parser, null, content.ptr, @intCast(content.len));
         if (tree == null) return error.ParseFailed;
         defer ts.ts_tree_delete(tree);
 
         const root = ts.ts_tree_root_node(tree);
+        if (ts.ts_node_has_error(root)) return error.ParseFailed;
+
+        // Matrix conserve des slices de source et des tableaux alloués dans cette arena.
+        // Copier la source et garder l'arena vivante jusqu'à deinit évite les références
+        // pendantes après le retour de ingest ou après la libération du buffer appelant.
+        const retained_source = try self.arena.allocator().dupe(u8, content);
 
         // Phase 1 : Queries sémantiques (optionnel, non-bloquant)
-        self.runQueries(root, content, lang_name) catch {};
+        self.runQueries(root, retained_source, lang_name) catch {};
 
         // Phase 2 : Traversée IR récursive
-        // platform.dbg("[DIAG] lang={s} children={d}\n", .{ lang_name, ts.ts_node_named_child_count(root) });
         var di: u32 = 0;
         while (di < @min(ts.ts_node_named_child_count(root), 5)) : (di += 1) {
             const dc = ts.ts_node_named_child(root, di);
             const dt = ts.ts_node_type(dc);
             if (dt != null) platform.dbg("[DIAG]   child[{d}]: {s}\n", .{ di, std.mem.span(dt) });
         }
-        _ = try self.traverseToIR(root, content);
+        _ = try self.traverseToIR(root, retained_source);
 
-        // GREEN : Libérer toutes les allocations temporaires d'un coup
-        _ = self.arena.reset(.retain_capacity);
-
+        // Les payloads référencés par Matrix restent valides jusqu'à deinit.
         platform.dbg("[FORGE] ✓ {s} ({s}) → {d} nœuds\n", .{
             file_path,
             lang_name,
@@ -693,4 +696,40 @@ fn classifyOp(op: []const u8) matrix_lib.HBinOpKind {
     if (std.mem.eql(u8, op, "<<")) return .Shl;
     if (std.mem.eql(u8, op, ">>")) return .Shr;
     return .Add;
+}
+
+
+test "UniversalIngestor conserve les slices de source entre plusieurs ingestions" {
+    var matrix = matrix_lib.Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    var ingestor = try UniversalIngestor.init(std.testing.allocator, &matrix);
+    defer ingestor.deinit();
+
+    try ingestor.ingest("first.hvn", "\"first-payload\"");
+    try ingestor.ingest("second.hvn", "\"second-payload\"");
+
+    var found_first = false;
+    var values = matrix.nodes.valueIterator();
+    while (values.next()) |node| {
+        switch (node.*) {
+            .HStringLit => |value| {
+                if (std.mem.eql(u8, value, "first-payload")) found_first = true;
+            },
+            else => {},
+        }
+    }
+    try std.testing.expect(found_first);
+}
+
+test "UniversalIngestor rejette la syntaxe invalide avant toute mutation Matrix" {
+    var matrix = matrix_lib.Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    var ingestor = try UniversalIngestor.init(std.testing.allocator, &matrix);
+    defer ingestor.deinit();
+
+    const before = matrix.nodes.count();
+    try std.testing.expectError(error.ParseFailed, ingestor.ingest("invalid.hvn", "("));
+    try std.testing.expectEqual(before, matrix.nodes.count());
 }
