@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-port="${HEAVEN_STUDIO_TEST_PORT:-18765}"
+if [[ -n "${HEAVEN_STUDIO_TEST_PORT:-}" ]]; then
+  port="$HEAVEN_STUDIO_TEST_PORT"
+else
+  port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+fi
 base="http://127.0.0.1:${port}"
 log="$(mktemp)"
 server_pid=""
