@@ -1,0 +1,38 @@
+# Passe d'audit globale — 2026-12-30
+
+> **Statut :** première passe statique ciblée sur les chemins critiques et la documentation. Ce document ne prétend pas remplacer une analyse exhaustive du graphe de compilation, les builds/tests locaux ou une campagne de profiling.
+
+## Défauts et incohérences vérifiés
+
+| Zone | Constat | Suite |
+|---|---|---|
+| Réseau WASM | `src/core/network/queue.zig` sélectionne un `WasmMutex` dont lock/unlock sont des no-op et tryLock retourne toujours true. C'est uniquement valable sous un contrat strictement single-threaded, qui n'est pas encodé par le type. | #795 |
+| Signalisation TCP | Le listener est lié à `0.0.0.0`; les boucles accept/read/write réessaient `WouldBlock` avec un sleep fixe de 1 ms. | #714, #715, #724 |
+| Files FIFO | `src/runtime/signaling/outbound_queue.zig` et `src/core/network/queue.zig` utilisent `ArrayList.orderedRemove(0)`, donc déplacement linéaire à chaque pop. | #719, #724 |
+| Erreurs worker | Le worker TCP et le reader/writer absorbent encore certains chemins d'erreur avec `catch {}`; la cause terminale n'est pas remontée à l'observabilité. | #773 |
+| HTTP docs | Le livre v1 et le tutoriel recommandaient `@net_http_respond` comme workaround alors que la primitive est désactivée avec `NotSupported` pour préserver les capabilities TCP. Corrigé dans cette branche. | #711 |
+| Formatage docs | Le chapitre v2 montrait une sortie S-expression pour `formatInfix`, alors que la fonction est le formateur infixe. Corrigé dans cette branche. |
+| Code mort certain | `src/core/engine_expr.zig.pre-tls-handles-20261218-202948` était un snapshot de sauvegarde de 199 554 caractères, non référencé par le build/imports. Supprimé dans cette branche. |
+
+## Code à ne pas classer à tort comme mort
+
+- `src/core/continuation.zig` contient encore des prototypes et des helpers de test, mais le module est importé par le moteur ; il faut analyser ses symboles individuellement avant toute suppression.
+- `energy_aware` est une politique explicitement placeholder qui retombe sur FIFO ; les specs consultées le déclarent déjà. Ne pas la présenter comme une optimisation énergétique livrée.
+- Les occurrences `catch unreachable` dans le code de build et certains buffers bornés ne prouvent pas à elles seules du code mort ; chaque cas doit être jugé selon son invariant et son chemin d'erreur.
+
+## Travaux déjà suivis dans GitHub
+
+- #780 / #781 : CORS, routes Studio, rendu DOM et ABI WASM.
+- #719 / #723 / #724 : files, scheduler, acteurs et multiplexage I/O.
+- #773 : erreurs terminales des workers.
+- #790 / #794 : SBOM, signatures, provenance et VEX.
+- #795 : contrat de synchronisation WASM explicite.
+
+## Prochaine passe requise pour déclarer l'audit exhaustif
+
+1. Construire le graphe réel des modules Zig/Heaven par target (native, WASI, wasm32-freestanding) et distinguer code compilé, code lié, code exporté et code réellement appelé.
+2. Détecter les fichiers backup/snapshot, modules jamais importés, exports jamais consommés, branches de compatibilité et fonctionnalités documentées mais désactivées.
+3. Vérifier les invariants de propriété/ownership, erreurs ignorées, casts, integer overflow, allocations, limites agrégées et cycles de vie.
+4. Comparer les contrats CLI, runtime, ABI, LSP/MCP, protocoles réseau et manifestes entre code, tests, specs et livre v2.
+5. Exécuter les matrices de tests/builds par target, E2E navigateur et fuzz/adversarial tests ; aucun résultat n'est revendiqué ici sans exécution.
+6. Établir des profils FAST/GREEN représentatifs avant de remplacer les structures ou d'ajouter des abstractions.
