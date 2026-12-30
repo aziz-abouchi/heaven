@@ -112,3 +112,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Décision : ne pas optimiser le cache avant d'avoir défini la sémantique des environnements, scopes, substitutions et généralisations. En priorité, faire échouer explicitement les cas non pris en charge et propager toutes les erreurs d'allocation/unification.
 - Validation : tests négatifs, scopes/ombrage, réutilisation d'ID de nœud, occurs-check, OOM injecté et cohérence AST/Core/MIR.
 - Aucun gain de performance n'est revendiqué.
+
+
+### OPT-011 — Campagne #44 annulée avant mesure
+
+- Statut : **annulée, aucune donnée de performance**.
+- Run `52781587801`, HEAD `78f02332bb09fc30493969d6ac1f4f218aaf0472`.
+- Le bootstrap a compilé QBE, compilé Heaven et exécuté plusieurs tests, puis l'opération a été annulée pendant `docgen`. Le step de mesure est resté skipped.
+- Artefact `18254166125` ne contient que les métadonnées hôte, pas de données de mesure.
+- Le run CI `52781587840` a réussi `static-contracts` et `vfs-manifest`, mais `build-and-test` a été annulé.
+- Cause racine de l'annulation : **inconnue**. Ne pas conclure à un timeout ou à une régression sans logs supplémentaires.
+- Décision : ne promouvoir aucun chiffre #44 ; conserver #43 comme dernière campagne statistique complète ; investiguer la politique d'annulation/concurrence et relancer sur un HEAD stable.
