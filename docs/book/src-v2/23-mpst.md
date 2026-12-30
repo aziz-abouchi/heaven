@@ -175,7 +175,7 @@ sémantique). On déclare les deux specs :
 > **Lien avec les chapitres 19-21** : les acteurs (19) envoient,
 > OTP (20) supervise, MPST (22) **vérifie**. Les trois sont
 > **indépendants** — tu peux utiliser les acteurs sans MPST, et
-> MPST sans OTP. Mais leur composition dans un même exemple ne constitue pas une pile
+> MPST sans OTP. Leur composition dans un même exemple ne constitue pas une pile
 > runtime intégrée ni une garantie de conformité de bout en bout.
 
 ## Pourquoi runtime ?
