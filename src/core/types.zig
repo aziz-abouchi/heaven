@@ -1118,11 +1118,9 @@ test "infer lambda restores its parameter binding" {
     defer allocator.free(rendered);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 
-    const outside = try infer.typeOf(x);
-    const outside_node = store.get(outside);
-    try std.testing.expectEqual(expr.Tag.sym, outside_node.tag);
-    const outside_name = store.interner.resolve(outside_node.payload);
-    try std.testing.expectEqualStrings("?", outside_name);
+    // The lambda parameter is lexical: after leaving the lambda, `x` is
+    // unbound. Unknown holes remain exploratory, but ordinary symbols fail closed.
+    try std.testing.expectError(error.UnboundVariable, infer.typeOf(x));
 }
 
 test "infer bind returns body type and restores shadowed binding" {
