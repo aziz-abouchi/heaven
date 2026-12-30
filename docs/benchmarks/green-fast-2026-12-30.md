@@ -139,6 +139,10 @@ Cette revue a été rattachée à l'état main observé le 2026-12-30. Les issue
 
 La CI main run 5282 a conclu **success** après le benchmark. Le benchmark lui-même reste `dirty=true`; le statut CI vert ne corrige pas cette réserve de provenance.
 
+## Suivi de la réserve de provenance
+
+L'anomalie `dirty=true` est suivie dans [#938](https://github.com/aziz-abouchi/heaven/issues/938). Sa cause reste inconnue ; aucune hypothèse n'est élevée au rang de diagnostic. Une campagne propre devra produire `dirty=false` et conserver les preuves d'état de l'arbre.
+
 ## Mesures absentes
 
 Énergie par processus, allocations, octets copiés, p95/p99 et profils détaillés du backend : **non mesurés dans cette campagne**. Ne pas interpréter une valeur absente comme zéro.
