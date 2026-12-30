@@ -1,6 +1,6 @@
 # Legacy HTTP server — retired
 
-<badge>Historical specification</badge>
+**Historical specification**
 
 **Module historique** : `core/http.hvn`
 **Statut** : retiré le 2026-12-30 — ne pas utiliser comme serveur.
