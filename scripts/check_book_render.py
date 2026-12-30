@@ -48,6 +48,60 @@ for name, source_root, output_root in BOOKS:
     if math_pages and not any("MathJax" in html for _, html in math_pages):
         errors.append(f"{name}: math source exists but generated pages do not load MathJax")
 
+    summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
+    chapter_entries = []
+    for line in summary.splitlines():
+        match = re.match(
+            r"^\s*-\s+\[Chapitre (\d+[a-z]?) — ([^\]]+)\]\(([^)]+\.md)\)",
+            line,
+        )
+        if not match:
+            continue
+        chapter_id, navigation_title, relative_name = match.groups()
+        chapter_entries.append((chapter_id, navigation_title.strip(), relative_name))
+    chapter_ids = [entry[0] for entry in chapter_entries]
+    chapter_paths = [entry[2] for entry in chapter_entries]
+    if len(chapter_ids) != len(set(chapter_ids)):
+        errors.append(f"{name}: duplicate published chapter number in SUMMARY.md")
+    if len(chapter_paths) != len(set(chapter_paths)):
+        errors.append(f"{name}: duplicate published chapter source in SUMMARY.md")
+    for chapter_id, navigation_title, relative_name in chapter_entries:
+        source = source_root / relative_name
+        if not source.is_file():
+            errors.append(
+                f"{name}: published chapter {chapter_id} source is missing: {relative_name}"
+            )
+            continue
+        output_relative = Path(relative_name).with_suffix(".html")
+        if Path(relative_name).name.lower() == "readme.md":
+            output_relative = Path(relative_name).with_name("index.html")
+        output = output_root / output_relative
+        if not output.is_file():
+            errors.append(
+                f"{name}: published chapter {chapter_id} HTML is missing: "
+                f"{output_relative.as_posix()}"
+            )
+            continue
+        heading = next(
+            (item.strip() for item in source.read_text(encoding="utf-8").splitlines()
+             if item.startswith("# ")),
+            "",
+        )
+        if not heading:
+            errors.append(f"{name}: published chapter has no H1 heading: {relative_name}")
+        elif name == "v2" and not heading.startswith(f"# Chapitre {chapter_id} —"):
+            errors.append(
+                f"v2: chapter {chapter_id} navigation does not match heading in "
+                f"{relative_name}: {heading}"
+            )
+    if name == "v2":
+        declared = re.search(r"contient \*\*(\d+) chapitres publiés\*\*", summary)
+        if not declared or int(declared.group(1)) != len(chapter_entries):
+            errors.append(
+                f"v2: SUMMARY published chapter count does not match its "
+                f"{len(chapter_entries)} navigable chapter entries"
+            )
+
     if name == "v1":
         summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
         for line in summary.splitlines():
