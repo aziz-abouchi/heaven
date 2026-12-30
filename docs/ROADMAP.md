@@ -1421,3 +1421,6 @@ Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-100.md`.
 ### OPT-021 — Traçabilité codegen restaurée (en attente de validation)
 
 PR #961 ajoute les captures SSA/assembleur/binaire/désassemblage pour `fib_recursive` et `memory_touch`, empreintes QBE/toolchain et manifeste SHA-256 vérifié. Un test de contrat est intégré à la CI statique. La campagne #100 n'avait pas ces captures ; seul un artefact ultérieur sur HEAD exact pourra valider le correctif. Aucun gain de performance n'est inféré.
+
+
+- **GREEN & FAST #108** : captures QBE/objdump auditées, neuf empreintes SHA-256 vérifiées et SSA mémoire sans callsites indexed-i64. Les résultats restent descriptifs, sans gain causal ; A/B apparié #946 requis. Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-108.md`.
