@@ -365,3 +365,27 @@ sans dimensions ni calcul cubique.
 Conséquence : ne pas faire évoluer les deux implémentations comme deux
 noyaux concurrents. La phase F0 doit d'abord fixer un inventaire exhaustif
 et un plan de convergence vers un unique noyau cubique canonique.
+
+
+## Audit de l'implémentation — 2026-12-30
+
+Cette section complète l'état initial de la feuille de route à partir du code actuellement présent. Elle ne constitue pas un jalon d'implémentation.
+
+### Éléments confirmés dans les sources
+
+- `src/kernel/ast.zig` représente `Sort`, variables de De Bruijn, `Pi`, `lambda`, `app`, quotients (`quot`, `class`, `lift`), égalité propositionnelle `Eq` et `refl`. Aucun constructeur d'intervalle/dimension, contrainte de face, `PathP`, `transp`, `hcomp`, `Glue` ou éliminateur HIT n'y est présent.
+- `src/kernel/typechecker.zig` contient un prototype de formation de `Pi`, d'inférence de lambda et d'application dépendante par substitution. L'application compare actuellement le type de l'argument et le domaine par égalité structurelle conservatrice ; ce n'est pas une conversion définitionnelle complète.
+- `src/kernel/conversion.zig` compare structurellement les formes prises en charge. Malgré le nom historique `alphaBetaEqual`, le chemin observé ne réduit pas une application de lambda par β et ne fournit aucune règle cubique.
+- `lib/hott/path.hvn` reste une façade symbolique rank-1 avec témoins entiers. Son `transport` applique la famille à l'extrémité droite ; ce n'est pas le transport dépendant du calcul cubique.
+- `src/core/proof.zig` contient également des stubs (`ProofEnv.addTheorem`, `lookupTheorem`, `verifyByEval`, `verifyBySimplify`, `verifyByInduction`) et une preuve d'induction Peano explicitement simplifiée qui accepte une lambda de forme correcte. Ces fonctions ne doivent pas être confondues avec une vérification par le noyau.
+- `docs/book/src-v2/37-hott-cubical-agda.md` décrit correctement Cubical Agda comme référence externe et indique l'absence des primitives cubiques Heaven.
+
+### Conséquence sur l'avancement
+
+Le projet a progressé sur la **clarification de l'architecture et du périmètre**, pas encore sur l'implémentation HoTT elle-même. Le socle dépendant contient des prototypes utiles (Π, lambda, application et substitution), mais il n'est pas encore un noyau dépendant complet et soundness-audité. Aucun calcul cubique natif, aucune univalence computationnelle et aucun HIT vérifié ne sont revendiqués.
+
+La prochaine tranche n'est donc pas d'ajouter un symbole `Path` ou de commencer `Glue` isolément. Elle consiste à stabiliser le noyau dépendant, la conversion, la propriété/durée de vie des termes générés et les tests de substitution. Les issues #887, #469 et #493 suivent ces gates. Ensuite seulement, comparer CCHM et Cartesian cubical sur des prototypes minimaux avant de figer les règles.
+
+### Statuts à conserver dans les outils et le livre
+
+Distinguer au minimum : parsed, elaborated, typechecked, converted, computed, kernel-verified, externally-proved. Une construction parsée ou présente dans une façade n'est pas pour autant typée ; une preuve acceptée par simplification Store n'est pas une preuve kernel-verified ; un test de régression ne constitue pas une preuve mathématique de soundness.
