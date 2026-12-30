@@ -54,7 +54,7 @@
 
 ## Référence de la bibliothèque standard
 
-- [Première référence — collections et chemins](interlude-stdlib-collections-path.md) — API pures, coûts, limites et frontière filesystem.
+- [Première référence — collections et chemins](interlude-stdlib-collections-path.md) — préversion de l'API proposée par la PR #927, pas encore disponible sur `main`.
 
 ## Interlude technique
 
