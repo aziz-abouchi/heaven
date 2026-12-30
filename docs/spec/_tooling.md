@@ -287,3 +287,10 @@ Pattern validé sur `lib/web/ontology.hvn` :
 Voir `tests/test_web_ontology_mocked.hvn` (8/8, pas de réseau).
 Pas besoin de `core/std/mocker.hvn` pour un stub simple (lambda
 inline suffit). `mocker.hvn` utile pour `fixed`/`seq`/`verify`.
+
+
+## Test runner — représentation ASCII du terminal (2026-12-30)
+
+Le commit main `11046600cdd839e6ab61123164d07024cb657359` ajoute `asciiTerminalText` dans `src/runtime/test_runner.zig`. Les marqueurs de statut et séparateurs sont ASCII (`[PASS]`, `[FAIL]`, `[INFO]`, `->`). Les octets non ASCII des chemins, noms de tests et résultats sont échappés réversiblement en `\\xHH`, y compris les séquences UTF-8 invalides. Le test unitaire couvre les glyphes, un texte accentué/emoji et un octet invalide.
+
+**Périmètre exact :** cette conversion concerne les textes affichés par le test runner. Elle ne démontre pas encore l'absence de caractères non ASCII dans tout le CLI, le REPL, les serveurs et les scripts. L'audit global reste suivi dans #873. Ne jamais convertir ni rejeter globalement les sources Heaven UTF-8 ; l'échappement est une politique de présentation terminal.
