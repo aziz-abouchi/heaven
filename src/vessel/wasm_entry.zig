@@ -1181,50 +1181,80 @@ export fn get_egraph_state_len() u32 {
 }
 
 export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
-    // Serialized snapshots are currently produced by a 64 KiB fixed buffer.
-    // Keep restore within the same bound before constructing the input slice.
+    // Parse and validate the complete snapshot into temporary ownership first.
+    // No global state is changed unless parsing and all capacity reservations succeed.
     if (data_len < 8 or data_len > 65536) return;
     const data = data_ptr[0..@as(usize, @intCast(data_len))];
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
+    const alloc = global_store.allocator;
 
     const store_count = reader.readInt(u32, .little) catch return;
+    // Each serialized node occupies exactly nine bytes.
+    if (@as(u64, store_count) * 9 > data_len - 8) return;
+
+    var new_nodes: std.ArrayListUnmanaged(expr_mod.Node) = .empty;
+    defer new_nodes.deinit(alloc);
+    new_nodes.ensureTotalCapacity(alloc, store_count) catch return;
 
     var i: u32 = 0;
     while (i < store_count) : (i += 1) {
-        const tag = reader.readByte() catch continue;
-        const payload = reader.readInt(u32, .little) catch continue;
-        const aux = reader.readInt(u32, .little) catch continue;
-
-        global_store.nodes.append(global_store.allocator, .{
-            .tag = @enumFromInt(tag),
+        const raw_tag = reader.readByte() catch return;
+        const tag = std.meta.intToEnum(expr_mod.Tag, raw_tag) catch return;
+        const payload = reader.readInt(u32, .little) catch return;
+        const aux = reader.readInt(u32, .little) catch return;
+        new_nodes.appendAssumeCapacity(.{
+            .tag = tag,
             .payload = payload,
             .aux = aux,
             .span_a = expr_mod.Span.EMPTY,
             .span_b = expr_mod.Span.EMPTY,
-        }) catch {};
+        });
     }
 
     const class_count = reader.readInt(u32, .little) catch return;
+    var new_classes: std.ArrayListUnmanaged(egraph_mod.EClass) = .empty;
+    defer {
+        for (new_classes.items) |*class| class.deinit();
+        new_classes.deinit(alloc);
+    }
+    new_classes.ensureTotalCapacity(alloc, class_count) catch return;
 
     var j: u32 = 0;
     while (j < class_count) : (j += 1) {
-        const node_count = reader.readInt(u32, .little) catch continue;
+        const node_count = reader.readInt(u32, .little) catch return;
+        // Every class member requires four bytes. Reject impossible counts
+        // before reserving memory or iterating attacker-controlled values.
+        const remaining = data.len - (fbs.getPos() catch return);
+        if (@as(u64, node_count) * 4 > remaining) return;
 
-        var eclass = egraph_mod.EClass.init(global_store.allocator);
-
+        var eclass = egraph_mod.EClass.init(alloc);
+        errdefer eclass.deinit();
+        eclass.nodes.ensureTotalCapacity(alloc, node_count) catch return;
         var k: u32 = 0;
         while (k < node_count) : (k += 1) {
-            const node_id = reader.readInt(u32, .little) catch continue;
-            eclass.nodes.append(global_store.allocator, node_id) catch {};
+            const node_id = reader.readInt(u32, .little) catch return;
+            if (node_id >= store_count) return;
+            eclass.nodes.appendAssumeCapacity(node_id);
         }
-
-        global_egraph.classes.append(global_store.allocator, eclass) catch {};
+        new_classes.appendAssumeCapacity(eclass);
     }
+
+    // Reject trailing bytes so snapshots have one canonical framing.
+    if ((fbs.getPos() catch return) != data.len) return;
+
+    const total_nodes = std.math.add(usize, global_store.nodes.items.len, new_nodes.items.len) catch return;
+    const total_classes = std.math.add(usize, global_egraph.classes.items.len, new_classes.items.len) catch return;
+    global_store.nodes.ensureTotalCapacity(alloc, total_nodes) catch return;
+    global_egraph.classes.ensureTotalCapacity(alloc, total_classes) catch return;
+
+    global_store.nodes.appendSliceAssumeCapacity(new_nodes.items);
+    global_egraph.classes.appendSliceAssumeCapacity(new_classes.items);
+    // Ownership of each EClass.nodes allocation moved to global_egraph.
+    new_classes.items.len = 0;
 
     platform.io.print("Restored {} store nodes, {} egraph classes\n", .{ store_count, class_count });
 }
-
 // ═══════════════════════════════════════════════════════════
 // METRICS EXPORT (pour le dashboard)
 // ═══════════════════════════════════════════════════════════
