@@ -194,7 +194,7 @@ pub const profiler = struct {
 
 // ─── RAPL energy : Linux-only ───
 pub fn readEnergyUJ() !u64 {
-    return 0;
+    return error.Unsupported;
 }
 
 // 2026-10-27 (E4 Windows) : stdin TTY detection via std.fs cross-platform.
@@ -208,3 +208,7 @@ pub fn armPreemptTimer(_: *const fn (i32) callconv(.c) void) void {}
 
 // 2026-10-28 : rawSyscall portable (Linux-only, -1 ailleurs).
 pub const intrinsics = @import("intrinsics.zig");
+
+test "energy counter reports unsupported when no provider is available" {
+    try std.testing.expectError(error.Unsupported, readEnergyUJ());
+}
