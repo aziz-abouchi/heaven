@@ -865,12 +865,22 @@ pub const Infer = struct {
                     }
                     return try allocator.dupe(u8, "->"); // Fallback de sécurité
                 } else {
-                    if (children.len == 1) {
-                        const arg_str = try self.typeStr(subst, children[0], allocator);
+                    // Store.apply keeps the callee in span_a[0] as well as
+                    // node.payload. Skip that slot when rendering arguments.
+                    const arg_start: usize = if (children.len > 0 and children[0] == node.payload) 1 else 0;
+                    if (arg_start == children.len)
+                        return try allocator.dupe(u8, op_name);
+
+                    var rendered = std.ArrayListUnmanaged(u8){};
+                    errdefer rendered.deinit(allocator);
+                    try rendered.appendSlice(allocator, op_name);
+                    for (children[arg_start..]) |argument| {
+                        const arg_str = try self.typeStr(subst, argument, allocator);
                         defer allocator.free(arg_str);
-                        return try std.fmt.allocPrint(allocator, "{s} {s}", .{ op_name, arg_str });
+                        try rendered.append(allocator, ' ');
+                        try rendered.appendSlice(allocator, arg_str);
                     }
-                    return try std.fmt.allocPrint(allocator, "{s}(...)", .{op_name});
+                    return try rendered.toOwnedSlice(allocator);
                 }
             },
             .bind => {
