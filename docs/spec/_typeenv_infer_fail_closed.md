@@ -722,3 +722,10 @@ Un test construit 4 096 flèches imbriquées contenant une variable libre et vé
 `Infer.unify` ne descend plus récursivement dans les constructeurs `apply`. Il maintient une worklist de contraintes (paire d'identifiants Core), résout chaque côté avec la substitution courante, puis ajoute les contraintes du callee et des arguments. Les contrôles de variables, occurs-check, symboles incomplets (`?`), arités et tags hors domaine conservent leurs erreurs explicites. Les mutations de substitution restent sous la transaction d'inférence englobante.
 
 Un test confronte deux types fléchés de 4 096 niveaux dont les feuilles diffèrent et vérifie un `TypeMismatch` sans substitution résiduelle. Ce test vérifie la profondeur indiquée, pas une borne maximale universelle. La worklist utilise une mémoire auxiliaire proportionnelle aux contraintes structurelles en attente ; aucun gain de temps ou de mémoire globale n'est revendiqué sans benchmark.
+
+
+### Résolution profonde itérative
+
+`Infer.resolveDeep` utilise désormais une pile explicite de frames pour parcourir les callee et arguments des applications Core en post-ordre. Les identifiants des arguments sont copiés avant toute descente susceptible d'ajouter des nœuds au Store ; les frames possèdent et libèrent leurs instantanés et résultats intermédiaires, y compris sur les chemins d'erreur. Une application n'est reconstruite que si au moins un enfant change après résolution, afin de préserver les identifiants et d'éviter la croissance inutile du Store.
+
+Le test de profondeur 4 096 vérifie qu'un type déjà résolu retourne son identifiant original et que `Store.len()` reste inchangé. Cela valide la non-reconstruction sur ce cas ; ce n'est ni un benchmark ni une borne de profondeur universelle.
