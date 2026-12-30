@@ -596,35 +596,98 @@ pub const Infer = struct {
         ty: Id,
         replacements: *const std.StringHashMap(Id),
     ) TypeError!Id {
-        const resolved = try self.resolveType(ty);
-        const node = self.store.get(resolved);
-        switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                if (replacements.get(name)) |replacement| return replacement;
-                return resolved;
-            },
-            .apply => {
-                // Recursive substitution may append to the Store. Snapshot
-                // siblings before descending into the callee or first operand.
-                const source_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
-                defer self.env.allocator.free(source_args);
-                const new_func = try self.substituteSchemeType(node.payload, replacements);
-                var args = std.ArrayListUnmanaged(Id){};
-                defer args.deinit(self.env.allocator);
-                var changed = new_func != node.payload;
-                for (source_args) |arg| {
-                    const replacement = try self.substituteSchemeType(arg, replacements);
-                    changed = changed or replacement != arg;
-                    try args.append(self.env.allocator, replacement);
-                }
-                // Monomorphic schemes and already-normalized subtrees need no
-                // new Core application node during instantiation.
-                if (!changed) return resolved;
-                return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
-            },
-            else => return resolved,
+        const Frame = struct {
+            resolved: Id,
+            replacement: ?Id = null,
+            args: []Id = &.{},
+            children: std.ArrayListUnmanaged(Id) = .{},
+            next_child: usize = 0,
+        };
+        var stack = std.ArrayListUnmanaged(Frame){};
+        defer {
+            for (stack.items) |*frame| {
+                if (frame.args.len != 0) self.env.allocator.free(frame.args);
+                frame.children.deinit(self.env.allocator);
+            }
+            stack.deinit(self.env.allocator);
         }
+
+        const pushFrame = struct {
+            fn call(
+                engine: *Infer,
+                frames: *std.ArrayListUnmanaged(Frame),
+                id: Id,
+                map: *const std.StringHashMap(Id),
+            ) TypeError!void {
+                const resolved = try engine.resolveType(id);
+                const node = engine.store.get(resolved);
+                const replacement = if (node.tag == .sym)
+                    map.get(engine.store.interner.resolve(node.payload))
+                else
+                    null;
+                const args = if (node.tag == .apply)
+                    try engine.store.snapshotArgs(engine.env.allocator, engine.store.applyArgs(node))
+                else
+                    &.{};
+                errdefer if (args.len != 0) engine.env.allocator.free(args);
+                try frames.append(engine.env.allocator, .{
+                    .resolved = resolved,
+                    .replacement = replacement,
+                    .args = args,
+                });
+            }
+        }.call;
+
+        try pushFrame(self, &stack, ty, replacements);
+        while (stack.items.len != 0) {
+            const frame_index = stack.items.len - 1;
+            const node = self.store.get(stack.items[frame_index].resolved);
+            const is_apply = node.tag == .apply and stack.items[frame_index].replacement == null;
+            const child_count = stack.items[frame_index].args.len + 1;
+
+            if (stack.items[frame_index].replacement != null or
+                !is_apply or stack.items[frame_index].next_child == child_count)
+            {
+                const completed = stack.pop().?;
+                var result = completed.replacement orelse completed.resolved;
+                if (is_apply) {
+                    const source = self.store.get(completed.resolved);
+                    var changed = completed.children.items[0] != source.payload;
+                    for (completed.args, completed.children.items[1..]) |old_arg, new_arg|
+                        changed = changed or old_arg != new_arg;
+                    // Keep the original application if all children are
+                    // unchanged, avoiding needless Store growth on instantiation.
+                    if (changed) {
+                        result = @constCast(self.store).apply(
+                            completed.children.items[0],
+                            completed.children.items[1..],
+                        ) catch |err| {
+                            if (completed.args.len != 0) self.env.allocator.free(completed.args);
+                            var failed_children = completed.children;
+                            failed_children.deinit(self.env.allocator);
+                            return err;
+                        };
+                    }
+                }
+                if (completed.args.len != 0) self.env.allocator.free(completed.args);
+                var finished_children = completed.children;
+                finished_children.deinit(self.env.allocator);
+
+                if (stack.items.len == 0) return result;
+                const parent = &stack.items[stack.items.len - 1];
+                try parent.children.append(self.env.allocator, result);
+                parent.next_child += 1;
+                continue;
+            }
+
+            const child_index = stack.items[frame_index].next_child;
+            const child = if (child_index == 0)
+                node.payload
+            else
+                stack.items[frame_index].args[child_index - 1];
+            try pushFrame(self, &stack, child, replacements);
+        }
+        unreachable;
     }
 
     fn instantiate(self: *Infer, scheme: TypeScheme) TypeError!Id {
@@ -1241,6 +1304,27 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM scheme substitution handles deeply nested types iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const quantified = try store.sym("_t_scheme_deep");
+    const int_type = try infer.int();
+    var nested = quantified;
+    for (0..4096) |_| nested = try infer.func(int_type, nested);
+
+    var replacements = std.StringHashMap(Id).init(allocator);
+    defer replacements.deinit();
+    try replacements.put("_t_scheme_deep", int_type);
+    const instantiated = try infer.substituteSchemeType(nested, &replacements);
+
+    try std.testing.expect(instantiated != nested);
+    try std.testing.expect(!(try infer.occurs("_t_scheme_deep", instantiated)));
+}
 
 test "HM deep resolution preserves unchanged Store nodes iteratively" {
     const allocator = std.testing.allocator;
