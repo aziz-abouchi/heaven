@@ -214,3 +214,15 @@ La recommandation antérieure « ajouter le lowering self-tail-call » est donc 
 L'audit confirme aussi que `findTailSCCs` utilise toujours une matrice dense `n*n` et Floyd-Warshall. #928 reste donc un chantier réel de complexité/robustesse de compilation, distinct du coût d'exécution des trois microbenchmarks.
 
 Le Typer demeure un risque de correction séparé : les règles placeholder et l'unification permissive décrites dans #889, ainsi que le cache indexé uniquement par ID de nœud décrit dans #907, doivent être traités avant de promouvoir les résultats de typage comme garanties HM.
+
+
+## Campagne #44 interrompue (2026-12-30 15:36 UTC)
+
+- Run : `52781587801`, HEAD initial `78f02332bb09fc30493969d6ac1f4f218aaf0472`.
+- Le bootstrap natif a commencé : installation des dépendances, compilation de QBE 1.3, compilation native Heaven et plusieurs tests ont été exécutés.
+- L'opération a été annulée pendant l'étape de génération documentaire (`docgen`) ; le job a ensuite marqué l'étape benchmark comme ignorée.
+- Artefact `18254166125` : uniquement `host.txt` (1 546 octets), sans JSON/CSV de mesures.
+- Hôte observé : Linux 7.0.0-1018-aws, Intel Xeon 6975P-C, 4 CPU visibles. Ces métadonnées ne sont pas un résultat de benchmark.
+- CI associée `52781587840` : `static-contracts` et `vfs-manifest` ont réussi ; `build-and-test` a été annulé pendant `Prepare vendor + build`.
+
+Conclusion : aucune mesure #44 n'est admissible. Le log indique une annulation, mais n'établit pas sa cause racine ; ne pas l'attribuer à un défaut de code ou à une limite de temps sans preuve. La campagne #43 reste le dernier jeu statistique complet disponible. Une nouvelle exécution doit partir d'un HEAD exact et être observée jusqu'à la fin du bootstrap, de la mesure et de l'upload.
