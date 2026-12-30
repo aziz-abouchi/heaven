@@ -4,17 +4,20 @@ Synthèse des décisions D13, D14, D16, D17, D18. Chaque backend a un
 rôle distinct. Ce ne sont pas des concurrents, ils sont
 complémentaires.
 
-## Tableau comparatif
+## Tableau comparatif : statut des estimations
 
-| Backend | Perf vs C -O2 | Compilation | Adéquation invariants | Coût | Rôle |
-|---|---|---|---|---|---|
-| QBE | 70% | Très rapide | partiel | 0 (intégré) | Itération P5-D12bis |
-| Cranelift | 60-70% | 10-20x plus rapide que LLVM | moyen | 1-2 sessions | Si QBE insuffisant |
-| LLVM | 100% | Lent | bon (zéro-GC possible) | 2-3 sessions | Release 1.0 |
-| BEAM | JIT proche C | Rapide | OTP ✅, zéro-GC ❌ | 3-6 sessions | OTP/concurrence |
-| JVM | 105-115% (GraalVM) | Moyen | zéro-GC ❌, TCO ❌ | 4-8 sessions | Écosystème Java |
-| Lamina | within 1.8x C/C++/Rust | Rapide | zéro dépendance externe | 2-4 sessions | Indépendance moyen terme |
-| Heaven natif | à mesurer | n/a | total | 6-12 mois | Long terme |
+Le tableau historique ci-dessous contenait des ratios de performance, des coûts en sessions et des jugements de maturité sans protocole, versions, corpus ni sources associés. Ces valeurs ne sont pas des résultats benchmark vérifiés et ne doivent pas servir de critères d'acceptation. Elles sont retirées comme chiffres de référence.
+
+| Backend | Atout architectural potentiel | Coût / risque à mesurer | Rôle actuel |
+|---|---|---|---|
+| QBE | Émetteur compact, compilation simple, cibles natives | Couverture MIR, qualité du code, link et ABI croisés | Backend natif existant |
+| Cranelift | Compilation rapide, code machine multi-cible | Couverture des optimisations, runtime et coût d'intégration | Candidat à évaluer |
+| LLVM | Optimisations matures, nombreuses architectures et ABI | Temps/mémoire de compilation, dépendance, taille et qualité du code | Candidat à prototyper |
+| BEAM | Processus, supervision et distribution OTP | Modèle mémoire/GC et sémantique d'exécution | Backend/runtime spécialisé à étudier |
+| JVM | Écosystème, JIT et outillage | Démarrage, warmup, GC et interopérabilité | Backend/runtime spécialisé à étudier |
+| Heaven natif | Contrôle de bout en bout et indépendance | Coût de développement et de validation très élevé | Objectif long terme |
+
+Aucun pourcentage de performance ni multiplicateur de vitesse de compilation n'est présumé. Les comparaisons doivent utiliser les profils de benchmarks documentés, des versions épinglées, les mêmes workloads et résultats, et publier les échantillons bruts ainsi que les limites de mesure.
 
 ## Ordre d'adoption
 
