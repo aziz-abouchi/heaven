@@ -1963,7 +1963,8 @@ test "TypeEnv.infer rejects an unbound symbol" {
     const lowered = try store.lowerRec(missing);
     try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
 }
-\ntest "HM generalization orders quantified variables deterministically" {
+
+test "HM generalization orders quantified variables deterministically" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
