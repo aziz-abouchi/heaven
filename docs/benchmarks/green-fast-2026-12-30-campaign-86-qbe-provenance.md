@@ -95,3 +95,6 @@ L'archive a été téléchargée et son SHA-256 vérifié. Dans `codegen/`, `sha
 ## Audit du nettoyage après bootstrap
 
 L'artefact contient `build-generated-files.txt` avec `M README.md` et `M docs/STATUS.md`, tandis que `post-build-git-status.txt` est vide. Ce n'est pas une contradiction : le workflow capture d'abord les modifications produites par `build.sh`, puis restaure explicitement les fichiers suivis (`git restore README.md docs/STATUS.md`) avant de capturer le statut post-build. Le JSON confirme `dirty_before=false`, `dirty_after=false` et des snapshots vides. Le rapport conserve ainsi la trace du phénomène générateur tout en mesurant sur un arbre propre. Cette vérification a été confirmée par lecture du workflow de PR #950.
+
+
+**Action de robustesse déclenchée par cet audit :** le workflow PR #950 vérifie maintenant que `post-build-git-status.txt` est vide après restauration des pages générées. Si le bootstrap laisse un changement suivi ou non suivi, le job échoue et affiche les chemins concernés. Ce garde-fou n'est pas rétroactivement testé par #86 ; il sera validé par la prochaine exécution du workflow.
