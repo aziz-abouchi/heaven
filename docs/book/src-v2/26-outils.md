@@ -19,7 +19,7 @@
 Heaven a deux couches :
 
 | Couche | Langage | Rôle |
-|---|---|
+|---|---|---|
 | Compilateur | Zig | parse, type-check, eval, compile |
 | Outils | **Heaven (partiel)** | LSP en Heaven pur ; MCP a deux implémentations |
 
@@ -129,7 +129,7 @@ aujourd'hui.
 En plus du LSP et du MCP, Heaven expose :
 
 | Outil | Commande | État |
-|---|---|
+|---|---|---|
 | Formatter | `heaven fmt <file>` | partiel (style infixe en migration) |
 | Docgen | `heaven doc <file>` | stable, utilisé pour ce livre |
 | Shell completions | `heaven --completions` | stable |
@@ -145,7 +145,7 @@ statistiques de ce livre — c'est lui qui a produit les chiffres du ch. 0.
 Comme dans les chapitres 23 et 24, la frontière est explicite :
 
 | Outil | Testé | Test |
-|---|---|
+|---|---|---|
 | LSP frame | ✅ | `tests/test_lsp.hvn` (5 assertions) |
 | LSP dispatch | ⚠️ | manuel, pas de test automatisé |
 | MCP protocol | ✅ | `tests/test_mcp.hvn` |
