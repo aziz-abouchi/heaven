@@ -349,6 +349,7 @@ pub const Infer = struct {
     env: TypeEnv,
     schemes: std.StringHashMap(TypeScheme),
     next_var: u32 = 0,
+    type_of_depth: usize = 0,
 
     pub fn init(store: *const Store, allocator: std.mem.Allocator) Infer {
         return .{
@@ -363,6 +364,26 @@ pub const Infer = struct {
         self.env.allocator.free(scheme.quantified);
     }
 
+    fn deinitSubstitution(self: *Infer, substitution: *TypeSubst) void {
+        var it = substitution.iterator();
+        while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
+        substitution.deinit(self.env.allocator);
+    }
+
+    fn cloneSubstitution(self: *Infer) TypeError!TypeSubst {
+        var snapshot: TypeSubst = .{};
+        errdefer self.deinitSubstitution(&snapshot);
+        var it = self.subst.iterator();
+        while (it.next()) |entry| {
+            const key = try self.env.allocator.dupe(u8, entry.key_ptr.*);
+            snapshot.put(self.env.allocator, key, entry.value_ptr.*) catch |err| {
+                self.env.allocator.free(key);
+                return err;
+            };
+        }
+        return snapshot;
+    }
+
     pub fn deinit(self: *Infer) void {
         var schemes_it = self.schemes.iterator();
         while (schemes_it.next()) |entry| {
@@ -370,9 +391,7 @@ pub const Infer = struct {
             self.deinitScheme(entry.value_ptr);
         }
         self.schemes.deinit();
-        var it = self.subst.iterator();
-        while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
-        self.subst.deinit(self.env.allocator);
+        self.deinitSubstitution(&self.subst);
         self.env.deinit();
     }
 
@@ -801,6 +820,32 @@ pub const Infer = struct {
     }
 
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
+        // Recursive inference shares one transaction. If the root expression
+        // fails after partially unifying earlier operands, restore the prior
+        // substitution and fresh-variable counter before this Infer is reused.
+        if (self.type_of_depth != 0) {
+            self.type_of_depth += 1;
+            defer self.type_of_depth -= 1;
+            return self.typeOfInner(id);
+        }
+
+        var snapshot = try self.cloneSubstitution();
+        const saved_next_var = self.next_var;
+        self.type_of_depth = 1;
+        defer self.type_of_depth = 0;
+        const result = self.typeOfInner(id);
+        if (result) |inferred| {
+            self.deinitSubstitution(&snapshot);
+            return inferred;
+        } else |err| {
+            self.deinitSubstitution(&self.subst);
+            self.subst = snapshot;
+            self.next_var = saved_next_var;
+            return err;
+        }
+    }
+
+    fn typeOfInner(self: *Infer, id: Id) TypeError!Id {
         if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);
 
@@ -1060,6 +1105,37 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM failed inference rolls back partial substitutions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try store.sym("_t0");
+    const bool_type = try infer.bool();
+    const int_type = try infer.int();
+    const second_parameter = try infer.func(bool_type, int_type);
+    const signature = try infer.func(variable, second_parameter);
+    try infer.env.put("f", signature);
+
+    const function = try store.sym("f");
+    const boolean = try store.boolean(true);
+    const integer = try store.int(7);
+    const call = try store.apply(function, &.{ boolean, integer });
+
+    // The first argument binds _t0 to Bool. The second argument then fails
+    // against the remaining Bool parameter; neither constraint may leak.
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(call));
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+
+    // The same Infer remains usable after the failed root transaction.
+    const literal_type = try infer.typeOf(integer);
+    const rendered = try infer.typeStr(&infer.subst, literal_type, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
 
 test "HM application rejects an unknown callee" {
     const allocator = std.testing.allocator;
