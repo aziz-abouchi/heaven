@@ -176,9 +176,13 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 ### OPT-021 — Captures QBE/objdump obligatoires et test de contrat
 
-- Statut : implémentation ajoutée sur PR #961, validation exacte en attente.
-- L'étape `Capture QBE codegen evidence` compile `fib_recursive` et `memory_touch`, conserve SSA, assembleur, binaire et désassemblage, consigne le sous-module QBE et les versions/hashes outils, puis vérifie `SHA256SUMS`.
-- Garde fail-closed : l'IL de `memory_touch` ne doit plus contenir d'appel aux helpers indexed-i64.
-- Test statique `tests/test_benchmark_codegen_contract.py` branché dans `ci.yml`.
-- Le run #100 reste historiquement sans ces fichiers ; ce correctif n'est pas rétroactif. Il faudra auditer l'artefact de la prochaine campagne.
-- Aucun gain d'exécution n'est revendiqué par la présence de captures.
+- Statut : **captures validées par la campagne #108 ; gate de provenance renforcé dans PR #961**.
+- Campagne #108 : run `52813737294`, artefact `18265859651`, archive SHA-256 `b02342d01b820c3ffe5ff53467df01e4952070090730e3838fb7985fd9fecb3e`.
+- Commit synthétique mesuré : `318e84ff777c04c263a10f8655cdba836ae35dc3`, fusion de la tête PR `e2eb6f00b7c6d4cf16f10f9673c62f7a4014d26c` dans `2fa6e884a7b0eb00467d9cd03a00219ed97289ca` ; tree `81bd2d22d5c9350432ee38113b7a5c9733e5a551`. Arbre propre avant/après, snapshots Git vides.
+- 101 exécutions effectives par implémentation, 3 warmups exclus, seed 108, 4 000 bootstrap, 95 %, sorties toutes conformes.
+- Les 9 entrées de `SHA256SUMS` ont été recalculées et vérifiées. L'artefact contient SSA, assembleur QBE, binaire et désassemblage pour les deux fixtures.
+- Observation structurelle : `memory_touch.ssa` contient `mul`, `add`, `loadl` et `storel`, sans callsite `__peek_int64` ni `__poke_int64`. Cela confirme la forme du code généré, pas un gain causal.
+- Correction de provenance : le champ historique `qbe_submodule` était mal nommé. `vendor/qbe-1.3` n'est pas un sous-module Git dans ce checkout ; `git -C` remontait au commit du dépôt Heaven. Le workflow émet maintenant `repository_commit`, `repository_tree_sha` et `qbe_binary_sha256` séparément.
+- Test statique `tests/test_benchmark_codegen_contract.py` branché dans `ci.yml` ; le run #108 a validé le contrat précédent. Le nouveau contrôle de nommage doit passer dans la CI exacte du HEAD suivant.
+- Le run #100 reste historiquement sans captures ; la correction n'est pas rétroactive.
+- Aucun gain d'exécution n'est revendiqué. L'A/B apparié #946 reste nécessaire.
