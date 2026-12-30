@@ -994,6 +994,19 @@ pub const Infer = struct {
 
 // ─── Tests ───
 
+test "HM unification rejects an unknown hole as a proof of compatibility" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const hole = try infer.unknown();
+    const integer = try infer.int();
+    try std.testing.expectError(error.IncompleteType, infer.unify(hole, integer));
+    try std.testing.expectError(error.IncompleteType, infer.unify(integer, hole));
+}
+
 test "infer — fresh type variable skips interned user names" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
