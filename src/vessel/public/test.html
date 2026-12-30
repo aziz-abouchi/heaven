@@ -51,23 +51,31 @@
 
         async function loadWasm() {
             try {
-                const importObject = {
-                    env: new Proxy({}, {
-                        get: (target, prop) => {
-                            return (...args) => {
-                                if (String(prop).includes('now') || String(prop).includes('time')) {
-                                    return performance.now();
-                                }
-                                return 0;
-                            };
-                        }
-                    })
-                };
+                const response = await fetch('heaven.wasm?t=' + Date.now(), { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status + ' while loading heaven.wasm');
+                }
 
-                const response = await fetch('heaven.wasm?t=' + Date.now());
                 const bytes = await response.arrayBuffer();
-                const wasm = await WebAssembly.instantiate(bytes, importObject);
-                const exports = wasm.instance.exports;
+                if (bytes.byteLength === 0) {
+                    throw new Error('heaven.wasm is empty');
+                }
+
+                // Never fabricate host imports: a zero-returning Proxy can make
+                // an incompatible artifact appear to execute successfully.
+                const module = await WebAssembly.compile(bytes);
+                const imports = WebAssembly.Module.imports(module);
+                if (imports.length !== 0) {
+                    const required = imports.map(({ module, name, kind }) =>
+                        module + '.' + name + ' (' + kind + ')'
+                    ).join(', ');
+                    throw new Error(
+                        'WASM host imports are not configured; refusing to stub: ' + required
+                    );
+                }
+
+                const wasm = await WebAssembly.instantiate(module, {});
+                const exports = wasm.exports;
 
                 if (exports.init) exports.init();
 
@@ -88,7 +96,7 @@
 
                 return { heavenEval, memory: exports.memory };
             } catch (err) {
-                summary.innerHTML = `❌ Erreur de chargement WASM: ${err.message}`;
+                summary.textContent = '❌ Erreur de chargement WASM: ' + String(err && err.message ? err.message : err);
                 console.error(err);
                 throw err;
             }
