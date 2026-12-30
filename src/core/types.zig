@@ -1778,6 +1778,39 @@ test "HM isolated root inference rolls back only substitutions created by the fa
     try std.testing.expectEqual(established_int, try infer.resolveType(established_var));
 }
 
+test "HM nested isolated inference keeps successful bindings in parent trail" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const integer = try infer.int();
+    const identity_type = try store.apply(
+        try store.sym("->"),
+        &.{ variable, variable },
+    );
+    try infer.env.put("nested_identity", identity_type);
+    const call = try store.lowerRec(
+        try store.apply(try store.sym("nested_identity"), &.{integer}),
+    );
+
+    var parent_trail: std.ArrayListUnmanaged([]const u8) = .{};
+    defer parent_trail.deinit(allocator);
+    infer.active_trail = &parent_trail;
+    defer infer.active_trail = null;
+
+    _ = try infer.typeOfIsolated(call);
+    try std.testing.expectEqual(@as(usize, 1), parent_trail.items.len);
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
+
+    // The parent transaction can still roll back the successful nested call.
+    infer.rollbackTrail(&parent_trail, 0);
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+    try std.testing.expectEqual(@as(usize, 0), parent_trail.items.len);
+}
+
 test "HM isolated root inference commits substitutions on success" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
