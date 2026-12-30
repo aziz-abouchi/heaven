@@ -83,12 +83,22 @@ pub const ProofCore = struct {
         }
 
         self.theorems.deinit(self.allocator);
+
+        // Axioms own both byte slices independently of the list storage.
+        for (self.axioms.items) |ax| {
+            self.allocator.free(ax.name);
+            self.allocator.free(ax.statement);
+        }
         self.axioms.deinit(self.allocator);
     }
 
     pub fn axiom(self: *ProofCore, name: []const u8, statement: []const u8, lhs: u32, rhs: u32) !void {
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
+
         const owned_stmt = try self.allocator.dupe(u8, statement);
+        errdefer self.allocator.free(owned_stmt);
+
         try self.axioms.append(self.allocator, .{
             .name = owned_name,
             .statement = owned_stmt,
@@ -100,8 +110,28 @@ pub const ProofCore = struct {
     }
 
     pub fn theorem(self: *ProofCore, name: []const u8, statement: []const u8, lhs: u32, rhs: u32) !void {
+        // Preserve the existing map key/name on replacement. This avoids
+        // allocating a second key and makes ownership of the key unambiguous.
+        if (self.theorems.getEntry(name)) |entry| {
+            const owned_stmt = try self.allocator.dupe(u8, statement);
+            errdefer self.allocator.free(owned_stmt);
+
+            const old_stmt = entry.value_ptr.statement;
+            entry.value_ptr.statement = owned_stmt;
+            entry.value_ptr.lhs = lhs;
+            entry.value_ptr.rhs = rhs;
+            entry.value_ptr.proof = null;
+            entry.value_ptr.status = .proposed;
+            self.allocator.free(old_stmt);
+            return;
+        }
+
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
+
         const owned_stmt = try self.allocator.dupe(u8, statement);
+        errdefer self.allocator.free(owned_stmt);
+
         try self.theorems.put(self.allocator, owned_name, .{
             .name = owned_name,
             .statement = owned_stmt,
@@ -543,4 +573,34 @@ test "normalizeNatNames snapshots parent application before recursive function n
 
     try std.testing.expectEqual(expr.Tag.apply, store.get(normalized).tag);
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "ProofCore releases owned axiom buffers on deinit" {
+    var core = ProofCore.init(std.testing.allocator);
+    try core.axiom("axiom-name", "axiom-statement", 1, 2);
+    try core.axiom("second-axiom", "second-statement", 3, 4);
+    core.deinit();
+}
+
+test "ProofCore theorem replacement preserves key and releases old statement" {
+    var core = ProofCore.init(std.testing.allocator);
+    try core.theorem("same-name", "first-statement", 1, 2);
+    try core.theorem("same-name", "replacement-statement", 3, 4);
+
+    const thm = core.theorems.get("same-name") orelse return error.MissingTheorem;
+    try std.testing.expectEqualStrings("same-name", thm.name);
+    try std.testing.expectEqualStrings("replacement-statement", thm.statement);
+    try std.testing.expectEqual(@as(u32, 3), thm.lhs);
+    try std.testing.expectEqual(@as(u32, 4), thm.rhs);
+    try std.testing.expectEqual(Status.proposed, thm.status);
+
+    core.deinit();
+}
+
+test "ProofCore releases owned theorem buffers on deinit" {
+    var core = ProofCore.init(std.testing.allocator);
+    try core.theorem("theorem-one", "statement-one", 1, 2);
+    try core.theorem("theorem-two", "statement-two", 3, 4);
+    core.deinit();
 }
