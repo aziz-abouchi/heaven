@@ -100,3 +100,10 @@ Dans l'artefact #62, SHA256SUMS couvre les fichiers SSA, assembleur, binaire et 
 
 
 La capture #62 ne consigne pas le hash du binaire QBE : le script cherchait à tort sous zig-out, alors que build.sh le construit sous vendor/qbe-1.3/qbe. Le workflow de PR #950 a été corrigé pour identifier le binaire sous vendor, enregistrer la version épinglée et son SHA-256, puis inclure toolchain.txt dans SHA256SUMS. Cette correction s'appliquera aux campagnes suivantes ; elle ne modifie pas rétroactivement l'artefact #62.
+
+
+## Vérification indépendante de l'archive
+
+L'archive téléchargée a été vérifiée localement : SHA-256 `7fc796447627c8a400f67f6d9326b7faa5dbea329763a23bc4282ef9c4f0c1ad` et taille 143 820 octets. Les empreintes des huit fichiers codegen correspondent aux empreintes listées dans `codegen/SHA256SUMS` lorsqu'on remplace les chemins absolus du runner par les chemins relatifs `codegen/<fichier>`. Le manifeste de #62 n'est toutefois pas portable tel quel, car il encode `/home/runner/work/_temp/...`. Le workflow de PR #950 a été corrigé pour écrire des chemins relatifs et exécuter `sha256sum -c SHA256SUMS` avant l'upload. La prochaine campagne doit confirmer cette correction.
+
+La matérialisation booléenne décrite dans la section Fibonacci n'est pas une découverte nouvelle : elle est déjà documentée comme F6 dans `docs/spec/_representation_model.md`. La capture #62 apporte une confirmation supplémentaire dans `memory_touch` (f476/f477). Le chantier proposé est donc le prolongement mesurable de F6, et non une nouvelle garantie ni une optimisation déjà réalisée.
