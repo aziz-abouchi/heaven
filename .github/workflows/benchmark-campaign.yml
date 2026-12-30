@@ -113,7 +113,7 @@ jobs:
             cp ".zig-qbe-tmp/$workload.bin" "$OUT/$workload.bin"
             objdump -dr --no-show-raw-insn "$OUT/$workload.bin" > "$OUT/$workload.disasm"
           done
-          if grep -E 'call \\$__(peek|poke)_int64' "$OUT/memory_touch.ssa"; then
+          if grep -E 'call \$__(peek|poke)_int64' "$OUT/memory_touch.ssa"; then
             echo "memory_touch still calls an indexed i64 helper" >&2
             exit 1
           fi
