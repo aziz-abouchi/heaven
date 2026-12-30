@@ -610,3 +610,12 @@ Un hole/evar explicite conserve un type exploratoire `?` lorsqu'il est inféré 
 La nouvelle erreur `IncompleteType` est levée dans les deux ordres d'unification lorsqu'un côté est `?`. Le contrôle précède le raccourci d'identité : même `? = ?` reste incomplet et ne valide pas une contrainte. Le hole reste donc inspectable isolément, mais ne constitue pas une preuve de compatibilité dans une contrainte HM. Test de régression : unification de `?` avec `Int`, dans les deux sens. L'application d'un callee `?` à un argument concret renvoie également `IncompleteType` au lieu de produire un type de résultat inconnu présenté comme une inférence réussie.
 
 Limite : cette politique fail-closed peut interrompre des inférences interactives qui souhaitent propager des contraintes autour d'un hole. Une future API d'édition devra représenter explicitement un résultat partiel (contraintes résiduelles et statut incomplet), au lieu de réutiliser le succès HM ordinaire.
+
+
+### `resolveDeep` sans croissance inutile du Store
+
+`Store.apply` ajoute un nouveau nœud et une nouvelle plage à chaque appel. Or `Infer.resolveDeep` reconstruisait auparavant toute application même lorsque la substitution ne modifiait ni le callee ni aucun argument. Les inférences répétées pouvaient donc accumuler des nœuds Core identiques sans nécessité.
+
+Le parcours conserve désormais l'identifiant de l'application source lorsque le callee et tous les arguments résolus sont inchangés. Une reconstruction n'a lieu que si au moins un enfant a réellement changé. Un test vérifie l'identité du nœud retourné et l'absence de croissance de `Store.len()` pour une application déjà résolue.
+
+C'est une optimisation structurelle locale, pas une mesure de gain temporel ou mémoire globale. Le cas avec substitutions effectives reste à tester séparément, notamment pour vérifier que les nouveaux enfants sont bien reconstruits.
