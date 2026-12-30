@@ -1389,4 +1389,4 @@ Ce point de contrôle remplace les états historiques de benchmark sans effacer 
 
 ## GREEN & FAST — état mesuré et optimisation QBE
 
-La campagne propre #52 (101 mesures effectives) est documentée séparément de la campagne #43. Le prototype inline QBE #947 est expérimental et ne constitue pas un résultat de performance. La priorité immédiate est la validation exacte du patch et une campagne A/B appariée ; le profilage Fibonacci reste indépendant car cette récursion n'est pas terminale.
+La campagne propre #52 (101 mesures effectives) est documentée séparément de la campagne #43. Le prototype inline QBE #950 est expérimental et ne constitue pas un résultat de performance. La priorité immédiate est la validation exacte du patch et une campagne A/B appariée ; le profilage Fibonacci reste indépendant car cette récursion n'est pas terminale.
