@@ -122,3 +122,13 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Le run CI `52781587840` a réussi `static-contracts` et `vfs-manifest`, mais `build-and-test` a été annulé.
 - Cause racine de l'annulation : **inconnue**. Ne pas conclure à un timeout ou à une régression sans logs supplémentaires.
 - Décision : ne promouvoir aucun chiffre #44 ; conserver #43 comme dernière campagne statistique complète ; investiguer la politique d'annulation/concurrence et relancer sur un HEAD stable.
+
+
+### OPT-012 — Exécution fiable des campagnes statistiques longues
+
+- Statut : **correctif workflow proposé, CI à valider**.
+- Observation : le workflow de campagne déclarait `workflow_dispatch` et un seuil clean-tree dans le runner, mais son invocation ne transmettait pas `--require-clean-tree`. Le contrat documenté n'était donc pas effectivement activé par ce workflow.
+- Observation : `concurrency.cancel-in-progress: true` autorisait l'annulation d'une campagne longue lorsqu'une nouvelle exécution du même groupe était déclenchée.
+- Correction : transmettre explicitement `--require-clean-tree` et désactiver l'annulation d'une exécution déjà en cours. Les campagnes en attente peuvent encore être remplacées selon les règles GitHub Actions ; éviter les déclenchements concurrents inutiles.
+- Validation requise : run complet, artefact JSON/CSV, `dirty=false` avant/après, HEAD exact et CI verte. Un run annulé n'est jamais un résultat de mesure.
+- Aucun gain de performance applicative n'est revendiqué.
