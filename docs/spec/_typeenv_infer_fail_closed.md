@@ -371,3 +371,20 @@ huit et conversion d'une erreur d'allocation en identifiant nul). Il est
 exécuté dans le job `static-contracts`. Ce test vérifie le contrat source ;
 la compilation WASM et les tests d'intégration restent les validations
 d'exécution nécessaires.
+
+### Enregistrement réel des clauses dans le chemin WASM
+
+L'audit a révélé que `heavenFnDef` construisait les motifs et le corps,
+mais que l'appel au registre était commenté. Le message final annonçait
+néanmoins une clause « registered ». Le chemin utilise maintenant
+`Heaven.registerClause`, qui applique la propriété mémoire de la clé et
+les contrôles de capacité du registre. Les erreurs d'enregistrement sont
+rendues explicites. Le chemin des définitions sans paramètres conserve
+l'insertion dans l'environnement, mais ne masque plus une erreur de
+`Env.put`.
+
+Le test statique WASM exige désormais l'appel réel à `registerClause` et
+interdit le stub commenté ainsi que l'absorption silencieuse de l'erreur
+d'insertion. Ce test ne remplace pas un test WASM d'exécution : il reste à
+compiler la cible freestanding et à exercer les exports dans le runtime
+navigateur pour établir la validation de bout en bout.
