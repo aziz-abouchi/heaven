@@ -226,8 +226,31 @@ pub const LinearChecker = struct {
     }
 
     pub fn formatErrors(self: *LinearChecker, allocator: std.mem.Allocator) ![]u8 {
-        _ = self;
-        return allocator.dupe(u8, "") catch return error.OutOfMemory;
+        var output = std.ArrayListUnmanaged(u8){};
+        errdefer output.deinit(allocator);
+        var it = self.declared.iterator();
+        while (it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            const expected = entry.value_ptr.*;
+            const actual = self.usage.get(name) orelse .zero;
+            const satisfied = switch (expected) {
+                .zero => actual == .zero,
+                .one => actual == .one,
+                .many => true,
+            };
+            if (satisfied) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: {s} expects {s} use(s), observed {s}\n",
+                .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        if (output.items.len == 0) {
+            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\n");
+        }
+        return try output.toOwnedSlice(allocator);
     }
 };
 
@@ -1375,4 +1398,46 @@ test "HM bind preserves body ID when value inference grows Store" {
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
+}
+
+
+test "LinearChecker enforces zero one and many usage quantities" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("unused", .zero);
+    try checker.declare("once", .one);
+    try checker.declare("many", .many);
+    try checker.use("once");
+    try checker.use("many");
+    try checker.use("many");
+    try checker.check();
+}
+
+test "LinearChecker reports a concrete duplicate-use violation" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("x", .one);
+    try checker.use("x");
+    try checker.use("x");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "x expects 1 use(s), observed many") != null);
+}
+
+test "LinearChecker distinguishes zero-use violation from satisfied zero quantity" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("must_be_unused", .zero);
+    try checker.declare("must_be_used", .one);
+    try checker.use("must_be_unused");
+    try checker.use("must_be_used");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
 }
