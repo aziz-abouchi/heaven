@@ -35,7 +35,7 @@ Exemples :
 ```heaven
 import "stdlib/collections/list.hvn" as L
 
-L.list_map (lambda x -> (+ x 1)) [1, 2, 3]
+L.list_map (lambda x (+ x 1)) [1, 2, 3]
 -- [2, 3, 4]
 
 L.list_take 2 [10, 20, 30]
