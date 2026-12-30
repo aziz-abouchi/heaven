@@ -740,9 +740,9 @@ Un test substitue une variable quantifiée dans une chaîne de 4 096 flèches et
 
 ### Rendu des types profondément imbriqués
 
-`Infer.typeStr` utilise désormais une pile explicite de frames et construit les représentations en post-ordre. Les flèches, applications ordinaires et produits dépendants conservent leurs formats textuels existants ; les nœuds Core hors du domaine rendu restent représentés par `?`, et les identifiants invalides gardent le même fallback. La résolution des substitutions est effectuée à l'entrée de chaque frame sans récursion native. Les fragments textuels intermédiaires sont possédés par leur frame puis libérés après assemblage ; les petits vecteurs d'enfants des produits dépendants ont une propriété explicite et sont libérés aussi en cas d'erreur.
+`Infer.typeStr` utilise une pile explicite de tâches (nœud ou fragment littéral) et écrit dans un unique buffer de sortie. Les flèches, applications ordinaires et produits dépendants conservent leurs formats textuels existants ; les nœuds Core hors du domaine rendu restent représentés par `?`, et les identifiants invalides gardent le même fallback. La résolution des substitutions est effectuée à l'entrée de chaque tâche-nœud sans récursion native. Cette stratégie évite de reconstruire et recopier la chaîne de chaque sous-arbre : le travail de rendu est proportionnel au nombre de nœuds visités et à la taille de la sortie, hors coût de résolution des substitutions. Le buffer est libéré en cas d'erreur et transféré à l'appelant en cas de succès.
 
-Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suffixe. Il couvre la profondeur testée, pas une borne maximale universelle. Le rendu conserve une sortie textuelle de taille proportionnelle au type ; la pile native n'est plus proportionnelle à sa profondeur, mais la mémoire totale de sortie et les buffers intermédiaires ne sont pas supprimés.
+Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suffixe. Il couvre la profondeur testée, pas une borne maximale universelle. Aucune mesure comparative de temps ou d'allocation n'a encore été effectuée.
 
 
 ### Substitution structurelle itérative
