@@ -181,10 +181,11 @@ Ce qui compte pour toi :
 - Le REPL conserve son propre état entre les tours ; il ne faut pas le
   confondre avec l'exécution d'un fichier.
 
-Le REPL fait la même chose, mais **boucle** : lit, évalue, affiche,
-recommence — avec le **même** environnement entre les tours. C'est
-pour ça que `double` persiste après sa définition : l'environnement
-n'est pas jeté.
+Le REPL a son propre cycle interactif : il lit une entrée, l'évalue,
+affiche le résultat, puis recommence en conservant son environnement.
+La persistance de `double` entre les tours décrit l'état du REPL ; elle
+ne signifie pas que le REPL utilise déjà le même pipeline MIR que
+`run-mir`. Son alignement sur l'exécution MIR reste un chantier distinct.
 
 ## Parcours conseillé après ce chapitre
 
