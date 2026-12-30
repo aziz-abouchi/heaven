@@ -27,6 +27,7 @@ assert.ok(editor.includes("theoremLineIndex"));
 assert.ok(repl.includes("case 'proof-evaluate'"));
 assert.ok(repl.includes("commands.length > 2"));
 assert.ok(repl.includes("proofEvaluationCount >= 64"));
+assert.ok(repl.includes("await wasmReadyPromise"));
 assert.ok(repl.includes("localOnly:true"));
 assert.ok(repl.includes("type:'proof-result'"));
 new vm.Script(workspace, {filename: "proof-workbench.js"});
