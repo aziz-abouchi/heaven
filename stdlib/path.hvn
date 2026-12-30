@@ -5,10 +5,12 @@
 path_is_empty p = (= (string_length p) 0)
 path_is_absolute p = if (path_is_empty p) then false else (= (string_char_at p 0) 47)
 
-path_last_slash_from p i last =
+path_last_byte_from p byte i last =
   if (>= i (string_length p)) then last
-  else if (= (string_char_at p i) 47) then (path_last_slash_from p (+ i 1) i)
-  else (path_last_slash_from p (+ i 1) last)
+  else if (= (string_char_at p i) byte) then (path_last_byte_from p byte (+ i 1) i)
+  else (path_last_byte_from p byte (+ i 1) last)
+
+path_last_slash_from p i last = (path_last_byte_from p 47 i last)
 
 path_trim_trailing p =
   if (= (string_length p) 0) then p
@@ -31,7 +33,7 @@ path_dirname p =
 
 path_extension p =
   let base = (path_basename p) in
-  let dot = (path_last_slash_from base 0 (- 0 1)) in
+  let dot = (path_last_byte_from base 46 0 (- 0 1)) in
   if (<= dot 0) then ""
   else (string_substring base dot (- (string_length base) dot))
 
