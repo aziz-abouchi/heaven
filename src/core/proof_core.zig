@@ -33,6 +33,8 @@ pub const Theorem = struct {
     statement: []const u8,
     lhs: u32,
     rhs: u32,
+    // Borrowed proof tree: ProofCore does not own or recursively free it.
+    // The caller must keep the referenced ProofTerm alive for every use.
     proof: ?*const ProofTerm,
     status: Status = .proposed,
 };
