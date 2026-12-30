@@ -1236,7 +1236,17 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     // v1 class member IDs are snapshot-local. Appending them to a populated
     // Store would silently reinterpret those IDs and leave EGraph indexes stale.
     // Until restore can rebuild every Store/EGraph index, accept only a fresh graph.
-    if (global_store.nodes.items.len != 0 or global_egraph.classes.items.len != 0) return;
+    if (global_store.nodes.items.len != 0 or
+        global_store.pool.items.len != 0 or
+        global_store.lits.items.len != 0 or
+        global_store.function_signatures.items.len != 0 or
+        global_store.interner.list.items.len != 0 or
+        global_egraph.classes.items.len != 0 or
+        global_egraph.uf.parent.items.len != 0 or
+        global_egraph.uf.rank.items.len != 0 or
+        global_egraph.node_to_class.count() != 0 or
+        global_egraph.hashcons.count() != 0 or
+        global_egraph.proofs.items.len != 0) return;
     const data = data_ptr[0..@as(usize, @intCast(data_len))];
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
