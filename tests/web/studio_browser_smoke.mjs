@@ -19,7 +19,7 @@ try {
 
   const editor = page.locator('#source');
   await editor.fill('fn main = 42');
-  assert.equal(await page.locator('#count').innerText(), '13');
+  assert.equal(await page.locator('#count').innerText(), '12');
   assert.equal(await editor.inputValue(), 'fn main = 42');
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
