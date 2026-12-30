@@ -1370,3 +1370,23 @@ Ordre obligatoire :
 - [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
 
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+
+
+## Point de contrôle multi-axes — après campagne #52 (2026-12-30)
+
+Ce point de contrôle remplace les états historiques de benchmark sans effacer leur provenance. HEAD main après fusion de #944 : `17849ed090d7b30b1d7058230752c1e84fa89b2e`.
+
+| Axe | Priorité active | État et gate de sortie |
+|---|---|---|
+| A. Langage, Core, MIR, backends, self-hosting | Soundness du Typer avant tuning ; audit TCO existante ; SCC mesurée ; migration par tranches vers Heaven | #840/#889/#907 restent des chantiers de correction. #928 doit mesurer V/E et le coût de fermeture dense avant remplacement. #929 audite les TCO QBE/WASM existantes, sans dupliquer leur implémentation. #923 organise le self-hosting avec parité, coût et TCB mesurés. |
+| B. River, continuations, scheduler, acteurs | Reprise exacte et ownership des continuations, admission mailbox, fairness et budgets | #920 formalise les resumptions et leur multiplicité QTT. #901 définit la télémétrie bornée. Le worker pool et work stealing restent bloqués sur les invariants de capture/reprise et de propriété. |
+| C. QTT et mémoire | Séparer multiplicité, ownership, emprunts, régions et destruction | QTT ne doit pas être présenté comme garantie memory-safe tant que le vérificateur et les transferts à travers continuations/messages ne sont pas effectifs. Les compteurs mémoire doivent garder leur domaine d'attribution explicite. |
+| D. Hab, HKT/HIT et bibliothèque | Intégrer les abstractions de types au développement quotidien et documenter les contrats d'instances | Vérifier les implémentations et les tests existants ; aucune généralisation d'API ou d'instance n'est acceptée sans sémantique, négatifs et couverture différentielle. |
+| E. Studio/HDE et outillage | Stabiliser les contrats HTTP/browser, puis connecter les actions aux services Heaven | La tranche E2E #943 est dans main. Build/Test/Run/Proof ne doivent pas être annoncés comme disponibles tant que leurs backends ne sont pas connectés et testés. |
+| F. Formalisation, HoTT/Cubical, CAS, e-graphs et preuves | Protéger le noyau de confiance et formaliser les extensions avant leur promotion | Distinguer preuve du noyau, vérification de certificats et tests pratiques. Pas d'extension cubique de production ni de garantie globale issue d'un certificat local sans règles et tests de conversion explicites. |
+
+**Règle de parallélisation :** au plus deux lots actifs par axe ; les lots compiler/bootstrap dépendants restent sérialisés. Les chantiers transverses partagent les mêmes contrats de provenance, sécurité, différentiels, mesures appariées et statut de preuve.
+
+## GREEN & FAST — état mesuré et optimisation QBE
+
+La campagne propre #52 (101 mesures effectives) est documentée séparément de la campagne #43. Le prototype inline QBE #947 est expérimental et ne constitue pas un résultat de performance. La priorité immédiate est la validation exacte du patch et une campagne A/B appariée ; le profilage Fibonacci reste indépendant car cette récursion n'est pas terminale.
