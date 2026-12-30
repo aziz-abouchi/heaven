@@ -660,3 +660,12 @@ La généralisation collectait les variables à quantifier depuis une `StringHas
 Les noms quantifiés sont maintenant triés lexicographiquement avant d'être stockés. Cela rend l'ordre d'instanciation reproductible indépendamment de l'ordre d'itération de la table. Le tri est réalisé en place par insertion : coût quadratique dans le nombre de variables quantifiées, acceptable comme choix simple à mesurer avant toute optimisation plus complexe. Un test vérifie l'ordre `_t2, _t9` à partir d'une construction volontairement non triée.
 
 Cette modification stabilise l'ordre des variables, pas les identifiants Core globaux ni l'ensemble de l'inférence. Aucun gain de performance n'est revendiqué ; le tri ajoute un coût borné par la taille du schéma.
+
+
+### Généralisation HM : rejet des termes Core hors domaine
+
+Le collecteur de variables libres utilisé par `generalize` ignorait auparavant les nœuds Core qui n'étaient ni symboles ni applications. Cette tolérance pouvait masquer un terme mal formé en position de type et conduire à une généralisation incomplète.
+
+Le domaine HM actuellement pris en charge est explicite : symboles et applications de types. Tout autre tag Core renvoie maintenant `ExtensionNotLowered`. Les littéraux, lambdas, trous et autres formes dépendantes ne sont pas interprétés comme des types HM par défaut. Un test vérifie qu'un littéral entier fourni directement à `generalize` est rejeté.
+
+Cette fermeture ne constitue pas encore une implémentation du typage dépendant : elle empêche seulement le collecteur HM de transformer silencieusement une forme non prise en charge en schéma apparemment valide.
