@@ -222,3 +222,19 @@ Cette limite est une restriction de compatibilité du chemin REPL, pas une
 limite du langage ou de son arité générale. Une future projection dynamique
 pourra supprimer cette borne avec une allocation contrôlée et une gestion
 d'échec explicite.
+
+
+## Projection REPL dimensionnée par l'arité
+
+La reconstruction temporaire d'une lambda utilisait un tableau fixe de huit
+noms. Cette limite n'appartenait ni à la syntaxe des fonctions ni à la
+représentation des clauses. Les deux points d'entrée
+(`Heaven.evalTypeExpr` et `commands.meta.typeOf`) allouent maintenant un
+tableau de paramètres dimensionné à partir de l'arité réelle, puis le libèrent
+déterministement. Avant de parcourir les motifs, ils vérifient que l'arité
+annoncée ne dépasse pas la capacité du tableau de motifs. Chaque identifiant
+de motif est contrôlé, et les paramètres répétés restent non projetables.
+
+Le test de régression infère une fonction à neuf paramètres et attend une
+flèche à neuf domaines. Cette évolution retire une limite artificielle sans
+prétendre étendre la capacité structurelle maximale des clauses.

@@ -147,9 +147,10 @@ pub fn typeOf(cmds: anytype, input: []const u8) anyerror![]u8 {
     if (cmds.engine.fns.get(trimmed)) |definition| {
         if (definition.num_clauses == 1) {
             const clause = definition.clauses[0];
-            var params: [8][]const u8 = undefined;
-            var supported = clause.num_patterns > 0 and clause.num_patterns <= params.len;
+            var supported = clause.num_patterns > 0 and clause.num_patterns <= clause.patterns.len;
             if (supported) {
+                const params = try cmds.allocator.alloc([]const u8, clause.num_patterns);
+                defer cmds.allocator.free(params);
                 for (clause.patterns[0..clause.num_patterns], 0..) |pattern_id, index| {
                     if (pattern_id >= cmds.store.len()) {
                         supported = false;
@@ -160,15 +161,23 @@ pub fn typeOf(cmds: anytype, input: []const u8) anyerror![]u8 {
                         supported = false;
                         break;
                     }
-                    params[index] = cmds.store.interner.resolve(pattern.payload);
+                    const param_name = cmds.store.interner.resolve(pattern.payload);
+                    for (params[0..index]) |previous| {
+                        if (std.mem.eql(u8, previous, param_name)) {
+                            supported = false;
+                            break;
+                        }
+                    }
+                    if (!supported) break;
+                    params[index] = param_name;
                 }
-            }
-            if (supported) {
-                const lambda = try cmds.store.lambdaNative(params[0..clause.num_patterns], clause.body);
-                var function_infer = types_mod.Infer.init(cmds.store, cmds.allocator);
-                defer function_infer.deinit();
-                const function_type = try function_infer.typeOf(lambda);
-                return try function_infer.typeStr(&function_infer.subst, function_type, cmds.allocator);
+                if (supported) {
+                    const lambda = try cmds.store.lambdaNative(params, clause.body);
+                    var function_infer = types_mod.Infer.init(cmds.store, cmds.allocator);
+                    defer function_infer.deinit();
+                    const function_type = try function_infer.typeOf(lambda);
+                    return try function_infer.typeStr(&function_infer.subst, function_type, cmds.allocator);
+                }
             }
         }
     }
