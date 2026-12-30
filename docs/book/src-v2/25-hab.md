@@ -8,11 +8,14 @@
 
 ## 1. Pourquoi un framework Web natif
 
-Un langage sans Web est un langage de niche. Heaven a déjà un serveur
-HTTP natif (ch. 24), un stdlib réseau (TCP, UDP, bitstrings), et un
-serveur statique en Heaven pur. Ce qui manque, c'est le **côté
-navigateur** : un composant qui prend un modèle, le rend, et le met
-à jour.
+Un langage sans Web est un langage de niche. Heaven dispose d'un
+serveur HTTP natif (ch. 24) et de modules réseau (TCP, UDP, bitstrings).
+Dans le serveur HTTP, le routage et la construction des réponses sont
+écrits en Heaven, tandis que les opérations socket et fichiers passent
+par des capacités hôtes : ce n'est donc pas une pile I/O entièrement
+implémentée en Heaven. Le framework Hab vise à relier le côté serveur,
+les applications et le runtime navigateur ; l'intégration complète de
+ces couches reste un chantier.
 
 Hab est le **framework Web général de Heaven**, pas seulement une
 bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
