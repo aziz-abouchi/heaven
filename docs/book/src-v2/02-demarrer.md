@@ -147,7 +147,7 @@ attendre un prompt qui ne viendra jamais.
   utilise `heaven run-mir file.hvn`. C'est **toujours** déterministe.
 - **Pour l'interactif** : ouvre un vrai terminal (`gnome-terminal`,
   `kitty`, `tmux`, peu importe), tape `heaven repl` à la main.
-- **Pour un script** : n'utilise pas `repl`. Utilise `run`.
+- **Pour un script** : n'utilise pas `repl`. Utilise `run-mir` pour les programmes du sous-ensemble MIR pris en charge ; les scripts qui dépendent encore des effets ou valeurs non pris en charge sont en cours de migration.
 
 **Autre piège de la même famille** : `heaven eval '(+ 1 2)'`
 n'existe **pas**. `eval` est interprété comme un nom de port. Le
@@ -159,26 +159,27 @@ pour l'exploration manuelle.
 
 ## Sous le capot — que fait `heaven run-mir` ?
 
-Quand tu lances `heaven run-mir hello.hvn`, trois choses se passent dans
-cet ordre :
+Quand tu lances `heaven run-mir hello.hvn`, le pipeline est :
 
-1. **Lecture** : le fichier est lu, analysé (lexer + parser), et
-   transformé en une séquence de définitions / expressions.
-2. **Évaluation** : les définitions sont ajoutées à un
-   **environnement persistant** (une `Env` en mémoire), puis les
-   expressions sont évaluées dans cet environnement.
-3. **Affichage** : la **dernière** expression évaluée est imprimée.
-   Les précédentes sont silencieuses (sauf si tu utilises `print`).
+1. **Lecture et parsing** du fichier source.
+2. **Abaissement** de l'expression racine vers `MirFunction`.
+3. **Exécution** par l'interpréteur MIR (`src/core/mir/interp.zig`).
+4. **Affichage** de la valeur entière retournée.
+
+**Limite importante au 2026-12-30 :** la commande MIR actuelle expose un
+résultat entier (`i64`) et ne couvre pas encore toutes les valeurs, les
+sorties texte, les effets, les imports ou les comportements de l'ancien
+interpréteur AST. `run-mir` est la cible publique et doit remplacer `run`,
+mais la migration fonctionnelle n'est pas terminée. Les exemples simples
+ci-dessus sont dans le sous-ensemble pris en charge ; ne généralise pas
+leur réussite à tout le langage.
 
 Ce qui compte pour toi :
 
-- **Pas de recompilation** entre les lignes. Un fichier `.hvn` est
-  interprété, pas compilé. (Il existe un `compile-qbe` pour le
-  compilateur natif — voir plus tard.)
-- **Pas de `main`**. Le fichier entier est le programme. La dernière
-  expression est le résultat.
-- **L'environnement est frais** à chaque `heaven run-mir`. Deux exécutions
-  du même fichier donnent le même résultat, toujours.
+- Le pipeline de production visé est AST → MIR → interpréteur MIR / QBE / WASM.
+- L'environnement d'exécution MIR est recréé pour chaque invocation.
+- Le REPL conserve son propre état entre les tours ; il ne faut pas le
+  confondre avec l'exécution d'un fichier.
 
 Le REPL fait la même chose, mais **boucle** : lit, évalue, affiche,
 recommence — avec le **même** environnement entre les tours. C'est
@@ -216,7 +217,7 @@ La règle éditoriale qui gouverne les exemples et leurs commandes est décrite 
 4. **Le piège.** Lance `printf '1 + 2\n' | ./zig-out/bin/heaven repl`
    dans ton terminal. Que vois-tu ? Pourquoi ? Comment corriger ?
    *Indice* : `isatty` de `stdin`, ou le message `[CORE] Mode serveur`
-   qui apparaît. Propose deux corrections (une avec `run`, une avec
+   qui apparaît. Propose deux corrections (une avec `run-mir`, une avec
    un vrai terminal).
 
 Les solutions ne sont **pas** dans le livre — c'est en cherchant
