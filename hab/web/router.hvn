@@ -4,6 +4,7 @@
 -- HKT : router_mk strat = ∀h. (h, Children) -> Children
 import "core/std/otp/supervisor.hvn"
 import "hab/component_actor.hvn"
+import "hab/supervisor.hvn"
 import "hab/component.hvn"
 
 -- ═══ Optique : Lens(RouteState, Child) ═══
