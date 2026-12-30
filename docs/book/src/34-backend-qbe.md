@@ -119,3 +119,8 @@ Une optimisation candidate consiste à émettre directement une comparaison suiv
 ![Hypothèse de branchement direct QBE](images/46-qbe-direct-branch.svg)
 
 Cette piste est suivie dans [#899](https://github.com/aziz-abouchi/heaven/issues/899). Elle n'est pas encore implémentée. Les tests devront couvrir les comparaisons signées et non signées, les cas limites, les inversions et les usages SSA mixtes, puis établir un résultat apparié sur Fibonacci et memory_touch.
+
+
+## Limite indépendante : le Typer n'est pas un oracle de correction
+
+Le lowering QBE et les mesures de performance ne valident pas la sûreté du typage. L'audit du Typer legacy relève des règles placeholders et une incohérence entre l'alias de type publié par `core/types.zig` et les opérations de substitution de `compiler/typer.zig`. Les garanties de typage doivent être établies par le checker Core et ses tests, pas déduites de la réussite d'une compilation QBE. Voir la décision OPT-016 et les issues #840, #889 et #907.
