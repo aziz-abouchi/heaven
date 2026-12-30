@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520">
+  <rect width="960" height="520" fill="#ffffff"/>
+  <text x="48" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#172033">GREEN &amp; FAST · Campagne #100</text>
+  <text x="48" y="82" font-family="sans-serif" font-size="14" fill="#526078">Médianes murales, ms · commit 5c89acc · AMD EPYC 7763 · 101 échantillons</text>
+  <text x="48" y="132" font-family="sans-serif" font-size="16" font-weight="700" fill="#172033">sum_squares_3m</text>
+  <text x="48" y="190" font-family="sans-serif" font-size="16" font-weight="700" fill="#172033">memory_touch_1m</text>
+  <text x="48" y="248" font-family="sans-serif" font-size="16" font-weight="700" fill="#172033">fib_recursive_30</text>
+  <g font-family="sans-serif" font-size="12" fill="#172033">
+    <text x="48" y="320">Heaven</text><text x="48" y="350">C</text><text x="48" y="380">C++</text><text x="48" y="410">Rust</text><text x="48" y="440">Zig</text>
+  </g>
+  <g stroke="#d7deea" stroke-width="1"><path d="M170 112V458 M330 112V458 M490 112V458 M650 112V458 M810 112V458"/></g>
+  <g font-family="sans-serif" font-size="12" fill="#172033">
+    <text x="170" y="480">0</text><text x="330" y="480">2</text><text x="490" y="480">4</text><text x="650" y="480">6</text><text x="810" y="480">8 ms</text>
+  </g>
+  <g fill="#64748b">
+    <rect x="170" y="145" width="387.6" height="12" rx="3"/><rect x="170" y="175" width="307.0" height="12" rx="3"/>
+    <rect x="170" y="203" width="658.7" height="12" rx="3"/><rect x="170" y="233" width="561.2" height="12" rx="3"/>
+    <rect x="170" y="261" width="725.7" height="12" rx="3"/><rect x="170" y="291" width="385.1" height="12" rx="3"/>
+  </g>
+  <g font-family="sans-serif" font-size="12" fill="#172033">
+    <text x="570" y="155">Heaven 4,845</text><text x="485" y="185">C 3,838</text>
+    <text x="840" y="213">Heaven 8,234</text><text x="740" y="243">C 7,015</text>
+    <text x="810" y="271">Heaven 9,072</text><text x="565" y="301">C 4,814</text>
+  </g>
+  <text x="48" y="510" font-family="sans-serif" font-size="12" fill="#526078">Attention : campagnes non appariées entre hôtes. Aucun gain causal du lowering QBE démontré.</text>
+</svg>
