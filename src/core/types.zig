@@ -470,30 +470,85 @@ pub const Infer = struct {
     }
 
     fn resolveDeep(self: *Infer, ty: Id) TypeError!Id {
-        const resolved = try self.resolveType(ty);
-        if (resolved != ty) return try self.resolveDeep(resolved);
-        const node = self.store.get(resolved);
-        if (node.tag != .apply) return resolved;
-
-        // resolveDeep recursively rebuilds nested applications in this same
-        // Store. Own the child IDs before descending so sibling reads cannot
-        // outlive a pool reallocation performed by an earlier child.
-        const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
-        defer self.env.allocator.free(args);
-        const new_func = try self.resolveDeep(node.payload);
-        var new_args = std.ArrayListUnmanaged(Id){};
-        defer new_args.deinit(self.env.allocator);
-        var changed = new_func != node.payload;
-        for (args) |arg| {
-            const resolved_arg = try self.resolveDeep(arg);
-            changed = changed or resolved_arg != arg;
-            try new_args.append(self.env.allocator, resolved_arg);
+        const Frame = struct {
+            original: Id,
+            resolved: Id,
+            args: []Id,
+            children: std.ArrayListUnmanaged(Id) = .{},
+            next_child: usize = 0,
+        };
+        var stack = std.ArrayListUnmanaged(Frame){};
+        defer {
+            for (stack.items) |*frame| {
+                if (frame.args.len != 0) self.env.allocator.free(frame.args);
+                frame.children.deinit(self.env.allocator);
+            }
+            stack.deinit(self.env.allocator);
         }
-        // Preserve the original Core node when substitution changed nothing.
-        // Store.apply always appends a node and span, so rebuilding every
-        // already-normalized application needlessly grows the Store.
-        if (!changed) return resolved;
-        return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
+
+        const pushFrame = struct {
+            fn call(
+                engine: *Infer,
+                frames: *std.ArrayListUnmanaged(Frame),
+                id: Id,
+            ) TypeError!void {
+                const resolved = try engine.resolveType(id);
+                const node = engine.store.get(resolved);
+                const args = if (node.tag == .apply)
+                    try engine.store.snapshotArgs(engine.env.allocator, engine.store.applyArgs(node))
+                else
+                    &.{};
+                errdefer if (args.len != 0) engine.env.allocator.free(args);
+                try frames.append(engine.env.allocator, .{
+                    .original = id,
+                    .resolved = resolved,
+                    .args = args,
+                });
+            }
+        }.call;
+
+        try pushFrame(self, &stack, ty);
+        while (stack.items.len != 0) {
+            const frame_index = stack.items.len - 1;
+            const is_apply = self.store.get(stack.items[frame_index].resolved).tag == .apply;
+            const child_count = stack.items[frame_index].args.len + 1;
+
+            if (!is_apply or stack.items[frame_index].next_child == child_count) {
+                const completed = stack.pop().?;
+                var result = completed.resolved;
+                if (is_apply) {
+                    const node = self.store.get(completed.resolved);
+                    var changed = completed.children.items[0] != node.payload;
+                    for (completed.args, completed.children.items[1..]) |old_arg, new_arg|
+                        changed = changed or old_arg != new_arg;
+                    // Preserve the original node when substitutions changed
+                    // nothing; rebuilding would grow Store without semantic gain.
+                    if (changed) {
+                        result = try @constCast(self.store).apply(
+                            completed.children.items[0],
+                            completed.children.items[1..],
+                        );
+                    }
+                }
+                if (completed.args.len != 0) self.env.allocator.free(completed.args);
+                var finished_children = completed.children;
+                finished_children.deinit(self.env.allocator);
+
+                if (stack.items.len == 0) return result;
+                const parent = &stack.items[stack.items.len - 1];
+                try parent.children.append(self.env.allocator, result);
+                parent.next_child += 1;
+                continue;
+            }
+
+            const child_index = stack.items[frame_index].next_child;
+            const child = if (child_index == 0)
+                self.store.get(stack.items[frame_index].resolved).payload
+            else
+                stack.items[frame_index].args[child_index - 1];
+            try pushFrame(self, &stack, child);
+        }
+        unreachable;
     }
 
     fn generalize(self: *Infer, ty: Id) TypeError!TypeScheme {
@@ -1183,6 +1238,23 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM deep resolution preserves unchanged Store nodes iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const int_type = try infer.int();
+    var nested = int_type;
+    for (0..4096) |_| nested = try infer.func(int_type, nested);
+    const before = store.len();
+
+    const resolved = try infer.resolveDeep(nested);
+    try std.testing.expectEqual(nested, resolved);
+    try std.testing.expectEqual(before, store.len());
+}
 
 test "HM unification handles deeply nested application terms iteratively" {
     const allocator = std.testing.allocator;
