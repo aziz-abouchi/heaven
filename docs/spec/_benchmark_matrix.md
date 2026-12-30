@@ -24,12 +24,12 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 ## Couverture observée sur main au 2026-12-29
 
 - `bench/compare/manifest.json` contient trois workloads : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`.
-- Les quatre implémentations du manifeste sont Heaven/QBE, C, Rust et Zig.
-- La PR #739 propose une extension à six implémentations avec C++ et Go sur les trois workloads. C++ suit les boucles/allocations explicites ; Go suit les boucles et une slice gérée pour le workload mémoire. Cette extension est candidate et ne devient une couverture validée qu'après CI et campagne réussies.
+- `sum_squares_3m` et `memory_touch_1m` déclarent huit implémentations : Heaven/QBE, C, Rust, Zig, C++, Go, Java et JavaScript/Node.js.
+- `fib_recursive_30` déclare six implémentations : Heaven/QBE, C, Rust, Zig, C++ et Go. C++ suit les boucles/allocations explicites ; Go suit les boucles et une slice gérée pour le workload mémoire. Java et Node.js ne figurent pas dans Fibonacci.
 - Les deux premiers workloads sont idiomatiques avec stratégies différentes. Fibonacci est déclaré `algorithmically_controlled` avec l'identifiant `naive_recursive_fibonacci_v1` et la stratégie `non_tail_recursive`.
 - La CI exécute un smoke de trois répétitions. C'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
 - Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#635).
-- Java/JVM et JavaScript/Node sont développés dans la PR #632, encore ouverte, et ne sont pas intégrés à la baseline de main.
+- Java/JVM et JavaScript/Node.js sont intégrés au manifeste de `main` pour les deux premiers workloads. Leur couverture effective doit néanmoins être confirmée par les campagnes correspondantes.
 - La campagne historique de la PR #442 a comparé six langages sur trois workloads avec 31 échantillons valides par implémentation. Elle reste une campagne distincte et ne doit pas être confondue avec la baseline actuelle.
 
 La campagne #442 avait mesuré les médianes suivantes (ms) :
