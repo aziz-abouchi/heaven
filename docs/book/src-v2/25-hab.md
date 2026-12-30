@@ -264,10 +264,13 @@ Les tests Web Components utilisent un DOM simulé, pas une suite E2E
 navigateur complète. Les pages IDE/REPL/Dashboard restent partiellement
 déléguées à des frames et des ponts JavaScript.
 
-Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
-critères d'acceptation. Le runtime doit être décrit selon ce qui est
-effectivement testé, sans confondre prototype exécutable et intégration
-complète du Workbench.
+Pour les limites de livraison, voir `docs/spec/_hab_production_readiness.md`
+(audit daté du 2026-12-27, non certification), la feuille de route du
+framework `docs/spec/_hab_framework_roadmap.md`, et les périmètres séparés
+`docs/spec/_heaven_web_ide.md` / `docs/spec/_heaven_development_environment.md`.
+`_hab_workbench.md` est un ancien cadrage conservé comme pointeur historique.
+Le runtime doit être décrit selon ce qui est effectivement testé, sans
+confondre prototype exécutable et intégration complète.
 
 ## Exercices
 
