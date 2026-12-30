@@ -426,7 +426,6 @@ export fn heavenFnDef(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const alloc = allocator;
     const line = input_buf[0..len];
 
     const eq_pos = std.mem.indexOfScalar(u8, line, '=') orelse {
@@ -481,18 +480,22 @@ export fn heavenFnDef(len: u32) u32 {
         setOutput("parse error");
         return output_len;
     };
-    _ = alloc;
-    //h.engine.fns.register(alloc.dupe(u8, name) catch name, pat_ids[0..num_pats], body_id) catch {
-    //    setOutput("register error");
-    //    return output_len;
-    //};
-
     if (num_pats == 0) {
         const sym = h.store.interner.intern(name) catch {
-            setOutput("error");
+            setOutput("allocation error");
             return output_len;
         };
-        h.env.put(sym, body_id) catch {};
+        h.env.put(sym, body_id) catch {
+            setOutput("allocation error");
+            return output_len;
+        };
+    } else {
+        h.registerClause(name, pat_ids[0..num_pats], body_id) catch |err| {
+            var err_buf: [96]u8 = undefined;
+            const msg = std.fmt.bufPrint(&err_buf, "registration error: {s}", .{@errorName(err)}) catch "registration error";
+            setOutput(msg);
+            return output_len;
+        };
     }
 
     var buf: [256]u8 = undefined;
