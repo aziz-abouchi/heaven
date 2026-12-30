@@ -335,6 +335,14 @@ pub const TypeScheme = struct {
     quantified: [][]const u8,
 };
 
+fn typeVariableNameLessThan(lhs: []const u8, rhs: []const u8) bool {
+    const common_len = @min(lhs.len, rhs.len);
+    for (lhs[0..common_len], rhs[0..common_len]) |a, b| {
+        if (a != b) return a < b;
+    }
+    return lhs.len < rhs.len;
+}
+
 pub const Infer = struct {
     store: *const Store,
     subst: TypeSubst = .{},
@@ -482,6 +490,18 @@ pub const Infer = struct {
             if (!env_vars.contains(name))
                 try quantified.append(self.env.allocator, try self.env.allocator.dupe(u8, name));
         }
+
+        // HashMap iteration order is not a semantic property. Canonicalize
+        // quantified names so scheme instantiation allocates fresh variables
+        // in a reproducible order across runs and allocator layouts.
+        var i: usize = 1;
+        while (i < quantified.items.len) : (i += 1) {
+            var j = i;
+            while (j > 0 and typeVariableNameLessThan(quantified.items[j], quantified.items[j - 1])) : (j -= 1) {
+                std.mem.swap([]const u8, &quantified.items[j], &quantified.items[j - 1]);
+            }
+        }
+
         return .{
             .ty = try self.resolveDeep(ty),
             .quantified = try quantified.toOwnedSlice(self.env.allocator),
@@ -1856,3 +1876,22 @@ test "TypeEnv.infer rejects an unbound symbol" {
     const lowered = try store.lowerRec(missing);
     try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
 }
+\ntest "HM generalization orders quantified variables deterministically" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const a = try store.sym("_t9");
+    const b = try store.sym("_t2");
+    const arrow = try store.sym("->");
+    const ty = try store.apply(arrow, &.{ a, b });
+    const scheme = try infer.generalize(ty);
+    defer infer.deinitScheme(&@constCast(&scheme).*);
+
+    try std.testing.expectEqual(@as(usize, 2), scheme.quantified.len);
+    try std.testing.expectEqualStrings("_t2", scheme.quantified[0]);
+    try std.testing.expectEqualStrings("_t9", scheme.quantified[1]);
+}
+
