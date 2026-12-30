@@ -2267,3 +2267,48 @@ test "HM top-level binding registration is atomic under allocation failure" {
         infer.deinit();
     }
 }
+
+
+test "HM top-level binding replacement restores previous scheme after OOM" {
+    const allocator = std.testing.allocator;
+    for (0..64) |fail_after| {
+        var store = Store.init(allocator);
+        defer store.deinit();
+
+        const old_arg = try store.sym("replacement_old_arg");
+        const old_fn = try store.lambdaNative(&.{"replacement_old_arg"}, old_arg);
+        const old_decl = try store.bind("replacement_target", old_fn);
+        const new_arg = try store.sym("replacement_new_arg");
+        const one = try store.int(1);
+        const new_fn = try store.lambdaNative(&.{"replacement_new_arg"}, one);
+        const new_decl = try store.bind("replacement_target", new_fn);
+
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = std.math.maxInt(usize);
+        var infer = Infer.init(&store, failing.allocator());
+        _ = try infer.registerTopLevelBinding(old_decl);
+
+        failing.fail_index = failing.alloc_index + fail_after;
+        const replacement = infer.registerTopLevelBinding(new_decl);
+        const failed = failing.has_induced_failure;
+        if (failed) {
+            try std.testing.expectError(error.OutOfMemory, replacement);
+        } else {
+            _ = try replacement;
+        }
+
+        // Disable injection while checking the observable scheme.
+        failing.fail_index = std.math.maxInt(usize);
+        const argument = try store.boolean(true);
+        const call = try store.lowerRec(
+            try store.apply(try store.sym("replacement_target"), &.{argument}),
+        );
+        const inferred = try infer.typeOf(call);
+        const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+        defer allocator.free(rendered);
+        try std.testing.expectEqualStrings(if (failed) "Bool" else "Int", rendered);
+        try std.testing.expectEqual(@as(usize, 1), infer.schemes.count());
+        try std.testing.expect(infer.active_trail == null);
+        infer.deinit();
+    }
+}
