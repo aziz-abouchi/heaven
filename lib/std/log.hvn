@@ -1,0 +1,54 @@
+-- lib/std/log.hvn
+-- Logger de premiere generation, ecrit en Heaven.
+-- Le backend console utilise l'effet Print existant de core/io.hvn.
+-- Les sinks fichier, navigateur et reseau seront ajoutes uniquement
+-- lorsqu'ils disposeront de capabilities et de contrats testes.
+
+import "core/io.hvn" as IO
+
+data LogLevel = Trace | Debug | Info | Warn | Error | Fatal
+data Logger = Logger String LogLevel
+
+log_level_rank Trace = 0
+log_level_rank Debug = 1
+log_level_rank Info = 2
+log_level_rank Warn = 3
+log_level_rank Error = 4
+log_level_rank Fatal = 5
+
+log_level_name Trace = "TRACE"
+log_level_name Debug = "DEBUG"
+log_level_name Info = "INFO"
+log_level_name Warn = "WARN"
+log_level_name Error = "ERROR"
+log_level_name Fatal = "FATAL"
+
+logger_named name = Logger name Info
+logger_with_level (Logger name _) level = Logger name level
+logger_child (Logger name threshold) child =
+  Logger (string_concat (string_concat name ".") child) threshold
+
+log_enabled (Logger _ threshold) level =
+  (>= (log_level_rank level) (log_level_rank threshold))
+
+log_format target level message =
+  string_concat
+    (string_concat
+      (string_concat
+        (string_concat
+          (string_concat "[" (log_level_name level))
+          "] ")
+        (string_concat target ": "))
+      message)
+
+log_emit (Logger target threshold) level message =
+  if (log_enabled (Logger target threshold) level)
+  then (IO.print (log_format target level message))
+  else 0
+
+log_trace logger message = (log_emit logger Trace message)
+log_debug logger message = (log_emit logger Debug message)
+log_info logger message = (log_emit logger Info message)
+log_warn logger message = (log_emit logger Warn message)
+log_error logger message = (log_emit logger Error message)
+log_fatal logger message = (log_emit logger Fatal message)
