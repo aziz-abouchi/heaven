@@ -2135,7 +2135,7 @@ test "HM top-level binding group restores replaced schemes after OOM" {
         failing.fail_index = std.math.maxInt(usize);
         var infer = Infer.init(&store, failing.allocator());
         defer infer.deinit();
-        try infer.registerTopLevelBinding(old_decl);
+        _ = try infer.registerTopLevelBinding(old_decl);
 
         failing.fail_index = failing.alloc_index + fail_after;
         const result = infer.registerTopLevelBindingGroup(&.{ new_decl, other_decl });
