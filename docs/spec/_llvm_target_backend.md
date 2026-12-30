@@ -24,6 +24,23 @@ LLVM peut fournir, selon la cible et les passes activées, un optimiseur mature,
 
 Ce bénéfice n'est pas gratuit : coût de compilation, taille des dépendances/outils, mémoire de compilation, complexité de débogage et éventuels coûts d'exécution doivent être mesurés. LLVM ne garantit pas à lui seul un code plus rapide que QBE, Zig, C ou un backend spécialisé. La décision de le retenir dans un profil de production sera fondée sur des campagnes reproductibles.
 
+## Point d'audit : métadonnées de layout
+
+Le fichier `src/core/mir/typed.zig` sépare l'identité logique, la classe de représentation et le layout, mais `ValueMetadata` porte actuellement un champ `layout: ?Layout`. La structure `Layout` décrit taille, alignement, offsets de champs et taille du tag.
+
+Ce fait observé ne suffit pas à conclure qu'un layout hôte est actuellement réutilisé à tort : il faut encore auditer tous les producteurs et consommateurs. Il révèle néanmoins une frontière à rendre explicite avant d'étendre les backends.
+
+Décision cible :
+
+- Les propriétés intrinsèques du type logique restent dans la MIR canonique.
+- Les contraintes de représentation restent explicites, sans supposer un layout physique.
+- Un layout physique est une décision de spécialisation, identifié par triple, ABI, data layout et version des règles de layout.
+- Une Target MIR peut référencer ce layout par identifiant/version ; elle ne doit pas le réinjecter dans une métadonnée canonique partagée sans provenance de cible.
+- Les caches de layout et de Target MIR doivent inclure toutes les entrées qui peuvent changer taille, alignement, offsets ou conventions de passage.
+- Tant que le layout requis n'est pas résolu, un lowering qui en dépend doit échouer explicitement.
+
+Le suivi détaillé est dans [#782](https://github.com/aziz-abouchi/heaven/issues/782). Ce point complète l'audit de représentations de [#777](https://github.com/aziz-abouchi/heaven/issues/777), sans présumer qu'un bug d'exécution a déjà été observé.
+
 ## Terminologie et séparation des axes
 
 - **MIR** : représentation intermédiaire canonique de Heaven, indépendante du processeur, de l'OS et de l'ABI.
