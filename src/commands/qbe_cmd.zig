@@ -24,6 +24,30 @@ const mir = @import("mir");
 const mir_qbe = @import("mir_qbe");
 const mir_lower = @import("mir_lower");
 const build_options = @import("build_options");
+
+/// Closed set of target identifiers supported by the vendored QBE toolchain.
+/// This validates the CLI boundary before parsing or compiling user source.
+pub const QbeTarget = enum {
+    amd64_sysv,
+    amd64_apple,
+    arm64,
+    arm64_apple,
+    rv64,
+
+    pub const ParseError = error{UnknownQbeTarget};
+
+    pub fn parse(raw: []const u8) ParseError!QbeTarget {
+        inline for (@typeInfo(QbeTarget).@"enum".fields) |field| {
+            if (std.mem.eql(u8, raw, field.name)) return @enumFromInt(field.value);
+        }
+        return error.UnknownQbeTarget;
+    }
+
+    pub fn qbeName(self: QbeTarget) []const u8 {
+        return @tagName(self);
+    }
+};
+
 const compileRoot = mir_lower.compileRoot;
 const isSkippable = mir_lower.isSkippable;
 /// Detecte une ligne de definition (fn, let, data, theorem) qui doit
@@ -271,6 +295,9 @@ pub fn runCompileQbe(
     out_path: []const u8,
     target: ?[]const u8,
 ) !void {
+    // Validate the closed target set before reading/parsing the source or invoking QBE.
+    const parsed_target: ?QbeTarget = if (target) |raw| try QbeTarget.parse(raw) else null;
+
     // 1. Lire le source
     const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
     defer alloc.free(source);
@@ -308,13 +335,13 @@ pub fn runCompileQbe(
     try tmp_dir.writeFile(.{ .sub_path = "prog.ssa", .data = ssa });
 
     // 6. qbe -> prog.s (avec ou sans cible explicite)
-    if (target) |t| {
-        try runChild(alloc, &.{ qbe_path, "-t", t, "-o", "prog.s", "prog.ssa" }, tmp_dir);
+    if (parsed_target) |t| {
+        try runChild(alloc, &.{ qbe_path, "-t", t.qbeName(), "-o", "prog.s", "prog.ssa" }, tmp_dir);
     } else {
         try runChild(alloc, &.{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp_dir);
     }
 
-    if (target) |t| {
+    if (parsed_target) |t| {
         // Cross-compilation : on s'arrete a l'assembleur.
         // Un cross-cc (gcc-aarch64-linux-gnu, gcc-riscv64-linux-gnu, ...)
         // est necessaire pour produire le binaire final. Non gere ici.
@@ -323,7 +350,7 @@ pub fn runCompileQbe(
         try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = asm_text });
         platform.debug.print(
             "[COMPILE-QBE] {s} -> {s} (asm pour target '{s}', pas de binaire)\n",
-            .{ src_path, out_path, t },
+            .{ src_path, out_path, t.qbeName() },
         );
         return;
     }
@@ -637,4 +664,28 @@ fn printExtra(e: ExtraStats, n: u32, energy_available: bool) void {
     } else {
         platform.debug.print("  temp : indisponible\n", .{});
     }
+}
+
+
+test "QBE target parser accepts exactly the supported target identifiers" {
+    const testing = std.testing;
+    const cases = [_]struct { raw: []const u8, expected: QbeTarget }{
+        .{ .raw = "amd64_sysv", .expected = .amd64_sysv },
+        .{ .raw = "amd64_apple", .expected = .amd64_apple },
+        .{ .raw = "arm64", .expected = .arm64 },
+        .{ .raw = "arm64_apple", .expected = .arm64_apple },
+        .{ .raw = "rv64", .expected = .rv64 },
+    };
+    for (cases) |case| {
+        const parsed = try QbeTarget.parse(case.raw);
+        try testing.expectEqual(case.expected, parsed);
+        try testing.expectEqualStrings(case.raw, parsed.qbeName());
+    }
+}
+
+test "QBE target parser rejects unknown and whitespace-altered identifiers" {
+    const testing = std.testing;
+    try testing.expectError(error.UnknownQbeTarget, QbeTarget.parse("x86_64-linux-gnu"));
+    try testing.expectError(error.UnknownQbeTarget, QbeTarget.parse("amd64_sysv "));
+    try testing.expectError(error.UnknownQbeTarget, QbeTarget.parse(""));
 }
