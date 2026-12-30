@@ -1147,6 +1147,46 @@ fn checkedAddEgraphClassSize(total: usize, member_count: usize) ?usize {
     return std.math.add(usize, total, class_bytes) catch return null;
 }
 
+/// v1 omits Store side tables, source spans and EGraph indexes.
+/// Refuse to export states that would silently lose information on restore.
+fn isEgraphSnapshotV1Representable(store: *const expr_mod.Store, graph: *const egraph_mod.EGraph) bool {
+    if (store.pool.items.len != 0 or
+        store.lits.items.len != 0 or
+        store.function_signatures.items.len != 0 or
+        store.interner.list.items.len != 0 or
+        store.interner.map.count() != 0) return false;
+    if (graph.classes.items.len != 0 or
+        graph.uf.parent.items.len != 0 or
+        graph.uf.rank.items.len != 0 or
+        graph.node_to_class.count() != 0 or
+        graph.hashcons.count() != 0 or
+        graph.proofs.items.len != 0) return false;
+    for (store.nodes.items) |node| {
+        if (node.span_a.len != 0 or node.span_b.len != 0) return false;
+    }
+    return true;
+}
+
+test "EGraph v1 snapshot rejects omitted Store and graph state" {
+    var store = expr_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    var graph = egraph_mod.EGraph.init(&store, std.testing.allocator);
+    defer graph.deinit();
+
+    try std.testing.expect(isEgraphSnapshotV1Representable(&store, &graph));
+
+    try store.pool.append(store.allocator, 0);
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.pool.clearRetainingCapacity();
+
+    try store.lits.append(store.allocator, .{ .unit = {} });
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.lits.clearRetainingCapacity();
+
+    try store.interner.intern("snapshot-symbol");
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+}
+
 /// Returns the exact v1 wire size, or null on arithmetic overflow.
 fn checkedEgraphSnapshotSize(node_count: usize, classes: []const egraph_mod.EClass) ?usize {
     var total: usize = 8; // store count + class count
@@ -1176,6 +1216,10 @@ test "checkedEgraphSnapshotSize rejects arithmetic overflow" {
 
 export fn get_egraph_state_ptr() u32 {
     const alloc = platform.allocator;
+
+    // v1 is intentionally fail-closed: its wire schema cannot encode side tables,
+    // spans or EGraph indexes, so never publish a lossy snapshot.
+    if (!isEgraphSnapshotV1Representable(&global_store, &global_egraph)) return 0;
 
     // The wire format uses u32 counts and a fixed 64 KiB output buffer.
     // Reject unrepresentable counts before any narrowing cast.
