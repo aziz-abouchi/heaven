@@ -80,6 +80,7 @@ assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
 
 assert.match(source, /const EGRAPH_SNAPSHOT_MAGIC: u32 = 0x53474548/);
+assert.match(source, /var total: usize = 16; \/\/ magic \+ version \+ flags \+ two counts/);
 assert.match(source, /const EGRAPH_SNAPSHOT_VERSION: u16 = 1/);
 assert.match(source, /writer\.writeInt\(u32, EGRAPH_SNAPSHOT_MAGIC, \.little\)/);
 assert.match(source, /writer\.writeInt\(u16, EGRAPH_SNAPSHOT_VERSION, \.little\)/);
