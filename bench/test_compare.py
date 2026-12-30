@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
@@ -222,6 +223,20 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_reports_timeout(self):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)
         self.assertEqual(result["status"], "timeout")
+
+    @unittest.skipUnless(hasattr(__import__("os"), "pidfd_open"), "Linux pidfd is unavailable")
+    def test_pidfd_wait_avoids_millisecond_parent_polling(self):
+        import os
+        try:
+            probe = os.pidfd_open(os.getpid(), 0)
+        except OSError as exc:
+            self.skipTest(f"pidfd_open unavailable: {exc}")
+        else:
+            os.close(probe)
+        with mock.patch("run.time.sleep", side_effect=AssertionError("pidfd path must not poll")):
+            result = run_measured([sys.executable, "-c", "print('pidfd')"], 5)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["stdout"].strip(), "pidfd")
 
 
 if __name__ == "__main__":
