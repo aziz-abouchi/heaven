@@ -115,6 +115,6 @@ Cette campagne est propre avant/après, mais mesure le commit de fusion synthét
 
 ## Intrinsics mémoire QBE : prototype expérimental
 
-Le prototype #947 remplace les appels helpers de `__peek_int64` et `__poke_int64` par calcul d'adresse et `loadl`/`storel` inline à arité exacte. Il conserve l'évaluation préalable des arguments MIR et le résultat unité zéro. Il n'ajoute pas de contrôle de borne ni de garantie de sûreté pointeur.
+Le prototype #950 remplace les appels helpers de `__peek_int64` et `__poke_int64` par calcul d'adresse et `loadl`/`storel` inline à arité exacte. Il conserve l'évaluation préalable des arguments MIR et le résultat unité zéro. Il n'ajoute pas de contrôle de borne ni de garantie de sûreté pointeur.
 
 La disparition d'un appel dans l'IL n'est pas une preuve de gain dans le binaire final. Il faut inspecter l'IL QBE, l'assembleur et le désassemblage, puis comparer avant/après avec le même SHA, les mêmes données, les mêmes sorties, l'ordre AB/BA et des intervalles bootstrap. La CI exacte et les tests différentiels sont des gates bloquants.
