@@ -928,11 +928,19 @@ pub const Infer = struct {
     }
 
     fn freshTypeVar(self: *Infer) !Id {
-        const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
-        defer self.env.allocator.free(name);
-        self.next_var += 1;
-        const store_mut = @constCast(self.store);
-        return try store_mut.sym(name);
+        // TypeEnv can import type terms created by another Infer instance.
+        // Since TypeEnv.infer creates a fresh engine per call, next_var alone
+        // is not a globally fresh namespace: _t0 may already denote a free
+        // variable in an imported monomorphic binding. Reuse an existing
+        // interned name only when it is genuinely absent from this Store.
+        while (true) {
+            const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
+            defer self.env.allocator.free(name);
+            self.next_var += 1;
+            if (self.store.interner.lookup(name) != null) continue;
+            const store_mut = @constCast(self.store);
+            return try store_mut.sym(name);
+        }
     }
 };
 
@@ -1495,6 +1503,27 @@ test "TypeEnv infer propagates HM type mismatches" {
     try std.testing.expectError(error.TypeMismatch, env.infer(&store, lowered));
 }
 
+
+test "TypeEnv infer keeps imported free type variables distinct from fresh lambda variables" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    // This variable belongs to the caller's monomorphic environment. A new
+    // Infer starts its local counter at zero, so it must not reuse _t0.
+    const external_type = try store.sym("_t0");
+    try env.put("external", external_type);
+
+    const external = try store.sym("external");
+    const lambda = try store.lambdaNative(&.{"x"}, external);
+    const lowered = try store.lowerRec(lambda);
+    const inferred = try env.infer(&store, lowered);
+    defer allocator.free(inferred);
+
+    try std.testing.expectEqualStrings("_t1 -> _t0", inferred);
+}
 
 test "TypeEnv infer preserves HM let polymorphism" {
     const allocator = std.testing.allocator;
