@@ -338,7 +338,10 @@ pub const ExprParser = struct {
                 return self.parseExpression(wrapped);
             }
 
-            const inner = trimmed[1..i];
+            const inner = std.mem.trim(u8, trimmed[1..i], " \\t");
+            // Empty parentheses are the unit value, not an empty S-expression
+            // (which would otherwise become an empty symbol and fail as unbound).
+            if (inner.len == 0) return self.store.unitLit();
             return self.parseSExpr(inner);
         }
 
@@ -846,3 +849,19 @@ fn isInfixOp(tok: []const u8) bool {
     }
     return false;
 }
+
+test "ExprParser parses empty parentheses as the unit literal" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    const unit_id = try parser.parseExpression("()");
+    try std.testing.expectEqual(expr.Tag.lit, store.get(unit_id).tag);
+    try std.testing.expectEqual(@as(usize, 1), store.lits.items.len);
+    try std.testing.expect(store.lits.items[0] == .unit);
+}
+
