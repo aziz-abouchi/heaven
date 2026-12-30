@@ -57,3 +57,25 @@ restauration des schémas après une erreur d'inférence, le rejet des noms
 répétés avec un diagnostic d'erreur dédié et la validation complète avant mutation et l'atomicité de l'environnement face
 aux échecs d'allocation injectés (`FailingAllocator`). La validation CI exacte
 du HEAD de la PR reste requise avant fusion.
+
+
+## Intégration dans le contrôle de module
+
+ `Typer.checkRoots` reconnaît désormais les racines Core `.bind` dont
+l'initialiseur est une `.lambda`. Une séquence contiguë de ces racines est
+transmise en un seul appel à `registerTopLevelBindingGroup`, ce qui rend
+effectives les références mutuelles entre fonctions dans `heaven check` et
+dans le chemin de diagnostic LSP qui réutilise `checkRoots`.
+
+Les racines non fonctionnelles constituent des frontières : elles continuent
+à être inférées dans l'ordre source avec `registerTopLevelBinding`. Les
+déclarations de types/effets/acteurs restent ignorées par l'inférence de
+valeurs. Ce choix ne prétend pas résoudre les dépendances mutuelles séparées
+par une déclaration non fonctionnelle ; le langage ne possède pas encore de
+délimiteur explicite de groupe récursif ni de graphe de dépendances de module.
+Le diagnostic d'une erreur de groupe est actuellement ancré sur la première
+racine du groupe, faute de provenance d'erreur HM plus fine.
+
+Un test de `Typer.checkRoots` vérifie maintenant qu'une première fonction peut
+référencer une seconde définie plus bas, et que les deux schémas généralisés
+restent instanciables avec des types différents après le groupe.
