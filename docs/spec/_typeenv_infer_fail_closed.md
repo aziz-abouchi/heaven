@@ -344,3 +344,22 @@ Le buffer local d'environnements scalaires est déjà de capacité 16 et les
 motifs simples y sont ajoutés sous garde de capacité. Il s'agit d'un
 élargissement de l'analyse statique, pas d'une preuve de gain de performance.
 Aucun benchmark MIR/QBE apparié n'a encore mesuré son effet.
+
+### Frontière WASM : rejet au lieu de troncature
+
+Le parseur de définitions exposé par `heavenEval` dans
+`src/vessel/wasm_entry.zig` utilisait un tableau de huit motifs et
+interrompait silencieusement la collecte après huit tokens. Une déclaration
+plus longue pouvait donc être annoncée comme enregistrée avec une liste de
+motifs tronquée. Le chemin WASM utilise maintenant
+`engine_expr.MAX_FUNCTION_PATTERN_ARITY` et renvoie explicitement
+`too many patterns` dès le dix-septième motif.
+
+Les erreurs d'allocation de création des identifiants de motifs ne sont plus
+converties en identifiant nul : elles renvoient `allocation error`. Cette
+correction évite de poursuivre la construction avec un identifiant synthétique
+en cas d'échec mémoire.
+
+Limite importante : l'enregistrement de fonctions dans ce chemin WASM est
+actuellement commenté dans le code source. Cette modification sécurise la
+collecte et le diagnostic d'arité, mais ne réactive pas l'enregistrement.
