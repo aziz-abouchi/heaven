@@ -925,3 +925,42 @@ test "QBE no-libc wrapper rejects unsupported repeated execution" {
     try validateLoopCount(2, false);
     try validateLoopCount(1000, false);
 }
+
+
+test "QBE inlines indexed i64 memory intrinsics" {
+    const allocator = std.testing.allocator;
+    const FakeInterner = struct {
+        name: []const u8,
+        fn resolve(self: *@This(), _: u32) []const u8 {
+            return self.name;
+        }
+    };
+    const FakeStore = struct { interner: FakeInterner };
+
+    var output: std.ArrayList(u8) = .empty;
+    defer output.deinit(allocator);
+    const writer = output.writer(allocator);
+    var tmp: Reg = 10;
+    var fake_store = FakeStore{ .interner = .{ .name = "__peek_int64" } };
+
+    const peek_args = [_]Reg{ 2, 3 };
+    const peek: Instr = .{ .extern_call = .{ .dest = 7, .name = 1, .args = &peek_args } };
+    try emitInstr(writer, peek, &tmp, @as(?*FakeStore, &fake_store));
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "mul %r3, 8") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "add %r2, %t10") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "%r7 =l loadl %t11") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__peek_int64") == null);
+    try std.testing.expectEqual(@as(Reg, 12), tmp);
+
+    output.clearRetainingCapacity();
+    fake_store.interner.name = "__poke_int64";
+    const poke_args = [_]Reg{ 4, 5, 6 };
+    const poke: Instr = .{ .extern_call = .{ .dest = 8, .name = 1, .args = &poke_args } };
+    try emitInstr(writer, poke, &tmp, @as(?*FakeStore, &fake_store));
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "mul %r5, 8") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "add %r4, %t12") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "storel %r6, %t13") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "%r8 =l copy 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__poke_int64") == null);
+    try std.testing.expectEqual(@as(Reg, 14), tmp);
+}
