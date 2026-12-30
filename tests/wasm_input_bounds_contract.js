@@ -1,0 +1,35 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const source = fs.readFileSync('src/vessel/wasm_entry.zig', 'utf8');
+
+assert.match(source, /fn checkedInputRange\(offset: u32, length: u32\) \?\[\]const u8/);
+assert.match(source, /if \(start > input_buf\.len or count > input_buf\.len - start\) return null;/);
+assert.match(source, /fn checkedInput\(length: u32\) \?\[\]const u8/);
+
+const exports = [
+  'heavenEval', 'heavenEvalRaw', 'heavenSimplify', 'heavenTypeOf',
+  'heavenExplain', 'heavenLatex', 'heavenQuote', 'heavenToC',
+  'heavenDerive', 'heavenSolve', 'heavenIntegrate', 'heavenExpand',
+  'heavenFnDef', 'heavenTheorem', 'heavenAxiom', 'heavenProof'
+];
+for (const name of exports) {
+  const start = source.indexOf(`export fn ${name}(len: u32) u32 {`);
+  assert.notEqual(start, -1, `missing export ${name}`);
+  const end = source.indexOf('\\nexport fn ', start + 10);
+  const body = source.slice(start, end < 0 ? source.length : end);
+  assert.match(body, /checkedInput\(len\) orelse/, `${name} must validate its input length`);
+}
+
+assert.match(source, /checkedInput\(name_len\) orelse/);
+assert.match(source, /checkedInputRange\(val_offset, val_len\) orelse/);
+assert.match(source, /checkedInput\(lhs_len\) orelse/);
+assert.match(source, /checkedInputRange\(rhs_offset, rhs_len\) orelse/);
+assert.match(source, /checkedInputRange\(cmd_len, arg_len\) orelse/);
+assert.doesNotMatch(source, /input_buf\[0\.\.len\]/);
+assert.doesNotMatch(source, /input_buf\[val_offset \.\. val_offset \+ val_len\]/);
+assert.doesNotMatch(source, /input_buf\[rhs_offset \.\. rhs_offset \+ rhs_len\]/);
+assert.doesNotMatch(source, /input_buf\[0 \.\. cmd_len \+ arg_len\]/);
+
+console.log('OK: WASM exports reject out-of-range input slices');
