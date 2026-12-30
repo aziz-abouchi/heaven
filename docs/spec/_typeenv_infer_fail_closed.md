@@ -204,3 +204,5 @@ secours de `Typer`. Un test déclare une fonction native `Bool -> Bool`,
 vérifie l'appel avec `Bool` et attend E2002 pour un argument `Int`.
 
 Le test négatif couvre également une signature partielle (paramètre sans type) : elle n'est pas importée, et l'appel correspondant reste non lié (E2001). L'absence d'information de type ne devient donc pas un contrat permissif implicite.
+
+Une signature Core déclarée mais partielle masque également le placeholder permissif éventuellement injecté pour un builtin de même nom. Ainsi, `print` avec un paramètre sans type n'est pas accepté comme `?` : son contrat incomplet retire le binding HM et l'appel produit E2001. Une API explicitement déclarée mais insuffisamment spécifiée ne bénéficie donc pas du fallback réservé aux natives sans déclaration.
