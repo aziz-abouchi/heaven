@@ -112,3 +112,12 @@ La capture Fibonacci montre deux appels récursifs et plusieurs instructions de 
 ## F6 : une piste de branchement, pas une découverte nouvelle
 
 La matérialisation booléenne puis son retest était déjà consignée dans F6. La campagne #62 confirme le motif dans les boucles memory_touch, en plus de Fibonacci. La piste raisonnable est un branchement direct uniquement lorsque l'analyse SSA prouve que le résultat n'a aucun autre usage. L'illustration et les conditions de validation figurent dans [le chapitre QBE](../src/34-backend-qbe.md). Aucun patch ni gain n'est encore revendiqué.
+
+
+## Campagne #86 : provenance QBE vérifiée, performance non attribuée
+
+La campagne #86 a terminé avec 101 mesures effectives par implémentation, trois warmups exclus et des snapshots Git vides avant/après. L'archive (SHA-256 `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`) contient les captures IL, assembleur, binaire et désassemblage. Les huit checksums, ainsi que celui de toolchain.txt, passent. QBE 1.3 et le hash du binaire sont consignés dans l'artefact.
+
+Heaven mesure 3,5408 ms sur somme, 5,8158 ms sur mémoire et 7,8023 ms sur Fibonacci. Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. Les IC bootstrap 95 % sont 3,5352–3,5466, 5,6221–6,6708 et 7,7984–7,8078 ms. La charge mémoire a une dispersion notable. Le détail est publié dans [le rapport #86](../../benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
+
+L'IL memory_touch ne contient plus d'appels aux helpers `__peek_int64` et `__poke_int64`. C'est un constat de génération, pas une preuve de gain. #86 et #62 sont des campagnes sur des hôtes et arbres distincts : leurs deltas ne sont pas causaux. La prochaine étape est une expérience A/B appariée dans le même job, avec ordre AB/BA, mêmes entrées, sorties et toolchain, au moins 101 paires. Fibonacci reste un chantier séparé de profilage des appels et branches ; F6 ne doit être appliqué que si l'usage SSA est exclusivement conditionnel.
