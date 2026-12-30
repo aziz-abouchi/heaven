@@ -517,6 +517,10 @@ pub const Infer = struct {
     }
 
     fn instantiate(self: *Infer, scheme: TypeScheme) TypeError!Id {
+        // A monomorphic scheme has no names to replace. Avoid constructing an
+        // empty hash table and let resolveDeep handle existing substitutions.
+        if (scheme.quantified.len == 0) return self.resolveDeep(scheme.ty);
+
         var replacements = std.StringHashMap(Id).init(self.env.allocator);
         defer replacements.deinit();
         for (scheme.quantified) |name|
