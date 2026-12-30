@@ -383,6 +383,7 @@ pub const ExprParser = struct {
             }
             i += 1;
         }
+        if (depth != 0) return error.InvalidSyntax;
 
         // Préférer + ou - le plus à droite (associativité à gauche)
         if (minus_pos) |pos| {
@@ -428,6 +429,7 @@ pub const ExprParser = struct {
             }
             i += 1;
         }
+        if (depth != 0) return error.InvalidSyntax;
 
         if (div_pos) |pos| {
             const lhs_str = std.mem.trim(u8, trimmed[0..pos], " ");
@@ -872,6 +874,8 @@ test "ExprParser rejects stray closing delimiters in infix scans" {
 
     try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x) + y"));
     try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x * y)"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x + (y"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x * (y"));
 }
 
 test "ExprParser rejects unbalanced delimiters in S-expression tokenization" {
