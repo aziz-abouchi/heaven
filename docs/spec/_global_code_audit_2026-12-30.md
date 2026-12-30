@@ -38,6 +38,9 @@
 | QTT shell diagnostics | `cmdQTT` ignore les erreurs de `declare/use/check`, tandis que `LinearChecker.formatErrors` retourne une chaîne vide ; une allocation échouée peut donc omettre des contraintes et les violations ne sont pas détaillées. | #835 |
 | Elaboration/typecheck | `elaborateSourceImpl` absorbe l'erreur de `inferType` et masque toute erreur CoreLowerer par un fallback legacy ; le parser de fallback n'est pas contrôlé contre syntax errors. | #831 |
 
+| Build bundling | `collectFiles` absorbe certaines erreurs de parcours récursif, et `runBuild` ignore des erreurs de `bundleRecursive` avant d'écrire l'artefact ; une sortie partielle peut être présentée comme une réussite. | #837 |
+| LSP JSON-RPC framing | `Content-Length` est utilisé pour allouer sans plafond explicite ; les en-têtes trop longs sont tronqués, les erreurs de handlers/écritures sont absorbées et les champs JSON sont extraits par recherche de sous-chaînes. Le serveur conserve aussi un seul document actif sans index URI. | #838 |
+
 ## Code à ne pas classer à tort comme mort
 
 - `src/core/continuation.zig` contient encore des prototypes et des helpers de test, mais le module est importé par le moteur ; il faut analyser ses symboles individuellement avant toute suppression.
