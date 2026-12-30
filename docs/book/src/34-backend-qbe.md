@@ -104,6 +104,8 @@ L'IL SSA confirme les accès mémoire inline sans callsites `__peek_int64`/`__po
 
 
 ## Reprise du lowering mémoire indexé (PR #961)
+Le workflow GREEN & FAST est également déclenché par les modifications du backend QBE et des modules MIR concernés. Cette règle évite qu'un changement de code généré échappe à la campagne statistique faute de modification du harness. La campagne #97 est en cours sur la branche de reprise ; aucun résultat n'est anticipé.
+
 
 Le prototype d'abaissement direct de __peek_int64 et __poke_int64 a été repris sur le main courant dans une branche isolée. La lecture émet un calcul index * 8, une addition à la base puis loadl. L'écriture émet le même calcul, storel, puis matérialise le résultat unité 0. Les appels externes qui ne correspondent pas exactement au nom et à l'arité attendus restent sur le chemin générique.
 
