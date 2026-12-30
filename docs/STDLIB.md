@@ -12,6 +12,8 @@ Cette page conserve les notes historiques par domaine en attendant la
 référence exhaustive et vérifiable. Les labels historiques « stable »,
 « V0 » et « en chantier » ne sont pas des statuts actuels.
 
+**Inventaire de fichiers courant :** [docs/stdlib/INVENTORY.md](stdlib/INVENTORY.md) recense les 24 fichiers `stdlib/**/*.hvn` au 2026-12-30. Ce recensement ne constitue pas encore une référence API ; `core/std/` et `lib/std/` sont hors de son périmètre et doivent être audités séparément.
+
 ---
 
 ## `stdlib/string.hvn`
