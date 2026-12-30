@@ -1399,3 +1399,44 @@ test "HM bind preserves body ID when value inference grows Store" {
     defer allocator.free(rendered);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 }
+
+
+test "LinearChecker enforces zero one and many usage quantities" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("unused", .zero);
+    try checker.declare("once", .one);
+    try checker.declare("many", .many);
+    try checker.use("once");
+    try checker.use("many");
+    try checker.use("many");
+    try checker.check();
+}
+
+test "LinearChecker reports a concrete duplicate-use violation" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("x", .one);
+    try checker.use("x");
+    try checker.use("x");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "x expects 1 use(s), observed many") != null);
+}
+
+test "LinearChecker distinguishes zero-use violation from satisfied zero quantity" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("must_be_unused", .zero);
+    try checker.declare("must_be_used", .one);
+    try checker.use("must_be_unused");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
+}
