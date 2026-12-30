@@ -3,7 +3,10 @@
 > **⚠ BÊTA** — Ce livre est en cours d'écriture. Il remplace progressivement
 > le livre v1. Les sections « cible » sont marquées comme telles.
 >
-> **Édition v2 — état éditorial du 2026-12-30.** Ce chapitre appartient au livre v2 ; le livre v1 reste consultable séparément. La révision stylistique continue, mais les statuts techniques de ce chapitre doivent suivre les preuves et limites du dépôt.
+> **Version 2 (2026-11-04)** — refonte stylistique LYAH/LYSE.
+> Ce chapitre philosophique ne contient pas de code. Les statuts techniques
+> et limites décrits ici doivent être lus avec l'état éditorial global du
+> livre et les preuves du dépôt au 2026-12-30.
 > Chapitre philosophique (pas de code) — les encadrés sont adaptés
 > en conséquence.
 
