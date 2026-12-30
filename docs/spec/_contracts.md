@@ -65,7 +65,7 @@ La syntaxe exacte est la décision **K1** : le contenu ne dépend pas d'elle.
 |---|---|---|---|
 | **run** | ignoré (zéro coût) | commande publique cible : `heaven run-mir` | — |
 | **check** | généré, évalué, rapporté | `heaven contract-check f.hvn` | `testé(n)` |
-| **assert** | évalué à chaque appel, abandon à la violation | `heaven run-mir --contracts` | `observé` |
+| **assert** | évalué à chaque appel, abandon à la violation | ancienne route AST `heaven run --contracts` ; intégration MIR non validée | `observé` |
 | **prove** | obligation envoyée au noyau | `heaven prove f.hvn` | `prouvé` ou `non prouvé` |
 
 ### 3.1 Mode check (cœur de C0)
@@ -139,7 +139,7 @@ spec (nature de retour des fonctions utilisateur) est donc un **prérequis prati
 | Étape | Livrable | À démontrer avant d'y entrer | Mesure de sortie |
 |---|---|---|---|
 | **C0** | `contract` parsé ; `heaven contract-check` (mode check §3.1) avec générateurs dérivés, `requires` filtré, réduction, rapport de la valeur fautive | décision K1 (syntaxe) | 5 contrats sur la stdlib (`length`, `append`, `reverse`, `sum_list`, tri) : 4 `testé`, 1 volontairement faux **réfuté** avec entrée minimale |
-| **C1** | `--contracts` (mode assert), statuts affichés dans un rapport | C0 | un `ensures` faux fait échouer `heaven run --contracts` avec la clause citée |
+| **C1** | `--contracts` (mode assert), statuts affichés dans un rapport | C0 | un `ensures` faux fait échouer l'ancienne route AST `heaven run --contracts` avec la clause citée ; le portage vers `run-mir` reste à faire et à tester |
 | **C2** | `cost` : lecture des bornes, vérification par `cost-run` sur entrées échantillonnées (`T_mesuré ≤ T_borne`) | R0 de `_resources_analysis.md` livré | une borne fausse fait échouer la CI |
 | **C3** | `--diff` : contrat rejoué sur AST, MIR, QBE | C0 ; M1 de `_mir_typed_values.md` | contrats de C0 : 0 DIVERGE ; couverture MIR affichée |
 | **C4** | `prove` : obligations `result = terme` sur `Nat` envoyées au noyau, statut `prouvé` seulement via `kernel_certified` | phase 3 de `_proof_soundness.md` (enum de statuts) | `add_zero`-like : un contrat de stdlib passe de `testé` à `prouvé` |
