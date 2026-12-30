@@ -429,11 +429,20 @@
       }
       const theorem = theoremMatch[1];
       const statement = theoremMatch[2].trim();
+      if (statement.length > 2048) {
+        if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('The current proof bridge accepts theorem propositions up to 2048 characters on one line.');
+        return;
+      }
       if (proofRequestSequence >= 64) {
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('This REPL session reached its bounded proof-attempt limit. Reload Studio to start a fresh session.');
         return;
       }
-      const proofMatch = editor.value.match(/^\s*proof\s+by\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
+      const proofLine = editor.value.match(/^\s*proof\s+by\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
+      const proofMatch = editor.value.match(/^\s*proof\s+by\s+(simplify|eval|induction|rewrite)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
+      if (proofLine && !proofMatch) {
+        if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('Unsupported proof method: ' + proofLine[1] + '. Supported methods: simplify, eval, induction, rewrite.');
+        return;
+      }
       const requestId = 'proof-' + Date.now() + '-' + (++proofRequestSequence);
       const engineTheorem = 'studio_' + Date.now().toString(36) + '_' + proofRequestSequence;
       const commands = ['theorem ' + engineTheorem + ' : ' + statement];
