@@ -105,13 +105,24 @@ assert.match(source, /test "checkedEgraphSnapshotSize computes exact v1 framing"
 assert.match(source, /test "checkedEgraphSnapshotSize rejects arithmetic overflow"/);
 
 
-const payloadGuardStart = source.indexOf('fn isEgraphSnapshotV1PayloadRepresentable(');
-const payloadGuardEnd = source.indexOf('\n}', payloadGuardStart);
-const payloadGuard = source.slice(payloadGuardStart, payloadGuardEnd < 0 ? source.length : payloadGuardEnd);
-assert.match(payloadGuard, /store_count == 0 and class_count == 0/);
-assert.match(source, /test "EGraph v1 payload rejects non-empty Store or classes"/);
-assert.match(restoreBody, /isEgraphSnapshotV1PayloadRepresentable\(store_count, class_count\)/);
-assert.match(restoreBody, /if \(\(fbs\.getPos\(\) catch return\) != data\.len\) return/);
+const restoreValidatorStart = source.indexOf('fn isValidEmptyEgraphSnapshotV1(');
+const restoreValidatorEnd = source.indexOf('test "EGraph v1 accepts only the exact empty snapshot"', restoreValidatorStart);
+const restoreValidator = source.slice(restoreValidatorStart, restoreValidatorEnd);
+assert.ok(restoreValidatorStart >= 0, 'v1 decoder must exist');
+assert.match(restoreValidator, /data\.len != 16/);
+assert.match(restoreValidator, /magic != EGRAPH_SNAPSHOT_MAGIC/);
+assert.match(restoreValidator, /version != EGRAPH_SNAPSHOT_VERSION/);
+assert.match(restoreValidator, /flags != EGRAPH_SNAPSHOT_FLAGS/);
+assert.match(restoreValidator, /store_count != 0 or class_count != 0/);
+assert.match(source, /test "EGraph v1 accepts only the exact empty snapshot"/);
+assert.match(source, /bad_magic/);
+assert.match(source, /bad_version/);
+assert.match(source, /bad_flags/);
+assert.match(source, /nonempty_store/);
+assert.match(source, /nonempty_classes/);
+assert.match(source, /valid\[0\.\.15\]/);
+assert.match(source, /trailing\[0\.\.16\]/);
+assert.match(restoreBody, /isValidEmptyEgraphSnapshotV1\(data\)/);
 assert.doesNotMatch(restoreBody, /appendSliceAssumeCapacity/);
 assert.doesNotMatch(restoreBody, /ensureTotalCapacity/);
 
