@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif" role="img" aria-labelledby="infinite-stream-title infinite-stream-desc">
+  <title id="infinite-stream-title">Prendre trois éléments d'un flux infini</title>
+  <desc id="infinite-stream-desc">Le flux des naturels 0, 1, 2, 3, 4 et suivants est tronqué par take 3 pour ne conserver que les trois premiers éléments.</desc>
   <rect width="500" height="280" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Prendre 3 elements d'un stream infini
