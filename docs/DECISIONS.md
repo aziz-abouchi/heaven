@@ -1358,7 +1358,7 @@ naive casserait le reseau.
 
 ### D12 — Abaissement inline des intrinsics mémoire i64 dans QBE (PROPOSÉE)
 
-**Observation statique :** le workload `memory_touch_1m` exécute un million de lectures et un million d'écritures via `peek_int64` et `poke_int64`. Le chemin MIR les représente par `.extern_call`, puis le backend QBE émettait des appels aux helpers `__peek_int64` et `__poke_int64`. Le prototype [PR #947](https://github.com/aziz-abouchi/heaven/pull/947) reconnaît ces symboles à arité exacte et émet directement `index * 8`, `base + offset`, puis `loadl` ou `storel`. Le résultat unité de l'écriture reste zéro.
+**Observation statique :** le workload `memory_touch_1m` exécute un million de lectures et un million d'écritures via `peek_int64` et `poke_int64`. Le chemin MIR les représente par `.extern_call`, puis le backend QBE émettait des appels aux helpers `__peek_int64` et `__poke_int64`. Le prototype [PR #950](https://github.com/aziz-abouchi/heaven/pull/950) reconnaît ces symboles à arité exacte et émet directement `index * 8`, `base + offset`, puis `loadl` ou `storel`. Le résultat unité de l'écriture reste zéro.
 
 **Hypothèse :** supprimer le passage ABI et l'appel helper peut réduire le travail généré. Cela ne démontre ni une baisse du temps mural, ni une amélioration énergétique. QBE peut déjà optimiser certains appels ; l'IL et l'assembleur finaux doivent le confirmer.
 
