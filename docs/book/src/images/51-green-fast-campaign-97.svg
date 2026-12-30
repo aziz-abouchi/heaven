@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+<rect width="900" height="420" fill="#ffffff"/>
+<text x="40" y="42" font-family="sans-serif" font-size="24" font-weight="700" fill="#172033">GREEN &amp; FAST #97 · Heaven / C</text>
+<text x="40" y="68" font-family="sans-serif" font-size="13" fill="#536176">Ratio des médianes murales · 1,0× = égalité · 30 décembre 2026</text>
+<line x1="260" y1="100" x2="260" y2="350" stroke="#9aa7b8" stroke-width="1"/>
+<line x1="400" y1="100" x2="400" y2="350" stroke="#d7dee8" stroke-dasharray="4 4"/>
+<line x1="540" y1="100" x2="540" y2="350" stroke="#d7dee8" stroke-dasharray="4 4"/>
+<line x1="680" y1="100" x2="680" y2="350" stroke="#d7dee8" stroke-dasharray="4 4"/>
+<text x="260" y="375" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#536176">0×</text>
+<text x="400" y="375" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#536176">0,5×</text>
+<text x="540" y="375" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#536176">1,0×</text>
+<text x="680" y="375" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#536176">1,5×</text>
+<text x="40" y="142" font-family="sans-serif" font-size="15" fill="#172033">Somme des carrés</text>
+<rect x="260" y="115" width="383" height="42" rx="5" fill="#466a9f"/>
+<text x="655" y="142" font-family="sans-serif" font-size="15" font-weight="700" fill="#172033">1,368×</text>
+<text x="40" y="232" font-family="sans-serif" font-size="15" fill="#172033">Accès mémoire</text>
+<rect x="260" y="205" width="331" height="42" rx="5" fill="#466a9f"/>
+<text x="603" y="232" font-family="sans-serif" font-size="15" font-weight="700" fill="#172033">1,181×</text>
+<text x="40" y="322" font-family="sans-serif" font-size="15" fill="#172033">Fibonacci</text>
+<rect x="260" y="295" width="521" height="42" rx="5" fill="#466a9f"/>
+<text x="793" y="322" font-family="sans-serif" font-size="15" font-weight="700" fill="#172033">1,861×</text>
+<text x="40" y="405" font-family="sans-serif" font-size="11" fill="#667085">Ratios descriptifs, non appariés. Aucun gain causal attribué à un patch.</text>
+</svg>
