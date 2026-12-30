@@ -710,6 +710,39 @@ pub const Infer = struct {
         }
     }
 
+    /// Register a module-level binding after inferring its value.
+    ///
+    /// Unlike Core's lexical `bind`, a top-level declaration has no
+    /// continuation body to evaluate. Its inferred type is generalized and
+    /// stored as a scheme so later declarations instantiate it independently.
+    /// Declarations are processed in source order; recursive top-level
+    /// definitions require an explicit recursive-binding protocol.
+    pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
+        if (binding_id >= self.store.len()) return error.ExtensionNotLowered;
+        const binding_node = self.store.get(binding_id);
+        if (binding_node.tag != .bind) return error.ExtensionNotLowered;
+        const children = binding_node.span_a.slice(self.store.pool.items);
+        if (children.len != 2 or children[0] >= self.store.len()) return error.ExtensionNotLowered;
+
+        // Snapshot all Store-backed fields before typeOf/generalize can append
+        // nodes and reallocate the Store.
+        const name_sym = binding_node.payload;
+        const value_id = children[0];
+        const value_type = try self.typeOf(value_id);
+        var scheme = try self.generalize(value_type);
+        var scheme_owned = true;
+        errdefer if (scheme_owned) self.deinitScheme(&scheme);
+
+        const name = self.store.interner.resolve(name_sym);
+        const previous = try self.replaceScheme(name, scheme);
+        scheme_owned = false;
+        if (previous) |old_scheme| {
+            var owned_previous = old_scheme;
+            self.deinitScheme(&owned_previous);
+        }
+        return value_type;
+    }
+
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
         if (id >= self.store.len()) return self.unknown();
         const node = self.store.get(id);
@@ -1236,6 +1269,55 @@ test "HM fresh type variables fail before counter wraparound" {
     infer.next_var = std.math.maxInt(u32);
     try std.testing.expectError(error.TypeVariableExhausted, infer.freshTypeVar());
     try std.testing.expectEqual(std.math.maxInt(u32), infer.next_var);
+}
+
+test "HM top-level binding generalizes identity for independent uses" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const binding = try store.bind("identity", identity);
+    _ = try infer.registerTopLevelBinding(binding);
+
+    const identity_symbol = try store.sym("identity");
+    const integer = try store.int(9);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(identity_symbol, &.{integer});
+    const bool_call = try store.apply(identity_symbol, &.{boolean});
+
+    const int_type = try infer.typeOf(int_call);
+    const int_rendered = try infer.typeStr(&infer.subst, int_type, allocator);
+    defer allocator.free(int_rendered);
+    try std.testing.expectEqualStrings("Int", int_rendered);
+
+    const bool_type = try infer.typeOf(bool_call);
+    const bool_rendered = try infer.typeStr(&infer.subst, bool_type, allocator);
+    defer allocator.free(bool_rendered);
+    try std.testing.expectEqualStrings("Bool", bool_rendered);
+}
+
+test "HM top-level binding rejects a mismatched later application" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const body = try store.binop("+", x, one);
+    const add_one = try store.lambdaNative(&.{"x"}, body);
+    const binding = try store.bind("add_one", add_one);
+    _ = try infer.registerTopLevelBinding(binding);
+
+    const function = try store.sym("add_one");
+    const truth = try store.boolean(true);
+    const bad_call = try store.apply(function, &.{truth});
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(bad_call));
 }
 
 test "type variable names require a numeric suffix" {
