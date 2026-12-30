@@ -1354,7 +1354,7 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     const data = data_ptr[0..@as(usize, @intCast(data_len))];
     if (!isValidEmptyEgraphSnapshotV1(data)) return;
 
-    platform.io.print("Restored empty EGraph v1 snapshot\\n", .{});
+    platform.io.print("Restored empty EGraph v1 snapshot\n", .{});
 }
 // ═══════════════════════════════════════════════════════════
 // METRICS EXPORT (pour le dashboard)
