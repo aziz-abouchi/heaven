@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Cycle d'optimisation vérifiable de Heaven</title>
+  <desc id="desc">Six étapes reliées : mesurer, diagnostiquer, proposer une transformation, vérifier la sémantique, comparer avant et après, publier la provenance et le statut.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6 Z" fill="#526579"/></marker>
+    <style>
+      .node{fill:#f4f7fa;stroke:#526579;stroke-width:2;rx:12}
+      .label{font:600 16px system-ui,sans-serif;fill:#152536;text-anchor:middle}
+      .sub{font:12px system-ui,sans-serif;fill:#40566c;text-anchor:middle}
+      .edge{stroke:#526579;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="10" y="10" width="940" height="340" rx="18" fill="#fff" stroke="#d4dde6"/>
+  <g>
+    <rect class="node" x="30" y="65" width="250" height="82"/>
+    <text class="label" x="155" y="96">1. Mesurer</text>
+    <text class="sub" x="155" y="120">données brutes, versions, environnement</text>
+    <rect class="node" x="355" y="65" width="250" height="82"/>
+    <text class="label" x="480" y="96">2. Diagnostiquer</text>
+    <text class="sub" x="480" y="120">faits, hypothèses, causes à isoler</text>
+    <rect class="node" x="680" y="65" width="250" height="82"/>
+    <text class="label" x="805" y="96">3. Transformer</text>
+    <text class="sub" x="805" y="120">petit changement, contrat explicite</text>
+    <path class="edge" d="M280 106 H350"/>
+    <path class="edge" d="M605 106 H675"/>
+    <rect class="node" x="680" y="220" width="250" height="82"/>
+    <text class="label" x="805" y="251">4. Vérifier</text>
+    <text class="sub" x="805" y="275">différentiel, invariants, preuves</text>
+    <rect class="node" x="355" y="220" width="250" height="82"/>
+    <text class="label" x="480" y="251">5. Comparer</text>
+    <text class="sub" x="480" y="275">avant/après, mêmes workloads</text>
+    <rect class="node" x="30" y="220" width="250" height="82"/>
+    <text class="label" x="155" y="251">6. Publier</text>
+    <text class="sub" x="155" y="275">provenance, limites, statut réel</text>
+    <path class="edge" d="M805 147 V215"/>
+    <path class="edge" d="M680 261 H610"/>
+    <path class="edge" d="M355 261 H285"/>
+    <path class="edge" d="M155 220 V190 H155 V152"/>
+  </g>
+</svg>

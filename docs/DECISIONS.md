@@ -4,7 +4,7 @@ Document de référence pour les choix structurants.
 Chaque décision est ancrée sur un constat de code (chiffres,
 chemins, lignes). Une décision non appliquée reste **proposée**.
 
-Dernière mise à jour : 2026-10-02.
+Dernière mise à jour : 2026-12-30 (entrée GREEN & FAST ajoutée en fin de document).
 
 ## Contexte chiffré
 
@@ -1326,3 +1326,29 @@ naive casserait le reseau.
 (bridge propre, bob_loop extrait). E5-ter = chantier separe de
 4-5 sessions, demarre par E5-ter-0.
 
+
+
+## D10 — Optimisation pilotée par les benchmarks GREEN & FAST (PROPOSÉE 2026-12-30)
+
+**Constat mesuré :** sur le smoke mainline du commit `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97`, Heaven atteint 4,781 ms sur sum_squares, 10,113 ms sur memory_touch et 9,040 ms sur Fibonacci. Les ratios Heaven/C sont 1,23×, 1,24× et 1,89×. L'artefact `18248456555` indique `environment.dirty=true` : les chiffres sont diagnostiques, pas une baseline propre. Trois répétitions effectives ne suffisent pas à publier une conclusion statistique robuste.
+
+**Décisions proposées :**
+
+1. Prioriser la reconnaissance d'appels directs en position terminale et leur abaissement en backedge MIR, uniquement sous préconditions strictes. Voir #929.
+2. Remplacer la découverte SCC dense O(V³)/O(V²) par graphe creux + Kosaraju itératif O(V+E), en conservant l'algorithme actuel comme oracle différentiel. Voir #928.
+3. Profiler le code QBE/native de Fibonacci avant toute optimisation backend. Voir #638 et #899.
+4. Comparer les variantes récursive et itérative de memory_touch dans Heaven avant d'attribuer le coût à la mémoire, aux copies ou aux checks.
+5. Garder le constant folding opt-in tant que les divergences i64, notamment les shifts, ne sont pas fermées par différentiel sur tous les moteurs. Voir #912.
+
+**Garde-fous :** aucune amélioration de performance n'est revendiquée sans campagne appariée ; compilation, startup et exécution sont séparées ; métriques absentes restent null ; les transformations préservent les effets, handlers, continuations, captures, ordre d'évaluation et provenance. Une découverte SCC n'autorise pas automatiquement une fusion. Un témoin local de réécriture n'est pas une preuve globale.
+
+**Statut :** décision de priorisation proposée, issues ouvertes. Aucun algorithme TCO/SCC n'est déclaré implémenté par cette entrée. La revue détaillée est publiée dans `docs/benchmarks/green-fast-2026-12-30.md` et `docs/spec/_optimization_decisions_2026-12-30.md`.
+
+
+## D11 — Provenance propre des campagnes GREEN & FAST (PROPOSÉE 2026-12-30)
+
+**Observation :** l'artefact smoke mainline #18248456555 correspond au SHA main observé, mais son JSON signale `environment.dirty=true`. La cause n'est pas encore établie.
+
+**Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
+
+**Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.

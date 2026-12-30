@@ -108,3 +108,8 @@ Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne
 ### Campagnes GitHub Actions
 
 La campagne déclenchée par une PR reste à 101 observations pour fournir un retour raisonnable en CI. Le workflow manuel propose 101, 201 et 501 observations, avec 501 comme choix par défaut. Utiliser 501 pour les microbenchmarks courts et stables ; cela ne suffit pas à lui seul pour publier un p99 fiable ni à compenser une VM partagée ou une dérive temporelle. Les résultats manuels doivent être archivés comme campagne distincte, avec son propre run ID et ses métadonnées.
+
+
+## Revue mainline du 2026-12-30
+
+Les résultats smoke du commit `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97` sont détaillés dans [la revue GREEN & FAST du 30 décembre](../../docs/benchmarks/green-fast-2026-12-30.md). Le rapport source indique `environment.dirty=true` et ne doit pas servir de baseline propre. La CI du run 5282 a conclu success, sans lever cette réserve de provenance. Les décisions TCO, SCC et profilage sont suivies dans [`_optimization_decisions_2026-12-30.md`](../../docs/spec/_optimization_decisions_2026-12-30.md).

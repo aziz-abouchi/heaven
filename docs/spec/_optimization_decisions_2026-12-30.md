@@ -1,0 +1,75 @@
+# Décisions d'optimisation GREEN & FAST — 2026-12-30
+
+## Statut
+
+Document de coordination et de décision. Les propositions ci-dessous ne décrivent pas des transformations déjà livrées. Référence de mesure : [rapport benchmark](../benchmarks/green-fast-2026-12-30.md). Livre : [interlude de mesure et d'optimisation](../book/src-v2/interlude-green-fast-2026-12-30.md).
+
+## Base de mesure
+
+HEAD main observé : `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97`. Artefact smoke `18248456555`, run `52765271364`, 3 warmups exclus et 3 répétitions effectives, 4 000 bootstrap resamples. Le rapport source déclare `environment.dirty=true`. Il est diagnostic, non baseline propre. CI run 5282 a ensuite conclu success. Le statut CI ne change pas la réserve de propreté de l'artefact.
+
+Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratios Heaven/C : 1,23×, 1,24×, 1,89×. Ratios Heaven/Zig : 1,79×, 1,44×, 1,89×. Les deux premiers workloads opposent des stratégies de contrôle différentes ; Fibonacci est le plus proche d'une comparaison alignée.
+
+## Décisions
+
+### OPT-001 — TCO direct vers backedge MIR
+
+- Statut : **proposé, issue ouverte #929**.
+- Périmètre initial : appel direct à soi-même, position terminale, arité/types identiques.
+- Précondition : évaluer tous les arguments selon l'ordre actuel avant de réaffecter les paramètres.
+- Exclusions : frontières handler/effect/continuation, captures ou contextes dont la préservation n'est pas établie.
+- Validation : tests positifs/négatifs, MIR avant/après, témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, CFG/SSA, grande itération et stack-safety.
+- Mesure : comparer variantes boucle et récursion dans Heaven, compilation et exécution séparées.
+- Risque : changement de sémantique des effets, de l'ordre d'évaluation, des traces ou de la gestion des budgets.
+
+### OPT-002 — SCC sparse itératif
+
+- Statut : **proposé, issue ouverte #928**.
+- Remplacement envisagé : graphe d'adjacence O(V+E), Kosaraju itératif O(V+E).
+- Conserver Floyd-Warshall comme oracle de test jusqu'à équivalence exacte.
+- Exiger ordre déterministe, arithmétique de capacité vérifiée, échec d'allocation géré et limites de ressources.
+- Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes.
+- Risque : changer la politique des singletons ou des appels admissibles, ou confondre découverte SCC et validité de fusion.
+
+### OPT-003 — Profilage QBE/native
+
+- Statut : **diagnostic demandé, pas de cause démontrée**.
+- Cible prioritaire : Fibonacci, plus comparable entre langages.
+- Collecter désassemblage, cycles, instructions, branches, cache misses, spills et coût d'appel lorsque disponibles.
+- Toute métrique indisponible reste null ; ne pas assimiler compteurs matériels et attribution par processus.
+
+### OPT-004 — Mémoire et parcours
+
+- Statut : **hypothèse à tester**.
+- Ajouter des variantes récursive/itérative Heaven sur données identiques.
+- Isoler indexation, checks, représentation, allocation, copie et localité.
+- Ne pas attribuer l'écart à une cause unique sans expérience contrôlée.
+
+### OPT-005 — Constant folding
+
+- Statut : **opt-in dans PR #912**.
+- Maintenir désactivé par défaut jusqu'à vérification des opérations i64, notamment décalages et cas limites, dans interpréteur, certificat, QBE et WASM.
+- Un témoin local de réécriture ne constitue pas une preuve whole-program.
+
+## Axes roadmap
+
+| Axe | Contrat transversal | Prochain point de contrôle |
+|---|---|---|
+| Langage/Core/MIR/self-hosting | sémantique, provenance, parité, coût de bootstrap | TCO, SCC, inventaire de transfert |
+| River/runtime | continuations, ownership, budgets, supervision | capture/resume, mailbox linearization, fairness |
+| QTT/mémoire | multiplicité distincte de l'ownership et des régions | tests durée de vie, transferts et destruction |
+| Hab/HKT/HIT | API typée, capacités, exemples testés | référence stdlib, contrats list/path |
+| Studio/HDE | certification kernel-only, DTO versionné | provenance et invalidation de preuve |
+| Recherche/HoTT/Cubical/CAS/e-graphs/World Model | statut épistémique et confiance explicites | noyau, calcul cubique, préservation de preuve |
+
+## Publication et promotion
+
+Une optimisation ne passe de proposée à implémentée qu'avec un patch et des tests. Elle ne passe à validée que lorsque les tests et le différentiel passent sur le SHA exact. Elle ne passe à prouvée que si un argument formel ou certificat vérifié couvre effectivement le périmètre revendiqué. Elle ne passe à optimisée qu'après campagne appariée reproductible et publication des échantillons, intervalles et limites.
+
+### OPT-006 — Provenance benchmark clean-tree
+
+- Statut : **issue ouverte #938**.
+- Observation : l'artefact mainline #18248456555 est SHA-concordant mais indique `environment.dirty=true`.
+- Cause : inconnue ; ne pas l'attribuer sans inspection du workflow et des chemins modifiés.
+- Action : capturer le statut tracked/untracked avant/après, enregistrer les chemins, distinguer les sorties ignorées, et rendre non publiable toute campagne dirty tout en autorisant un smoke diagnostique étiqueté.
+- Promotion : baseline propre uniquement si `dirty=false`, arbre/fixtures identifiés et CI exacte verte.

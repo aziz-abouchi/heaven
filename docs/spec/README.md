@@ -77,6 +77,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Profiling et optimisation
 
+- [`_optimization_decisions_2026-12-30.md`](./_optimization_decisions_2026-12-30.md) — décisions et priorités d'optimisation fondées sur la revue GREEN & FAST du 2026-12-30 ; propositions non livrées distinguées des mesures et validations.
+
 - [`_native_observability.md`](./_native_observability.md) — contrat cible d'observabilité, de profiling et d'optimisation natifs Heaven ; architecture et trajectoire, non implémentation complète.
 
 - [`_profiling_toolchain.md`](./_profiling_toolchain.md) — couches de profiling, outil Linux perf stat, scopes, interprétation des compteurs et protocole d'optimisation ; première tranche outillage diagnostic, intégration CI en attente.
