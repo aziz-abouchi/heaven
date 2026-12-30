@@ -93,6 +93,8 @@ HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 
 La PR [#913](https://github.com/aziz-abouchi/heaven/pull/913) propose `HEAVEN_VALIDATE_MIR_SSA=1` pour activer opt-in le validateur SSA/dominance pendant le lowering MIR. Tant que cette PR n'est pas fusionnee et que ses tests ne sont pas verts, cette variable n'est **pas** une option disponible de la branche `main`. Elle ne declenche aucune optimisation MIR.
 
+La PR [#912](https://github.com/aziz-abouchi/heaven/pull/912) propose egalement `HEAVEN_MIR_CONST_FOLD=1` pour activer une passe experimentale de constant folding certifie, limitee au bloc MIR courant. Elle reste opt-in et ne doit pas etre consideree comme disponible sur `main` avant fusion et validation de ses tests differentiels. Aucun gain de performance n'est presume.
+
 ## Variables de navigateur (hors environnement du processus)
 
 `window.HEAVEN_VFS_DEBUG` est un commutateur global JavaScript lu par le VFS du navigateur. Il s'active lorsque sa valeur est truthy et affiche des traces de lecture VFS dans la console du navigateur. Ce n'est **pas** une variable d'environnement du processus Heaven ; elle doit etre configuree dans le contexte de la page Web et n'est pas transmise au binaire natif.
