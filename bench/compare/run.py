@@ -220,6 +220,10 @@ def run_measured(argv, timeout):
                 pidfd = os.pidfd_open(pid, 0)
             except OSError:
                 pidfd = None
+        pidfd_poller = None
+        if pidfd is not None and hasattr(select, "poll"):
+            pidfd_poller = select.poll()
+            pidfd_poller.register(pidfd, select.POLLIN)
         try:
             while status is None:
                 try:
@@ -257,9 +261,9 @@ def run_measured(argv, timeout):
                         pass
                     _, status, usage = wait4_retry(pid, 0)
                     break
-                if pidfd is not None:
+                if pidfd_poller is not None:
                     try:
-                        select.select([pidfd], [], [], remaining)
+                        pidfd_poller.poll(max(1, math.ceil(remaining * 1000)))
                     except InterruptedError:
                         continue
                 else:
