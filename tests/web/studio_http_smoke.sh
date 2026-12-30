@@ -101,7 +101,7 @@ fi
 printf 'HTTP OK /api/test POST body echo\n'
 
 if [[ "${HEAVEN_STUDIO_SKIP_BROWSER:-0}" == "1" ]]; then
-  printf 'Studio browser smoke: SKIPPED (HEAVEN_STUDIO_SKIP_BROWSER=1)\\n'
+  printf 'Studio browser smoke: SKIPPED (HEAVEN_STUDIO_SKIP_BROWSER=1)\n'
 else
   HEAVEN_STUDIO_BASE_URL="$base" node tests/web/studio_browser_smoke.mjs
 fi
