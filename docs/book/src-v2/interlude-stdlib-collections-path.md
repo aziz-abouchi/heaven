@@ -1,9 +1,12 @@
 # Interlude — Première référence de la bibliothèque standard
 
-> **Périmètre de cette livraison :** collections et chemins lexicaux.
-> Cette page documente les modules ajoutés avec la PR #927. Leur statut
-> reste expérimental jusqu'à validation CI et intégration ; consulter
-> le dépôt pour le statut courant.
+> **Statut au 2026-12-30 : proposition non intégrée.** Cette page documente
+> l'API proposée par la PR #927, encore ouverte et en draft. Les fichiers
+> `stdlib/collections/list.hvn` et `stdlib/path.hvn` ne sont pas présents sur
+> `main` à cette date ; les imports et exemples ci-dessous sont une préversion,
+> pas des exemples exécutables contre `main`. La branche #927 est divergente
+> (12 commits derrière `main`) et doit être réconciliée puis validée avant
+> publication de cette API comme disponible.
 
 La bibliothèque standard n'est pas une collection de fonctions magiques :
 ses modules doivent rester du code Heaven lorsque l'opération est pure,
@@ -30,7 +33,7 @@ Le module fournit des algorithmes génériques sur le type algébrique canonique
 | `list_find p xs` | Premier élément accepté, ou `none` | Court-circuit possible |
 | `list_zip xs ys` | Paires jusqu'à la liste la plus courte | O(min(n, m)), cellules de résultat |
 
-Exemples :
+Exemples de l'API proposée — non exécutables sur `main` avant fusion de #927 :
 
 ```heaven
 import "core/std/list.hvn" as List
