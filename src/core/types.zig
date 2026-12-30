@@ -721,44 +721,69 @@ pub const Infer = struct {
     }
 
     fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
-        const a = try self.resolveType(left);
-        const b = try self.resolveType(right);
-        const an = self.store.get(a);
-        const bn = self.store.get(b);
+        const Constraint = struct { left: Id, right: Id };
+        var pending = std.ArrayListUnmanaged(Constraint){};
+        defer pending.deinit(self.env.allocator);
+        try pending.append(self.env.allocator, .{ .left = left, .right = right });
 
-        // Check incompleteness before the identity fast path: even ? = ?
-        // must not be reported as a completed type constraint.
-        if (an.tag == .sym and
-            std.mem.eql(u8, self.store.interner.resolve(an.payload), "?")) return error.IncompleteType;
-        if (bn.tag == .sym and
-            std.mem.eql(u8, self.store.interner.resolve(bn.payload), "?")) return error.IncompleteType;
-        if (a == b) return;
+        // Structural unification can encounter adversarially deep arrows and
+        // applications. Process constraints iteratively rather than recursing
+        // once per constructor. The worklist is local to this unification;
+        // substitutions remain covered by the enclosing inference transaction.
+        while (pending.items.len != 0) {
+            const constraint = pending.pop().?;
+            const a = try self.resolveType(constraint.left);
+            const b = try self.resolveType(constraint.right);
+            const an = self.store.get(a);
+            const bn = self.store.get(b);
 
-        if (an.tag == .sym) {
-            const name = self.store.interner.resolve(an.payload);
-            if (isTypeVariable(name)) return self.bindTypeVariable(name, b);
-        }
-        if (bn.tag == .sym) {
-            const name = self.store.interner.resolve(bn.payload);
-            if (isTypeVariable(name)) return self.bindTypeVariable(name, a);
-        }
+            // Check incompleteness before identity: even ? = ? is unfinished.
+            if (an.tag == .sym and
+                std.mem.eql(u8, self.store.interner.resolve(an.payload), "?"))
+                return error.IncompleteType;
+            if (bn.tag == .sym and
+                std.mem.eql(u8, self.store.interner.resolve(bn.payload), "?"))
+                return error.IncompleteType;
+            if (a == b) continue;
 
-        if (an.tag != bn.tag) return error.TypeMismatch;
-        if (an.tag == .sym) {
-            const left_name = self.store.interner.resolve(an.payload);
-            const right_name = self.store.interner.resolve(bn.payload);
-            if (!std.mem.eql(u8, left_name, right_name)) return error.TypeMismatch;
-            return;
+            if (an.tag == .sym) {
+                const name = self.store.interner.resolve(an.payload);
+                if (isTypeVariable(name)) {
+                    try self.bindTypeVariable(name, b);
+                    continue;
+                }
+            }
+            if (bn.tag == .sym) {
+                const name = self.store.interner.resolve(bn.payload);
+                if (isTypeVariable(name)) {
+                    try self.bindTypeVariable(name, a);
+                    continue;
+                }
+            }
+
+            if (an.tag != bn.tag) return error.TypeMismatch;
+            switch (an.tag) {
+                .sym => {
+                    const left_name = self.store.interner.resolve(an.payload);
+                    const right_name = self.store.interner.resolve(bn.payload);
+                    if (!std.mem.eql(u8, left_name, right_name))
+                        return error.TypeMismatch;
+                },
+                .apply => {
+                    const aa = self.store.applyArgs(an);
+                    const ba = self.store.applyArgs(bn);
+                    if (aa.len != ba.len) return error.TypeMismatch;
+                    try pending.append(self.env.allocator, .{
+                        .left = an.payload,
+                        .right = bn.payload,
+                    });
+                    for (aa, ba) |x, y| {
+                        try pending.append(self.env.allocator, .{ .left = x, .right = y });
+                    }
+                },
+                else => return error.TypeMismatch,
+            }
         }
-        if (an.tag == .apply) {
-            try self.unify(an.payload, bn.payload);
-            const aa = self.store.applyArgs(an);
-            const ba = self.store.applyArgs(bn);
-            if (aa.len != ba.len) return error.TypeMismatch;
-            for (aa, ba) |x, y| try self.unify(x, y);
-            return;
-        }
-        return error.TypeMismatch;
     }
 
     fn substInType(self: *Infer, t: Id, var_name: []const u8, replacement: Id) !Id {
@@ -1158,6 +1183,26 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM unification handles deeply nested application terms iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const int_type = try infer.int();
+    const bool_type = try infer.bool();
+    var left = int_type;
+    var right = bool_type;
+    for (0..4096) |_| {
+        left = try infer.func(int_type, left);
+        right = try infer.func(int_type, right);
+    }
+
+    try std.testing.expectError(error.TypeMismatch, infer.unify(left, right));
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+}
 
 test "HM generalization handles deeply nested type terms iteratively" {
     const allocator = std.testing.allocator;
