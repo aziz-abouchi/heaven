@@ -263,6 +263,7 @@ pub const Typer = struct {
                     error.TypeMismatch => "E2002",
                     error.ArityMismatch => "E2003",
                     error.InvalidExprId => "E2004",
+                    error.UninitializedBinding => "E2005",
                     else => "E2099",
                 };
                 const message = switch (err) {
@@ -270,6 +271,7 @@ pub const Typer = struct {
                     error.TypeMismatch => "Incompatibilité de types dans cette expression.",
                     error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
                     error.InvalidExprId => "Identifiant d'expression Core invalide.",
+                    error.UninitializedBinding => "Déclaration sans initialiseur : le type ne peut pas être inféré par le pont actuel.",
                     error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
                     error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
                     error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
@@ -459,6 +461,20 @@ test "Typer checkRoots uses persistent HM bindings and reports type errors" {
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots reports uninitialized declarations distinctly" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+    const declaration = try store.bind("pending", expr.NULL);
+    typer.checkRoots(&.{declaration});
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2005", diags.items.items[0].code);
 }
 
 test "Typer checkRoots reports unbound symbols instead of inventing a type" {
