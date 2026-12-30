@@ -96,6 +96,11 @@ jobs:
             fi
           done
           git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
+          if [ -s "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt" ]; then
+            cat "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt" >&2
+            echo "bootstrap left tracked or untracked changes after generated status cleanup" >&2
+            exit 1
+          fi
           cc --version
           rustc --version
           g++ --version
