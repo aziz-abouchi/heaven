@@ -2,6 +2,10 @@
 
 **Statut :** architecture cible consolidée et règles de convergence. Ce document organise les responsabilités et les interfaces ; il ne déclare pas les capacités prévues comme implémentées. Les contrats spécialisés et les états observés restent les références de détail.
 
+## Chaîne de livraison et provenance
+
+La provenance des sources, toolchains, composants runtime et artefacts est une frontière de confiance transversale, pas une simple annexe de release. L'inventaire préliminaire et ses limites sont suivis dans [SUPPLY_CHAIN_INVENTORY.md](architecture/SUPPLY_CHAIN_INVENTORY.md). Les contrats versioning/SBOM/provenance sont suivis par les issues [#740](https://github.com/aziz-abouchi/heaven/issues/740), [#790](https://github.com/aziz-abouchi/heaven/issues/790) et [#794](https://github.com/aziz-abouchi/heaven/issues/794). Aucun SBOM n'est considéré complet sans inspection de chaque artefact et validation des dépendances transitives.
+
 ## 1. Thèse : un système, plusieurs responsabilités
 
 Heaven n'est ni une collection de douze produits indépendants, ni un monolithe où toutes les fonctions seraient fusionnées. C'est un système cohérent composé de couches aux frontières explicites.
