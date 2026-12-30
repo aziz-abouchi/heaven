@@ -97,6 +97,14 @@ le MIR produit par le lowering partagé. Sur le snapshot `main` du
 un chemin distinct. La comparaison différentielle porte sur un corpus
 borné et ne prouve pas l'équivalence universelle de tous les programmes.
 
+Sur l'exemple fourni `examples/fib.hvn`, le comportement observé au
+2026-12-30 est concret : `heaven run` échoue avec
+`RecursionLimitExceeded`, tandis que `heaven run-mir` renvoie
+`75025`. Le backend QBE compile aussi directement cette fixture avec
+`heaven compile-qbe examples/fib.hvn -o ./fib`, et le binaire renvoie
+`75025`. Cela démontre la prise en charge de cet exemple précis, pas
+de toutes les fonctions à clauses ni de tous les programmes récursifs.
+
 **Migration en cours :** la PR #967 propose de faire de MIR le moteur
 unique de `heaven run`, de transformer `run-mir` en alias de compatibilité
 et de retirer progressivement les consommateurs de l'ancien évaluateur.
