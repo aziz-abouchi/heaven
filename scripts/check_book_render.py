@@ -169,11 +169,6 @@ for name, source_root, output_root in BOOKS:
         if not (output_root / relative).is_file():
             errors.append(f"{name}: required published page missing: {relative}")
 
-if errors:
-    print("Book render validation failed:")
-    print("\n".join(errors))
-    sys.exit(1)
-
 # Structural/accessibility inventory for authored SVG illustrations.
 svg_roots = (
     ROOT / "docs/book/src/images",
@@ -210,5 +205,10 @@ if svg_missing_name:
         print(f"  - {relative}")
     if len(svg_missing_name) > 20:
         print(f"  ... and {len(svg_missing_name) - 20} more")
+
+if errors:
+    print("Book render validation failed:")
+    print("\n".join(errors))
+    sys.exit(1)
 
 print("Book render validation passed: chapter sources/pages, Mermaid, MathJax, numbering, and SVG structure.")
