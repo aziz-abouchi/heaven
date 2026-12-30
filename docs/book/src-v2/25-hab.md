@@ -298,3 +298,107 @@ teste cette propriété — vérifiez ce qu'il attend.)
 Le chapitre 25 (annexe ? ou ouverture vers la suite) reprend du
 service — le livre va maintenant vers les outils, l'écosystème, et
 les promesses à long terme (selfhost, HoTT, essaim).
+
+
+## 8. Parcours pratique : utiliser la suite Web
+
+Cette section décrit le prototype tel qu'il peut être exploré aujourd'hui.
+Elle ne transforme pas les objectifs Studio en fonctionnalités disponibles :
+les routes historiques, les pages WASM et le futur service natif ne sont pas
+interchangeables.
+
+### 8.1 Démarrer et ouvrir les pages
+
+Depuis la racine du dépôt, après compilation :
+
+```sh
+zig build
+./zig-out/bin/heaven --http-serve 8080
+```
+
+Ouvrir ensuite les routes locales :
+
+| Route | Usage | Limite à garder en tête |
+|---|---|---|
+| `/hab` | Entrée de la suite | Page d'accueil, pas un control plane complet |
+| `/hab/ide` | Prototype d'éditeur | Ne garantit pas un workspace natif avec sauvegarde, LSP et build intégrés |
+| `/hab/repl` | REPL navigateur | Le moteur WASM et ses imports déterminent les capacités disponibles |
+| `/hab/dashboard` | Télémétrie navigateur/runtime | Ne pas confondre compteurs WASM et métriques OS attribuées |
+| `/hab/docs` | Documentation | Selon le serveur, certains contenus peuvent rester statiques |
+
+Ces chemins sont ceux de l'interface historique actuellement documentée.
+Leur présence ne prouve pas que toutes les routes utilisent le routeur Hab
+ni que le service natif a remplacé VESSEL. Vérifier le point d'entrée HTTP
+et les tests d'intégration avant de conclure qu'une page est raccordée.
+
+### 8.2 Choisir le bon moteur
+
+- **Browser-WASM** : expérimenter localement avec le module chargé par la page.
+  Les capacités sont limitées aux imports effectivement fournis par l'hôte.
+- **Native-local** : exécuter via le runtime natif pour accéder aux fichiers,
+  processus, sockets et autres capacités autorisées par l'hôte.
+- **Remote-node** : cible distribuée ; elle exige identité, authentification,
+  autorisations, quotas et vérification des résultats. Une connexion réseau
+  seule ne rend pas un nœud digne de confiance.
+
+Une interface Studio complète devra afficher explicitement le mode
+d'exécution, le nœud concerné, la session et les capacités accordées.
+Elle ne doit jamais présenter un résultat WASM comme un processus natif.
+
+### 8.3 Lire les résultats sans se tromper
+
+Le runner navigateur historique (`test.html` / `test_heaven.js`) charge
+une suite et classe les sorties. Il constitue un outil exploratoire, pas
+un substitut aux tests natifs, aux tests de soundness ni à un E2E navigateur
+sur le service natif. En particulier, un import WASM absent ne doit jamais
+être remplacé silencieusement par une fonction générique de repli : le
+contrat d'import doit être explicite et toute capacité manquante doit
+faire échouer l'initialisation.
+
+De même :
+
+- « non disponible » n'est pas zéro ;
+- un log n'est pas un événement de debugger ;
+- un compteur du Store n'est pas le RSS du processus ;
+- un ActorId n'est pas un PID OS ;
+- un pair connecté n'est pas un pair authentifié ;
+- une équivalence E-Graph n'est pas automatiquement une preuve vérifiée.
+
+### 8.4 Ce que Studio doit rendre possible
+
+Le parcours cible est un seul workflow corrélé :
+
+`workspace → edit → diagnostics → build → test → run → inspect → profile`
+
+Chaque étape doit référencer le même workspace et la même révision source,
+puis produire un identifiant de job, un état terminal explicite, des logs
+bornés et des artefacts traçables. Les sessions longues doivent être
+annulables et nettoyées après déconnexion.
+
+Les panneaux REPL, debugger, processus, ressources et sortie ne doivent pas
+échanger des variables globales ou des messages non versionnés. Ils doivent
+consommer un contrat de session et d'événements versionné, avec séquences,
+corrélation et reprise après perte d'événements. Les commandes de contrôle
+sont autorisées côté serveur à chaque appel ; masquer un bouton dans le
+navigateur n'est pas un contrôle d'accès.
+
+### 8.5 Matrice de maturité
+
+| Domaine | Prototype/fondation | Critère avant de le déclarer exploitable |
+|---|---|---|
+| Hab MVU/render/router | Logique testée | Runtime DOM et intégration navigateur automatisés |
+| IDE et workspace | Pages et panneaux historiques | Ouvrir/éditer/sauver un workspace natif avec LSP |
+| REPL | Prototype WASM et shell natif distincts | Même contrat d'évaluation, diagnostics structurés et sessions corrélées |
+| Tests Web | Runner navigateur | Imports ABI explicites, verdict fail-closed et E2E navigateur reproductible |
+| Debugger | Panneau de logs | Session réelle, pause/reprise/pas-à-pas, frames et variables |
+| Processus/ressources | Compteurs et télémétrie partiels | API native autorisée, attribution exacte et métriques typées |
+| Profiler/benchmarks | Outils et mesures séparés | Jobs reproductibles, provenance et comparaison de workloads compatibles |
+| LSP/MCP | Serveurs internes | Sessions Studio réelles, lifecycle, limites et permissions testés |
+| Raisonnement | Moteurs natifs distincts | API bornée, provenance, annulation et vérification indépendantes |
+| P2P/cluster | Fondations expérimentales | Identité, membership, capacités, quotas et validation des résultats |
+
+Les jalons de réalisation sont suivis dans les issues de la suite Web,
+notamment la migration vers le service natif, le workflow IDE, les contrats
+HDE, les tests E2E et l'exposition sécurisée des capacités. Cette table doit
+être mise à jour à partir des tests et du code, pas à partir de la seule
+présence d'une page ou d'une spécification.
