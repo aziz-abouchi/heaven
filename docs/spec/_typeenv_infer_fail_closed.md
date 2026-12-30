@@ -524,3 +524,8 @@ Le test statique délimitait le corps des exports au premier `}` rencontré, qui
 ### Compatibilité ESM du contrat WASM
 
 La CI exécute les scripts JavaScript en contexte ESM (Node.js 22). Le contrat `wasm_input_bounds_contract.js` utilisait encore `require`, ce qui provoquait un échec avant toute assertion. Les imports sont remplacés par les imports ESM natifs (`node:assert/strict` et `node:fs`). Le défaut était dans le harnais de test, pas dans l'export WASM. La validation doit être rejouée sur le HEAD contenant cette correction.
+
+
+### Restauration EGraph v1 limitée à un état vierge
+
+Le format v1 encode des identifiants de nœuds relatifs au Store sérialisé, mais la restauration ne reconstruit pas encore le pool, l'interner ni les index dérivés de l'EGraph. L'ancien comportement ajoutait les nœuds et classes à l'état courant : après une première construction, les IDs de membres pouvaient alors désigner d'autres nœuds et les index existants devenaient incohérents. La restauration v1 refuse désormais tout état cible dont le Store ou les classes ne sont pas vides. Cette politique fail-closed évite une corruption silencieuse, au prix d'une restauration uniquement sur une instance fraîche. Elle ne constitue pas une garantie de round-trip complet. Une future version devra restaurer/remplacer atomiquement le Store complet et reconstruire `UnionFind`, `node_to_class` et `hashcons` avant d'autoriser la restauration sur un graphe existant. Le contrat statique vérifie cette précondition ; la validation d'exécution reste à confirmer par la CI du HEAD exact.
