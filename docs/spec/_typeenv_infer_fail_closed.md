@@ -635,3 +635,12 @@ Il s'agit d'une garantie structurelle pour le chemin sans substitution, pas d'un
 Après l'évitement de reconstruction des applications inchangées, `Infer.instantiate` évite désormais aussi de créer une table de substitutions vide lorsque `scheme.quantified.len == 0`. Il passe directement par `resolveDeep`, qui applique les substitutions déjà présentes sans inventer de nouvelles variables.
 
 Le test de non-croissance de l'instanciation monomorphe `Int -> Bool` couvre ce chemin et vérifie que le Store reste inchangé. Le changement supprime la construction de la table vide sur ce chemin ; il ne quantifie pas le coût global des instanciations polymorphes.
+
+
+### Résolution itérative et détection de cycles dans les substitutions HM
+
+`Infer.resolveType` suivait récursivement chaque entrée de la table de substitutions. Une chaîne de variables de type longue pouvait donc consommer la pile native proportionnellement à sa longueur ; une table cyclique corrompue pouvait provoquer une récursion sans fin.
+
+La résolution est maintenant itérative. Elle suit au plus le nombre d'entrées de la table ; si une substitution supplémentaire est rencontrée, elle retourne `TypeMismatch` au lieu de boucler ou de déborder la pile. Sous le contrat normal, l'acyclicité reste garantie par l' occurs-check de `bindTypeVariable`. La borne sert de défense en profondeur, pas de remplacement à cet invariant.
+
+Deux tests couvrent une chaîne de 256 variables terminant sur `Int` et une table cyclique artificielle à deux variables, qui doit échouer explicitement. Aucun benchmark de profondeur ou de temps n'est encore fourni.
