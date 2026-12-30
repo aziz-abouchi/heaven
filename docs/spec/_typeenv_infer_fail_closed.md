@@ -94,3 +94,32 @@ Cette correction concerne la compilation WASM freestanding, qui échouait
 explicitement à `src/core/heaven_expr.zig:4600` sur l'incompatibilité
 des ensembles d'erreurs. La nouvelle exécution CI du HEAD exact doit confirmer
 la correction.
+
+
+## Enregistrement persistant des déclarations top-level
+
+La nouvelle API `Infer.registerTopLevelBinding(binding_id)` traite explicitement
+un nœud de déclaration `.bind` produit par `Store.bind`. Ce nœud contient
+la valeur dans son premier enfant et un corps `Unit` par défaut dans le second.
+Il ne faut donc pas l'inférer comme un `let` lexical ordinaire : cela ne
+retournerait que le type du corps.
+
+L'API :
+1. installe provisoirement une variable de type monomorphe sous le nom déclaré ;
+2. infère la valeur et unifie son type avec cette variable ;
+3. restaure l'ancien schéma, puis généralise le type résolu ;
+4. enregistre le schéma généralisé dans le moteur HM persistant.
+
+Le placeholder monomorphe permet l'auto-référence d'une déclaration pendant
+l'inférence de sa propre valeur. Les déclarations doivent toutefois être
+enregistrées dans l'ordre source. Les groupes top-level mutuellement récursifs,
+les pré-déclarations de signatures et les environnements de module incrémentaux
+avec invalidation de dépendances ne sont pas encore pris en charge.
+
+Trois tests couvrent la généralisation/instanciation d'une identité à `Int`
+et `Bool`, le rejet d'une application avec un argument incompatible, ainsi
+que le rejet des identifiants invalides et des nœuds non-`bind`.
+
+Cette tranche fournit l'API nécessaire à un environnement HM persistant ;
+elle ne branche pas encore le moteur sur `Typer`, `heaven check` ou le LSP.
+Aucune amélioration de performance n'est revendiquée.
