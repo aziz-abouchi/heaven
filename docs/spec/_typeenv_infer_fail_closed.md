@@ -641,6 +641,6 @@ Le test de non-croissance de l'instanciation monomorphe `Int -> Bool` couvre ce 
 
 `Infer.resolveType` suivait récursivement chaque entrée de la table de substitutions. Une chaîne de variables de type longue pouvait donc consommer la pile native proportionnellement à sa longueur ; une table cyclique corrompue pouvait provoquer une récursion sans fin.
 
-La résolution est maintenant itérative. Elle suit au plus le nombre d'entrées de la table ; si une substitution supplémentaire est rencontrée, elle retourne `TypeMismatch` au lieu de boucler ou de déborder la pile. Sous le contrat normal, l'acyclicité reste garantie par l' occurs-check de `bindTypeVariable`. La borne sert de défense en profondeur, pas de remplacement à cet invariant.
+La résolution est maintenant itérative. Elle suit au plus le nombre d'entrées de la table ; si une substitution supplémentaire est rencontrée, elle retourne `TypeMismatch` au lieu de boucler ou de déborder la pile. Sous le contrat normal, l'acyclicité reste garantie par l'occurs-check de `bindTypeVariable`. La borne sert de défense en profondeur, pas de remplacement à cet invariant.
 
 Deux tests couvrent une chaîne de 256 variables terminant sur `Int` et une table cyclique artificielle à deux variables, qui doit échouer explicitement. Aucun benchmark de profondeur ou de temps n'est encore fourni.
