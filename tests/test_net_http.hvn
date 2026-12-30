@@ -1,0 +1,45 @@
+-- Regression tests for strict HTTP/1.x request-line parsing.
+import "stdlib/net/http.hvn" as H
+
+valid_get unit = "GET /hab/ide HTTP/1.1\r\nHost: localhost\r\n\r\n"
+valid_http10 unit = "HEAD /health HTTP/1.0\r\n\r\n"
+missing_header_end unit = "GET / HTTP/1.1\r\nHost: localhost\r\n"
+missing_target unit = "GET  HTTP/1.1\r\nHost: localhost\r\n\r\n"
+relative_target unit = "GET assets/app.js HTTP/1.1\r\nHost: localhost\r\n\r\n"
+bad_version unit = "GET / HTTP/2\r\nHost: localhost\r\n\r\n"
+
+test "HTTP parser accepts a complete HTTP/1.1 origin-form request":
+  (H.req_path (H.parse_request (valid_get unit))) == "/hab/ide"
+
+test "HTTP parser preserves the request method":
+  (H.req_method (H.parse_request (valid_get unit))) == "GET"
+
+test "HTTP parser accepts HTTP/1.0":
+  (H.req_path (H.parse_request (valid_http10 unit))) == "/health"
+
+test "HTTP parser rejects incomplete headers":
+  (H.req_method (H.parse_request (missing_header_end unit))) == ""
+
+test "HTTP parser rejects a missing request target":
+  (H.req_method (H.parse_request (missing_target unit))) == ""
+
+test "HTTP parser rejects relative request targets":
+  (H.req_method (H.parse_request (relative_target unit))) == ""
+
+test "HTTP parser rejects unsupported protocol versions":
+  (H.req_method (H.parse_request (bad_version unit))) == ""
+
+test "HTTP status phrase identifies bad requests":
+  (H.http_reason_phrase 400) == "Bad Request"
+
+test "HTTP status phrase preserves not found":
+  (H.http_reason_phrase 404) == "Not Found"
+
+test "HTTP parser status phrase identifies unsupported methods":
+  (H.http_reason_phrase 405) == "Method Not Allowed"
+
+test "HTTP response serializes 400 with the correct reason":
+  (H.format_response_ct (pair 400 (pair "text/plain" (pair "bad" nil)))) == "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nCache-Control: max-age=60\r\nContent-Length: 3\r\nConnection: close\r\n\r\nbad"
+
+test "HTTP response serializes 405 with the correct reason":
+  (H.format_response_ct (pair 405 (pair "text/plain" (pair "method not allowed" nil)))) == "HTTP/1.1 405 Method Not Allowed\r\nContent-Type: text/plain\r\nCache-Control: max-age=60\r\nContent-Length: 18\r\nConnection: close\r\n\r\nmethod not allowed"

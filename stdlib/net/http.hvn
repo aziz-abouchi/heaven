@@ -8,23 +8,50 @@ _list_head nil = nil
 _list_nth xs n =
   (if (= n 0) (_list_head xs) (_list_nth (tail xs) (- n 1)))
 
-parse_request raw =
-  let line_end = (string_index_of_byte raw 13) in
-  let _ = (@store_stats) in
-  let first = (string_substring raw 0 line_end) in
-  let _ = (@store_stats) in
-  let space1 = (string_index_of_byte first 32) in
-  let _ = (@store_stats) in
-  let method = (string_substring first 0 space1) in
-  let _ = (@store_stats) in
-  let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
-  let _ = (@store_stats) in
-  let space2 = (string_index_of_byte rest 32) in
-  let _ = (@store_stats) in
-  let path = (string_substring rest 0 space2) in
-  let _ = (@store_stats) in
-  (pair method (pair path nil))
+-- Une requête invalide utilise une sentinelle explicite (method = "").
+-- Les appelants doivent la convertir en 400 avant tout routage ou accès FS.
+invalid_request unit = (pair "" (pair "" nil))
 
+_parse_request_target method rest space2 =
+  let path = (string_substring rest 0 space2) in
+  let version = (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1))) in
+  (if (string_starts_with path "/")
+    (if ((version == "HTTP/1.1") or (version == "HTTP/1.0"))
+      (pair method (pair path nil))
+      (invalid_request unit))
+    (invalid_request unit))
+
+_parse_request_method first space1 =
+  let method = (string_substring first 0 space1) in
+  let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
+  let space2 = (string_index_of_byte rest 32) in
+  (if (<= space2 0)
+    (invalid_request unit)
+    (_parse_request_target method rest space2))
+
+_parse_request_line raw line_end =
+  let first = (string_substring raw 0 line_end) in
+  let space1 = (string_index_of_byte first 32) in
+  (if (<= space1 0)
+    (invalid_request unit)
+    (_parse_request_method first space1))
+
+_parse_request_after_header raw =
+  let line_end = (string_index_of_byte raw 13) in
+  (if (< line_end 0)
+    (invalid_request unit)
+    (if (> (+ line_end 2) (string_length raw))
+      (invalid_request unit)
+      (if ((string_substring raw line_end 2) == "\r\n")
+        (_parse_request_line raw line_end)
+        (invalid_request unit))))
+
+parse_request raw =
+  -- Refuser les en-têtes incomplets avant de découper la ligne de requête.
+  let header_end = (string_find_bytes raw "\r\n\r\n") in
+  (if (< header_end 0)
+    (invalid_request unit)
+    (_parse_request_after_header raw))
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
 req_headers (pair _ (pair _ h)) = h
@@ -33,9 +60,15 @@ resp_status  (pair s _) = s
 resp_body    (pair _ (pair b _)) = b
 resp_headers (pair _ (pair _ h)) = h
 
+http_reason_phrase status =
+  (if (eq status 200) "OK"
+    (if (eq status 400) "Bad Request"
+      (if (eq status 404) "Not Found"
+        (if (eq status 405) "Method Not Allowed" "Internal Server Error"))))
+
 -- Variante avec Content-Type explicite (2026-10-27, E4).
 format_response_ct (pair status (pair ctype (pair body nil))) =
-  let status_text = (if (eq status 200) "OK" "Not Found") in
+  let status_text = (http_reason_phrase status) in
   let body_len = (int_to_string (string_length body)) in
   (string_concat "HTTP/1.1 "
     (string_concat (int_to_string status)
@@ -49,7 +82,7 @@ format_response_ct (pair status (pair ctype (pair body nil))) =
                     (string_concat "\r\nConnection: close\r\n\r\n" body))))))))))
 
 format_response (pair status (pair body _)) =
-  let status_text = (if (eq status 200) "OK" "Not Found") in
+  let status_text = (http_reason_phrase status) in
   let body_len = (int_to_string (string_length body)) in
   (string_concat "HTTP/1.1 "
     (string_concat (int_to_string status)
