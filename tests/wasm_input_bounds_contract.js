@@ -72,7 +72,7 @@ assert.match(source, /if \(!isEgraphSnapshotV1Representable\(&global_store, &glo
 const restoreStart = source.indexOf('export fn restore_egraph_state(');
 const restoreEnd = source.indexOf('\n}', restoreStart);
 const restoreBody = source.slice(restoreStart, restoreEnd < 0 ? source.length : restoreEnd);
-assert.match(restoreBody, /data_len < 16 or data_len > 65536/);
+assert.match(restoreBody, /data_len != 16/);
 
 assert.match(source, /payload_len <= payload_buffer\.len/);
 assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'both network processing loops must cap payload length');
@@ -105,32 +105,15 @@ assert.match(source, /test "checkedEgraphSnapshotSize computes exact v1 framing"
 assert.match(source, /test "checkedEgraphSnapshotSize rejects arithmetic overflow"/);
 
 
-const transactionalStart = source.indexOf('export fn restore_egraph_state(');
-const transactionalEnd = source.indexOf('\nexport fn ', transactionalStart + 10);
-const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
-assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
-assert.match(transactionalBody, /global_store\.nodes\.items\.len != 0 or/);
-for (const invariant of [
-  'global_store.pool.items.len != 0',
-  'global_store.lits.items.len != 0',
-  'global_store.function_signatures.items.len != 0',
-  'global_store.interner.list.items.len != 0',
-  'global_store.interner.map.count() != 0',
-  'global_egraph.classes.items.len != 0',
-  'global_egraph.uf.parent.items.len != 0',
-  'global_egraph.uf.rank.items.len != 0',
-  'global_egraph.node_to_class.count() != 0',
-  'global_egraph.hashcons.count() != 0',
-  'global_egraph.proofs.items.len != 0'
-]) assert.ok(transactionalBody.includes(invariant), `restore must reject non-empty ${invariant}`);
-assert.match(transactionalBody, /global_store\.nodes\.items\.len != 0 or global_egraph\.classes\.items\.len != 0/);
-assert.match(transactionalBody, /node_id >= store_count/);
-assert.match(transactionalBody, /class_count\) \* 4 > class_header_remaining/);
-assert.match(transactionalBody, /new_nodes\.ensureTotalCapacity/);
-assert.match(transactionalBody, /global_store\.nodes\.ensureTotalCapacity/);
-assert.match(transactionalBody, /global_egraph\.classes\.ensureTotalCapacity/);
-assert.match(transactionalBody, /appendSliceAssumeCapacity/);
-assert.match(transactionalBody, /!= data\.len\) return/);
+const payloadGuardStart = source.indexOf('fn isEgraphSnapshotV1PayloadRepresentable(');
+const payloadGuardEnd = source.indexOf('\\n}', payloadGuardStart);
+const payloadGuard = source.slice(payloadGuardStart, payloadGuardEnd < 0 ? source.length : payloadGuardEnd);
+assert.match(payloadGuard, /store_count == 0 and class_count == 0/);
+assert.match(source, /test "EGraph v1 payload rejects non-empty Store or classes"/);
+assert.match(restoreBody, /isEgraphSnapshotV1PayloadRepresentable\(store_count, class_count\)/);
+assert.match(restoreBody, /if \(\(fbs\.getPos\(\) catch return\) != data\.len\) return/);
+assert.doesNotMatch(restoreBody, /appendSliceAssumeCapacity/);
+assert.doesNotMatch(restoreBody, /ensureTotalCapacity/);
 
 assert.match(source, /if \(prefix_len > input_buf\.len\)/);
 assert.match(source, /if \(len == 0 or len > input_buf\.len\) return;/);
