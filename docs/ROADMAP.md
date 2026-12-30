@@ -1399,3 +1399,8 @@ Le lowering inline passe le bootstrap et la capture IL/assembleur. Dans memory_t
 ### Fibonacci — nouvelle piste d'inspection
 
 Le code généré conserve deux appels récursifs directs et matérialise les conditions de base via plusieurs conversions booléennes avant branchement. Étudier une émission conditionnelle directe ou une simplification des tests de base, en conservant exactement le comportement pour tous les entiers. Ce chantier est distinct du lowering mémoire et doit avoir son propre benchmark différentiel.
+
+
+### QBE — contrôle F6 et provenance des captures
+
+La matérialisation booléenne suivie d'un retest est déjà documentée comme F6 dans `docs/spec/_representation_model.md`. La capture #62 la confirme aussi dans memory_touch. #899 suit l'étude d'un branchement direct conditionné par l'usage SSA exclusif : ne pas éliminer une valeur booléenne qui a d'autres consommateurs. Le workflow #950 produit maintenant des checksums relatifs et vérifie le manifeste avant upload ; la prochaine campagne doit valider cette chaîne, ainsi que l'identité et le hash du binaire QBE.
