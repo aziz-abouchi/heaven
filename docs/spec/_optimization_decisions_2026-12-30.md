@@ -97,3 +97,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Décisions : profiler Fibonacci avant modification backend ; ajouter une comparaison récursive/itérative équivalente pour memory_touch et sum_squares ; mesurer SCC comme coût de compilation séparé ; maintenir la soundness du Typer en P0.
 - Limites : commits et hôtes différents de #43, donc pas de comparaison appariée ; énergie, allocations, octets copiés non mesurés ; les stratégies de somme/mémoire ne sont pas strictement identiques.
 - Promotion : résultat propre pour le commit de fusion cité, jamais comme baseline du main seul. Aucun gain d'optimisation revendiqué.
+
+
+### OPT-015 — Lower indexed i64 memory intrinsics inline in QBE
+
+- Statut : **hypothèse statique ouverte, issue #946 ; aucun patch ni gain mesuré**.
+- Observation : `memory_touch.hvn` effectue 1 M de `poke_int64` et 1 M de `peek_int64`. `src/core/mir/compile.zig` les transforme en `.extern_call`. `src/backend/mir_qbe.zig::emitInstr` émet un appel externe pour chaque opération ; le module définit des helpers qui calculent `index * 8` puis exécutent `loadl` / `storel`.
+- Hypothèse : une émission inline ciblée de l'adresse et du load/store peut supprimer jusqu'à 2 M appels helpers dans cette fixture. Il faut d'abord vérifier l'IL QBE et l'assembleur ; l'optimiseur peut modifier le coût effectif.
+- Alternative préférée : spécialisation étroite de `__peek_int64` / `__poke_int64` dans l'émetteur QBE, plutôt qu'un inlining MIR générique.
+- Garde-fous : conserver ordre d'évaluation, index en éléments, arithmétique 64 bits, alignement, comportement des pointeurs et résultat unité ; différentiels interpréteur/MIR/QBE/WASM.
+- Validation : tests d'émission, IL/assembleur avant/après, campagne AB/BA sur même SHA/hôte, sortie identique, échantillons bruts et IC apparié. Énergie/allocation/copies restent null si non attribuables.
+- Risques : divergence de sémantique mémoire ou de backend. Aucune promotion avant CI exacte et mesure appariée.
