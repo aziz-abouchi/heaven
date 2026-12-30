@@ -423,7 +423,12 @@ pub const Infer = struct {
                 for (self.store.applyArgs(node)) |arg|
                     try self.collectTypeVariablesExcept(arg, set, excluded);
             },
-            else => {},
+            // HM type terms currently consist only of symbols and
+            // applications. Literals, lambdas, holes and other Core terms
+            // require dependent-type semantics that this collector does not
+            // implement; silently skipping them could under-generalize or
+            // incorrectly accept a malformed type.
+            else => return error.ExtensionNotLowered,
         }
     }
 
@@ -1893,5 +1898,16 @@ test "TypeEnv.infer rejects an unbound symbol" {
     try std.testing.expectEqual(@as(usize, 2), scheme.quantified.len);
     try std.testing.expectEqualStrings("_t2", scheme.quantified[0]);
     try std.testing.expectEqualStrings("_t9", scheme.quantified[1]);
+}
+
+\ntest "HM generalization rejects non-type Core terms" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const literal = try store.int(7);
+    try std.testing.expectError(error.ExtensionNotLowered, infer.generalize(literal));
 }
 
