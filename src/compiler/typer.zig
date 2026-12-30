@@ -233,7 +233,7 @@ pub const Typer = struct {
             };
         }
 
-        const arrow_sym_for_signature = @constCast(self.store).sym("->") catch {
+        const arrow_sym = @constCast(self.store).sym("->") catch {
             self.diags.err(0, 0, "Impossible de construire le constructeur de fonction.");
             return;
         };
@@ -259,7 +259,7 @@ pub const Typer = struct {
                 index -= 1;
                 const parameter_ty = signature.params[index].ty.?;
                 function_ty = @constCast(self.store).apply(
-                    arrow_sym_for_signature,
+                    arrow_sym,
                     &.{ parameter_ty, function_ty },
                 ) catch {
                     self.diags.err(0, 0, "Impossible de construire une signature HM depuis Core.");
@@ -280,30 +280,32 @@ pub const Typer = struct {
             self.diags.err(0, 0, "Impossible de construire le type Bool.");
             return;
         };
-        const arrow_sym = @constCast(self.store).sym("->") catch {
-            self.diags.err(0, 0, "Impossible de construire le constructeur de fonction.");
-            return;
-        };
         const bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_ty }) catch {
             self.diags.err(0, 0, "Impossible de construire la signature native de not.");
             return;
         };
-        engine.env.put("not", bool_to_bool) catch {
-            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de not.");
-            return;
-        };
+        if (engine.env.get("not") == unknown_type) {
+            engine.env.put("not", bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de not.");
+                return;
+            };
+        }
         const bool_to_bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_to_bool }) catch {
             self.diags.err(0, 0, "Impossible de construire la signature native des opérateurs booléens.");
             return;
         };
-        engine.env.put("and", bool_to_bool_to_bool) catch {
-            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de and.");
-            return;
-        };
-        engine.env.put("or", bool_to_bool_to_bool) catch {
-            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de or.");
-            return;
-        };
+        if (engine.env.get("and") == unknown_type) {
+            engine.env.put("and", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de and.");
+                return;
+            };
+        }
+        if (engine.env.get("or") == unknown_type) {
+            engine.env.put("or", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de or.");
+                return;
+            };
+        }
 
         for (roots) |root_id| {
             if (root_id == expr.NULL or root_id >= self.store.len()) {
