@@ -1,6 +1,10 @@
 name: GREEN & FAST statistical campaign
 
 on:
+  schedule:
+    # Weekly 101-sample trend check; monthly 501-sample deeper campaign.
+    - cron: "17 2 * * 1"
+    - cron: "17 3 1 * *"
   workflow_dispatch:
     inputs:
       runs:
@@ -97,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/heaven-benchmark"
-          RUNS="${{ inputs.runs || '101' }}"
+          RUNS="${{ inputs.runs || (github.event.schedule == '17 3 1 * *' && '501' || '101') }}"
           python3 bench/compare/run.py \
             --runs "$RUNS" \
             --warmups 3 \
