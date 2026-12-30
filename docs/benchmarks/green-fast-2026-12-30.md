@@ -146,3 +146,24 @@ L'anomalie `dirty=true` est suivie dans [#938](https://github.com/aziz-abouchi/h
 ## Mesures absentes
 
 Énergie par processus, allocations, octets copiés, p95/p99 et profils détaillés du backend : **non mesurés dans cette campagne**. Ne pas interpréter une valeur absente comme zéro.
+
+
+## Mise à jour diagnostique — artefact PR #939, 2026-12-30 14:45 UTC
+
+Cette seconde extraction est postérieure à la revue mainline ci-dessus, mais elle provient du run PR #939 `52771778001` et du commit embarqué `8aeb325cd16dba3df3f7a1bfc63985669539d632`. Elle ne doit pas être présentée comme une mesure de main ni comme une comparaison avant/après de la PR : le JSON indique encore `environment.dirty=true`.
+
+Protocole : 3 warmups exclus, 3 exécutions effectives, processus frais, ordre équilibré, 4 000 rééchantillonnages bootstrap à 95 %. Hôte Linux 7.0.0-1018-aws x86_64, 4 CPU visibles, Python 3.12.3.
+
+Médianes d'exécution en ms :
+
+| Charge | Heaven | C | C++ | Rust | Zig |
+|---|---:|---:|---:|---:|---:|
+| `sum_squares_3m` | 3,518 | 2,392 | 2,428 | 2,446 | 1,342 |
+| `memory_touch_1m` | 6,667 | 5,698 | 5,552 | 5,766 | 4,472 |
+| `fib_recursive_30` | 7,757 | 3,510 | 3,475 | 4,568 | 3,434 |
+
+Ratios Heaven/C : 1,47×, 1,17×, 2,21×. Ratios Heaven/Zig : 2,62×, 1,49×, 2,26×. CPU médian Heaven : 2,575 ms, 5,466 ms, 6,597 ms. RSS maximal observé : 13 624, 13 704 et 13 752 KiB. Temps de build Heaven : 121, 124 et 125 ms. Énergie, allocations et octets copiés : `null`, donc non mesurés.
+
+Les charges somme et mémoire opposent encore récursion Heaven et boucles de référence. Fibonacci reste le meilleur candidat au profilage de code généré. Les trois observations par implémentation ne suffisent pas à une conclusion statistique robuste. Ce résultat est un diagnostic supplémentaire, pas une baseline propre.
+
+Le run CI exact du HEAD PR #939 a passé `static-contracts`, `vfs-manifest` et `build-and-test`. Cela valide le code de cette PR sur son HEAD, mais ne rend pas propre l'environnement du benchmark extrait.
