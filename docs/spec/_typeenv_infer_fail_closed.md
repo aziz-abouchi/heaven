@@ -1,37 +1,39 @@
-# TypeEnv.infer : échec explicite tant que l'inférence dépendante est absente
+# TypeEnv.infer : délégation au moteur HM
 
-## Constat
+## Problème observé
 
-`core/types.zig::TypeEnv.infer` ignorait son environnement, son Store et
-l'identifiant d'expression, puis retournait systématiquement la chaîne
-`"Int"`. Ce résultat n'était relié à aucune analyse syntaxique ni à aucune
-preuve de typage.
+`TypeEnv.infer` ignorait son environnement, son Store et l'identifiant
+d'expression, puis retournait systématiquement `"Int"`. Le résultat n'était
+relié à aucune analyse.
 
-## Décision
+## Implémentation
 
-Remplacer le résultat arbitraire par `error.ExtensionNotLowered`. La méthode
-signale ainsi que le service n'est pas implémenté, au lieu de produire une
-réponse pouvant être interprétée comme un type établi.
+L'API délègue maintenant à `Infer`, le moteur HM déjà présent dans
+`core/types.zig` :
 
-## Alternatives
+1. Crée un moteur HM pour le Store et l'allocateur du TypeEnv.
+2. Importe les bindings existants comme types monomorphes.
+3. Infère l'expression avec `Infer.typeOf`.
+4. Résout et formate le type avec `Infer.typeStr`.
 
-- Conserver `"Int"` : rejeté, car c'est une affirmation fausse pour toute
-  expression non entière et une source de faux positifs.
-- Retourner `"Unknown"` : rejeté, car une chaîne de type inconnue masque
-  l'absence d'implémentation et ne permet pas de distinguer inconnu légitime
-  et fonctionnalité indisponible.
-- Échec typé explicite : retenu, en réutilisant `TypeError.ExtensionNotLowered`.
+Les constructions `let` rencontrées dans l'expression continuent d'utiliser
+la généralisation et l'instanciation HM de `Infer`.
 
-## Effets et limites
+## Contrat et limites
 
-- Aucun résultat de typage dépendant n'est désormais affirmé par cette API.
-- Les appelants éventuels doivent traiter l'erreur explicitement.
-- Cette modification ne constitue pas une implémentation du typage dépendant,
-  de Pi/Sigma, des vecteurs indexés ou de la vérification de preuves.
-- Aucun gain de performance n'est revendiqué.
+- Le résultat est une chaîne allouée par l'allocateur du TypeEnv. L'appelant
+  en possède la mémoire et doit la libérer.
+- Les bindings importés sont monomorphes : cette API ne transporte pas de
+  schémas polymorphes depuis un TypeEnv externe.
+- Les expressions Core non prises en charge par `Infer` continuent de
+  retourner une erreur explicite.
+- Cette délégation implémente l'inférence HM prise en charge par le moteur,
+  pas le typage dépendant, Pi/Sigma ni les vecteurs indexés.
+- Aucun gain de performance n'est revendiqué : le moteur est créé par appel.
+  Une réutilisation persistante nécessiterait un contrat d'invalidation et
+  de propriété du Store.
 
 ## Validation
 
-Un test vérifie que l'appel échoue avec `ExtensionNotLowered`. La CI sur le
-HEAD exact reste nécessaire pour confirmer compilation et absence de
-régression.
+Tests ajoutés pour un littéral entier, un binding monomorphe et la propagation
+d'un désaccord de types arithmétiques. La CI sur le HEAD exact reste requise.
