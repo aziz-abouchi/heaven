@@ -1,31 +1,31 @@
 -- Standard list algorithms: order, empty cases, and boundary behavior.
-import "stdlib/collections/list.hvn" as L
+import "stdlib/collections/list.hvn" as List
 
-test "list length empty": (L.list_length []) == 0
-test "list length": (L.list_length [1, 2, 3, 4]) == 4
-test "list reverse": (L.list_reverse [1, 2, 3]) == [3, 2, 1]
-test "list append": (L.list_append [1, 2] [3, 4]) == [1, 2, 3, 4]
-test "list map": (L.list_map (lambda x (+ x 1)) [1, 2, 3]) == [2, 3, 4]
-test "list filter": (L.list_filter (lambda x (> x 2)) [1, 2, 3, 4]) == [3, 4]
-test "list foldl": (L.list_foldl (lambda a x (+ a x)) 0 [1, 2, 3, 4]) == 10
-test "list foldr": (L.list_foldr (lambda x a (- a x)) 10 [1, 2, 3]) == 8
-test "list take": (L.list_take 2 [1, 2, 3]) == [1, 2]
-test "list take negative": (L.list_take (- 1) [1, 2]) == []
-test "list drop": (L.list_drop 2 [1, 2, 3]) == [3]
-test "list drop negative": (L.list_drop (- 1) [1, 2]) == [1, 2]
-test "list any true": (L.list_any (lambda x (> x 2)) [1, 2, 3]) == true
-test "list any false": (L.list_any (lambda x (> x 5)) [1, 2, 3]) == false
-test "list all true": (L.list_all (lambda x (> x 0)) [1, 2, 3]) == true
-test "list all false": (L.list_all (lambda x (> x 1)) [1, 2, 3]) == false
-test "list find": (L.list_find (lambda x (> x 2)) [1, 2, 3]) == (Some 3)
-test "list find absent": (L.list_find (lambda x (> x 5)) [1, 2, 3]) == None
-test "list zip": (L.list_zip [1, 2] [3, 4]) == [Pair 1 3, Pair 2 4]
-test "list take zero": (L.list_take 0 [1, 2, 3]) == []
-test "list take beyond length": (L.list_take 8 [1, 2, 3]) == [1, 2, 3]
-test "list take empty": (L.list_take 2 []) == []
-test "list drop zero": (L.list_drop 0 [1, 2, 3]) == [1, 2, 3]
-test "list drop beyond length": (L.list_drop 8 [1, 2, 3]) == []
-test "list drop empty": (L.list_drop 2 []) == []
-test "list zip unequal lengths left shorter": (L.list_zip [1, 2] [3, 4, 5]) == [Pair 1 3, Pair 2 4]
-test "list zip unequal lengths right shorter": (L.list_zip [1, 2, 3] [4, 5]) == [Pair 1 4, Pair 2 5]
-test "list zip empty": (L.list_zip [] [1, 2]) == []
+test "list length empty": (List.list_length []) == 0
+test "list length": (List.list_length [1, 2, 3, 4]) == 4
+test "list reverse": (List.list_reverse [1, 2, 3]) == [3, 2, 1]
+test "list append": (List.list_append [1, 2] [3, 4]) == [1, 2, 3, 4]
+test "list map": (List.list_map (lambda x (+ x 1)) [1, 2, 3]) == [2, 3, 4]
+test "list filter": (List.list_filter (lambda x (> x 2)) [1, 2, 3, 4]) == [3, 4]
+test "list foldl": (List.list_foldl (lambda a x (+ a x)) 0 [1, 2, 3, 4]) == 10
+test "list foldr": (List.list_foldr (lambda x a (- a x)) 10 [1, 2, 3]) == 8
+test "list take": (List.list_take 2 [1, 2, 3]) == [1, 2]
+test "list take negative": (List.list_take (- 1) [1, 2]) == []
+test "list drop": (List.list_drop 2 [1, 2, 3]) == [3]
+test "list drop negative": (List.list_drop (- 1) [1, 2]) == [1, 2]
+test "list any true": (List.list_any (lambda x (> x 2)) [1, 2, 3]) == true
+test "list any false": (List.list_any (lambda x (> x 5)) [1, 2, 3]) == false
+test "list all true": (List.list_all (lambda x (> x 0)) [1, 2, 3]) == true
+test "list all false": (List.list_all (lambda x (> x 1)) [1, 2, 3]) == false
+test "list find": (List.list_find (lambda x (> x 2)) [1, 2, 3]) == (Some 3)
+test "list find absent": (List.list_find (lambda x (> x 5)) [1, 2, 3]) == None
+test "list zip": (List.list_zip [1, 2] [3, 4]) == [Pair 1 3, Pair 2 4]
+test "list take zero": (List.list_take 0 [1, 2, 3]) == []
+test "list take beyond length": (List.list_take 8 [1, 2, 3]) == [1, 2, 3]
+test "list take empty": (List.list_take 2 []) == []
+test "list drop zero": (List.list_drop 0 [1, 2, 3]) == [1, 2, 3]
+test "list drop beyond length": (List.list_drop 8 [1, 2, 3]) == []
+test "list drop empty": (List.list_drop 2 []) == []
+test "list zip unequal lengths left shorter": (List.list_zip [1, 2] [3, 4, 5]) == [Pair 1 3, Pair 2 4]
+test "list zip unequal lengths right shorter": (List.list_zip [1, 2, 3] [4, 5]) == [Pair 1 4, Pair 2 5]
+test "list zip empty": (List.list_zip [] [1, 2]) == []
