@@ -84,3 +84,13 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Risque : des fichiers générés non ignorés peuvent rendre le workflow rouge. Le workflow doit restaurer explicitement les fichiers de statut générés avant le contrôle final, sans effacer des modifications sources.
 - Validation requise : tests unitaires du statut tri-valué, test du refus avant campagne, test du refus après mutation, CI exacte et run propre produisant `dirty=false`.
 - Aucun gain de performance d'exécution n'est attendu : il s'agit d'une amélioration de l'intégrité expérimentale.
+
+
+### OPT-008 — Première campagne statistique clean-tree #43
+
+- Statut : mesure propre terminée sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2 ; validation CI exacte encore distincte.
+- Protocole : 101 échantillons, 3 warmups, ordre randomisé, 4 000 bootstrap resamples, IC 95 % ; dirty=false avant et après.
+- Observations : Heaven/C = 1,411× somme, 1,362× mémoire, 1,868× Fibonacci ; détails et intervalles dans le rapport de benchmarks.
+- Décision : TCO self-tail-call, variante mémoire strictement équivalente, profilage Fibonacci. SCC est un chantier de compilation séparé.
+- Limites : les deux premières charges ne sont pas alignées sur la stratégie ; énergie, allocations et octets copiés non mesurés. Pas de causalité ni de gain attribué.
+- Promotion : ne pas appeler cet artefact « baseline main » ; il décrit le commit PR et son arbre exact.
