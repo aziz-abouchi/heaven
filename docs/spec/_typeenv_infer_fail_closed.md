@@ -669,3 +669,14 @@ Le collecteur de variables libres utilisé par `generalize` ignorait auparavant 
 Le domaine HM actuellement pris en charge est explicite : symboles et applications de types. Tout autre tag Core renvoie maintenant `ExtensionNotLowered`. Les littéraux, lambdas, trous et autres formes dépendantes ne sont pas interprétés comme des types HM par défaut. Un test vérifie qu'un littéral entier fourni directement à `generalize` est rejeté.
 
 Cette fermeture ne constitue pas encore une implémentation du typage dépendant : elle empêche seulement le collecteur HM de transformer silencieusement une forme non prise en charge en schéma apparemment valide.
+
+
+### Transaction d'inférence HM et rollback des substitutions
+
+Une inférence racine peut unifier plusieurs sous-expressions avant qu'une contrainte ultérieure échoue. Sans transaction, les substitutions produites par les premières contraintes restaient dans l'instance `Infer` après l'erreur ; sa réutilisation pouvait alors dépendre d'une tentative précédente invalide.
+
+`Infer.typeOf` ouvre maintenant une transaction uniquement à la racine. Elle conserve une copie des substitutions et le compteur de metavariables fraîches, tandis que les appels récursifs partagent cette transaction sans recopier la table à chaque nœud. En cas de succès, la copie est libérée. En cas d'échec, les substitutions partielles sont détruites et l'état antérieur est restauré. Les portées de schémas continuent d'être restaurées par leurs gardes lexicales existantes.
+
+Le test de régression construit un appel à deux arguments : le premier unifie une variable de type, le second provoque un conflit. Il vérifie que la table de substitutions est vide après l'échec et que la même instance peut ensuite inférer un littéral. Le rollback concerne l'état d'inférence (`subst`, `next_var`) ; les nœuds Core alloués pendant une tentative échouée restent dans le Store partagé et ne sont pas annoncés comme récupérés.
+
+Coût : une copie de la table de substitutions par inférence racine, proportionnelle au nombre de contraintes déjà présentes. Les appels récursifs n'ajoutent pas de copie. Ce coût n'est pas encore mesuré ; une optimisation ultérieure devra préserver l'atomicité et comparer une journalisation undo à cette copie, sur des charges représentatives.
