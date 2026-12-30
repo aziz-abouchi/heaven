@@ -18,6 +18,9 @@ class BenchmarkCodegenContractTests(unittest.TestCase):
             "sha256sum -c SHA256SUMS",
             "unexpected __peek_int64/__poke_int64 helper call remains",
             "toolchain.txt",
+            "repository_commit=",
+            "repository_tree_sha=",
+            "qbe_binary_sha256=",
         )
         for marker in required:
             with self.subTest(marker=marker):
