@@ -238,3 +238,25 @@ de motif est contrôlé, et les paramètres répétés restent non projetables.
 Le test de régression infère une fonction à neuf paramètres et attend une
 flèche à neuf domaines. Cette évolution retire une limite artificielle sans
 prétendre étendre la capacité structurelle maximale des clauses.
+
+
+## Alignement de l'arité du moteur REPL
+
+La CI du HEAD précédent a révélé que le pont HM acceptait neuf paramètres,
+mais que `Engine.FunctionDef.addClause` rejetait encore toute clause de plus
+de huit motifs. Le défaut était donc situé dans le stockage et les tampons
+d'exécution du moteur REPL, pas dans la projection HM.
+
+La capacité inline des clauses et les tampons associés à l'application,
+aux bindings rapides et aux appels terminaux sont maintenant portés à
+16 paramètres. Le test `addClause - 9 patterns are retained without
+truncation` vérifie la conservation des neuf identifiants ; un second test
+vérifie l'acceptation de 16 et le rejet explicite de 17.
+
+Le choix de 16 maintient un stockage borné et sans allocation supplémentaire
+dans le chemin d'appel, au prix d'une augmentation de la taille des structures
+de clauses et des tampons de pile. Ce n'est pas une arité illimitée : les
+fonctions au-delà de 16 paramètres restent rejetées par `ArityTooHigh`.
+Une représentation compacte à stockage dynamique devra être comparée avant
+d'être retenue. La CI du nouveau HEAD reste nécessaire pour valider la
+compilation et l'ensemble des chemins d'exécution.
