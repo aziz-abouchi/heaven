@@ -169,3 +169,20 @@ signale désormais comme `UninitializedBinding`, traduit en diagnostic
 ces déclarations ; aucune inférence implicite n'est inventée. La prise en
 charge de déclarations mutables non initialisées nécessite une règle de
 typage et une représentation de leur annotation explicites.
+
+
+## Signatures natives vérifiées
+
+Le passage HM de `Typer.checkRoots` ne traite plus les trois primitives
+booléennes suivantes comme des types inconnus :
+
+- `not : Bool -> Bool`
+- `and : Bool -> Bool -> Bool`
+- `or : Bool -> Bool -> Bool`
+
+Les flèches sont curryfiées dans Core. Les tests vérifient les applications
+valides et le rejet d'arguments `Int` à la place de `Bool` (diagnostic E2002).
+Cette liste est volontairement minimale : les autres noms de `Scope.builtin_names`
+restent associés à `?` tant que leur contrat d'arité, de types d'entrée et de
+type de sortie n'est pas relié à une signature native faisant autorité. Une
+signature absente n'est pas remplacée par une supposition.
