@@ -24,7 +24,7 @@ for command in parse check fmt doc transpile; do
   echo "OK $command rejects missing source"
 done
 
-printf '(\\n' > "$TMP/malformed.hvn"
+printf '(\n' > "$TMP/malformed.hvn"
 cp "$TMP/malformed.hvn" "$TMP/malformed.before"
 if "$BIN" fmt "$TMP/malformed.hvn" >/dev/null 2>"$TMP/fmt-malformed.err"; then
   echo "FAIL fmt: malformed source was accepted" >&2
