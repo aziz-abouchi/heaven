@@ -286,6 +286,7 @@ qu'une future modification de capacité mette à jour le stockage sans mettre
 à jour les constructeurs de définitions, défaut précisément détecté par le
 build WASM précédent.
 
-Les buffers locaux de certains chemins d'évaluation restent bornés à 16 et
-doivent être audités séparément avant toute augmentation de cette constante.
+Les buffers locaux de l'évaluateur, du chemin TCO, des bindings de motifs
+et des tests de frontière utilisent également cette constante. Les autres
+buffers sans lien avec l'arité des motifs ne sont pas concernés.
 Aucun gain de performance n'est revendiqué.
