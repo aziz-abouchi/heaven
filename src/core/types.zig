@@ -1522,6 +1522,22 @@ test "HM substitution handles deeply nested arrows iteratively" {
     try std.testing.expectEqual(before_noop, store.len());
 }
 
+test "HM type rendering preserves dependent binder syntax" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const binder = try store.sym("x");
+    const int_type = try infer.int();
+    const bool_type = try infer.boolType();
+    const dependent = try store.bindSymWithBody(store.get(binder).payload, int_type, bool_type);
+    const rendered = try infer.typeStr(&infer.subst, dependent, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Π(x:Int).Bool", rendered);
+}
+
 test "HM type rendering handles deeply nested arrows iteratively" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
