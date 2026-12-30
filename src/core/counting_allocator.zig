@@ -157,3 +157,40 @@ test "counting allocator saturating counters do not wrap" {
     CountingAllocator.saturatingSub(&counter, std.math.maxInt(usize));
     try std.testing.expectEqual(@as(usize, 0), counter.load(.monotonic));
 }
+
+fn allocateMany(allocator: Allocator) void {
+    for (0..256) |index| {
+        const size = index % 31 + 1;
+        const bytes = allocator.alloc(u8, size) catch return;
+        allocator.free(bytes);
+    }
+}
+
+test "counting allocator counters are safe across concurrent callers" {
+    var tracker = CountingAllocator.init(std.heap.page_allocator);
+    const alloc = tracker.allocator();
+    var threads: [4]std.Thread = undefined;
+    for (&threads) |*thread| {
+        thread.* = try std.Thread.spawn(.{}, allocateMany, .{alloc});
+    }
+    for (threads) |thread| thread.join();
+
+    var expected_bytes: usize = 0;
+    for (0..256) |index| expected_bytes += index % 31 + 1;
+    const after = tracker.snapshot();
+    try std.testing.expectEqual(@as(usize, 1024), after.allocation_count);
+    try std.testing.expectEqual(expected_bytes * 4, after.allocated_bytes);
+    try std.testing.expectEqual(@as(usize, 0), after.live_bytes);
+    try std.testing.expectEqual(@as(usize, 0), after.allocation_failures);
+}
+
+test "counting allocator reports failed allocation requests" {
+    var storage: [8]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&storage);
+    var tracker = CountingAllocator.init(fixed.allocator());
+    const alloc = tracker.allocator();
+    try std.testing.expectError(error.OutOfMemory, alloc.alloc(u8, 64));
+    try std.testing.expectEqual(@as(usize, 1), tracker.snapshot().allocation_failures);
+    try std.testing.expectEqual(@as(usize, 0), tracker.snapshot().allocation_count);
+    try std.testing.expectEqual(@as(usize, 0), tracker.snapshot().live_bytes);
+}
