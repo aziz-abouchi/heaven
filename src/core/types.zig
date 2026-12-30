@@ -668,10 +668,15 @@ pub const Infer = struct {
             return;
         }
         if (an.tag == .apply) {
-            try self.unify(an.payload, bn.payload);
-            const aa = self.store.applyArgs(an);
-            const ba = self.store.applyArgs(bn);
+            // Unifying the callee can allocate fresh type variables and arrows
+            // in Store, invalidating pool-backed argument slices. Snapshot
+            // both operand lists before the first recursive unification.
+            const aa = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(an));
+            defer self.env.allocator.free(aa);
+            const ba = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(bn));
+            defer self.env.allocator.free(ba);
             if (aa.len != ba.len) return error.TypeMismatch;
+            try self.unify(an.payload, bn.payload);
             for (aa, ba) |x, y| try self.unify(x, y);
             return;
         }
