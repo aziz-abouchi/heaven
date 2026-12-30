@@ -360,9 +360,10 @@ converties en identifiant nul : elles renvoient `allocation error`. Cette
 correction évite de poursuivre la construction avec un identifiant synthétique
 en cas d'échec mémoire.
 
-Limite importante : l'enregistrement de fonctions dans ce chemin WASM est
-actuellement commenté dans le code source. Cette modification sécurise la
-collecte et le diagnostic d'arité, mais ne réactive pas l'enregistrement.
+À ce stade, le chemin WASM enregistre effectivement les clauses via
+`Heaven.registerClause`. Cette intégration doit encore être validée par la
+compilation de la cible freestanding et un test d'exécution des exports dans
+le runtime navigateur.
 
 Un test statique dédié, `tests/wasm_definition_arity_contract.js`, verrouille
 l'utilisation de la constante commune, le rejet avant dépassement du buffer
