@@ -26,7 +26,15 @@ done
 
 printf 'fn broken = (\n' > "$TMP/malformed.hvn"
 cp "$TMP/malformed.hvn" "$TMP/malformed.before"
-"$BIN" fmt "$TMP/malformed.hvn" >/dev/null 2>"$TMP/fmt-malformed.err" || true
+if "$BIN" fmt "$TMP/malformed.hvn" >/dev/null 2>"$TMP/fmt-malformed.err"; then
+  echo "FAIL fmt: malformed source was accepted" >&2
+  exit 1
+fi
+if ! grep -F "source contains syntax errors" "$TMP/fmt-malformed.err" >/dev/null; then
+  echo "FAIL fmt: syntax diagnostic is missing" >&2
+  cat "$TMP/fmt-malformed.err" >&2
+  exit 1
+fi
 if ! cmp -s "$TMP/malformed.before" "$TMP/malformed.hvn"; then
   echo "FAIL fmt: malformed source was modified" >&2
   exit 1
