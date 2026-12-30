@@ -30,12 +30,12 @@ def git(*args):
         return None
 
 
-def git_status_snapshot():
+def git_status_snapshot(root=ROOT):
     """Return every tracked/untracked worktree change, or None if Git is unavailable."""
     try:
         proc = subprocess.run(
             ["git", "status", "--porcelain=v2", "--untracked-files=all"],
-            cwd=ROOT, text=True, capture_output=True, check=True, timeout=5,
+            cwd=root, text=True, capture_output=True, check=True, timeout=5,
         )
         return proc.stdout.splitlines()
     except (OSError, subprocess.SubprocessError):
