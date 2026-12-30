@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif" role="img" aria-labelledby="effect-value-title effect-value-desc">
+  <title id="effect-value-title">Un programme d'effet avec plusieurs handlers</title>
+  <desc id="effect-value-desc">Un même programme est relié à trois handlers : journaliser sur stdout, journaliser dans un fichier ou ignorer les logs.</desc>
   <rect width="500" height="300" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     L'effet est une valeur qu'on manipule
