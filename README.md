@@ -196,6 +196,7 @@ les fixtures et le script `tests/diff/run.sh`.
 - [Décisions d'architecture](docs/DECISIONS.md) : décisions et constats
   historiques à relire avec leur date.
 - [Spécifications](docs/spec/) : contrats et limites par sous-système.
+- [Discipline de mesure et d'amélioration](docs/spec/_engineering_evidence.md) : baseline, mesures, correction, optimisation, preuves et synchronisation documentaire.
 - [Exemples](examples/) : petits programmes et parcours reproductibles.
 
 ## Priorités de conception : infix, Green & Fast

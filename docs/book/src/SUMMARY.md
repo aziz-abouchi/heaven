@@ -75,6 +75,8 @@
 
 ## Interludes techniques
 
+- [Mesurer, corriger et optimiser](../src-v2/interlude-mesure-optimisation.md) — discipline d'ingénierie et limites des preuves empiriques.
+
 - [Cycle de vie du registre MCP](mcp-registry-interlude.md) — distinction entre déclaration d'outil, exposition et cycle de vie.
 
 ## Guides complémentaires

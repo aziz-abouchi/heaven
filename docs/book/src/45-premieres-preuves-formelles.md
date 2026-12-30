@@ -153,9 +153,14 @@ l'est et se réduit sinon. \(\square\)
 Ces preuves ne couvrent pas les effets, acteurs, continuations,
 préemption, exceptions, primitives externes, QTT, univers dépendants,
 inductifs généraux, conversion dépendante, chemins cubiques ou backends.
-Elles ne démontrent pas la correction du code Zig. Elles établissent
-un socle mathématique pour le fragment défini et des obligations
-concrètes pour les opérations De Bruijn.
+Elles ne démontrent pas la correction du code Zig. Le prototype séparé
+`src/kernel/typechecker.zig` contient désormais une application Π dépendante
+et une substitution De Bruijn avec comparaison structurelle conservative ;
+il n'implémente pas encore la conversion définitionnelle générale et ne
+constitue pas le noyau formel décrit par ce chapitre. Les tests bornés
+associés doivent rester distingués des lemmes [PROVED-MATH] ci-dessus.
+Ce chapitre établit un socle mathématique pour le fragment défini et des
+obligations concrètes pour les opérations De Bruijn.
 
 Programme de preuve du noyau Heaven :
 

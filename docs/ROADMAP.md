@@ -10,6 +10,8 @@
 
 # Heaven — Roadmap & specs
 
+> **Discipline transversale (2026-12-29)** : toute évolution suit une baseline, une mesure pertinente, un diagnostic, un changement justifié, une vérification indépendante, une mesure après changement et la synchronisation du code avec specs, livres, tutoriels et documentation. Contrat détaillé : [`spec/_engineering_evidence.md`](spec/_engineering_evidence.md). La convergence d'architecture est suivie dans [#481](https://github.com/aziz-abouchi/heaven/issues/481). Les chantiers benchmark restent distincts : [#465](https://github.com/aziz-abouchi/heaven/issues/465) et [#480](https://github.com/aziz-abouchi/heaven/issues/480).
+
 Ce document contient les specs des fonctionnalites **non implementees**
 mais concues. Chaque section est autonome et prete a etre implementee.
 
