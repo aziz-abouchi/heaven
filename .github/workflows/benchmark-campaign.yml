@@ -117,7 +117,10 @@ jobs:
             echo "memory_touch still calls an indexed i64 helper" >&2
             exit 1
           fi
-          sha256sum "$OUT"/* > "$OUT/SHA256SUMS"
+          (
+            cd "$OUT"
+            sha256sum ./*.bin ./*.disasm ./*.qbe.s ./*.ssa > SHA256SUMS
+          )
           {
             qbe_path="$(find vendor -maxdepth 2 -type f -path 'vendor/qbe-*/qbe' -perm -111 -print -quit || true)"
             test -n "$qbe_path"
@@ -128,7 +131,11 @@ jobs:
             cc --version | head -n 1
             objdump --version | head -n 1
           } > "$OUT/toolchain.txt"
-          sha256sum "$OUT/toolchain.txt" >> "$OUT/SHA256SUMS"
+          (
+            cd "$OUT"
+            sha256sum toolchain.txt >> SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
 
       - name: Run campaign
         env:
