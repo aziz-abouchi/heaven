@@ -83,13 +83,11 @@ RSS Heaven : 13 632, 13 704 et 13 748 KiB. Ce sont des pics du processus enfant 
 
 ## Diagnostic et décisions
 
-### D1 — récursion terminale vers boucle MIR
+### D1 — audit de la TCO backend existante
 
-**Priorité P0.** Les charges somme et mémoire opposent une récursion Heaven à des boucles natives. Ajouter une transformation limitée aux appels directs en position terminale, avec mêmes arité/types, ordre d'évaluation préservé, et refus par défaut aux frontières d'effets/handlers, captures ou continuations non démontrées sûres.
+**Priorité P0 de diagnostic, pas de réimplémentation.** Le backend QBE contient déjà un prépass self-tail-call qui émet une boucle `jmp @b0` avec phi de paramètres ; le backend WASM émet `return_call` pour les tail-calls éligibles. La fusion SCC des récursions mutuelles est distincte et se trouve dans `src/core/mir.zig`.
 
-Validation : MIR avant/après, preuve témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, validation CFG/SSA, grande itération sans croissance de pile, campagnes appariées boucle/récursion.
-
-Issue : [#929](https://github.com/aziz-abouchi/heaven/issues/929).
+Action : identifier les fixtures exactes, conserver les dumps MIR/QBE/WASM, confirmer que les chemins TCO sont utilisés, vérifier l'ordre d'évaluation et les arguments, puis mesurer boucle et récursion dans Heaven au même SHA. Aucun patch TCO supplémentaire n'est justifié avant cet audit.
 
 ### D2 — SCC creuses et itératives
 
