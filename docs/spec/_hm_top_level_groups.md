@@ -29,10 +29,11 @@ réciproques.
 
 Les erreurs de validation ou d'inférence restaurent les schémas HM précédents.
 Les substitutions et les nœuds Core éventuellement créés pendant l'inférence
-ne sont pas annulés : après une erreur, l'appelant doit abandonner le moteur
-`Infer` concerné. Une erreur d'allocation pendant l'installation finale des
-schémas peut également laisser le moteur partiellement modifié ; le même
-contrat d'abandon s'applique.
+ne sont pas annulés : après une erreur d'inférence, l'appelant doit abandonner
+le moteur `Infer` concerné. L'installation finale prépare toutes les clés et
+réserve la capacité de la table avant la mutation ; la phase de commit ne fait
+ensuite aucune allocation. Une erreur d'allocation pendant cette préparation
+laisse donc les schémas antérieurs intacts.
 
 Le Store Core n'est jamais restauré par cette API. Les identifiants de nœuds
 créés pendant l'inférence restent donc valides dans le Store.
