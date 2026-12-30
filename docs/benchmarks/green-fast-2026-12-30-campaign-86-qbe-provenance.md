@@ -90,3 +90,8 @@ L'archive a été téléchargée et son SHA-256 vérifié. Dans `codegen/`, `sha
 - Garder énergie/allocation/copies à `null` tant qu'elles ne sont pas attribuables.
 - Ne pas comparer #62 et #86 comme A/B : hôtes et arbres mesurés distincts.
 - L'expérience causale reste suivie dans [#946](https://github.com/aziz-abouchi/heaven/issues/946), avec le profilage Fibonacci séparé dans [#899](https://github.com/aziz-abouchi/heaven/issues/899).
+
+
+## Audit du nettoyage après bootstrap
+
+L'artefact contient `build-generated-files.txt` avec `M README.md` et `M docs/STATUS.md`, tandis que `post-build-git-status.txt` est vide. Ce n'est pas une contradiction : le workflow capture d'abord les modifications produites par `build.sh`, puis restaure explicitement les fichiers suivis (`git restore README.md docs/STATUS.md`) avant de capturer le statut post-build. Le JSON confirme `dirty_before=false`, `dirty_after=false` et des snapshots vides. Le rapport conserve ainsi la trace du phénomène générateur tout en mesurant sur un arbre propre. Cette vérification a été confirmée par lecture du workflow de PR #950.
