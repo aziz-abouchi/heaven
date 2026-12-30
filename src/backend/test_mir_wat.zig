@@ -119,6 +119,54 @@ test "wat — fn_defs : fonction séparée et appel" {
     try std.testing.expect(has(out, "(local.set $r2 (call $f42 (local.get $r0) (local.get $r1)))"));
 }
 
+test "wat — self tail call emits return_call and runs without stack growth" {
+    const alloc = std.testing.allocator;
+    var root = MirFunction.init(alloc);
+    defer root.deinit();
+
+    // f42(n): if n == 0 then 42 else f42(n - 1).
+    var fn_mir = MirFunction.init(alloc);
+    const entry = try fn_mir.newBlock();
+    const base = try fn_mir.newBlock();
+    const recur = try fn_mir.newBlock();
+    fn_mir.next_value = 1; // parameter register 0
+    const zero = fn_mir.newReg();
+    const is_zero = fn_mir.newReg();
+    try fn_mir.blocks.items[entry].instrs.append(alloc, .{ .const_int = .{ .dest = zero, .value = 0 } });
+    try fn_mir.blocks.items[entry].instrs.append(alloc, .{ .cmp_eq = .{ .dest = is_zero, .lhs = 0, .rhs = zero } });
+    fn_mir.blocks.items[entry].terminator = .{ .branch = .{ .cond = is_zero, .then_block = base, .else_block = recur } };
+    const result = fn_mir.newReg();
+    try fn_mir.blocks.items[base].instrs.append(alloc, .{ .const_int = .{ .dest = result, .value = 42 } });
+    fn_mir.blocks.items[base].terminator = .{ .ret = result };
+    const one = fn_mir.newReg();
+    const next_n = fn_mir.newReg();
+    const call_result = fn_mir.newReg();
+    try fn_mir.blocks.items[recur].instrs.append(alloc, .{ .const_int = .{ .dest = one, .value = 1 } });
+    try fn_mir.blocks.items[recur].instrs.append(alloc, .{ .sub = .{ .dest = next_n, .lhs = 0, .rhs = one } });
+    const args = try alloc.dupe(Reg, &.{next_n});
+    try fn_mir.blocks.items[recur].instrs.append(alloc, .{ .call_user = .{ .dest = call_result, .name = 42, .args = args } });
+    fn_mir.blocks.items[recur].terminator = .{ .ret = call_result };
+    try root.fn_defs.put(42, .{
+        .fn_mir = fn_mir,
+        .param_names = try alloc.dupe(u32, &.{0}),
+        .param_regs = try alloc.dupe(Reg, &.{0}),
+    });
+
+    const main = try root.newBlock();
+    const n = root.newReg();
+    const call = root.newReg();
+    try root.blocks.items[main].instrs.append(alloc, .{ .const_int = .{ .dest = n, .value = 100_000 } });
+    const main_args = try alloc.dupe(Reg, &.{n});
+    try root.blocks.items[main].instrs.append(alloc, .{ .call_user = .{ .dest = call, .name = 42, .args = main_args } });
+    root.blocks.items[main].terminator = .{ .ret = call };
+
+    const source = try wat.emitWat(alloc, &root);
+    defer alloc.free(source);
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, "(return_call $f42"));
+    try std.testing.expect(has(source, "(call $f42"));
+    try std.testing.expectEqual(@as(i64, 42), try runWasmtime(alloc, source));
+}
+
 test "wat — call_user hors fn_defs → UnsupportedCall" {
     // Contrat : call_user hors fn_defs → error.UnsupportedCall.
     // Un stub i64.const 0 retournerait un résultat faux silencieux : refusé.
