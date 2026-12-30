@@ -473,7 +473,8 @@ test "Typer checkRoots reports unbound symbols instead of inventing a type" {
     defer typer.deinit();
 
     const missing = try store.sym("not_declared");
-    typer.checkRoots(&.{missing});
+    const declaration = try store.bind("uses_missing", missing);
+    typer.checkRoots(&.{declaration});
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqualStrings("E2001", diags.items.items[0].code);
