@@ -261,6 +261,7 @@ pub const TypeError = error{
     OutOfMemory,
     ExtensionNotLowered,
     StoreCapacityExceeded,
+    TypeVariableExhausted,
 };
 
 pub const TypeEnv = struct {
@@ -934,6 +935,10 @@ pub const Infer = struct {
         // variable in an imported monomorphic binding. Reuse an existing
         // interned name only when it is genuinely absent from this Store.
         while (true) {
+            // Keep the counter monotonic and fail explicitly before integer
+            // wraparound could reuse a previously issued type-variable name.
+            if (self.next_var == std.math.maxInt(u32))
+                return error.TypeVariableExhausted;
             const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
             defer self.env.allocator.free(name);
             self.next_var += 1;
@@ -1217,6 +1222,18 @@ test "infer unification rejects infinite types with occurs check" {
     const integer = try infer.int();
     const recursive = try infer.func(variable, integer);
     try std.testing.expectError(error.TypeMismatch, infer.unify(variable, recursive));
+}
+
+test "HM fresh type variables fail before counter wraparound" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    infer.next_var = std.math.maxInt(u32);
+    try std.testing.expectError(error.TypeVariableExhausted, infer.freshTypeVar());
+    try std.testing.expectEqual(std.math.maxInt(u32), infer.next_var);
 }
 
 test "type variable names require a numeric suffix" {
