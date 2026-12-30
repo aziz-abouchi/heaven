@@ -97,3 +97,6 @@ Dans l'artefact #62, SHA256SUMS couvre les fichiers SSA, assembleur, binaire et 
 3. Garder le profilage Fibonacci séparé : les appels récursifs sont réels et la piste booléenne est une hypothèse distincte.
 4. Mesurer l'impact du lowering sur plusieurs tailles et workloads mémoire, pas seulement memory_touch_1m.
 5. Conserver les métriques énergie/allocation/copies comme null tant qu'elles ne sont pas attribuables.
+
+
+La capture #62 ne consigne pas le hash du binaire QBE : le script cherchait à tort sous zig-out, alors que build.sh le construit sous vendor/qbe-1.3/qbe. Le workflow de PR #950 a été corrigé pour identifier le binaire sous vendor, enregistrer la version épinglée et son SHA-256, puis inclure toolchain.txt dans SHA256SUMS. Cette correction s'appliquera aux campagnes suivantes ; elle ne modifie pas rétroactivement l'artefact #62.
