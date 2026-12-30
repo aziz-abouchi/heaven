@@ -80,7 +80,7 @@ const transactionalStart = source.indexOf('export fn restore_egraph_state(');
 const transactionalEnd = source.indexOf('\nexport fn ', transactionalStart + 10);
 const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
 assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
-assert.match(transactionalBody, /global_store\\.nodes\\.items\\.len != 0 or/);
+assert.match(transactionalBody, /global_store\.nodes\.items\.len != 0 or/);
 for (const invariant of [
   'global_store.pool.items.len != 0',
   'global_store.lits.items.len != 0',
