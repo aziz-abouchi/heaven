@@ -83,22 +83,28 @@ compilateur principal :
 
 | Commande | Chemin actuel | Rôle |
 |---|---|---|
-| `heaven run` | AST → interpréteur AST | chemin de référence historique |
-| `heaven run-mir` | AST → lowering MIR → interpréteur MIR | exécution MIR |
+| `heaven run` | AST → évaluateur AST | chemin historique encore présent sur `main` |
+| `heaven run-mir` | AST → lowering MIR → interpréteur MIR | chemin MIR distinct |
+
 | `heaven compile-qbe` | AST → lowering MIR → QBE | compilation native |
 | `heaven compile-wasm` | AST → lowering MIR → WASM | compilation WebAssembly |
 
 ![Pipeline MIR et consommateurs distincts](images/28c-mir-pipeline.svg)
 
-Les trois derniers chemins consomment le MIR produit par le lowering
-partagé. Le chemin AST reste séparé et sert d'oracle différentiel pour
-les constructions prises en charge. Les tests différentiels établissent
-un accord sur leur corpus ; ils ne prouvent pas l'équivalence universelle
-de tous les programmes Heaven.
+Les commandes `run-mir`, `compile-qbe` et `compile-wasm` consomment
+le MIR produit par le lowering partagé. Sur le snapshot `main` du
+2026-12-30, `run` utilise encore l'évaluateur AST ; il constitue donc
+un chemin distinct. La comparaison différentielle porte sur un corpus
+borné et ne prouve pas l'équivalence universelle de tous les programmes.
 
-La cible d'architecture est de converger vers un chemin MIR canonique,
-mais la migration de `run` et la suppression du chemin AST ne doivent
-être annoncées qu'après parité, couverture et validation explicites.
+**Migration en cours :** la PR #967 propose de faire de MIR le moteur
+unique de `heaven run`, de transformer `run-mir` en alias de compatibilité
+et de retirer progressivement les consommateurs de l'ancien évaluateur.
+Cette PR n'est pas encore intégrée à `main` dans ce snapshot. Le retrait
+complet de `Heaven.eval` exige aussi la migration du runner de tests,
+du chargement de déclarations, du REPL et des services. L'AST syntaxique
+reste nécessaire au frontend ; c'est l'évaluation directe de l'AST qui
+doit disparaître.
 
 ## 6. Pourquoi cet interpréteur reste utile
 
@@ -119,16 +125,18 @@ de self-hosting.
    pas une liste.
 2. Choisissez une opération dans `prim_ops` et documentez ses erreurs
    d'arguments.
-3. Comparez le résultat de `heaven run` et `heaven run-mir` sur une
-   fixture commune, puis expliquez ce que cette comparaison ne prouve pas.
-4. Expliquez pourquoi `run` et `run-mir` ne sont pas encore un même
-   chemin d'exécution.
+3. Sur le snapshot décrit ci-dessus, comparez `heaven run` et
+   `heaven run-mir` sur une fixture commune ; expliquez ce que cela ne prouve pas.
+4. Consultez le plan MIR et identifiez les consommateurs qui doivent migrer
+   avant de supprimer l'évaluateur AST.
 
 ## À retenir
 
 - `heaven_eval.hvn` est un interpréteur pédagogique, pas le compilateur.
 - Il utilise un parser Heaven séparé et ne remplace pas le frontend Zig.
 - Ses primitives et tests couvrent un sous-ensemble limité.
-- Le MIR est partagé par son interpréteur et les backends QBE/WASM ;
-  l'interpréteur AST reste un chemin de référence distinct.
+- Sur le snapshot `main`, MIR est partagé par son interpréteur et les
+  backends QBE/WASM ; `run` utilise encore l'évaluateur AST.
+- La migration vers MIR unique est en cours, mais n'est pas considérée
+  terminée avant intégration et validation des consommateurs restants.
 - Le self-hosting exige le bootstrap du compilateur lui-même, suivi dans #923.
