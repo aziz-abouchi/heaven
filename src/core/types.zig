@@ -258,6 +258,7 @@ pub const LinearChecker = struct {
 
 pub const TypeError = error{
     InvalidExprId,
+    InvalidSymbolId,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
@@ -1174,7 +1175,7 @@ pub const Infer = struct {
 
     fn validateSymbol(self: *const Infer, symbol: expr.Sym) TypeError!void {
         if (symbol >= self.store.interner.list.items.len)
-            return error.InvalidExprId;
+            return error.InvalidSymbolId;
     }
 
     fn typeOfInner(self: *Infer, id: Id) TypeError!Id {
@@ -1475,7 +1476,7 @@ test "HM inference rejects invalid symbol interner IDs" {
     var symbol_node = store.get(symbol_id);
     symbol_node.payload = @intCast(store.interner.list.items.len);
     store.set(symbol_id, symbol_node);
-    try std.testing.expectError(error.InvalidExprId, infer.typeOf(symbol_id));
+    try std.testing.expectError(error.InvalidSymbolId, infer.typeOf(symbol_id));
 }
 
 
