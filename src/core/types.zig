@@ -799,6 +799,30 @@ pub const Infer = struct {
     /// Le schéma provisoire n'est visible que pendant cette opération et
     /// est restauré même si l'inférence ou l'unification échoue.
     pub fn typeOfRecursiveBinding(self: *Infer, name: []const u8, id: Id) TypeError!Id {
+        if (self.type_of_depth != 0) {
+            self.type_of_depth += 1;
+            defer self.type_of_depth -= 1;
+            return self.typeOfRecursiveBindingInner(name, id);
+        }
+
+        // The provisional recursive scheme, body inference and final
+        // unification form one transaction, not two independent operations.
+        const undo_mark = self.subst_undo.items.len;
+        const saved_next_var = self.next_var;
+        self.type_of_depth = 1;
+        defer self.type_of_depth = 0;
+        const result = self.typeOfRecursiveBindingInner(name, id);
+        if (result) |inferred| {
+            self.subst_undo.items.len = undo_mark;
+            return inferred;
+        } else |err| {
+            self.rollbackSubstitutions(undo_mark);
+            self.next_var = saved_next_var;
+            return err;
+        }
+    }
+
+    fn typeOfRecursiveBindingInner(self: *Infer, name: []const u8, id: Id) TypeError!Id {
         const provisional = try self.freshTypeVar();
         const quantified = try self.env.allocator.alloc([]const u8, 0);
         const previous = self.replaceScheme(name, .{
@@ -813,6 +837,17 @@ pub const Infer = struct {
         const inferred = try self.typeOf(id);
         try self.unify(provisional, inferred);
         return try self.resolveDeep(provisional);
+    }
+
+    fn rollbackSubstitutions(self: *Infer, undo_mark: usize) void {
+        var index = self.subst_undo.items.len;
+        while (index > undo_mark) {
+            index -= 1;
+            const key = self.subst_undo.items[index];
+            if (self.subst.fetchRemove(key)) |removed|
+                self.env.allocator.free(removed.key);
+        }
+        self.subst_undo.items.len = undo_mark;
     }
 
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
@@ -836,15 +871,7 @@ pub const Infer = struct {
             self.subst_undo.items.len = undo_mark;
             return inferred;
         } else |err| {
-            var index = self.subst_undo.items.len;
-            while (index > undo_mark) {
-                index -= 1;
-                const key = self.subst_undo.items[index];
-                if (self.subst.fetchRemove(key)) |removed| {
-                    self.env.allocator.free(removed.key);
-                }
-            }
-            self.subst_undo.items.len = undo_mark;
+            self.rollbackSubstitutions(undo_mark);
             self.next_var = saved_next_var;
             return err;
         }
