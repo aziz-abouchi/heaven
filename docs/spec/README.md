@@ -73,6 +73,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
 
+## Backends et cibles
+
+- [`_llvm_target_backend.md`](./_llvm_target_backend.md) — contrat MIR canonique, Target IR, configuration arch/OS/ABI, trajectoire LLVM/QBE/WASM et critères de validation/performance.
+
 ## Profiling et optimisation
 
 - [`_native_observability.md`](./_native_observability.md) — contrat cible d'observabilité, de profiling et d'optimisation natifs Heaven ; architecture et trajectoire, non implémentation complète.
