@@ -1143,6 +1143,14 @@ var serialized_state: ?[]u8 = null;
 export fn get_egraph_state_ptr() u32 {
     const alloc = platform.allocator;
 
+    // The wire format uses u32 counts and a fixed 64 KiB output buffer.
+    // Reject unrepresentable counts before any narrowing cast.
+    if (global_store.nodes.items.len > std.math.maxInt(u32) or
+        global_egraph.classes.items.len > std.math.maxInt(u32)) return 0;
+    for (global_egraph.classes.items) |eclass| {
+        if (eclass.nodes.items.len > std.math.maxInt(u32)) return 0;
+    }
+
     var buf: [65536]u8 = undefined;
     var fbs = std.io.fixedBufferStream(&buf);
     const writer = fbs.writer();
