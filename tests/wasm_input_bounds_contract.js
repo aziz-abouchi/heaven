@@ -61,7 +61,7 @@ assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
 
 const snapshotStart = source.indexOf('export fn get_egraph_state_ptr()');
-const snapshotEnd = source.indexOf('\n}', snapshotStart);
+const snapshotEnd = source.indexOf('\nexport fn get_egraph_state_len', snapshotStart);
 const snapshotBody = source.slice(snapshotStart, snapshotEnd < 0 ? source.length : snapshotEnd);
 assert.match(snapshotBody, /global_store\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /global_egraph\.classes\.items\.len > std\.math\.maxInt\(u32\)/);
@@ -78,7 +78,7 @@ assert.match(source, /test "checkedEgraphSnapshotSize rejects arithmetic overflo
 
 
 const transactionalStart = source.indexOf('export fn restore_egraph_state(');
-const transactionalEnd = source.indexOf('\n}', transactionalStart);
+const transactionalEnd = source.indexOf('\nexport fn ', transactionalStart + 10);
 const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
 assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
 assert.match(transactionalBody, /node_id >= store_count/);
