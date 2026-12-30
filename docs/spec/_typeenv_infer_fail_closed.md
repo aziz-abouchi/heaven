@@ -685,3 +685,14 @@ Coût : une copie de la table de substitutions par inférence racine, proportion
 ### Correction de syntaxe du fichier de tests HM
 
 La CI du commit parent a échoué pendant la compilation WASM avec `src/core/types.zig:1883:2: expected type expression, found 'invalid token'`. L'inspection de la ligne a montré que les deux caractères `\\n` avaient été écrits littéralement avant une déclaration `test`, au lieu d'un saut de ligne. Le fichier est corrigé ; cette erreur de syntaxe était indépendante de la transaction d'inférence. La validation du correctif reste conditionnée à la CI du nouveau HEAD.
+
+
+### Journal d'annulation des substitutions HM
+
+La copie complète de `subst` à chaque inférence racine a été remplacée par un journal d'annulation. Le seul point d'insertion de substitution de l'inférence HM est `bindTypeVariable`. Pendant une transaction racine, cette fonction réserve d'abord une entrée dans `subst_undo`, alloue la clé possédée, insère la substitution, puis enregistre la clé exacte. La réservation précède la mutation de la table : une erreur de capacité ou d'allocation ne laisse donc pas une entrée non journalisée.
+
+À la validation, les entrées du journal depuis le marqueur de transaction sont simplement oubliées ; les clés restent possédées par `subst`. À l'échec, les entrées sont retirées en ordre inverse avec `fetchRemove`, puis leurs clés sont libérées. Le compteur `next_var` est restauré. Les appels récursifs partagent le journal racine et n'ouvrent pas de transaction imbriquée.
+
+Le coût mémoire temporaire du journal est proportionnel au nombre de nouvelles substitutions de la transaction, et non au nombre total de substitutions déjà présentes. Il n'y a plus de duplication de toutes les clés ni de parcours complet de `subst` pour ouvrir/valider une transaction. Le journal peut toutefois conserver une capacité réutilisable dans l'instance. Les nœuds Core ajoutés au Store pendant une tentative échouée ne sont toujours pas annulés.
+
+Le test de rollback vérifie la suppression d'une liaison partielle, la conservation d'une contrainte préexistante et la fermeture du journal après échec comme après succès. La correction est structurellement vérifiée par le code ; aucun gain de temps ou d'allocation mesuré n'est revendiqué à ce stade. Une campagne paired sera nécessaire avant toute conclusion de performance.
