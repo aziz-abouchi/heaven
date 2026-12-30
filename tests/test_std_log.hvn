@@ -16,4 +16,4 @@ test "logger configured threshold filters INFO":
   (Log.log_enabled (Log.logger_with_level (Log.logger_named "test") Log.Warn) Log.Info) == false
 
 test "logger formats stable text record":
-  (Log.log_format "api" Log.Warn "retrying" == "[WARN] api: retrying")
+  (Log.log_format "api" Log.Warn "retrying") == "[WARN] api: retrying"
