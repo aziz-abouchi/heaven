@@ -1,5 +1,15 @@
 # Roadmap technique et specs
 
+> **Archive de planification — mise à jour éditoriale 2026-12-30.** Ce fichier
+> conserve des décisions, propositions et instantanés datés des sessions
+> précédentes. Ses cases cochées, priorités, durées estimées et formulations
+> « livré/fermé » ne constituent pas un registre d'état courant. Pour l'état
+> implémenté, consulter le code, les tests et la CI du HEAD visé ; pour les
+> chantiers actifs, consulter [`docs/spec/_workstreams.md`](spec/_workstreams.md),
+> [`docs/STATUS.md`](STATUS.md) (snapshot daté) et les spécifications
+> spécialisées. Les sections historiques ne doivent pas être relues comme
+> une roadmap séquentielle qui suspendrait les autres axes.
+>
 > La feuille de route produit (versions, utilisateurs, promesses et critères de sortie) est désormais séparée dans [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Le parcours pédagogique et les lignées de référence sont décrits dans [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md). Ce document conserve les chantiers techniques détaillés et leur historique ; ses entrées datées ne constituent pas automatiquement l'état courant.
 
 ## Jalon Reseau (Oct 2026)
@@ -144,9 +154,12 @@ auto-hebergement avant interface et produit.
 11. **Audit `Store.getInt`** (30 min).
 12. **Panic DebugAllocator** (session a froid).
 
-**Infrastructure selfhost** : décision MIR chemin unique
-(MIR `execute()` câblé sur `heaven run`, 130 magics absorbés,
-2 `compileRoot` unifiés). Voir `_leibniz_mir_plan.md` (2026-11-30).
+**Infrastructure MIR** : le plan de convergence vers un moteur d'exécution
+unique est documenté dans `docs/spec/_leibniz_mir_plan.md`. Sur le snapshot
+`main` du 2026-12-30, `heaven run` et `heaven run-mir` restent deux chemins
+distincts ; la bascule de `run` vers MIR est proposée dans la PR #967,
+non intégrée à ce snapshot. Les chiffres historiques « 130 magics » et
+« 2 compileRoot unifiés » ne prouvent pas la convergence de tous les consommateurs.
 
 Les items 1-4 sont les bloqueurs du self-hosting. Les items 5-12
 sont valables mais non bloquants.
@@ -174,7 +187,7 @@ performance annonces par le projet (non verifies ici).
 
 ## Exigences long terme (Aziz, 2026-11-28) — a cadrer, non engagees
 
-### E1. Un seul chemin d'execution : l'interpreteur passe par MIR
+### E1. Décision historique : un seul chemin d'exécution via MIR (proposition du 2026-11-28)
 Motivation mesuree : chaque ecart interp / QBE / WAT trouve en novembre est un
 defaut de la double implementation (nested ctor litteral, garde sur variable de
 champ, `=` sur chaines, comparaisons 32 bits QBE, `str_eq` inconnu de
