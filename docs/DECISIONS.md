@@ -1373,3 +1373,10 @@ naive casserait le reseau.
 La campagne #52 a achevé 101 mesures effectives par implémentation sur le commit d'intégration `2f1957d36ca3bed96d414c90e7a3bb2857843bec`, avec snapshots Git vides avant et après. Après fusion squash de #944, le HEAD main `17849ed090d7b30b1d7058230752c1e84fa89b2e` possède le même tree SHA `a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca` : le contenu source mesuré est donc identique à l'arbre de main actuel, même si l'artefact porte l'identifiant du commit de fusion synthétique. Les résultats, intervalles, hôte, protocole et limites sont consignés dans `docs/benchmarks/green-fast-2026-12-30-campaign-52.md`.
 
 **Décision :** conserver cette campagne comme point de référence d'intégration. Ne pas comparer directement ses chiffres à #43 comme gain/régression, car commits et hôtes diffèrent. Énergie par processus, allocations et octets copiés restent non mesurés.
+
+
+### D12 — mise à jour après campagne #62
+
+La campagne #62 a terminé avec 101 mesures effectives et toutes les sorties attendues correctes. L'IL QBE et l'assembleur montrent que les callsites de memory_touch n'appellent plus les helpers __peek_int64/__poke_int64 : les boucles f476/f477 effectuent directement les accès indexés. Les définitions helpers restent présentes mais non appelées par ce workload. C'est une validation statique du lowering, pas une preuve de gain. Heaven mesure 6,7952 ms sur memory_touch, contre 6,7181 ms dans #52 ; les hôtes sont distincts et les références C/Zig varient fortement, donc aucune causalité n'est attribuée. Le rapport complet est dans docs/benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md.
+
+La même capture révèle une piste séparée pour Fibonacci : les tests de base produisent des séquences de matérialisation booléenne et deux appels récursifs non terminaux. L'optimisation de branchement direct est une hypothèse à vérifier, pas une transformation acceptée.
