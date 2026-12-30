@@ -63,6 +63,20 @@ Une information non représentable ne peut pas être supprimée silencieusement.
 
 Ne pas prétendre que le typage de MIR ou la présence de métadonnées constitue une preuve de correction du backend. Le Proof Kernel reste indépendant du compilateur et de LLVM.
 
+## État existant des cibles QBE (constat du dépôt)
+
+Le dépôt dispose déjà d'une cross-compilation QBE limitée à l'émission assembleur pour cinq identifiants :
+
+- `amd64_sysv`
+- `amd64_apple`
+- `arm64`
+- `arm64_apple`
+- `rv64`
+
+Le CLI transmet actuellement la chaîne de cible à QBE. Avec `--target`, le pipeline s'arrête à l'assembleur ; il ne réalise pas le link final avec un cross-compiler. Sans cible explicite, le chemin natif reste QBE puis `cc`. Cette capacité ne prouve donc ni la disponibilité de sysroots/linkers croisés, ni l'exécution validée sur les cinq plateformes.
+
+La future `TargetConfig` devra représenter séparément le nom de cible accepté par QBE, le triple complet, l'ABI, le sysroot, le linker et le profil runtime. L'étape L1 ne doit pas casser cette compatibilité existante.
+
 ## Trajectoire par incréments
 
 ### L0 — Inventaire et contrat de cible
