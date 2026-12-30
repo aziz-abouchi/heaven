@@ -215,6 +215,64 @@ pub const Typer = struct {
         return false;
     }
 
+    /// Run the HM engine over source roots in declaration order.
+    /// Builtins currently receive the permissive unknown type until their
+    /// authoritative signatures are represented in the Core environment.
+    pub fn checkRoots(self: *Typer, roots: []const Id) void {
+        var engine = types_mod.Infer.init(self.store, self.allocator);
+        defer engine.deinit();
+
+        const unknown_type = @constCast(self.store).sym("?") catch {
+            self.diags.err(0, 0, "Impossible d'initialiser les types des fonctions natives.");
+            return;
+        };
+        for (Scope.builtin_names) |name| {
+            engine.env.put(name, unknown_type) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'initialisation des types natifs.");
+                return;
+            };
+        }
+
+        for (roots) |root_id| {
+            if (root_id == expr.NULL or root_id >= self.store.len()) {
+                self.diags.err(0, 0, "Racine Core invalide produite par le pont syntaxique.");
+                continue;
+            }
+            const result = if (self.store.get(root_id).tag == .bind)
+                engine.registerTopLevelBinding(root_id)
+            else
+                engine.typeOf(root_id);
+
+            result catch |err| {
+                const pos = if (self.node_positions) |map|
+                    map.get(root_id) orelse .{ .line = 0, .col = 0 }
+                else
+                    .{ .line = 0, .col = 0 };
+                const end_pos = if (self.node_end_positions) |map|
+                    map.get(root_id) orelse pos
+                else
+                    pos;
+                const code: []const u8 = switch (err) {
+                    error.UnboundVariable => "E2001",
+                    error.TypeMismatch => "E2002",
+                    error.ArityMismatch => "E2003",
+                    error.InvalidExprId => "E2004",
+                    else => "E2099",
+                };
+                const message = switch (err) {
+                    error.UnboundVariable => "Symbole non lié dans cette portée.",
+                    error.TypeMismatch => "Incompatibilité de types dans cette expression.",
+                    error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
+                    error.InvalidExprId => "Identifiant d'expression Core invalide.",
+                    error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
+                    error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
+                    error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
+                };
+                self.diags.errDetailed(pos.line, pos.col, end_pos.line, end_pos.col, code, message, null);
+            };
+        }
+    }
+
     pub fn checkAll(self: *Typer) void {
         const count = self.store.len();
         var i: u32 = 0;
