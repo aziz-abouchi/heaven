@@ -708,3 +708,10 @@ La transaction couvre désormais l'opération complète `typeOfRecursiveBinding`
 Le parcours récursif de `Infer.occurs` consommait la pile native proportionnellement à la profondeur du terme de type. Il est remplacé par une worklist explicite d'identifiants Core. Le parcours résout chaque variable, visite les fonctions et arguments des applications, et conserve le rejet fermé des nœuds Core hors du domaine HM. La mémoire auxiliaire est proportionnelle au nombre de nœuds en attente et les erreurs d'allocation sont propagées via `TypeError.OutOfMemory`.
 
 Un test construit 4 096 flèches imbriquées contenant la variable recherchée en profondeur et vérifie que l'unification échoue par occurs-check sans ajouter de substitution. Cela établit le comportement sur cette profondeur testée, pas une borne universelle de profondeur ni une mesure de performance.
+
+
+### Généralisation HM itérative
+
+Le collecteur de variables libres utilisé par la généralisation partage désormais le modèle de parcours itératif de l'occurs-check. Il utilise une worklist d'identifiants Core, applique les substitutions à chaque nœud, respecte les variables quantifiées exclues par les schémas de l'environnement et rejette toujours les tags Core hors du domaine HM. Le parcours n'utilise plus la pile native proportionnellement à la profondeur du type.
+
+Un test construit 4 096 flèches imbriquées contenant une variable libre et vérifie que la généralisation produit exactement cette variable quantifiée. Cela couvre cette profondeur précise ; la consommation mémoire de la worklist reste proportionnelle au nombre de nœuds en attente.
