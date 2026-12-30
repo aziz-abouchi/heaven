@@ -1164,9 +1164,6 @@ fn isEgraphSnapshotV1Representable(store: *const expr_mod.Store, graph: *const e
         graph.node_to_class.count() != 0 or
         graph.hashcons.count() != 0 or
         graph.proofs.items.len != 0) return false;
-    for (store.nodes.items) |node| {
-        if (node.span_a.len != 0 or node.span_b.len != 0) return false;
-    }
     return true;
 }
 
@@ -1191,6 +1188,15 @@ test "EGraph v1 snapshot rejects omitted Store and graph state" {
     store.lits.clearRetainingCapacity();
 
     try store.interner.intern("snapshot-symbol");
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.interner.map.clearRetainingCapacity();
+    store.interner.list.clearRetainingCapacity();
+
+    try graph.classes.append(graph.allocator, egraph_mod.EClass.init(graph.allocator));
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    graph.classes.clearRetainingCapacity();
+
+    try graph.uf.parent.append(graph.allocator, 0);
     try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
 }
 
