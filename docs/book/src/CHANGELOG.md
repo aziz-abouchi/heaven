@@ -1,3 +1,10 @@
+## 2026-12-30 — Parcours développeur vérifiable
+
+- Ajoute le chapitre 46 sur la boucle intention → édition → diagnostic → impact → validation → mesure → intégration.
+- Lie le chapitre à la spécification `_developer_experience.md` et à l'issue #877.
+- Précise que recipes, capsules de panne, workspaces isolés et réparation assistée sont des capacités proposées, pas des fonctionnalités livrées.
+- Corrige l'ordre du sommaire pour présenter les premières preuves formelles avant l'intégration de l'expérience développeur.
+
 ## 2026-12-29 — Durcissement du prototype de noyau
 
 - Retire la proof irrelevance de l'égalité définitionnelle : deux habitants distincts de `Prop` ne sont plus fusionnés arbitrairement.
