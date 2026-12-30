@@ -30,6 +30,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
+- [`_developer_experience.md`](./_developer_experience.md) — boucle de développement vérifiable, provenance, commandes autorisées, impact sémantique, recipes, capsules de panne et garde-fous ; spécification proposée, non implémentation complète.
 
 - [`_qbe_loop_contract.md`](./_qbe_loop_contract.md) — contrat descriptif du wrapper QBE, compte effectif, stdout et code de sortie.
 
