@@ -104,7 +104,7 @@ L'IL SSA confirme les accès mémoire inline sans callsites `__peek_int64`/`__po
 
 
 ## Reprise du lowering mémoire indexé (PR #961)
-Le workflow GREEN & FAST est également déclenché par les modifications du backend QBE et des modules MIR concernés. Cette règle évite qu'un changement de code généré échappe à la campagne statistique faute de modification du harness. La campagne #97 est en cours sur la branche de reprise ; aucun résultat n'est anticipé.
+Le workflow GREEN & FAST est également déclenché par les modifications du backend QBE et des modules MIR concernés. Cette règle évite qu'un changement de code généré échappe à la campagne statistique faute de modification du harness. La campagne #97 est terminée sur le commit `ed086453cb3e437eb6099070f6832c54ed184e27` : Heaven/C = 1,368× sur la somme, 1,181× sur la mémoire et 1,861× sur Fibonacci. Le run #98, déclenché sur le HEAD PR actualisé, reste en cours. Ces mesures ne démontrent aucun gain causal du lowering inline.
 
 
 Le prototype d'abaissement direct de __peek_int64 et __poke_int64 a été repris sur le main courant dans une branche isolée. La lecture émet un calcul index * 8, une addition à la base puis loadl. L'écriture émet le même calcul, storel, puis matérialise le résultat unité 0. Les appels externes qui ne correspondent pas exactement au nom et à l'arité attendus restent sur le chemin générique.
@@ -113,3 +113,16 @@ Cette transformation supprime une indirection d'appel dans l'IL QBE, mais ne con
 
 
 ![Abaissement direct des accès mémoire i64 indexés vers QBE](images/50-qbe-indexed-i64-resync.svg)
+
+
+## Campagne GREEN & FAST #97
+
+| Charge | Heaven | C | C++ | Rust | Zig |
+|---|---:|---:|---:|---:|---:|
+| Somme des carrés | 3,6930 ms | 2,7000 ms | 2,6364 ms | 2,6684 ms | 2,6930 ms |
+| Accès mémoire | 6,9151 ms | 5,8572 ms | 6,8919 ms | 7,0009 ms | 5,9062 ms |
+| Fibonacci | 6,8471 ms | 3,6789 ms | 3,6746 ms | 4,7387 ms | 3,6807 ms |
+
+![GREEN & FAST campaign 97](images/51-green-fast-campaign-97.svg)
+
+101 exécutions par implémentation, 3 warmups exclus, ordre randomisé. L'arbre du commit mesuré est propre avant/après. La somme et la mémoire utilisent des stratégies de contrôle différentes ; Fibonacci est la comparaison la plus proche. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-97.md). Aucun gain causal du prototype QBE n'est revendiqué.
