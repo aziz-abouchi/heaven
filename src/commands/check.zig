@@ -10,9 +10,9 @@ const Typer = @import("../compiler/typer.zig").Typer;
 const scope_check = @import("../core/scope_check.zig");
 
 pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
-    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch {
-        // platform.debug.print("Error reading {s}: {}\n", .{ file_path, e });
-        return;
+    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("Error reading {s}: {s}\n", .{ file_path, @errorName(err) });
+        return err;
     };
     defer allocator.free(source);
 
