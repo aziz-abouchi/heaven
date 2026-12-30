@@ -1745,6 +1745,32 @@ test "HM isolated root inference rolls back only substitutions created by the fa
     try std.testing.expectEqual(established_int, try infer.resolveType(established_var));
 }
 
+test "HM isolated root inference commits substitutions on success" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const integer = try infer.int();
+    const identity_type = try store.apply(
+        try store.sym("->"),
+        &.{ variable, variable },
+    );
+    try infer.env.put("identity_for_commit", identity_type);
+
+    const call = try store.lowerRec(
+        try store.apply(try store.sym("identity_for_commit"), &.{integer}),
+    );
+    const inferred = try infer.typeOfIsolated(call);
+    try std.testing.expectEqual(integer, try infer.resolveType(inferred));
+
+    // Success commits the new substitution, so a later root observes Int.
+    try std.testing.expectEqual(integer, try infer.resolveType(variable));
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
+}
+
 test "HM inference rejects unbound symbols but preserves explicit holes" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
