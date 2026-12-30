@@ -560,7 +560,7 @@ pub fn cmdDep(self: *Shell, input: []const u8) void {
         const n = std.fmt.parseInt(i64, n_str, 10) catch 0;
         const elem_str = iter.next() orelse "Int";
         const elem_type: types.Type = if (std.mem.eql(u8, elem_str, "Int")) 1 else if (std.mem.eql(u8, elem_str, "Bool")) 2 else 3;
-        const vt = dc.vecType(n, elem_type) catch return;
+        const vt = dc.vecType(n, elem_type) catch |err| { platform.debug.print("  dependent Vec checking unavailable: {s}\\n", .{@errorName(err)}); return; };
         const s = types.DependentChecker.formatJudgment(vt, self.allocator) catch return;
         defer self.allocator.free(s);
         platform.debug.print("  {s}\n", .{s});
@@ -575,7 +575,7 @@ pub fn cmdDep(self: *Shell, input: []const u8) void {
         const cod_str = iter.next() orelse "Int";
         const dom: types.Type = if (std.mem.eql(u8, dom_str, "Nat")) 0 else if (std.mem.eql(u8, dom_str, "Int")) 1 else 0;
         const cod: types.Type = if (std.mem.eql(u8, cod_str, "Int")) 1 else if (std.mem.eql(u8, cod_str, "Bool")) 2 else 0;
-        const pt = dc.piType(param, dom, cod) catch return;
+        const pt = dc.piType(param, dom, cod) catch |err| { platform.debug.print("  dependent Pi checking unavailable: {s}\\n", .{@errorName(err)}); return; };
         const s = types.DependentChecker.formatJudgment(pt, self.allocator) catch return;
         defer self.allocator.free(s);
         platform.debug.print("  {s}\n", .{s});
@@ -590,7 +590,7 @@ pub fn cmdDep(self: *Shell, input: []const u8) void {
         const snd_str = iter.next() orelse "Int";
         const fst: types.Type = if (std.mem.eql(u8, fst_str, "Nat")) 0 else 1;
         const snd: types.Type = if (std.mem.eql(u8, snd_str, "Int")) 1 else 2;
-        const st = dc.sigmaType(param, fst, snd) catch return;
+        const st = dc.sigmaType(param, fst, snd) catch |err| { platform.debug.print("  dependent Sigma checking unavailable: {s}\\n", .{@errorName(err)}); return; };
         const s = types.DependentChecker.formatJudgment(st, self.allocator) catch return;
         defer self.allocator.free(s);
         platform.debug.print("  {s}\n", .{s});
@@ -607,7 +607,7 @@ pub fn cmdDep(self: *Shell, input: []const u8) void {
         _ = iter.next();
         const m_str = iter.next() orelse "0";
         const m = std.fmt.parseInt(i64, m_str, 10) catch 0;
-        const result = dc.checkVecAppend(n, m, 1) catch return;
+        const result = dc.checkVecAppend(n, m, 1) catch |err| { platform.debug.print("  dependent Vec append checking unavailable: {s}\\n", .{@errorName(err)}); return; };
         const s = types.DependentChecker.formatJudgment(result, self.allocator) catch return;
         defer self.allocator.free(s);
         platform.debug.print("  Vec({d}, Int) ++ Vec({d}, Int) = {s}\n", .{ n, m, s });
