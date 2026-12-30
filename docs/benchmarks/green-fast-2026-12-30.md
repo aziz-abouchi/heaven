@@ -233,6 +233,6 @@ L'audit du workflow sur la branche PR a trouvé deux écarts de contrat : l'opti
 
 ## Addendum — campagne statistique propre #52
 
-La campagne #52 a depuis terminé avec succès : 101 échantillons effectifs par implémentation, snapshots Git avant/après vides, sur le commit d'intégration synthétique 2f1957d36ca3bed96d414c90e7a3bb2857843bec. Elle n'est pas une mesure de main seul. Le rapport détaillé, les médianes, intervalles, ratios, provenance et limites sont publiés dans [le rapport de campagne #52](green-fast-2026-12-30-campaign-52.md).
+La campagne #52 a depuis terminé avec succès : 101 échantillons effectifs par implémentation, snapshots Git avant/après vides, sur le commit d'intégration synthétique 2f1957d36ca3bed96d414c90e7a3bb2857843bec. Le commit d'intégration porte un identifiant distinct du commit squash de main, mais son tree SHA est identique à celui du HEAD main 17849ed090d7b30b1d7058230752c1e84fa89b2e (a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca) : le contenu source mesuré correspond exactement à l'arbre main actuel. Le rapport détaillé, les médianes, intervalles, ratios, provenance et limites sont publiés dans [le rapport de campagne #52](green-fast-2026-12-30-campaign-52.md).
 
 Cette mise à jour ne transforme pas les résultats en comparaison appariée avec #43 et ne revendique aucun gain du prototype QBE #947. Énergie par processus, allocations et octets copiés restent non mesurés.
