@@ -264,6 +264,7 @@ pub const TypeError = error{
     OutOfMemory,
     ExtensionNotLowered,
     StoreCapacityExceeded,
+    IncompleteType,
 };
 
 pub const TypeEnv = struct {
@@ -630,7 +631,7 @@ pub const Infer = struct {
         const bn = self.store.get(b);
         if (an.tag == .sym) {
             const name = self.store.interner.resolve(an.payload);
-            if (std.mem.eql(u8, name, "?")) return;
+            if (std.mem.eql(u8, name, "?")) return error.IncompleteType;
             if (isTypeVariable(name)) return self.bindTypeVariable(name, b);
         }
         if (bn.tag == .sym) {
