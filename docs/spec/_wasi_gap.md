@@ -1,12 +1,13 @@
 # wasm32-wasi : etat et ecarts restants
 
-**Mis a jour** : 2026-12-26
+**Mis a jour** : 2026-12-30
 **Statut** : profil historique WASI Preview 1 ; la cible Component Model moderne est spécifiée dans [`_wasi_component_model.md`](./_wasi_component_model.md).  `src/platform/wasm32_wasi.zig` implemente les appels WASI preview1 (`fd_write`, `fd_read`, `path_open`, `clock_time_get`, `random_get`), `mir_wat.zig` emet la memoire lineaire `(memory (export "memory") 1)` avec `$heap_ptr` aligne 8 octets et `memory.grow`, et `heaven-wasi` s'execute sous `wasmtime` (expression directe, `--fuel`, `--eval-file` avec `--dir .`) sans fuite GPA.
 
 ## Profils et état actuel
 
 - **WASI Preview 1** : profil réellement implémenté par `src/platform/wasm32_wasi.zig` et `src/vessel/wasi_main.zig` ; imports `wasi_snapshot_preview1`.
-- **WASI 0.3.3** : cible d'architecture adoptée, mais **non implémentée**. Aucun composant WIT/Canonical ABI n'est actuellement produit par le backend Heaven.
+- **WASI 0.3.2** : baseline stable du Component Model retenue pour l'intégration, mais **non implémentée**. Aucun composant WIT/Canonical ABI n'est actuellement produit par le backend Heaven.
+- **WASI 0.3.3** : profil suivant en préparation ; le threading coopératif est enregistré comme fonctionnalité adoptée pour cette version, mais sa publication stable et son support effectif doivent être vérifiés avant activation.
 - Le build `wasm32-wasi` de Zig 0.15.2 ne doit pas être présenté comme un build WASI 0.3.3.
 
 
@@ -23,7 +24,7 @@ La première tranche BCE sait uniquement sélectionner un descripteur déjà dé
 ## Ecarts restants
 
 - Ajouter un backend distinct WASM Component Model avec WIT et Canonical ABI, sans casser le module Preview 1.
-- Vérifier et épingler une toolchain et un runtime compatibles WASI 0.3.3, y compris les built-ins de threads coopératifs.
+- Vérifier et épingler une toolchain et un runtime compatibles WASI 0.3.2 ; maintenir un test de compatibilité distinct pour le profil 0.3.3 et ses built-ins de threads coopératifs.
 - Mapper `async func`, `future<T>` et `stream<T>` vers les continuations et streams River, avec ownership, annulation et backpressure explicites.
 - Dériver les imports WASI des capabilities Heaven et vérifier les scopes côté runtime.
 

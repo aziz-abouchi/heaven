@@ -1,12 +1,12 @@
-# WASI 0.3.3 et WebAssembly Component Model
+# WASI Component Model : WASI 0.3.2 stable et préparation 0.3.3
 
-**Date de référence** : 2026-12-26  
-**Cible stable** : WASI 0.3.3 (publié le 2026-12-08).  
+**Date de référence** : 2026-12-30  
+**Version stable vérifiée** : WASI 0.3.2. WASI 0.3.3 apparaît dans le registre d'adoption des fonctionnalités du Component Model, mais la page officielle des releases ne le présente pas encore comme version stable publiée.  
 **Statut Heaven** : décision d'architecture et plan d'intégration. Le backend WASI actuel reste un module Preview 1 ; il ne produit pas encore de composants WASI 0.3.
 
 ## 1. Décision : WASI est un backend, jamais le centre de Heaven
 
-Heaven adopte **le Component Model avec le profil WASI 0.3.3 comme backend WebAssembly de référence à intégrer**, pas comme architecture système universelle ni comme dépendance du langage. WASI est une cible parmi d'autres. Le compilateur doit d'abord détecter et réutiliser les mécanismes natifs de chaque cible lorsqu'ils satisfont le contrat demandé ; il doit s'effacer devant eux plutôt que les émuler dans Heaven.
+Heaven adopte **le Component Model avec WASI 0.3.2 comme baseline stable de compatibilité et prépare 0.3.3 comme profil d'évolution**, sans le déclarer stable avant publication officielle. Ce choix n'en fait ni une architecture système universelle ni une dépendance du langage. WASI est une cible parmi d'autres. Le compilateur doit d'abord détecter et réutiliser les mécanismes natifs de chaque cible lorsqu'ils satisfont le contrat demandé ; il doit s'effacer devant eux plutôt que les émuler dans Heaven.
 
 WASI est aussi une source d'inspiration : interfaces typées, composition de composants, ressources, async natif, futures et streams. Ces mécanismes peuvent informer les abstractions neutres de Heaven, mais leurs détails ne deviennent pas automatiquement la sémantique de Heaven.
 
@@ -16,7 +16,8 @@ Le support doit être progressif et explicite :
 |---|---|---|
 | WASI Preview 1 / module | Compatibilité avec l'exécutable historique `wasm32-wasi` | Implémentation existante, couverture limitée |
 | WASI 0.2 / Component Model | Compatibilité intermédiaire et écosystème existant | À intégrer |
-| WASI 0.3.3 / Component Model | Profil de compatibilité du backend WebAssembly : async natif, streams, futures et fonctionnalités adoptées jusqu'à 0.3.3 | Backend optionnel à intégrer |
+| WASI 0.3.2 / Component Model | Baseline stable du backend WebAssembly : async natif, streams et futures | Backend optionnel à intégrer |
+| WASI 0.3.3 / Component Model | Profil de préparation : fonctionnalités supplémentaires adoptées ou annoncées pour cette version, notamment le threading coopératif | À activer uniquement après publication stable et validation toolchain/runtime |
 | WASI ultérieur | Évolution suivie par version stable | Ne devient la cible par défaut qu'après audit de compatibilité |
 
 La version de spécification, la version du Canonical ABI, les fonctionnalités adoptées du Component Model, les bindings WIT et la version du runtime hôte doivent être enregistrées séparément dans les artefacts de build. La sélection du backend doit rester explicite, reproductible et remplaçable. Voir [`_backend_interoperability.md`](./_backend_interoperability.md).
@@ -26,7 +27,7 @@ La version de spécification, la version du Canonical ABI, les fonctionnalités 
 - **0.3.0** : fonctions `async`, `future<T>` et `stream<T>` deviennent des primitives du Canonical ABI. Le paquet `wasi:io` est retiré ; la readiness asynchrone traverse les frontières de composants.
 - **0.3.1** : adoption de `map<K,V>`, `implements` et `external-id` dans le Component Model et les interfaces WASI.
 - **0.3.2** : version corrective de la série.
-- **0.3.3** : adoption des threads coopératifs du Component Model. Plusieurs threads coopératifs peuvent être exécutés dans une instance, mais un seul s'exécute à la fois ; le spawning parallèle n'est pas inclus. Les built-ins doivent être pris en charge par les runtimes et toolchains compatibles 0.3.3.
+- **0.3.3 (préparation)** : le registre des fonctionnalités du Component Model associe le threading coopératif à cette version. Plusieurs threads coopératifs peuvent être exécutés dans une instance, mais un seul s'exécute à la fois ; le spawning parallèle n'est pas inclus. Cette adoption ne suffit pas à prouver que la version WASI 0.3.3 est publiée ni que le runtime choisi l'implémente.
 
 Ne pas confondre ces threads coopératifs avec la préemption River, les threads OS parallèles ou une garantie de progrès concurrent.
 
@@ -76,7 +77,7 @@ Les composants étrangers restent composables sans prétendre que leur code sour
 
 ### W0 — Contrat et inventaire
 
-- Épingler WASI 0.3.3 comme profil de référence du backend Component Model, sans en faire la cible par défaut de toutes les plateformes.
+- Épingler WASI 0.3.2 comme baseline stable du backend Component Model ; préparer un profil 0.3.3 séparé, activé après confirmation de publication et de support runtime/toolchain.
 - Maintenir Preview 1 comme compatibilité historique, sans le présenter comme Component Model.
 - Ajouter un manifeste de cible contenant versions WASI, WIT, Canonical ABI, features adoptées, runtime et toolchain.
 - Établir une matrice de support par runtime et toolchain, avec preuves de tests.
@@ -122,13 +123,15 @@ Les composants étrangers restent composables sans prétendre que leur code sour
 
 ## 8. État réel et limites
 
-Au 2026-12-26, le dépôt utilise Zig 0.15.2 et possède un chemin `wasm32-wasi` fondé sur Preview 1 (`wasi_snapshot_preview1`), avec un backend WAT à sous-ensemble limité. Cela ne constitue ni un backend Component Model, ni une prise en charge WASI 0.3.3.
+Au 2026-12-30, le dépôt utilise Zig 0.15.2 et possède un chemin `wasm32-wasi` fondé sur Preview 1 (`wasi_snapshot_preview1`), avec un backend WAT à sous-ensemble limité. Cela ne constitue ni un backend Component Model, ni une prise en charge WASI 0.3.3.
 
 Le passage à WASI 0.3.3 nécessite un backend composant et des outils qui prennent en charge le Canonical ABI et les fonctionnalités adoptées. Il ne faut pas simplement remplacer une chaîne de version ou renommer la cible Zig. La disponibilité des bindings Zig 0.15.2 doit être vérifiée avant de choisir entre bindings natifs, génération WIT externe ou un petit adaptateur hôte transitoire.
 
 ## 9. Références normatives et opérationnelles
 
-- [WASI releases](https://github.com/WebAssembly/WASI/releases)
+- [WASI releases](https://wasi.dev/releases)
+- [WASI roadmap](https://wasi.dev/roadmap)
+- [Component Model feature adoption](https://github.com/WebAssembly/WASI/blob/main/docs/ComponentModelFeatures.md)
 - [WASI release schedule](https://github.com/WebAssembly/WASI/blob/main/docs/Release.md)
 - [WASI 0.3 release documentation](https://wasi.dev/)
 - [Component Model FAQ](https://component-model.bytecodealliance.org/reference/faq.html)
