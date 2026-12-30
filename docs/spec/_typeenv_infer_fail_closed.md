@@ -594,3 +594,10 @@ La première CI du HEAD `9651e50a` a échoué sur ces deux points. Les correctio
 Le compteur des metavariables de `Infer` est un `u32`. Son incrément est maintenant vérifié par `std.math.add` avant toute mutation. En cas de dépassement, `freshTypeVar` renvoie `StoreCapacityExceeded` au lieu de réutiliser un nom `_tN` déjà attribué. Le compteur n'est avancé qu'après la création réussie du symbole dans le `Store`, ce qui évite également de consommer un identifiant lorsque cette allocation échoue.
 
 Le test de régression force le compteur à `maxInt(u32)` et vérifie le rejet, l'absence de mutation du compteur et l'absence d'ajout au `Store`. Cette protection est locale au compteur HM ; elle ne constitue pas une preuve globale contre tous les dépassements de capacité du `Store`.
+
+
+### Évitement des collisions de noms de metavariables
+
+Le contrôle du débordement ne suffit pas si le `Store` contient déjà un symbole utilisateur nommé `_tN`. Comme l'interner retourne l'identifiant existant pour un nom déjà interné, `freshTypeVar` doit aussi éviter toute collision textuelle. Il avance donc le candidat jusqu'au premier nom `_tN` absent de l'interner, avec incrément vérifié à chaque étape. Le compteur n'est mis à jour qu'après l'insertion réussie.
+
+Un test pré-internant `_t0` vérifie que la première variable fraîche est `_t1`, avec un identifiant distinct. Cette stratégie évite les collisions avec tous les symboles déjà internés dans le `Store` au moment de l'allocation ; elle ne protège pas contre une mutation externe ultérieure qui injecterait directement des noms réservés dans les structures internes.
