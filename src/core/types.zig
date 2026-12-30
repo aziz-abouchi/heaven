@@ -1226,7 +1226,6 @@ test "HM generalization orders quantified variables deterministically" {
     defer infer.deinit();
 
     const first = try store.sym("generalize_first");
-    const second = try store.sym("generalize_second");
     const body = try store.lambdaNative(&.{"generalize_first"}, try store.lambdaNative(&.{"generalize_second"}, first));
     const inferred = try infer.typeOf(body);
     var scheme = try infer.generalize(inferred);
