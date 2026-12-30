@@ -93,6 +93,14 @@ chemin est sûr ou qu'il désigne un fichier existant.
 
 **Contrat des cas limites :** `path_basename "/"` et `path_basename "////"` retournent `"/"` ; `path_dirname ""` retourne `"."` ; `path_dirname "///file"` retourne `"/"`. `path_join "src/core" ""` retourne `"src/core"` et `path_join "" ""` retourne `""`. Les séparateurs finaux sont parcourus par indices, sans créer une sous-chaîne à chaque slash ; `basename`/`dirname` font au plus une allocation de sous-chaîne. Les scans récursifs peuvent toutefois consommer une pile O(n) sur une entrée de longueur n : borne les chemins non fiables. Les choix sémantiques sont désormais explicités et testés ; le benchmark de chemins longs et le suivi de la profondeur de pile restent dans [#936](https://github.com/aziz-abouchi/heaven/issues/936).
 
+### Optimisation de `path_extension`
+
+La fonction calcule maintenant directement l'index du dernier point dans le basename, sans matérialiser le basename comme chaîne temporaire. L'ancienne séquence créait d'abord le basename, puis l'extension ; la nouvelle ne matérialise que l'extension finale.
+
+![Comparaison des matérialisations de sous-chaînes dans path_extension](images/53-path-extension-allocation.svg)
+
+Le gain attendu est structurel : un appel à `string_substring` intermédiaire est supprimé. Ce n'est pas encore un gain de temps mesuré. Les scans restent récursifs, donc la profondeur de pile peut croître avec la longueur du chemin. Les benchmarks sur chemins longs et les mesures d'allocations restent nécessaires.
+
 **Frontière de sécurité :** ne jamais utiliser ces helpers pour décider
 qu'un accès fichier est autorisé. L'autorisation doit être effectuée
 par l'API filesystem avec la capability appropriée ; normalisation,
