@@ -50,7 +50,8 @@ performance n'est revendiqué.
 
 ## Validation
 
-Un test construit deux fonctions `even` et `odd` qui se référencent
-mutuellement, enregistre le groupe, puis instancie indépendamment leurs types
-avec `Int` et `Bool`. La validation CI exacte du HEAD de la PR reste requise
-avant fusion.
+Les tests couvrent deux fonctions `even` et `odd` qui se référencent
+mutuellement, leurs instanciations indépendantes en `Int` et `Bool`, la
+restauration des schémas après une erreur d'inférence, le rejet des noms
+répétés et la validation complète avant mutation. La validation CI exacte du
+HEAD de la PR reste requise avant fusion.
