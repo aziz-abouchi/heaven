@@ -651,3 +651,12 @@ Deux tests couvrent une chaîne de 256 variables terminant sur `Int` et une tabl
 `collectEnvironmentVariables` construisait auparavant une `StringHashMap` locale pour chaque schéma, y collectait ses variables, supprimait les variables quantifiées, puis fusionnait le résultat dans l'ensemble global. Le parcours utilise maintenant `collectTypeVariablesExcept` : les variables quantifiées sont exclues pendant la traversée de chaque schéma, directement dans l'ensemble global. Cela supprime une table temporaire par schéma et ses opérations de fusion.
 
 Deux tests vérifient la portée exacte de l'exclusion : une variable quantifiée dans un schéma mais libre dans un autre doit rester libre dans l'environnement ; une variable quantifiée dans tous les schémas ne doit pas y apparaître. La comparaison des noms quantifiés est linéaire dans le nombre de variables quantifiées du schéma. Aucun gain temporel ou mémoire n'est revendiqué sans mesure.
+
+
+### Ordre canonique des variables quantifiées HM
+
+La généralisation collectait les variables à quantifier depuis une `StringHashMap`. L'ordre d'itération de cette table n'est pas un contrat stable ; il pouvait donc influencer l'ordre dans lequel `instantiate` crée les metavariables fraîches d'un schéma, même si les schémas étaient sémantiquement équivalents.
+
+Les noms quantifiés sont maintenant triés lexicographiquement avant d'être stockés. Cela rend l'ordre d'instanciation reproductible indépendamment de l'ordre d'itération de la table. Le tri est réalisé en place par insertion : coût quadratique dans le nombre de variables quantifiées, acceptable comme choix simple à mesurer avant toute optimisation plus complexe. Un test vérifie l'ordre `_t2, _t9` à partir d'une construction volontairement non triée.
+
+Cette modification stabilise l'ordre des variables, pas les identifiants Core globaux ni l'ensemble de l'inférence. Aucun gain de performance n'est revendiqué ; le tri ajoute un coût borné par la taille du schéma.
