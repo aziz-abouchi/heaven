@@ -21,16 +21,16 @@ Quinze langages sont retenus : C, C++, Rust, Zig, Go, Haskell, Idris 2, Erlang/O
 
 Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`. Aucun résultat nul ou fictif ne doit être publié.
 
-## Couverture observée sur main au 2026-12-29
+## Couverture observée sur main au 2026-12-30
 
-- `bench/compare/manifest.json` contient trois workloads : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`.
-- Les quatre implémentations du manifeste sont Heaven/QBE, C, Rust et Zig.
-- La PR #739 propose une extension à six implémentations avec C++ et Go sur les trois workloads. C++ suit les boucles/allocations explicites ; Go suit les boucles et une slice gérée pour le workload mémoire. Cette extension est candidate et ne devient une couverture validée qu'après CI et campagne réussies.
+- Le manifeste contient trois workloads : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`.
+- La somme et l'accès mémoire ont huit implémentations : Heaven/QBE, C, Rust, Zig, C++, Go, Java/JVM et JavaScript/Node. Fibonacci en a six : Heaven/QBE, C, Rust, Zig, C++ et Go.
+- C++ et Go ont été intégrés au corpus via #739 ; Java/JVM et JavaScript/Node via #758. Leurs profils et sémantiques de runtime restent distincts et les résultats ne doivent pas être agrégés en un classement universel.
 - Les deux premiers workloads sont idiomatiques avec stratégies différentes. Fibonacci est déclaré `algorithmically_controlled` avec l'identifiant `naive_recursive_fibonacci_v1` et la stratégie `non_tail_recursive`.
-- La CI exécute un smoke de trois répétitions. C'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
-- Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#635).
-- Java/JVM et JavaScript/Node sont développés dans la PR #632, encore ouverte, et ne sont pas intégrés à la baseline de main.
-- La campagne historique de la PR #442 a comparé six langages sur trois workloads avec 31 échantillons valides par implémentation. Elle reste une campagne distincte et ne doit pas être confondue avec la baseline actuelle.
+- La CI de PR exécute une campagne de 101 observations ; le workflow planifié exécute 101 observations chaque semaine et 501 le premier jour du mois. La campagne manuelle permet 101, 201 ou 501 observations. Une campagne de 101/501 répétitions améliore l'estimation, mais ne supprime pas le bruit d'une VM partagée et ne suffit pas à elle seule à établir un p99 fiable.
+- Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS du compilateur, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent suivis dans #635.
+- Les autres langages du registre cible (Haskell, Idris 2, Erlang/OTP, Pony, Carp, lys-lang, Goose et Rattle) ne sont pas encore des implémentations intégrées au manifeste principal. Leur qualification doit rester explicite.
+- La campagne historique de #442 reste un snapshot distinct : ne pas fusionner ses mesures avec des campagnes récentes sans vérifier l'identité des fixtures, du protocole et de l'hôte.
 
 La campagne #442 avait mesuré les médianes suivantes (ms) :
 
