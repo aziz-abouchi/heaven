@@ -8,7 +8,7 @@ Un binaire natif AOT, une application JVM avec JIT, un programme JavaScript opti
 
 ## Ce qui est mesuré aujourd'hui
 
-Le manifeste `bench/compare/manifest.json` de la branche principale contient trois workloads natifs : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`. Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Les deux premiers workloads sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est déclaré algorithmiquement contrôlé avec une récursion naïve non terminale commune.
+Le manifeste `bench/compare/manifest.json` de `main` contient trois workloads natifs : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`. Les deux premiers déclarent huit implémentations (Heaven/QBE, C, Rust, Zig, C++, Go, Java et JavaScript/Node.js) ; Fibonacci en déclare six (Heaven/QBE, C, Rust, Zig, C++ et Go). Les deux premiers workloads sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est déclaré algorithmiquement contrôlé avec une récursion naïve non terminale commune.
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Le runner rejette les deltas si le domaine ou la plage du compteur change, ou si une lecture est hors plage. Les métriques indisponibles restent nulles. Le delta RAPL n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon il reste indisponible.
 
@@ -22,7 +22,7 @@ La CI générale conserve un smoke court. La campagne longue [run 52632170688](h
 
 Sur cette campagne, Heaven est 2,52× plus lent que Zig sur la somme, environ 24 % plus lent que les solutions natives sur l'accès mémoire et 2,21× plus lent que C sur Fibonacci. Ce sont des résultats propres à ces fixtures, à leurs stratégies et à cet hôte, pas un classement universel. Le profil de somme et le profil mémoire sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est le premier workload contrôlé algorithmiquement.
 
-La PR [#739](https://github.com/aziz-abouchi/heaven/pull/739) étend le manifeste à C++ et Go, soit six implémentations sur les trois workloads. C++ utilise `g++ -O3` ; Go utilise `go build` avec sa version enregistrée explicitement. La fixture mémoire Go utilise une slice gérée par le runtime : elle reste dans le profil idiomatique et ne doit pas être interprétée comme un duel d'allocateurs équivalents. Les résultats de cette extension seront publiés seulement après une campagne valide.
+Le manifeste courant inclut C++ et Go sur les trois workloads, ainsi que Java et Node.js sur la somme et l'accès mémoire. Java est exécuté sur HotSpot et Node.js sur V8 ; la syntaxe JavaScript est vérifiée séparément, ce qui n'est pas une compilation native. Go et JavaScript utilisent des runtimes/gestion mémoire différents des exécutables C/C++/Rust/Zig. Ces différences sont explicites dans le profil `idiomatic` et ne doivent pas être présentées comme un duel d'allocateurs équivalents.
 
 **Réserve de provenance :** le rapport marque l'arbre comme dirty parce que `docs/STATUS.md` a été régénéré par le bootstrap. Le fichier `post-build-git-status.txt` confirme cette seule modification résiduelle après restauration de `README.md`. Le workflow a été corrigé pour restaurer aussi `docs/STATUS.md` ; une nouvelle campagne devra confirmer un état propre. Les fixtures restent identifiées par hashes. RAPL n'a fourni aucune mesure d'énergie ; les valeurs restent nulles. Le RSS est le pic du processus enfant direct, pas les allocations cumulées.
 
@@ -30,7 +30,7 @@ La campagne initiale exécutait les 101 répétitions d'une implémentation à l
 
 ![Ordonnancement contrebalancé des benchmarks](images/benchmark-counterbalanced-rounds.svg)
 
-Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
+Java/JVM et JavaScript/Node.js font désormais partie du manifeste main pour les workloads `sum_squares_3m` et `memory_touch_1m`. Leur présence dans le manifeste ne garantit pas qu'une campagne complète récente ait été exécutée.
 
 ## Snapshot mesuré : scorecard v2 de la PR #442
 
