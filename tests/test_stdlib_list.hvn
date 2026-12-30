@@ -20,3 +20,12 @@ test "list all false": (L.list_all (lambda x (> x 1)) [1, 2, 3]) == false
 test "list find": (L.list_find (lambda x (> x 2)) [1, 2, 3]) == (Some 3)
 test "list find absent": (L.list_find (lambda x (> x 5)) [1, 2, 3]) == None
 test "list zip": (L.list_zip [1, 2] [3, 4]) == [Pair 1 3, Pair 2 4]
+test "list take zero": (L.list_take 0 [1, 2, 3]) == []
+test "list take beyond length": (L.list_take 8 [1, 2, 3]) == [1, 2, 3]
+test "list take empty": (L.list_take 2 []) == []
+test "list drop zero": (L.list_drop 0 [1, 2, 3]) == [1, 2, 3]
+test "list drop beyond length": (L.list_drop 8 [1, 2, 3]) == []
+test "list drop empty": (L.list_drop 2 []) == []
+test "list zip unequal lengths left shorter": (L.list_zip [1, 2] [3, 4, 5]) == [Pair 1 3, Pair 2 4]
+test "list zip unequal lengths right shorter": (L.list_zip [1, 2, 3] [4, 5]) == [Pair 1 4, Pair 2 5]
+test "list zip empty": (L.list_zip [] [1, 2]) == []
