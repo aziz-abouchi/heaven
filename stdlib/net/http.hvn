@@ -60,9 +60,14 @@ resp_status  (pair s _) = s
 resp_body    (pair _ (pair b _)) = b
 resp_headers (pair _ (pair _ h)) = h
 
+http_reason_phrase status =
+  (if (eq status 200) "OK"
+    (if (eq status 400) "Bad Request"
+      (if (eq status 404) "Not Found" "Internal Server Error")))
+
 -- Variante avec Content-Type explicite (2026-10-27, E4).
 format_response_ct (pair status (pair ctype (pair body nil))) =
-  let status_text = (if (eq status 200) "OK" "Not Found") in
+  let status_text = (http_reason_phrase status) in
   let body_len = (int_to_string (string_length body)) in
   (string_concat "HTTP/1.1 "
     (string_concat (int_to_string status)
@@ -76,7 +81,7 @@ format_response_ct (pair status (pair ctype (pair body nil))) =
                     (string_concat "\r\nConnection: close\r\n\r\n" body))))))))))
 
 format_response (pair status (pair body _)) =
-  let status_text = (if (eq status 200) "OK" "Not Found") in
+  let status_text = (http_reason_phrase status) in
   let body_len = (int_to_string (string_length body)) in
   (string_concat "HTTP/1.1 "
     (string_concat (int_to_string status)
