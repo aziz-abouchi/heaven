@@ -125,6 +125,26 @@
       margin: 0; padding: 8px; white-space: pre-wrap;
       word-break: break-all; min-height: 60px;
     }
+  
+    .proof-workbench{flex:none;max-height:42vh;overflow:auto;background:#0d141d;color:#dce7f2;border-top:1px solid #304257;font:12px/1.5 system-ui,sans-serif}
+    .proof-workbench[hidden]{display:none}
+    .proof-head,.proof-tabs{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#111c28;border-bottom:1px solid #26384a}
+    .proof-head{justify-content:space-between;position:sticky;top:0;z-index:2}
+    .proof-head strong{font-size:12px;letter-spacing:.04em}
+    .proof-status{padding:3px 8px;border:1px solid #53677d;border-radius:999px;color:#c5d5e5;font-size:11px}
+    .proof-status[data-state=verified]{border-color:#278b61;color:#80e0b0}
+    .proof-status[data-state=warning]{border-color:#9b7838;color:#f0c979}
+    .proof-status[data-state=failed],.proof-status[data-state=stale]{border-color:#a34c54;color:#ff9da4}
+    .proof-workbench button{background:#1b2a3a;color:#cbd9e8;border:1px solid #40556c;border-radius:4px;padding:4px 9px;cursor:pointer}
+    .proof-workbench button[aria-selected=true]{background:#24415a;border-color:#65a8d6;color:#fff}
+    .proof-view{padding:12px;white-space:normal}
+    .proof-view[hidden]{display:none}
+    .proof-view h3{margin:0 0 7px;font-size:13px;color:#e8f2fc}
+    .proof-view p{margin:6px 0;color:#c0cfdd}
+    .proof-view pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080e15;border:1px solid #26384a;border-radius:5px;padding:9px;color:#d4e2f0;max-height:18vh;overflow:auto}
+    .proof-note{color:#93a9be!important;font-size:11px}
+    .proof-claim{font-family:ui-monospace,monospace;color:#9bd7ff!important}
+    @media(max-width:700px){.proof-workbench{max-height:55vh}.proof-head,.proof-tabs{flex-wrap:wrap}}
   </style>
 </head>
 <body>
@@ -144,6 +164,28 @@
       <button onclick="saveFile()">💾 Save</button>
       <button onclick="loadFile()">📂 Load</button>
     </div>
+
+    <section id="proof-workbench" class="proof-workbench" aria-label="Formal proof workspace" hidden>
+      <div class="proof-head"><strong>PROOF WORKSPACE</strong><span id="proof-status" class="proof-status" data-state="idle">No proof result</span><button type="button" id="proof-close">Close</button></div>
+      <div class="proof-tabs" role="tablist" aria-label="Proof views">
+        <button type="button" role="tab" data-proof-tab="understand" aria-selected="true">Understand</button>
+        <button type="button" role="tab" data-proof-tab="formal" aria-selected="false">Formal</button>
+        <button type="button" role="tab" data-proof-tab="source" aria-selected="false">Source &amp; provenance</button>
+      </div>
+      <section id="proof-view-understand" class="proof-view" role="tabpanel">
+        <h3>What are we trying to prove?</h3><p id="proof-claim" class="proof-claim">Select a theorem and choose Prove.</p>
+        <p id="proof-explanation">The workspace will explain the actual result returned by the Heaven proof engine.</p>
+        <p id="proof-scope" class="proof-note">No proof has been checked in this workspace yet.</p>
+      </section>
+      <section id="proof-view-formal" class="proof-view" role="tabpanel" hidden>
+        <h3>Formal result</h3><pre id="proof-formal-result">No engine result.</pre>
+        <p id="proof-formal-limits" class="proof-note">Proof terms, hypotheses, dependency closure and kernel build identity are not exposed by the current browser bridge. They will not be fabricated here.</p>
+      </section>
+      <section id="proof-view-source" class="proof-view" role="tabpanel" hidden>
+        <h3>Submitted source snapshot</h3><pre id="proof-source"></pre>
+        <p id="proof-provenance" class="proof-note">This is the editor snapshot submitted for this proof attempt. Editing the source marks the result stale.</p>
+      </section>
+    </section>
     <div id="output-panel">
       <div id="output-header">
         <span>Output</span>
@@ -378,27 +420,23 @@
       setOutput('');
     });
 
+    let proofRequestSequence = 0;
     function proveTheorem() {
-      // Cherche les lignes "theorem" et "proof" dans le code
-      const lines = editor.value.split('\n');
-      let theoremLines = [];
-      let inTheorem = false;
-      for (let line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('theorem')) {
-          inTheorem = true;
-          theoremLines.push(trimmed);
-        } else if (inTheorem && (trimmed.startsWith('proof') || trimmed.startsWith('by '))) {
-          theoremLines.push(trimmed);
-        } else if (inTheorem && trimmed === '') {
-          break;
-        }
+      const theoremMatch = editor.value.match(/^\\s*theorem\\s+([A-Za-z_][A-Za-z0-9_']*)\\s*:\\s*(.+)$/m);
+      if (!theoremMatch) {
+        if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('No theorem declaration was found in the editor.');
+        return;
       }
-      if (theoremLines.length > 0) {
-        sendToRepl(theoremLines.join(' '));
-      } else {
-        alert('Aucun théorème trouvé dans l\'éditeur.');
+      const theorem = theoremMatch[1];
+      const statement = theoremMatch[2].trim();
+      const proofMatch = editor.value.match(/^\\s*proof\\s+by\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s+on\\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
+      const commands = ['theorem ' + theorem + ' : ' + statement];
+      if (proofMatch) commands.push('prove ' + theorem + ' by ' + proofMatch[1] + (proofMatch[2] ? ' on ' + proofMatch[2] : ''));
+      const requestId = 'proof-' + Date.now() + '-' + (++proofRequestSequence);
+      if (window.HeavenProofWorkbench) {
+        window.HeavenProofWorkbench.begin({requestId, theorem, statement, source: editor.value, commands});
       }
+      swarmChannel.postMessage({type:'proof-evaluate', requestId, commands});
     }
 
     function loadFile() {
@@ -462,6 +500,10 @@
       if (e.origin !== window.location.origin || e.source !== window.parent) return;
       const data = e.data;
       if (!data || typeof data !== 'object') return;
+      if (data.type === 'proof-result' && window.HeavenProofWorkbench) {
+        window.HeavenProofWorkbench.complete(data);
+        return;
+      }
       switch (data.type) {
         case 'run': runCode(); break;
         case 'prove': proveTheorem(); break;
@@ -500,6 +542,7 @@ factorial (succ n) = mul (succ n) (factorial n)
     editor.addEventListener('input', autoResize);
     autoResize();
   </script>
+  <script src="proof-workbench.js"></script>
   <script src="editor-run.js"></script>
 </body>
 </html>
