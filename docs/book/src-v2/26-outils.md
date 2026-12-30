@@ -146,7 +146,7 @@ Comme dans les chapitres 23 et 24, la frontière est explicite :
 
 | Outil | Testé | Test |
 |---|---|
-| LSP frame | ✅ | `tests/test_lsp.hvn` (6 assertions) |
+| LSP frame | ✅ | `tests/test_lsp.hvn` (5 assertions) |
 | LSP dispatch | ⚠️ | manuel, pas de test automatisé |
 | MCP protocol | ✅ | `tests/test_mcp.hvn` |
 | MCP tools | ✅ | `tests/test_mcp_tools.hvn` |
