@@ -491,17 +491,30 @@ pub const Infer = struct {
         try self.collectTypeVariables(ty, &type_vars);
         try self.collectEnvironmentVariables(&env_vars);
 
+        // Hash-map iteration order is deliberately unspecified. Sort the
+        // candidates before assigning scheme slots so instantiation and
+        // diagnostics remain reproducible across process/hash seeds.
+        var candidates = std.ArrayListUnmanaged([]const u8){};
+        defer candidates.deinit(self.env.allocator);
+        var it = type_vars.iterator();
+        while (it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (!env_vars.contains(name))
+                try candidates.append(self.env.allocator, name);
+        }
+        std.mem.sort([]const u8, candidates.items, {}, struct {
+            fn lessThan(_: void, left: []const u8, right: []const u8) bool {
+                return std.mem.lessThan(u8, left, right);
+            }
+        }.lessThan);
+
         var quantified = std.ArrayListUnmanaged([]const u8){};
         errdefer {
             for (quantified.items) |name| self.env.allocator.free(name);
             quantified.deinit(self.env.allocator);
         }
-        var it = type_vars.iterator();
-        while (it.next()) |entry| {
-            const name = entry.key_ptr.*;
-            if (!env_vars.contains(name))
-                try quantified.append(self.env.allocator, try self.env.allocator.dupe(u8, name));
-        }
+        for (candidates.items) |name|
+            try quantified.append(self.env.allocator, try self.env.allocator.dupe(u8, name));
         return .{
             .ty = try self.resolveDeep(ty),
             .quantified = try quantified.toOwnedSlice(self.env.allocator),
@@ -1204,6 +1217,24 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM generalization orders quantified variables deterministically" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const first = try store.sym("generalize_first");
+    const second = try store.sym("generalize_second");
+    const body = try store.lambdaNative(&.{"generalize_first"}, try store.lambdaNative(&.{"generalize_second"}, first));
+    const inferred = try infer.typeOf(body);
+    var scheme = try infer.generalize(inferred);
+    defer infer.deinitScheme(&scheme);
+
+    try std.testing.expectEqual(@as(usize, 2), scheme.quantified.len);
+    try std.testing.expect(std.mem.lessThan(u8, scheme.quantified[0], scheme.quantified[1]));
+}
 
 test "infer — int literal" {
     const allocator = std.testing.allocator;
