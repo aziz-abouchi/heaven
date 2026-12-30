@@ -159,7 +159,6 @@ class GreenFastHarnessTests(unittest.TestCase):
                     self.assertTrue(implementation.get(field), f"{language} missing {field}")
 
     def test_uninstrumented_metrics_have_explicit_reasons(self):
-        self.assertIsNone(None)  # Null remains the value; reason carries availability.
         self.assertEqual(set(UNAVAILABLE_METRIC_REASONS), {
             "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason"
         })
