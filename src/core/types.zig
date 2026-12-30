@@ -2115,6 +2115,53 @@ test "HM top-level binding groups restore replaced outer schemes on failure" {
     try std.testing.expectEqualStrings("Bool", preserved_text);
 }
 
+test "HM top-level binding group restores replaced schemes after OOM" {
+    const allocator = std.testing.allocator;
+    for (0..96) |fail_after| {
+        var store = Store.init(allocator);
+        defer store.deinit();
+
+        const old_arg = try store.sym("group_old_arg");
+        const old_fn = try store.lambdaNative(&.{"group_old_arg"}, old_arg);
+        const old_decl = try store.bind("group_replaced_target", old_fn);
+        const new_arg = try store.sym("group_new_arg");
+        const truth = try store.boolean(true);
+        const new_fn = try store.lambdaNative(&.{"group_new_arg"}, truth);
+        const new_decl = try store.bind("group_replaced_target", new_fn);
+        const one = try store.int(1);
+        const other_decl = try store.bind("group_second_target", one);
+
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = std.math.maxInt(usize);
+        var infer = Infer.init(&store, failing.allocator());
+        try infer.registerTopLevelBinding(old_decl);
+
+        failing.fail_index = failing.alloc_index + fail_after;
+        const result = infer.registerTopLevelBindingGroup(&.{ new_decl, other_decl });
+        const failed = failing.has_induced_failure;
+        if (failed) {
+            try std.testing.expectError(error.OutOfMemory, result);
+        } else {
+            try result;
+        }
+
+        // Verify the externally visible scheme, not merely map cardinality.
+        failing.fail_index = std.math.maxInt(usize);
+        const call = try store.lowerRec(
+            try store.apply(
+                try store.sym("group_replaced_target"),
+                &.{try store.int(7)},
+            ),
+        );
+        const inferred = try infer.typeOf(call);
+        const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+        defer allocator.free(rendered);
+        try std.testing.expectEqualStrings(if (failed) "Int" else "Bool", rendered);
+        try std.testing.expectEqual(infer.active_trail, null);
+        infer.deinit();
+    }
+}
+
 test "HM top-level binding group commit remains atomic under allocation failure" {
     for (0..64) |fail_after| {
         const allocator = std.testing.allocator;
