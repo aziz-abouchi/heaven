@@ -1384,3 +1384,8 @@ La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le
 - Prochaines actions : A/B apparié #946 pour QBE inline ; profilage Fibonacci ; variantes Heaven récursive/itérative et mémoire alignée #926. Aucun coût énergie/allocation/copie mesuré.
 
 Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-96.md`.
+
+
+### QBE indexed-i64 lowering — reprise sur main
+
+Le prototype __peek_int64 / __poke_int64 a été repris isolément dans PR #961, depuis le HEAD main d3c72bf9f21a1d76a166731d07517bb65b8811a6. L'ancienne branche #950 était divergente (63 commits en avance et 4 en retard au moment de la reprise) : aucune fusion directe n'a été tentée. Gate : CI exacte, tests différentiels et A/B apparié #946. Le codegen direct est une observation structurelle, pas un gain démontré.
