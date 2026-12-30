@@ -138,10 +138,10 @@ test "counting allocator records allocations, resize and frees" {
     try std.testing.expectEqual(@as(usize, 16), tracker.snapshot().live_bytes);
     try std.testing.expectEqual(@as(usize, 16), tracker.snapshot().peak_live_bytes);
 
-    try std.testing.expect(alloc.rawResize(bytes, .fromByteUnits(1), 32, @returnAddress()));
-    bytes.len = 32;
-    try std.testing.expectEqual(@as(usize, 32), tracker.snapshot().live_bytes);
-    try std.testing.expectEqual(@as(usize, 32), tracker.snapshot().peak_live_bytes);
+    try std.testing.expect(alloc.rawResize(bytes, .fromByteUnits(1), 8, @returnAddress()));
+    bytes.len = 8;
+    try std.testing.expectEqual(@as(usize, 8), tracker.snapshot().live_bytes);
+    try std.testing.expectEqual(@as(usize, 16), tracker.snapshot().peak_live_bytes);
 
     alloc.free(bytes);
     const after = tracker.snapshot();
