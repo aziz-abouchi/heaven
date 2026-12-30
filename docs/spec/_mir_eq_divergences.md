@@ -27,6 +27,10 @@
     cd ~/Desktop/Dev/langage/boot
     bash tests/diff-mir.sh 2>&1 | grep DIFF
 
+## Contexte historique
+
+Les commandes `heaven run` ci-dessous décrivent l'ancien évaluateur AST utilisé lors de la découverte de ces divergences. Elles sont conservées comme trace de reproduction historique ; la commande d'exécution à utiliser pour les nouveaux essais est `heaven run-mir`.
+
 ## Comment reproduire un cas
 
     printf 'data A = ANil | ACons Int A\n(isEq (= (ACons 1 ANil) (ACons 1 ANil)) true)\n' > /tmp/eq-acons.hvn
