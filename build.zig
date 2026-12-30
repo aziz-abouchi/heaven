@@ -2185,12 +2185,26 @@ pub fn build(b: *std.Build) void {
             .{ .name = "scheduler", .module = scheduler_mod },
         },
     }) });
+    const test_actor_lifecycle = b.addTest(.{ .root_module = actor_lifecycle_mod });
+    const test_actor_mailbox = b.addTest(.{ .root_module = actor_mailbox_mod });
+    const test_actor_unit = b.addTest(.{ .root_module = actor_mod });
+    const test_actor_registry = b.addTest(.{ .root_module = actor_registry_mod });
+
     const run_test_actor_runtime = b.addRunArtifact(test_actor_runtime);
-    const actor_runtime_test_step = b.step("test-runtime-actors", "Run lightweight actor runtime integration tests");
+    const run_test_actor_lifecycle = b.addRunArtifact(test_actor_lifecycle);
+    const run_test_actor_mailbox = b.addRunArtifact(test_actor_mailbox);
+    const run_test_actor_unit = b.addRunArtifact(test_actor_unit);
+    const run_test_actor_registry = b.addRunArtifact(test_actor_registry);
+
+    const actor_runtime_test_step = b.step("test-runtime-actors", "Run lightweight actor runtime and integration tests");
     actor_runtime_test_step.dependOn(&run_test_actor_runtime.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_lifecycle.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_mailbox.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_unit.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_registry.step);
 
     const test_step = b.step("test", "Run all tests");
-    test_step.dependOn(&run_test_actor_runtime.step);
+    test_step.dependOn(&actor_runtime_test_step.step);
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
