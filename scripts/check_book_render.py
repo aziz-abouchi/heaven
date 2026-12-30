@@ -9,7 +9,7 @@ BOOKS = (
     ("v1", ROOT / "docs/book/src", ROOT / "docs/book/book"),
     ("v2", ROOT / "docs/book/src-v2", ROOT / "docs/book-v2/book"),
 )
-MERMAID_FENCE = re.compile(r"(?ms)^ {0,3}(\`{3,}|~{3,})mermaid[ \t]*\n.*?^ {0,3}\1[ \t]*$")
+MERMAID_FENCE = re.compile(r"(?ms)^ {0,3}([\x60]{3,}|~{3,})mermaid[ \t]*\n.*?^ {0,3}\1[ \t]*$")
 errors = []
 
 for name, source_root, output_root in BOOKS:
@@ -51,7 +51,7 @@ for name, source_root, output_root in BOOKS:
     if name == "v1":
         summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
         for line in summary.splitlines():
-            match = re.match(r"^\\s*- \\[Chapitre (\\d+) — [^\\]]+\\]\\((\\d{2}-[^)]+\\.md)", line)
+            match = re.match(r"^\s*- \[Chapitre (\d+) — [^\]]+\]\((\d{2}-[^)]+\.md)", line)
             if not match:
                 continue
             chapter_number = int(match.group(1))
