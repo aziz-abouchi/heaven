@@ -1,6 +1,6 @@
 # Backend QBE — Compilation native
 
-> Du MIR à QBE IL, puis binaire natif via qbe-1.2.
+> Du MIR à QBE IL, puis binaire natif via qbe-1.3.
 
 ## Pipeline
 
@@ -9,7 +9,7 @@
       → precompileUserFns (fns user en fn_defs)
       → compileExpr (body) → MirFunction
       → mir_qbe.emitQbe → SSA QBE (prog.ssa)
-      → qbe-1.2/prog.ssa → prog.s → cc → binaire natif
+      → qbe-1.3/prog.ssa → prog.s → cc → binaire natif
 
 ## Opcodes MIR
 
@@ -86,3 +86,18 @@ Voir [ch. 39 selfhosting](39-selfhosting.md). Résumé :
 Pièges connus (non résolus) : [G.25](G-pieges.md) multi-clauses,
 [G.33](G-pieges.md) `@argv` fn user, [G.34](G-pieges.md)
 `@strcmp` fn user.
+
+
+## Campagne GREEN & FAST #96 (2026-12-30)
+
+La campagne #96 mesure le tree `10a91b52a6d7ea1bcd6229de2ad68d5b82018bbd` (merge commit synthétique `80da8985...`, PR #950), sur Azure Linux 7.0.0-1020-azure, 4 CPU visibles. QBE 1.3 est identifié par SHA-256 dans l'artefact. 101 échantillons effectifs par implémentation, 3 warmups exclus, 4 000 bootstrap resamples. Les sorties sont conformes et le manifeste de checksums est valide.
+
+| Charge | Heaven | C | Zig |
+|---|---:|---:|---:|
+| Somme des carrés | 4,7170 ms | 2,6298 ms | 2,6826 ms |
+| Accès mémoire | 8,1281 ms | 7,0481 ms | 5,9538 ms |
+| Fibonacci | 7,9957 ms | 4,7907 ms | 4,8071 ms |
+
+![GREEN & FAST campaign 96](images/49-green-fast-campaign-96.svg)
+
+L'IL SSA confirme les accès mémoire inline sans callsites `__peek_int64`/`__poke_int64` dans `memory_touch`. Cela établit la transformation structurelle, pas son gain causal. La campagne #96 n'est pas appariée à #86 (hôtes différents) et ne doit pas servir à inférer une progression. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-96.md) pour les intervalles, métriques, provenance et limites.
