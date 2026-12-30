@@ -27,7 +27,7 @@ Le module fournit des algorithmes génériques sur le type algébrique canonique
 | `list_drop n xs` | Suffixe après n éléments | O(min(n, longueur)), partage du suffixe |
 | `list_any p xs` | Existence d'un élément accepté | Court-circuit possible |
 | `list_all p xs` | Tous les éléments sont acceptés | Court-circuit possible |
-| `list_find p xs` | Premier élément accepté, ou `None` | Court-circuit possible |
+| `list_find p xs` | Premier élément accepté, ou `none` | Court-circuit possible |
 | `list_zip xs ys` | Paires jusqu'à la liste la plus courte | O(min(n, m)), cellules de résultat |
 
 Exemples :
@@ -91,7 +91,7 @@ chemin. Un opérande droit absolu remplace le gauche. Le résultat de
 `path_join` est une concaténation lexicale, pas une preuve que le
 chemin est sûr ou qu'il désigne un fichier existant.
 
-**Cas limites actuels à connaître :** `path_basename "/"` retourne `""` ; `path_dirname ""` retourne `"."` ; `path_join "src/core" ""` retourne `"src/core/"`. Ces résultats sont couverts par les tests de cette tranche, mais leur ergonomie et leur compatibilité POSIX restent à arbitrer dans [#936](https://github.com/aziz-abouchi/heaven/issues/936) avant de déclarer l'API stable.
+**Contrat des cas limites :** `path_basename "/"` et `path_basename "////"` retournent `"/"` ; `path_dirname ""` retourne `"."` ; `path_dirname "///file"` retourne `"/"`. `path_join "src/core" ""` retourne `"src/core"` et `path_join "" ""` retourne `""`. Les séparateurs finaux sont parcourus par indices, sans créer une sous-chaîne à chaque slash ; `basename`/`dirname` font au plus une allocation de sous-chaîne. Les scans récursifs peuvent toutefois consommer une pile O(n) sur une entrée de longueur n : borne les chemins non fiables. Les choix sémantiques sont désormais explicités et testés ; le benchmark de chemins longs et le suivi de la profondeur de pile restent dans [#936](https://github.com/aziz-abouchi/heaven/issues/936).
 
 **Frontière de sécurité :** ne jamais utiliser ces helpers pour décider
 qu'un accès fichier est autorisé. L'autorisation doit être effectuée
