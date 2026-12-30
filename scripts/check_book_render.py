@@ -83,6 +83,30 @@ for name, source_root, output_root in BOOKS:
                         f"v1: chapter {chapter_number} navigation title diverges from {filename}: "
                         f"{navigation_title!r} vs {heading_title!r}"
                     )
+    if name == "v2":
+        summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
+        outline = (source_root / "OUTLINE.md").read_text(encoding="utf-8")
+        published_chapters = re.findall(
+            r"(?m)^\s*- \[Chapitre \d+[a-z]?(?: —|\])",
+            summary,
+        )
+        summary_count = re.search(r"contient \*\*(\d+) chapitres publiés\*\*", summary)
+        outline_count = re.search(
+            r"compte \*\*(\d+) entrées de chapitre publiées\*\*",
+            outline,
+        )
+        if not summary_count or not outline_count:
+            errors.append("v2: published chapter count must be declared in SUMMARY and OUTLINE")
+        else:
+            declared_summary = int(summary_count.group(1))
+            declared_outline = int(outline_count.group(1))
+            actual = len(published_chapters)
+            if actual != declared_summary or actual != declared_outline:
+                errors.append(
+                    f"v2: chapter count mismatch (SUMMARY={declared_summary}, "
+                    f"OUTLINE={declared_outline}, actual={actual})"
+                )
+
     required = ["LEARNING_GUIDE.html"]
     if name == "v1":
         required.append("spec/pattern-dispatch.html")
