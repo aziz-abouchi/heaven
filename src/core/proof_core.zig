@@ -141,10 +141,11 @@ pub const ProofCore = struct {
         if (id >= store.nodes.items.len) return false;
         const node = store.get(id);
         return switch (node.tag) {
-            .lit => true,
+            .lit => node.aux < store.lits.items.len and
+                validSpan(store, node.span_a) and validSpan(store, node.span_b),
             // An unresolved hole is an outstanding proof obligation, never
             // a closed expression eligible for evaluation-based proof.
-            .hole, .sym => false,
+            .hole, .sym, .evar => false,
             .apply => blk: {
                 // Store invariant: payload is the function Id and span_a is
                 // [payload, arg0, arg1, ...]. Validate both representations
@@ -172,7 +173,30 @@ pub const ProofCore = struct {
                 }
                 break :blk true;
             },
-            .bind, .lambda, .relation => blk: {
+            .bind => blk: {
+                // Core layout: payload = interned name, aux = 0,
+                // span_a = [value, body], span_b = EMPTY.
+                if (node.payload >= store.interner.list.items.len or node.aux != 0) break :blk false;
+                if (!validSpan(store, node.span_a) or node.span_a.len != 2) break :blk false;
+                if (!validSpan(store, node.span_b) or node.span_b.len != 0) break :blk false;
+                for (node.span_a.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                break :blk true;
+            },
+            .lambda => blk: {
+                if (node.payload != 0 and node.payload >= store.interner.list.items.len) break :blk false;
+                if (!validSpan(store, node.span_a) or !validSpan(store, node.span_b)) break :blk false;
+                for (node.span_a.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                for (node.span_b.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                break :blk true;
+            },
+            .relation => blk: {
+                if (node.payload >= store.interner.list.items.len) break :blk false;
                 if (!validSpan(store, node.span_a) or !validSpan(store, node.span_b)) break :blk false;
                 for (node.span_a.slice(store.pool.items)) |child| {
                     if (!exprIsClosed(store, child)) break :blk false;
@@ -707,4 +731,22 @@ test "proof evaluation closure rejects holes and unsupported nodes" {
         .span_b = expr.Span.EMPTY,
     });
     try std.testing.expect(!ProofCore.exprIsClosed(&store, hole_head_id));
+
+    const invalid_lit_id = try store.addNode(.{
+        .tag = .lit,
+        .payload = 0,
+        .aux = std.math.maxInt(u32),
+        .span_a = expr.Span.EMPTY,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_lit_id));
+
+    const invalid_bind_id = try store.addNode(.{
+        .tag = .bind,
+        .payload = std.math.maxInt(u32),
+        .aux = 0,
+        .span_a = child_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_bind_id));
 }
