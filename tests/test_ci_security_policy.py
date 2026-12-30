@@ -183,7 +183,7 @@ jobs:
         approved = {}
         source = """steps:
   - uses: docker://ghcr.io/example/action:latest
-  - uses: docker://ghcr.io/example/action@sha256:NaN
+  - uses: docker://ghcr.io/example/action@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 """
         errors = POLICY.action_reference_errors("workflow.yml", source, approved)
         self.assertEqual(1, len(errors))
