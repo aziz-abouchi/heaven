@@ -501,8 +501,15 @@ pub const Infer = struct {
                 const new_func = try self.substituteSchemeType(node.payload, replacements);
                 var args = std.ArrayListUnmanaged(Id){};
                 defer args.deinit(self.env.allocator);
-                for (source_args) |arg|
-                    try args.append(self.env.allocator, try self.substituteSchemeType(arg, replacements));
+                var changed = new_func != node.payload;
+                for (source_args) |arg| {
+                    const replacement = try self.substituteSchemeType(arg, replacements);
+                    changed = changed or replacement != arg;
+                    try args.append(self.env.allocator, replacement);
+                }
+                // Monomorphic schemes and already-normalized subtrees need no
+                // new Core application node during instantiation.
+                if (!changed) return resolved;
                 return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
             },
             else => return resolved,
