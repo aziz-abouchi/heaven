@@ -1120,6 +1120,10 @@ test "HM failed inference rolls back partial substitutions" {
     const signature = try infer.func(variable, second_parameter);
     try infer.env.put("f", signature);
 
+    // A pre-existing constraint must survive rollback unchanged.
+    const prior_key = try allocator.dupe(u8, "_t9");
+    try infer.subst.put(allocator, prior_key, int_type);
+
     const function = try store.sym("f");
     const boolean = try store.boolean(true);
     const integer = try store.int(7);
@@ -1128,7 +1132,9 @@ test "HM failed inference rolls back partial substitutions" {
     // The first argument binds _t0 to Bool. The second argument then fails
     // against the remaining Bool parameter; neither constraint may leak.
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(call));
-    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
+    try std.testing.expectEqual(int_type, infer.subst.get("_t9").?);
+    try std.testing.expect(infer.subst.get("_t0") == null);
 
     // The same Infer remains usable after the failed root transaction.
     const literal_type = try infer.typeOf(integer);
