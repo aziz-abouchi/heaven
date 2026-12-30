@@ -4583,12 +4583,55 @@ const id = try self.qualifyCtorPattern(parsed);
                 return self.allocator.dupe(u8, current);
             }
         }
-        // 1. Parser puis LOWER → l'inféreur n'accepte que les 6 primitives
-        //    (sinon typeOf renvoie error.ExtensionNotLowered, cf. types.zig:323)
-        const raw = try self.parseExpression(src);
-        const id = try self.ensureLowered(raw);
+        // 1. Une équation REPL simple peut être projetée en lambda Core.
+        //    Ne projeter qu'une clause non gardée, à motifs variables distincts :
+        //    les clauses multiples, gardes et motifs destructurants ont une
+        //    sémantique de pattern matching que cette projection ne préserve pas.
+        var inferred_id: ?Id = null;
+        const query_name = std.mem.trim(u8, src, " \\t");
+        if (self.engine.fns.get(query_name)) |definition| {
+            if (definition.ctor_arity == null and definition.num_clauses == 1) {
+                const clause = definition.clauses[0];
+                if (clause.guard == null and clause.num_patterns > 0) {
+                    var params: [8][]const u8 = undefined;
+                    var supported = true;
+                    for (clause.patterns[0..clause.num_patterns], 0..) |pattern_id, index| {
+                        const pattern_node = self.store.get(pattern_id);
+                        if (pattern_node.tag != .sym) {
+                            supported = false;
+                            break;
+                        }
+                        const param_name = self.store.interner.resolve(pattern_node.payload);
+                        for (params[0..index]) |previous| {
+                            if (std.mem.eql(u8, previous, param_name)) {
+                                supported = false;
+                                break;
+                            }
+                        }
+                        if (!supported) break;
+                        params[index] = param_name;
+                    }
+                    if (supported) {
+                        const body = try self.ensureLowered(clause.body);
+                        inferred_id = try self.store.lambda(params[0..clause.num_patterns], body);
+                    }
+                }
+            }
+        }
 
-        // 2. Inférence Hindley-Milner via Infer (pas TypeEnv)
+        // 2. Sinon parser puis LOWER l'expression source.
+        //    Les clauses REPL non projetables restent explicitement hors
+        //    couverture au lieu d'être approximées par une lambda incorrecte.
+        const id = if (inferred_id) |projected|
+            projected
+        else blk: {
+            const raw = try self.parseExpression(src);
+            break :blk try self.ensureLowered(raw);
+        };
+
+        // 3. Inférence Hindley-Milner via Infer (pas TypeEnv).
+        //    Le moteur reste local à la requête : aucune fausse persistance
+        //    d'environnement n'est introduite par cette projection.
         var inf = types.Infer.init(self.store, self.allocator);
         defer inf.deinit();
 
@@ -4596,7 +4639,7 @@ const id = try self.qualifyCtorPattern(parsed);
             return std.fmt.allocPrint(self.allocator, "type error: {}", .{err});
         };
 
-        // 3. Rendu : Infer.typeStr gère ->, List, Π, _tN, ?
+        // 4. Rendu : Infer.typeStr gère ->, List, Π, _tN, ?
         return inf.typeStr(&inf.subst, ty, self.allocator) catch |err| {
             // typeStr can propagate the full HM error set. Keep the public
             // HeavenError boundary stable and report rendering failures as
@@ -6708,4 +6751,34 @@ test "holesToEvars snapshots siblings across forced Store pool growth" {
     try std.testing.expectEqual(@as(usize, 3), children.len);
     try std.testing.expectEqual(expr.Tag.apply, heaven.store.get(children[1]).tag);
     try std.testing.expectEqual(expr.Tag.evar, heaven.store.get(children[2]).tag);
+}
+
+test "evalTypeExpr infers a registered single-clause REPL function" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const registered = try heaven.eval("inc x = x + 1");
+    defer allocator.free(registered);
+    try std.testing.expect(std.mem.startsWith(u8, registered, "✓"));
+
+    const inferred = try heaven.evalTypeExpr("inc");
+    defer allocator.free(inferred);
+    try std.testing.expectEqualStrings("Int -> Int", inferred);
+}
+
+test "evalTypeExpr does not project multi-clause REPL functions" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const first = try heaven.eval("classify true = 1");
+    defer allocator.free(first);
+    const second = try heaven.eval("classify false = 0");
+    defer allocator.free(second);
+    try std.testing.expect(std.mem.startsWith(u8, second, "✓"));
+
+    const inferred = try heaven.evalTypeExpr("classify");
+    defer allocator.free(inferred);
+    try std.testing.expect(std.mem.startsWith(u8, inferred, "type error:"));
 }
