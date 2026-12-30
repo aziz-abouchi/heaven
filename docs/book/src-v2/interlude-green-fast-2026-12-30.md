@@ -34,6 +34,8 @@ Pour Fibonacci, inspecter les instructions, appels, branches, spills et prologue
 
 Une mesure établit une observation dans un environnement précis. Elle n'établit pas à elle seule une cause. Une transformation testée n'est pas automatiquement prouvée. Un certificat local ne garantit pas la correction globale du compilateur.
 
+La réserve `dirty=true` est suivie dans [#938](https://github.com/aziz-abouchi/heaven/issues/938). Une campagne de référence doit être liée à un arbre propre et vérifiable.
+
 Le cycle attendu est :
 
 1. mesurer et conserver les données brutes ;
