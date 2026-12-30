@@ -154,7 +154,7 @@ pub const TypeChecker = struct {
 
     /// Substitute the argument for the binder at de Bruijn index zero.
     /// The depth parameter tracks nested binders in the codomain.
-    fn substituteTop(self: *TypeChecker, term: ast.Term, replacement: ast.Term, depth: usize) TypeError!ast.Term {
+    pub fn substituteTop(self: *TypeChecker, term: ast.Term, replacement: ast.Term, depth: usize) TypeError!ast.Term {
         return switch (term) {
             .variable => |idx| blk: {
                 if (idx == depth) break :blk try self.shiftUp(replacement, 0, depth);
