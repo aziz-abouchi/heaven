@@ -67,7 +67,6 @@
 - [Chapitre 44 — Compilation Target-Native First et intégrations bidirectionnelles](44-compilation-cibles.md) — politique d'architecture ; backends JVM/BEAM prospectifs
 - [Chapitre 45 — Premières preuves formelles du noyau Heaven](45-premieres-preuves-formelles.md) — substitution, préservation et progression sur un fragment STLC, avec limites explicites
 - [Chapitre 46 — Developer Experience : de l'intention au changement vérifié](46-developer-experience.md) — boucle de travail, provenance, recipes et mesures
-- [Guide pédagogique et lignées](LEARNING_GUIDE.md) — parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda
 
 ---
 
@@ -76,10 +75,6 @@
 ## Interludes techniques
 
 - [Cycle de vie du registre MCP](mcp-registry-interlude.md) — distinction entre déclaration d'outil, exposition et cycle de vie.
-
-## Guides complémentaires
-
-- [Parcours pédagogique et lignées de référence](LEARNING_GUIDE.md)
 
 ## Annexes
 
