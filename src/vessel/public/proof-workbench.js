@@ -81,7 +81,7 @@
   }
 
   function explainClaim(statement) {
-    const universal = statement.match(/^forall\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)\\.\\s*(.+)$/);
+    const universal = statement.match(/^forall\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\.\s*(.+)$/);
     if (universal) {
       const variable = universal[1];
       const type = universal[2];
@@ -94,7 +94,7 @@
       }
       return 'Pour toute valeur ' + variable + ' de type ' + type + ', la propriete suivante doit etre vraie : ' + body + '.';
     }
-    const existential = statement.match(/^exists\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)\\.\\s*(.+)$/);
+    const existential = statement.match(/^exists\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\.\s*(.+)$/);
     if (existential) {
       return 'La proposition affirme qu il existe au moins une valeur ' + existential[1] + ' de type ' + existential[2] + ' pour laquelle la propriete suivante est vraie : ' + existential[3] + '.';
     }
