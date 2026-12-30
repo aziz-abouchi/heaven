@@ -19,7 +19,8 @@
 | Erreurs absorbées | `Typer.init/infer/unify` et `Scope.init` absorbent des erreurs d'allocation ; `Typer.unify` retourne `true` même si `subst.bind` échoue. `Diags.add` et les walkers de `scope_check` peuvent aussi perdre des diagnostics sous OOM. | #803 |
 | Boucles runtime héritées | `runtime/loop.zig` ignore les erreurs de `addUniqueSymbol`, `unify` et `postMessage`; `bob_loop.zig` ignore certaines erreurs de broadcast/fact processing. Des commandes/messages peuvent disparaître sans résultat observable. | #804 |
 | API énergie héritée | Les benchmarks actuels utilisent `platform.profiler.readEnergyUj() ?u64`, qui représente déjà l'absence par `null`. Une API distincte `readEnergyUJ()` retourne encore `0` sur macOS/Windows, mais aucun appelant actif `platform.readEnergyUJ()` n'a été trouvé ; elle semble résiduelle et doit être retirée ou dépréciée après vérification ABI. | #805 |
-| Métriques enfants Windows | `getChildrenUsage()` retourne un `ResourceUsage` vide ; QBE/WASM calculent quand même un delta CPU à zéro et QBE affiche RSS=0. `bench_interp` ignore aussi `cpu_time_available` dans son helper. Ce sont des métriques indisponibles présentées comme zéro. | #809 |
+| Métriques enfants Windows | `getChildrenUsage()` retourne un `ResourceUsage` vide ; QBE/WASM calculent quand même un delta CPU à zéro et QBE affiche RSS=0. `bench_interp` ignore aussi `cpu_time_available` dans son helper. Ce sont des métriques indisponibles présentées comme zéro. | #811 |
+| Façades de profiling divergentes | `x86_64_windows.zig` définit un profiler inline distinct de `profiler_windows.zig` (qui contient notamment `GetProcessTimes` et des marqueurs de disponibilité). Les API historiques `readEnergyUJ` et modernes `profiler.readEnergyUj` divergent également. | #812 |
 
 ## Code à ne pas classer à tort comme mort
 
