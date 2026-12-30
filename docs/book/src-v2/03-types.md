@@ -95,18 +95,19 @@ abaissées. Ce moteur sait construire quelques types de base et
 inspecter certaines lambdas et applications ; il ne réalise pas
 encore l'unification Hindley–Milner générale.
 
-> **État réel (2026-12-28).** Il existe plusieurs chemins distincts :
-> `src/core/commands/meta.zig::typeOf` alimente `Infer.typeOf` ;
-> `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui
-> retourne toujours `Int` ; `DependentChecker.piType` et
-> `sigmaType` restent également des stubs. La PR #310, fusionnée
-> dans `main`, apporte l'unification, l'occurs-check et les contraintes
-> d'applications curryfiées. La PR #317 développe les schémas HM,
-> la généralisation des variables libres et l'instanciation fraîche ;
-> cette tranche reste en validation et n'est pas encore une garantie
-> livrée. Les résultats de `:type` restent exploratoires tant que
-> la couverture complète du checker et les garanties correspondantes
-> ne sont pas établies.
+> **État réel (2026-12-30, branche de la PR #969).** Il existe
+> plusieurs chemins distincts : `src/core/commands/meta.zig::typeOf`
+> utilise `Infer.typeOf` ; `TypeEnv.infer` délègue maintenant à ce
+> moteur HM au lieu de retourner systématiquement `Int`. Le moteur
+> gère les schémas HM, la généralisation des bindings locaux et
+> l'instanciation fraîche ; la PR #969 ajoute l'enregistrement explicite
+> des déclarations top-level dans l'ordre source. Les bindings importés
+> par `TypeEnv` restent monomorphes. Cette API n'est pas encore reliée
+> à `Typer`, `heaven check` ou au LSP. `DependentChecker.piType`,
+> `sigmaType` et les opérations Vec restent des stubs. La PR #969 doit
+> encore réussir la CI sur son HEAD exact avant fusion. Les résultats
+> du chemin `:type` restent partiels et exploratoires, pas une preuve
+> de couverture complète du checker.
 > Voir `docs/spec/_repl_type_driven_development.md` et
 > `docs/spec/_claims_vs_reality.md`.
 
@@ -564,9 +565,10 @@ Détails, chiffres et plan : `docs/spec/_unbound_walker_gaps.md`.
 - Heaven a **cinq types de base** : `Int`, `Float`, `String`,
   `Bool`, `Unit`.
 - **Cible** : le langage infère les types (`inc x = x + 1` donne
-  `Int -> Int`). **État réel** : `TypeEnv.infer` est un stub qui
-  retourne `"Int"` pour tout. L'exemple fonctionne par convention,
-  pas par inférence réelle.
+  `Int -> Int`). **État réel** : `Infer` fournit une inférence HM
+  partielle et `TypeEnv.infer` lui délègue désormais sur la branche
+  de la PR #969. Ce moteur n'est pas encore intégré à `heaven check`
+  ni au LSP, et ne constitue pas un checker complet.
 - Les **types paramétrés** (`List a`, `Option a`, `Pair a b`)
   ont des places vides qu'on remplit plus tard.
 - Frege distinguait **sens** (Sinn) et **référence**
