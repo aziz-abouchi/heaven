@@ -4,6 +4,8 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "bench"))
@@ -16,6 +18,27 @@ class BenchmarkMetricsTests(unittest.TestCase):
         self.assertIsNone(metrics.git_dirty_value(None))
         self.assertFalse(metrics.git_dirty_value(""))
         self.assertTrue(metrics.git_dirty_value(" M src/main.zig"))
+
+    def test_command_version_rejects_nonzero_exit_diagnostics(self):
+        failed = SimpleNamespace(
+            returncode=2, stdout="", stderr="Unknown option: --version\n"
+        )
+        with patch.object(metrics.subprocess, "run", return_value=failed):
+            self.assertIsNone(metrics.command_version(["zig", "version"]))
+
+    def test_command_version_accepts_successful_version(self):
+        succeeded = SimpleNamespace(returncode=0, stdout="0.15.2\n", stderr="")
+        with patch.object(metrics.subprocess, "run", return_value=succeeded):
+            self.assertEqual(metrics.command_version(["zig", "version"]), "0.15.2")
+
+    def test_command_version_uses_stderr_when_successful_stdout_is_empty(self):
+        succeeded = SimpleNamespace(
+            returncode=0, stdout="", stderr="tool 1.2.3\n"
+        )
+        with patch.object(metrics.subprocess, "run", return_value=succeeded):
+            self.assertEqual(
+                metrics.command_version(["tool", "--version"]), "tool 1.2.3"
+            )
 
     def test_zero_degree_temperature_is_a_real_measurement(self):
         record = {}
