@@ -261,10 +261,14 @@ effects, transactions, propagateurs, scopes et budgets de propagation ;
 ses tests Node ne démontrent pas encore son intégration au compilateur,
 à River ou à une application Web complète.
 
-**Limites :** le pont WASM ne parcourt pas encore génériquement l'arbre
-Hab, ne compile pas les applications depuis MIR et n'établit pas une
-frontière de capabilities de production. Le proxy d'import générique
-du prototype WASM ne remplace pas un ABI hôte explicite et fail-closed.
+**Limites :** le renderer WASM parcourt récursivement un arbre `Tree`
+limité, avec liste de tags autorisés, Custom Elements enregistrés et
+budgets explicites de profondeur/nombre de nœuds. Il remplace le contenu
+de la racine à chaque update ; ce n'est pas un diff incrémental. Le
+prélude et le montage restent centrés sur le compteur de démonstration :
+ce n'est pas encore la compilation et l'exécution d'applications
+arbitraires depuis MIR. Le proxy d'import générique du prototype WASM
+ne remplace pas un ABI hôte explicite et fail-closed.
 Les tests Web Components utilisent un DOM simulé, pas une suite E2E
 navigateur complète. Les pages IDE/REPL/Dashboard restent partiellement
 déléguées à des frames et des ponts JavaScript.
