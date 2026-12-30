@@ -1150,6 +1150,9 @@ fn checkedAddEgraphClassSize(total: usize, member_count: usize) ?usize {
 /// v1 omits Store side tables, source spans and EGraph indexes.
 /// Refuse to export states that would silently lose information on restore.
 fn isEgraphSnapshotV1Representable(store: *const expr_mod.Store, graph: *const egraph_mod.EGraph) bool {
+    // v1 omits the Store's literal and symbol tables, so even scalar nodes
+    // cannot be reconstructed safely from payload/aux alone.
+    if (store.nodes.items.len != 0) return false;
     if (store.pool.items.len != 0 or
         store.lits.items.len != 0 or
         store.function_signatures.items.len != 0 or
@@ -1174,6 +1177,10 @@ test "EGraph v1 snapshot rejects omitted Store and graph state" {
     defer graph.deinit();
 
     try std.testing.expect(isEgraphSnapshotV1Representable(&store, &graph));
+
+    try store.addNode(.{ .tag = .unit_lit, .payload = 0, .aux = 0, .span_a = expr_mod.Span.EMPTY, .span_b = expr_mod.Span.EMPTY });
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.nodes.clearRetainingCapacity();
 
     try store.pool.append(store.allocator, 0);
     try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
