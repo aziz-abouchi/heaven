@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 340" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 340" font-family="Georgia, serif" role="img" aria-labelledby="frege-triangle-title frege-triangle-desc">
+  <title id="frege-triangle-title">Triangle de Frege : signe, sens et Bedeutung</title>
+  <desc id="frege-triangle-desc">Le triangle relie le signe « 42 » au sens ou concept exprimé et à sa Bedeutung, c'est-à-dire son référent.</desc>
   <rect width="500" height="340" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Le triangle de Frege (Sinn und Bedeutung, 1892)
