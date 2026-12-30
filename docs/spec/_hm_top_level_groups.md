@@ -151,3 +151,20 @@ de chaîne n'est nécessaire. La complexité attendue de cette phase devient
 pour préserver l'ordre de déclaration et le traitement déterministe des
 équations. Il s'agit d'une amélioration structurelle ; aucun gain de temps
 mesuré n'est revendiqué.
+
+
+## Transaction d'un binding top-level isolé
+
+Le chemin singleton `registerTopLevelBinding` utilise le même journal de
+substitutions que l'inférence isolée et les groupes. Un test dédié injecte les
+échecs d'allocation successifs avec `FailingAllocator` pendant l'installation
+du placeholder, l'inférence, la généralisation et l'installation du schéma.
+Pour chaque échec observé, il vérifie que le schéma précédent reste absent
+(lorsqu'il n'y en avait pas), que les substitutions ajoutées sont annulées et
+que le pointeur de journal actif est réinitialisé. Les cas sans échec doivent
+installer exactement un schéma.
+
+Ce test couvre le chemin singleton séparément du test d'atomicité des groupes :
+les deux API ont des séquences d'allocation et de restauration distinctes.
+Il ne constitue pas une preuve générale d'absence de fuite mémoire ; la
+validation Zig/CI sur le HEAD exact reste requise.
