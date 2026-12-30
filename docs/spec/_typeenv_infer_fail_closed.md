@@ -570,3 +570,10 @@ L'audit du chemin de restauration a révélé une asymétrie : l'export v1 refus
 Le lecteur v1 est maintenant strictement symétrique avec l'export : taille exactement égale à 16 octets, en-tête valide, compteurs `store_count == 0` et `class_count == 0`, aucune donnée résiduelle. Les snapshots non vides sont rejetés avant toute allocation ou mutation globale. Un test Zig couvre les quatre combinaisons de compteurs vides/non vides ; le contrat statique vérifie l'absence de chemin d'ajout ou d'allocation dans le lecteur.
 
 Cette restriction est intentionnelle jusqu'à l'implémentation d'un format v2 qui sérialise les tables du Store et reconstruit tous les index EGraph. La restauration v1 ne prétend donc plus accepter des données qu'elle ne sait pas rendre cohérentes.
+
+
+## Décodeur v1 testable indépendamment
+
+La validation du framing a été extraite dans `isValidEmptyEgraphSnapshotV1`, une fonction pure qui reçoit une tranche d'octets. La restauration WASM délègue à ce décodeur après contrôle de l'état global. Les tests Zig vérifient explicitement : snapshot vide valide, magic incorrect, version inconnue, flags non nuls, compteurs Store/EGraph non nuls, troncature et octet final surnuméraire.
+
+Cette extraction rend le contrat binaire testable sans dépendre de l'état global du runtime. Elle ne constitue pas encore un test de round-trip du runtime WASM ni un fuzzing du protocole. Les tests et la compilation restent à confirmer par la CI sur le HEAD exact.
