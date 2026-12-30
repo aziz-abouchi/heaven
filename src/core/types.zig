@@ -1887,8 +1887,8 @@ test "TypeEnv.infer rejects an unbound symbol" {
     const b = try store.sym("_t2");
     const arrow = try store.sym("->");
     const ty = try store.apply(arrow, &.{ a, b });
-    const scheme = try infer.generalize(ty);
-    defer infer.deinitScheme(&@constCast(&scheme).*);
+    var scheme = try infer.generalize(ty);
+    defer infer.deinitScheme(&scheme);
 
     try std.testing.expectEqual(@as(usize, 2), scheme.quantified.len);
     try std.testing.expectEqualStrings("_t2", scheme.quantified[0]);
