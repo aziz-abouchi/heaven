@@ -577,6 +577,37 @@ test "le bind par défaut du serveur de signalisation est loopback" {
     try std.testing.expectEqual([_]u8{ 127, 0, 0, 1 }, server.bind_ip);
 }
 
+test "le listener par défaut n'est pas exposé sur une autre adresse loopback" {
+    const allocator = std.testing.allocator;
+
+    var exiting = std.atomic.Value(bool).init(false);
+    var server = TcpServer.init(allocator, 0, &exiting);
+    defer server.deinit();
+
+    var thread_context = TestServerThread{ .server = &server };
+    const thread = try std.Thread.spawn(.{}, TestServerThread.run, .{&thread_context});
+    defer {
+        exiting.store(true, .release);
+        thread.join();
+    }
+
+    var attempts: usize = 0;
+    var port: u16 = 0;
+    while (port == 0 and attempts < 2000) : (attempts += 1) {
+        port = server.bound_port.load(.acquire);
+        if (port == 0) std.Thread.sleep(std.time.ns_per_ms);
+    }
+    if (port == 0) return error.ListenerStartTimeout;
+
+    // 127.0.0.2 is loopback too, but a listener bound only to 127.0.0.1
+    // must not accept connections addressed to this distinct local address.
+    const alternate = std.net.tcpConnectToHost(allocator, "127.0.0.2", port);
+    if (alternate) |stream| {
+        stream.close();
+        return error.ListenerExposedBeyondConfiguredAddress;
+    } else |_| {}
+}
+
 test "le bind distant nécessite un opt-in explicite" {
     const allocator = std.testing.allocator;
     var exiting = std.atomic.Value(bool).init(false);
