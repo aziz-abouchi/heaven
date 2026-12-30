@@ -369,7 +369,10 @@ pub const ExprParser = struct {
         while (i < trimmed.len) {
             switch (trimmed[i]) {
                 '(' => depth += 1,
-                ')' => depth -= 1,
+                ')' => {
+                    if (depth == 0) return error.InvalidSyntax;
+                    depth -= 1;
+                },
                 '+', '-' => {
                     if (depth == 0 and i > 0) {
                         // Pas en début de chaîne (sinon c'est unaire)
@@ -411,7 +414,10 @@ pub const ExprParser = struct {
         while (i < trimmed.len) {
             switch (trimmed[i]) {
                 '(' => depth += 1,
-                ')' => depth -= 1,
+                ')' => {
+                    if (depth == 0) return error.InvalidSyntax;
+                    depth -= 1;
+                },
                 '*' => {
                     if (depth == 0) mul_pos = i;
                 },
@@ -853,6 +859,19 @@ fn isInfixOp(tok: []const u8) bool {
         if (std.mem.eql(u8, tok, o)) return true;
     }
     return false;
+}
+
+test "ExprParser rejects stray closing delimiters in infix scans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x) + y"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x * y)"));
 }
 
 test "ExprParser rejects unbalanced delimiters in S-expression tokenization" {
