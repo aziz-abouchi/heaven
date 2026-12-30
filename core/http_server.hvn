@@ -36,7 +36,8 @@ h_index_page unit =
   "<html><head><meta charset=utf-8><title>Heaven Vision</title><link rel=stylesheet href=/common.css></head><body><h1>HEAVEN VISION (Hab)</h1><ul><li><a href=/hab/ide>IDE</a></li><li><a href=/hab/repl>REPL</a></li><li><a href=/hab/dashboard>Dashboard</a></li><li><a href=/hab/docs>Docs</a></li></ul></body></html>"
 
 h_ok html = (pair 200 (pair "text/html; charset=utf-8" (pair html nil)))
-h_404 unit = (pair 404 (pair "text/plain" (pair "not found" nil)))
+h_400 unit = (pair 400 (pair "text/plain; charset=utf-8" (pair "bad request" nil)))
+h_404 unit = (pair 404 (pair "text/plain; charset=utf-8" (pair "not found" nil)))
 
 handle_hab p =
   let clean = (strip_query p) in
@@ -121,9 +122,11 @@ handle_one_client read_cap write_cap close_cap client_fd =
   let _ = (@store_stats) in
   let req = (parse_request raw) in
   let _ = (@store_stats) in
-  let resp = (if ((req_path req) == "/api/test")
-               (handle_api_test raw)
-               (handle_request req)) in
+  let resp = (if ((req_method req) == "")
+               (h_400 unit)
+               (if ((req_path req) == "/api/test")
+                 (handle_api_test raw)
+                 (handle_request req))) in
   let _ = (@store_stats) in
   let response = (format_response_ct resp) in
   let _ = (@store_stats) in
