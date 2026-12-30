@@ -195,13 +195,15 @@ Trois manières :
 glossaire ci-dessous. Commence au chapitre 1.
 
 **Si tu n'es pas développeur** — lis ce chapitre, puis le
-glossaire. Ensuite, aborde le chapitre 1 sans crainte : les
+glossaire. Ensuite, aborde le chapitre 2 sans crainte : les
 exemples sont expliqués comme des phrases, pas comme du code.
 
 **Si tu veux juste voir Heaven en action** — essaie le REPL web
 à `https://aziz-abouchi.github.io/heaven/repl`. Tape
-`(+ 1 2)`, regarde ce qui se passe, puis reviens lire le
-chapitre 1.
+`1 + 2`, regarde ce qui se passe, puis reviens lire le
+chapitre 1. Les formes préfixées restent utiles dans les représentations
+internes et certains outils, mais l'infixe est la syntaxe de surface
+recommandée.
 
 ## Glossaire pour non-initiés
 
