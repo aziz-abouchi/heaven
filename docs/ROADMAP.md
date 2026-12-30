@@ -1413,3 +1413,8 @@ La campagne #86 (run 52794381662, artefact 18259781704) a terminé avec 101 mesu
 Heaven mesure 3,5408 ms (sum_squares), 5,8158 ms (memory_touch) et 7,8023 ms (Fibonacci). Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. La comparaison #62/#86 n'est pas appariée (hôtes et arbres différents), donc aucun gain/régression n'est attribué au prototype. Rapport : [campagne #86](benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
 
 **Actions :** (1) #946, A/B baseline/candidate apparié sur le même hôte, AB/BA randomisé, 101+ paires ; (2) #899, profilage Fibonacci et F6 séparés ; (3) #926, fixtures boucle/boucle et récursion/récursion pour isoler les stratégies ; (4) #928, mesurer V/E et coût SCC avant remplacement. Aucun résultat de performance n'est déclaré tant que les expériences dédiées ne sont pas terminées.
+
+
+### Provenance benchmark — gate bootstrap fail-closed
+
+L'audit de #86 montre que `build.sh` régénère temporairement README.md et docs/STATUS.md. Le workflow les restaure et capture le statut après nettoyage. PR #950 ajoute désormais un échec explicite si le snapshot post-bootstrap n'est pas vide. Cette assertion doit encore être validée par la prochaine exécution CI/campagne ; elle ne remplace pas le snapshot final du runner.
