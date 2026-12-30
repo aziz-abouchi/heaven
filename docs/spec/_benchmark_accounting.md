@@ -137,3 +137,14 @@ Réserve détectée : le fichier codegen/toolchain.txt a été écrit après la 
 ### Identité du compilateur QBE dans les artefacts
 
 La capture #62 a révélé que le workflow cherchait le binaire QBE sous zig-out alors que build.sh le construit dans vendor/qbe-1.3/qbe. Le fichier toolchain.txt #62 contient donc GCC/objdump mais pas l'identité binaire QBE. PR #950 corrige le chemin de découverte, enregistre la version épinglée et le SHA-256 du binaire, puis ajoute le SHA-256 de toolchain.txt à codegen/SHA256SUMS. Les artefacts antérieurs conservent explicitement cette limite.
+
+
+## Campagne #86 — validation checksums et QBE
+
+La campagne #86 (run 52794381662, artefact 18259781704) a terminé avec 101 mesures effectives par implémentation, trois warmups exclus, dirty=false avant/après. Archive SHA-256 : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Le JSON mesure le commit d'intégration `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`, sur Intel Xeon 6975P-C, 4 CPU visibles.
+
+L'audit indépendant confirme `sha256sum -c codegen/SHA256SUMS` pour les huit captures et `toolchain.txt`. QBE 1.3 est identifié à `vendor/qbe-1.3/qbe`, SHA-256 `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`. L'IL memory_touch ne contient aucun callsite `__peek_int64` ni `__poke_int64`.
+
+Médianes Heaven : 3,5408 ms sum_squares, 5,8158 ms memory_touch, 7,8023 ms fib_recursive. IC bootstrap 95 % : 3,5352–3,5466 ; 5,6221–6,6708 ; 7,7984–7,8078 ms. Énergie, allocations, octets alloués et copiés restent null. Le rapport complet est `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
+
+La campagne valide la provenance et le lowering statique, mais n'est pas appariée à la baseline. Les différences #62/#86 ne sont pas des deltas causaux. Une expérience A/B appariée dans le même job/hôte, AB/BA randomisé, mêmes fixtures et toolchain, au moins 101 paires et sorties validées est nécessaire avant d'attribuer un gain au prototype.
