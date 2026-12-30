@@ -1370,3 +1370,20 @@ Ordre obligatoire :
 - [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
 
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+
+
+## Point de synchronisation, 2026-12-30
+
+HEAD main observé : ab5431759d504acd408d2c6ce7aa430b89fa5236 (intégration des tests HTTP/navigateur Studio, PR #943). Le déploiement Book/WASM REPL est réussi ; la CI complète est encore en cours au dernier contrôle.
+
+Le statut des mesures est séparé du statut CI : la campagne #43 est une campagne propre sur un ancien commit de branche ; le smoke mainline à trois répétitions est dirty et diagnostique ; la campagne #52 de la PR #944 est attachée à un HEAD de PR plus ancien et reste au bootstrap natif. Aucun de ces éléments ne constitue une nouvelle baseline propre du HEAD main courant.
+
+Priorités parallèles :
+- A, langage/compilateur : réparer la soundness du Typer avant les optimisations de codegen ; mesurer TCO existante et SCC séparément.
+- B, River/runtime : stabiliser captures/reprises, admission mailbox, fairness et budgets avant work stealing.
+- C, QTT/mémoire : séparer multiplicité, ownership, emprunts, régions et destruction ; pas de revendication memory-safe globale.
+- D, Hab/HKT/HIT : fermer les contrats de types et les tests d'instances, notamment le statut expérimental de Maybe Int-only.
+- E, Studio/HDE : conserver les tests HTTP/browser et les contrôles de provenance ; actions Build/Test/Run/Proof restent explicitement indisponibles tant que leurs backends ne sont pas connectés.
+- F, recherche/formalisation : le noyau dépendant minimal et la comparaison CCHM/Cartesian restent des gates séparés ; aucune extension cubique de production avant soundness et beta-conversion.
+
+Cette synchronisation ne marque aucun de ces chantiers comme terminé. Elle met à jour les références de commit et les critères de promotion des résultats.
