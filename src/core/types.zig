@@ -241,14 +241,14 @@ pub const LinearChecker = struct {
             if (satisfied) continue;
             const line = try std.fmt.allocPrint(
                 allocator,
-                "  linearity violation: {s} expects {s} use(s), observed {s}\\n",
+                "  linearity violation: {s} expects {s} use(s), observed {s}\n",
                 .{ name, expected.format(), actual.format() },
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
         }
         if (output.items.len == 0) {
-            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\\n");
+            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\n");
         }
         return try output.toOwnedSlice(allocator);
     }
