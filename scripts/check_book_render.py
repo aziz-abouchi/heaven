@@ -198,7 +198,9 @@ for svg_path in svg_files:
         svg_missing_name.append(svg_path.relative_to(ROOT).as_posix())
 print(f"SVG inventory: {len(svg_files)} files; XML parsed successfully where present.")
 if svg_missing_viewbox:
-    print(f"SVG accessibility/render warning: {len(svg_missing_viewbox)} files lack viewBox.")
+    errors.append("SVG: every illustration must define a viewBox; missing in " + ", ".join(svg_missing_viewbox))
+if len(svg_missing_name) > 136:
+    errors.append(f"SVG accessibility regression: {len(svg_missing_name)} files lack the complete title/desc/accessible-name set (budget: 136)")
 if svg_missing_name:
     print(f"SVG accessibility warning: {len(svg_missing_name)} files lack title, desc, or an accessible name.")
     for relative in svg_missing_name[:20]:
