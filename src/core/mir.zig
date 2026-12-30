@@ -1012,7 +1012,7 @@ pub const MirFunction = struct {
         const eng = self.engine orelse return ScalarSrc.unknown;
         const fd = eng.fns.get(name) orelse return ScalarSrc.unknown;
         if (fd.ctor_arity != null or fd.num_clauses == 0) return ScalarSrc.unknown;
-        if (fd.clauses[0].num_patterns != args.len or args.len > 8) return ScalarSrc.unknown;
+        if (fd.clauses[0].num_patterns != args.len or args.len > engine_mod.MAX_FUNCTION_PATTERN_ARITY) return ScalarSrc.unknown;
         // Type de retour declare : cru, comme les types de champs de `data`.
         if (fd.clauses[0].return_type) |rt| {
             const rn = store.get(rt);
