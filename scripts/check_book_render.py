@@ -10,7 +10,7 @@ BOOKS = (
     ("v2", ROOT / "docs/book/src-v2", ROOT / "docs/book-v2/book"),
 )
 MERMAID_FENCE = re.compile(r"(?ms)^ {0,3}(`{3,}|~{3,})mermaid[ \t]*\n.*?^ {0,3}\1[ \t]*$")
-MATH = re.compile(r"\\\\\[|\\\\\(|\\\\\]|\\\\\)|\\$\\$")
+MATH = re.compile(r"\\\[|\\\(|\\\]|\\\)|\$\$")
 
 errors = []
 for name, source_root, output_root in BOOKS:
@@ -58,6 +58,6 @@ for name, source_root, output_root in BOOKS:
 
 if errors:
     print("Book render validation failed:")
-    print("\\n".join(errors))
+    print("\n".join(errors))
     sys.exit(1)
 print("Book render validation passed: Mermaid diagrams, MathJax, and required pages are present.")
