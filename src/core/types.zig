@@ -1276,7 +1276,7 @@ pub const Infer = struct {
                 continue;
             }
 
-            var completed = stack.pop().?;
+            const completed = stack.pop().?;
             defer {
                 for (completed.rendered_children.items) |part| allocator.free(part);
                 completed.rendered_children.deinit(allocator);
