@@ -253,7 +253,7 @@ aux bindings rapides et aux appels terminaux sont maintenant portés à
 truncation` vérifie la conservation des neuf identifiants ; un second test
 vérifie l'acceptation de 16 et le rejet explicite de 17.
 
-Un test moteur supplémentaire appelle réellement une fonction à neuf paramètres et vérifie que le neuvième argument est lié au bon motif et retourné. Il complète le test structurel d'absence de troncature de `FunctionClause` : l'acceptation par `addClause` seule ne suffisait pas à prouver le chemin d'exécution. Un second test exerce le chemin d'exécution à la limite de 16 paramètres et vérifie la liaison du seizième argument. Le rejet de 17 reste vérifié au niveau de `addClause`.\n\nLe choix de 16 maintient un stockage borné et sans allocation supplémentaire
+Un test moteur supplémentaire appelle réellement une fonction à neuf paramètres et vérifie que le neuvième argument est lié au bon motif et retourné. Il complète le test structurel d'absence de troncature de `FunctionClause` : l'acceptation par `addClause` seule ne suffisait pas à prouver le chemin d'exécution. Un second test exerce le chemin d'exécution à la limite de 16 paramètres et vérifie la liaison du seizième argument. Le rejet de 17 reste vérifié au niveau de `addClause`. Le pré-réservement des bindings de l'environnement d'appel est également aligné sur 16 paramètres, au lieu de conserver l'ancienne marge de 8 qui pouvait provoquer une réallocation sur le chemin étendu.\n\nLe choix de 16 maintient un stockage borné et sans allocation supplémentaire
 dans le chemin d'appel, au prix d'une augmentation de la taille des structures
 de clauses et des tampons de pile. Ce n'est pas une arité illimitée : les
 fonctions au-delà de 16 paramètres restent rejetées par `ArityTooHigh`.
