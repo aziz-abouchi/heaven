@@ -10,6 +10,7 @@ import math
 import os
 import platform
 import random
+import select
 import statistics
 import subprocess
 import sys
@@ -210,40 +211,62 @@ def run_measured(argv, timeout):
         timed_out = False
         status = None
         usage = None
-        while status is None:
+        pidfd = None
+        # Linux pidfds become readable on child exit. Waiting on one avoids
+        # waking the parent every millisecond and adding scheduler jitter to
+        # short benchmark samples. Keep the portable wait4 polling fallback.
+        if hasattr(os, "pidfd_open"):
             try:
-                waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
-            except OSError as exc:
-                # Keep the child lifecycle owned by this parent even on a
-                # collection error. ECHILD means another reaper already won,
-                # so never signal a potentially reused PID in that case.
-                if exc.errno != errno.ECHILD:
+                pidfd = os.pidfd_open(pid, 0)
+            except OSError:
+                pidfd = None
+        try:
+            while status is None:
+                try:
+                    waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
+                except OSError as exc:
+                    # Keep the child lifecycle owned by this parent even on a
+                    # collection error. ECHILD means another reaper already won,
+                    # so never signal a potentially reused PID in that case.
+                    if exc.errno != errno.ECHILD:
+                        try:
+                            os.kill(pid, 9)
+                        except ProcessLookupError:
+                            pass
+                        try:
+                            wait4_retry(pid, 0)
+                        except OSError:
+                            pass
+                    out_file.close()
+                    err_file.close()
+                    return {"status": "wait_failed", "error": str(exc)}
+                if waited == pid:
+                    status, usage = child_status, child_usage
+                    break
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    # Recheck once at the deadline before deciding to kill.
+                    waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
+                    if waited == pid:
+                        status, usage = child_status, child_usage
+                        break
+                    timed_out = True
                     try:
                         os.kill(pid, 9)
                     except ProcessLookupError:
                         pass
+                    _, status, usage = wait4_retry(pid, 0)
+                    break
+                if pidfd is not None:
                     try:
-                        wait4_retry(pid, 0)
-                    except OSError:
-                        pass
-                out_file.close()
-                err_file.close()
-                return {"status": "wait_failed", "error": str(exc)}
-            if waited == pid:
-                status, usage = child_status, child_usage
-                # wait4 exposes no child exit timestamp. If completion is
-                # observed before the timeout check kills a live child, do
-                # not infer a timeout from a delayed parent wake-up.
-                break
-            if time.perf_counter() >= deadline:
-                timed_out = True
-                try:
-                    os.kill(pid, 9)
-                except ProcessLookupError:
-                    pass
-                _, status, usage = wait4_retry(pid, 0)
-                break
-            time.sleep(0.001)
+                        select.select([pidfd], [], [], remaining)
+                    except InterruptedError:
+                        continue
+                else:
+                    time.sleep(min(0.001, remaining))
+        finally:
+            if pidfd is not None:
+                os.close(pidfd)
         elapsed = time.perf_counter() - started
         after_energy = rapl_counter()
         out_file.seek(0)
