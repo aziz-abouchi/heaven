@@ -48,6 +48,32 @@ for name, source_root, output_root in BOOKS:
     if math_pages and not any("MathJax" in html for _, html in math_pages):
         errors.append(f"{name}: math source exists but generated pages do not load MathJax")
 
+    if name == "v1":
+        summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
+        for line in summary.splitlines():
+            match = re.match(r"^\\s*- \\[Chapitre (\\d+) — [^]]+\\]\\((\\d{2})-[^)]+\\.md", line)
+            if not match:
+                continue
+            chapter_number = int(match.group(1))
+            filename_number = int(match.group(2))
+            if chapter_number != filename_number:
+                errors.append(
+                    f"v1: navigation labels chapter {chapter_number} for file {match.group(2)}"
+                )
+            source = source_root / f"{match.group(2)}-{line.split('](', 1)[1].split(')', 1)[0].split('-', 1)[1]}"
+            if not source.is_file():
+                errors.append(f"v1: chapter source missing for navigation entry {line.strip()}")
+                continue
+            heading = next(
+                (item.strip() for item in source.read_text(encoding="utf-8").splitlines()
+                 if item.startswith("# ")),
+                "",
+            )
+            if not heading.startswith(f"# Chapitre {chapter_number} —"):
+                errors.append(
+                    f"v1: chapter {chapter_number} navigation does not match heading in {source.name}: {heading}"
+                )
+
     required = ["LEARNING_GUIDE.html"]
     if name == "v1":
         required.append("spec/pattern-dispatch.html")
