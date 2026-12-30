@@ -290,3 +290,15 @@ Les buffers locaux de l'évaluateur, du chemin TCO, des bindings de motifs
 et des tests de frontière utilisent également cette constante. Les autres
 buffers sans lien avec l'arité des motifs ne sont pas concernés.
 Aucun gain de performance n'est revendiqué.
+
+### Rejet explicite des appels au-delà de la borne
+
+Un test de frontière couvre maintenant les deux entrées d'évaluation :
+`Engine.evalFunction` et `evalMagic`. Avec 17 arguments, chacune doit
+renvoyer `ArityMismatch` lorsque la borne commune vaut 16. Le test construit
+ses tableaux à partir de `MAX_FUNCTION_PATTERN_ARITY`, afin que la condition
+testée reste liée au contrat partagé plutôt qu'à deux nombres indépendants.
+
+Cette vérification couvre le rejet en entrée ; elle ne démontre pas à elle
+seule l'absence de tout chemin de troncature dans les autres backends ou
+interfaces.
