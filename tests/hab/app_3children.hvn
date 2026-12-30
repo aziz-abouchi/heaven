@@ -1,5 +1,4 @@
 import "hab/app.hvn"
-import "core/std/otp/supervisor.hvn"
 inc s m = (s + m)
 test "app_3children_count":
   (let many c1 = (child_mk inc 0) in
