@@ -413,3 +413,25 @@ Aucun gain de performance n'est revendiqué. Le contrôle ajoute une comparaison
 ### Validation
 
 Le test statique `tests/wasm_input_bounds_contract.js` vérifie la présence du helper, son invariant sans débordement, et son usage sur les exports identifiés. Il est exécuté par le job `static-contracts`. La compilation Zig/WASM et les tests d'exécution restent nécessaires ; le test statique ne prouve pas l'absence de toute vulnérabilité mémoire.
+
+
+## Buffer de payload réseau WASM : allocation bornée
+
+### Problème observé
+
+`get_payload_buffer(size)` avançait un offset dans un buffer statique de 1 Mio en calculant `payload_offset + size`. Une addition non vérifiée pouvait déborder, et une demande supérieure à la capacité pouvait conduire à retourner un pointeur ne couvrant pas la plage demandée. Une demande de taille nulle pouvait également retourner un pointeur à la position courante, potentiellement un pointeur one-past-end.
+
+### Correction
+
+- Les demandes de taille nulle ou supérieures à la capacité retournent `0`.
+- Le test de capacité utilise `size > payload_buffer.len - payload_offset`, après validation de l'offset.
+- Le retour à l'offset zéro se fait avant la construction du pointeur.
+- L'offset n'est avancé qu'après validation de la demande.
+
+### Contrat et limites
+
+Le buffer reste un allocateur circulaire rudimentaire : lorsqu'il manque de place, l'offset repart au début. Cette correction ne fournit ni réservation concurrente, ni détection de chevauchement avec un payload encore utilisé, ni libération individuelle. Les appelants doivent donc respecter la durée de vie actuelle du protocole.
+
+### Validation
+
+Le test statique `tests/wasm_input_bounds_contract.js` vérifie le rejet des tailles nulles et supérieures à la capacité, l'utilisation du contrôle par soustraction et l'absence de l'addition non vérifiée. Aucune mesure de performance n'est revendiquée.
