@@ -1,0 +1,11 @@
+-- Regression tests for the Heaven-native logger formatter.
+import "lib/std/log.hvn" as Log
+
+test "logger formatter preserves level target and message":
+  (Log.log_format "api" Log.Warn "retrying") == "[WARN] api: retrying"
+
+test "logger formatter handles empty target":
+  (Log.log_format "" Log.Info "ready") == "[INFO] : ready"
+
+test "logger formatter handles longer target and message":
+  (Log.log_format "app.network.transport" Log.Error "connection failed") == "[ERROR] app.network.transport: connection failed"
