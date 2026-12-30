@@ -178,3 +178,28 @@ représentation persistante de l'environnement REPL, ni une inférence HM
 complète sur les clauses. Elle ne vérifie pas l'exhaustivité, les gardes,
 les motifs structurants, les annotations de retour ou la récursion mutuelle.
 Aucun résultat de CI n'est revendiqué avant validation du HEAD exact.
+
+## Inférence récursive d'une clause REPL simple
+
+La projection précédente échouait encore si le corps appelait la fonction
+elle-même : le moteur HM local ne connaissait aucun symbole de fonction
+avant d'inférer la lambda. Le correctif ajoute
+`Infer.typeOfRecursiveBinding(name, id)` :
+
+1. créer une variable de type provisoire fraîche ;
+2. installer temporairement un schéma monomorphe (aucune variable quantifiée)
+   sous le nom de la fonction ;
+3. inférer la lambda, les appels récursifs réutilisant cette même variable ;
+4. unifier le type provisoire avec le type inféré ;
+5. résoudre le type et restaurer le schéma antérieur, y compris en cas
+   d'erreur.
+
+Le test `evalTypeExpr infers self-recursive registered functions
+monomorphically` utilise `sumdown n = n + sumdown (n - 1)` et attend
+`Int -> Int`.
+
+Cette opération ne généralise pas une fonction récursive pendant l'inférence
+de son propre corps, conformément à la restriction HM usuelle. Elle ne
+couvre pas encore les groupes mutuellement récursifs, les fonctions à
+plusieurs clauses, les gardes ni les motifs destructurants. La validation
+reste conditionnée à la CI du HEAD exact.

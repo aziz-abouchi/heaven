@@ -718,10 +718,13 @@ pub const Infer = struct {
     pub fn typeOfRecursiveBinding(self: *Infer, name: []const u8, id: Id) TypeError!Id {
         const provisional = try self.freshTypeVar();
         const quantified = try self.env.allocator.alloc([]const u8, 0);
-        const previous = try self.replaceScheme(name, .{
+        const previous = self.replaceScheme(name, .{
             .ty = provisional,
             .quantified = quantified,
-        });
+        }) catch |err| {
+            self.env.allocator.free(quantified);
+            return err;
+        };
         defer self.restoreScheme(name, previous);
 
         const inferred = try self.typeOf(id);
