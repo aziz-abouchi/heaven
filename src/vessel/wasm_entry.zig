@@ -1293,41 +1293,68 @@ export fn get_egraph_state_len() u32 {
     return 0;
 }
 
-fn isEgraphSnapshotV1PayloadRepresentable(store_count: u32, class_count: u32) bool {
-    // v1's writer can only emit the empty compatible state. Refuse non-empty
-    // payloads rather than restoring nodes/classes without their omitted indexes.
-    return store_count == 0 and class_count == 0;
-}
-
-test "EGraph v1 payload rejects non-empty Store or classes" {
-    try std.testing.expect(isEgraphSnapshotV1PayloadRepresentable(0, 0));
-    try std.testing.expect(!isEgraphSnapshotV1PayloadRepresentable(1, 0));
-    try std.testing.expect(!isEgraphSnapshotV1PayloadRepresentable(0, 1));
-    try std.testing.expect(!isEgraphSnapshotV1PayloadRepresentable(1, 1));
-}
-
-export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
-    // v1 currently represents only an empty compatible Store/EGraph. Validate
-    // the complete framing before accepting it; never create partial indexes.
-    if (data_len != 16) return;
-    if (!isEgraphSnapshotV1Representable(&global_store, &global_egraph)) return;
-
-    const data = data_ptr[0..@as(usize, @intCast(data_len))];
+fn isValidEmptyEgraphSnapshotV1(data: []const u8) bool {
+    if (data.len != 16) return false;
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
 
-    const magic = reader.readInt(u32, .little) catch return;
-    if (magic != EGRAPH_SNAPSHOT_MAGIC) return;
-    const version = reader.readInt(u16, .little) catch return;
-    if (version != EGRAPH_SNAPSHOT_VERSION) return;
-    const flags = reader.readInt(u16, .little) catch return;
-    if (flags != EGRAPH_SNAPSHOT_FLAGS) return;
-    const store_count = reader.readInt(u32, .little) catch return;
-    const class_count = reader.readInt(u32, .little) catch return;
-    if (!isEgraphSnapshotV1PayloadRepresentable(store_count, class_count)) return;
-    if ((fbs.getPos() catch return) != data.len) return;
+    const magic = reader.readInt(u32, .little) catch return false;
+    if (magic != EGRAPH_SNAPSHOT_MAGIC) return false;
+    const version = reader.readInt(u16, .little) catch return false;
+    if (version != EGRAPH_SNAPSHOT_VERSION) return false;
+    const flags = reader.readInt(u16, .little) catch return false;
+    if (flags != EGRAPH_SNAPSHOT_FLAGS) return false;
+    const store_count = reader.readInt(u32, .little) catch return false;
+    const class_count = reader.readInt(u32, .little) catch return false;
+    if (store_count != 0 or class_count != 0) return false;
+    return (fbs.getPos() catch return false) == data.len;
+}
 
-    platform.io.print("Restored empty EGraph v1 snapshot\n", .{});
+test "EGraph v1 accepts only the exact empty snapshot" {
+    var valid = [_]u8{
+        0x48, 0x45, 0x47, 0x53, // HEGS, little-endian
+        1, 0,                   // version
+        0, 0,                   // flags
+        0, 0, 0, 0,             // store_count
+        0, 0, 0, 0,             // class_count
+    };
+    try std.testing.expect(isValidEmptyEgraphSnapshotV1(&valid));
+
+    var bad_magic = valid;
+    bad_magic[0] = 0;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_magic));
+
+    var bad_version = valid;
+    bad_version[4] = 2;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_version));
+
+    var bad_flags = valid;
+    bad_flags[6] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_flags));
+
+    var nonempty_store = valid;
+    nonempty_store[8] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&nonempty_store));
+
+    var nonempty_classes = valid;
+    nonempty_classes[12] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&nonempty_classes));
+
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(valid[0..15]));
+    var trailing = [_]u8{0} ** 17;
+    @memcpy(trailing[0..16], &valid);
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&trailing));
+}
+
+export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
+    // v1 currently represents only an empty compatible Store/EGraph. Reject
+    // unsupported global state and validate the entire payload before use.
+    if (!isEgraphSnapshotV1Representable(&global_store, &global_egraph)) return;
+    if (data_len != 16) return;
+    const data = data_ptr[0..@as(usize, @intCast(data_len))];
+    if (!isValidEmptyEgraphSnapshotV1(data)) return;
+
+    platform.io.print("Restored empty EGraph v1 snapshot\\n", .{});
 }
 // ═══════════════════════════════════════════════════════════
 // METRICS EXPORT (pour le dashboard)
