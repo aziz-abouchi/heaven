@@ -426,3 +426,49 @@ test "typer does not reuse a node type across mutable environments" {
     try typer.type_env.put(allocator, "contextual_value", 73);
     try std.testing.expectEqual(@as(Type, 73), typer.infer(symbol));
 }
+
+
+test "Typer checkRoots uses persistent HM bindings and reports type errors" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const increment_body = try store.binop("+", x, one);
+    const increment_fn = try store.lambdaNative(&.{"x"}, increment_body);
+    const declaration = try store.bind("increment", increment_fn);
+
+    const increment_sym = try store.sym("increment");
+    const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
+    const roots = [_]Id{ declaration, invalid_call };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots reports unbound symbols instead of inventing a type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const missing = try store.sym("not_declared");
+    typer.checkRoots(&.{missing});
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2001", diags.items.items[0].code);
+}
