@@ -277,3 +277,8 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [Matrice de benchmarks GREEN & FAST](./_benchmark_matrix.md) : registre, profils, workloads et limites de comparaison.
 
 - [`_learning_example_coverage.md`](./_learning_example_coverage.md) — séparation entre syntaxe recommandée du langage et couverture effective des moteurs AST/MIR/QBE dans les exemples pédagogiques.
+
+
+## Gouvernance documentaire
+
+- [`_documentation_traceability.md`](./_documentation_traceability.md) — contrat de traçabilité entre specs, code, tests, livre et illustrations ; statuts épistémiques, validation reproductible et contrôles progressifs.
