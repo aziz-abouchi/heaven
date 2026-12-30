@@ -711,6 +711,24 @@ pub const Infer = struct {
         }
     }
 
+    /// Infère une liaison récursive monomorphe (restriction HM standard
+    /// pendant l'inférence du corps), puis retourne son type résolu.
+    /// Le schéma provisoire n'est visible que pendant cette opération et
+    /// est restauré même si l'inférence ou l'unification échoue.
+    pub fn typeOfRecursiveBinding(self: *Infer, name: []const u8, id: Id) TypeError!Id {
+        const provisional = try self.freshTypeVar();
+        const quantified = try self.env.allocator.alloc([]const u8, 0);
+        const previous = try self.replaceScheme(name, .{
+            .ty = provisional,
+            .quantified = quantified,
+        });
+        defer self.restoreScheme(name, previous);
+
+        const inferred = try self.typeOf(id);
+        try self.unify(provisional, inferred);
+        return try self.resolveDeep(provisional);
+    }
+
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
         if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);

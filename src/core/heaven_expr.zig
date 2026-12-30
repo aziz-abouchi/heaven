@@ -4635,9 +4635,14 @@ const id = try self.qualifyCtorPattern(parsed);
         var inf = types.Infer.init(self.store, self.allocator);
         defer inf.deinit();
 
-        const ty = inf.typeOf(id) catch |err| {
-            return std.fmt.allocPrint(self.allocator, "type error: {}", .{err});
-        };
+        const ty = if (inferred_id != null)
+            inf.typeOfRecursiveBinding(query_name, id) catch |err| {
+                return std.fmt.allocPrint(self.allocator, "type error: {}", .{err});
+            }
+        else
+            inf.typeOf(id) catch |err| {
+                return std.fmt.allocPrint(self.allocator, "type error: {}", .{err});
+            };
 
         // 4. Rendu : Infer.typeStr gère ->, List, Π, _tN, ?
         return inf.typeStr(&inf.subst, ty, self.allocator) catch |err| {
@@ -6781,4 +6786,18 @@ test "evalTypeExpr does not project multi-clause REPL functions" {
     const inferred = try heaven.evalTypeExpr("classify");
     defer allocator.free(inferred);
     try std.testing.expect(std.mem.startsWith(u8, inferred, "type error:"));
+}
+
+test "evalTypeExpr infers self-recursive registered functions monomorphically" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const registered = try heaven.eval("sumdown n = n + sumdown (n - 1)");
+    defer allocator.free(registered);
+    try std.testing.expect(std.mem.startsWith(u8, registered, "✓"));
+
+    const inferred = try heaven.evalTypeExpr("sumdown");
+    defer allocator.free(inferred);
+    try std.testing.expectEqualStrings("Int -> Int", inferred);
 }
