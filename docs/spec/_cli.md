@@ -20,6 +20,30 @@ Binaire : `./zig-out/bin/heaven` (jamais dans le PATH).
 - `heaven test <file.hvn>` — exécute les blocs `test "..."`.
 - `heaven repl` — REPL interactif.
 
+## Migration MIR (2026-12-30)
+
+`run-mir` est la commande publique cible et doit remplacer l'ancienne
+commande AST `run`. Le retrait de `run` n'est pas encore livré sur le
+`main` audité : la migration reste bloquée par les écarts de couverture
+du moteur MIR.
+
+Limite actuelle vérifiée dans `src/commands/qbe_cmd.zig` :
+`runRunMir` abaisse la racine en MIR, appelle `MirFunction.run` et
+affiche un résultat entier (`i64`). Cela ne démontre pas la prise en
+charge de toutes les valeurs Heaven, des sorties texte, des effets,
+des imports ou des scripts historiques. Ne migre pas un consommateur
+AST vers MIR sans vérifier ses constructions et ses effets.
+
+Règles de transition :
+- nouveaux exemples et nouveaux tests du sous-ensemble pris en charge :
+  utiliser `heaven run-mir` ;
+- ancien `heaven run` : route AST transitoire, à supprimer après migration
+  et validation de tous ses consommateurs ;
+- tests différentiels : oracle AST interne temporaire, jamais fallback
+  de production ;
+- toute construction MIR non prise en charge doit échouer explicitement,
+  sans exécution AST cachée.
+
 ## Backends
 
 - `heaven compile <file.hvn>` — génère du code C (`output.c`).
