@@ -289,26 +289,3 @@ Apache-2.0.
 
 ---
 
-## 🏆 Jalons Récents (Session 49 - Décembre 2026)
-
-Le projet Heaven a franchi des étapes majeures vers le self-hosting et la théorie des types :
-
-### ✅ Fonctionnalités Validées
-- **Types Dépendants** : Support opérationnel pour les types dépendants (ex: `data Vec n`, `append : Vec n -> Vec m -> Vec (add n m)`). Le typechecker (`elab.zig`) gère déjà `Pi`, `Sigma` et l'unification arithmétique.
-- **Compilation QBE** : Le binaire possède une commande `compile-qbe` mature qui génère des exécutables natifs via le backend QBE.
-- **Self-Hosting (Voie C)** : 
-  - Émetteur QBE textuel écrit *en Heaven* (B3.1/B3.2), capable de générer des fonctions, appels, sauts (`jmp`, `jnz`) et allocations.
-  - Micro-parser S-expr fonctionnel en Heaven (B3.1-f) pour transformer des `TokenList` en AST MIR.
-  - Règles de design documentées (`docs/HEAVEN_DESIGN_PATTERNS.md`) pour garantir la robustesse du pattern matching sur les ADT.
-
-### 🗺️ Roadmap Self-Hosting (Status)
-- [x] **Phase A** : Closures MIR, TCO, limites de récursion, leak check strict.
-- [x] **Phase B0** : Dump S-expr canonique.
-- [x] **Phase B3.1** : Émission QBE de base en Heaven (Reg, Instr, Block).
-- [x] **Phase B3.2** : Compilateur MIR étendu (Const, Binop, Call, Jmp, Ret) avec types séparés pour la robustesse.
-- [x] **Phase B3.3** : Fondations du lexer (TokenList) et intégration au pipeline `tests/diff`.
-- [ ] **Phase B4** : Point fixe du bootstrap (compiler Heaven avec Heaven).
-
-### 🔬 Horizons Théoriques
-- **HoTT** : Modélisation exécutable des Quotients, Path Types et Proof Irrelevance.
-- **π-calcul** : Modélisation des Acteurs, Canaux et Messages pour la concurrence distribuée.
