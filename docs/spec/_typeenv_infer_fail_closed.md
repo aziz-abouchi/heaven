@@ -202,3 +202,5 @@ elle ne projette que les types paramètre/résultat nécessaires à l'inférence
 HM. Les signatures Core explicites priment sur les contrats booléens de
 secours de `Typer`. Un test déclare une fonction native `Bool -> Bool`,
 vérifie l'appel avec `Bool` et attend E2002 pour un argument `Int`.
+
+Le test négatif couvre également une signature partielle (paramètre sans type) : elle n'est pas importée, et l'appel correspondant reste non lié (E2001). L'absence d'information de type ne devient donc pas un contrat permissif implicite.
