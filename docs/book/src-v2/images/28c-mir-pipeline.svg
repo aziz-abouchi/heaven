@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="t d">
-  <title id="t">Pipeline MIR et consommateurs distincts</title>
-  <desc id="d">Le frontend abaisse les programmes acceptés vers MIR. L'interpréteur MIR, QBE et WASM consomment ce MIR. L'interpréteur AST reste un chemin de référence séparé utilisé pour comparer les résultats sur un sous-ensemble testé. Cette comparaison ne prouve pas l'équivalence universelle.</desc>
+  <title id="t">Pipeline MIR et comparaison différentielle</title>
+  <desc id="d">La source Heaven alimente le frontend qui abaisse vers MIR. MIR est consommé par l'interpréteur MIR, QBE et WASM. En parallèle, l'interpréteur AST exécute la source indépendamment. Les résultats AST et MIR peuvent être comparés sur un corpus borné ; l'AST ne produit pas le MIR.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#355b78"/></marker>
     <style>
@@ -11,45 +11,37 @@
       .h{font:600 17px sans-serif;fill:#172b3a;text-anchor:middle}
       .s{font:13px sans-serif;fill:#405465;text-anchor:middle}
       .edge{stroke:#355b78;stroke-width:2.5;fill:none;marker-end:url(#a)}
-      .dashed{stroke:#75549a;stroke-width:2;fill:none;stroke-dasharray:7 5;marker-end:url(#a)}
+      .dashed{stroke:#75549a;stroke-width:2;fill:none;stroke-dasharray:7 5}
     </style>
   </defs>
   <rect x="1" y="1" width="998" height="418" rx="18" fill="#fff" stroke="#cbd5e1"/>
-  <text x="500" y="34" class="h">Chemin MIR : une représentation, plusieurs consommateurs</text>
-
+  <text x="500" y="34" class="h">Deux chemins d'exécution, un protocole de comparaison borné</text>
   <rect class="box" x="35" y="105" width="175" height="78"/>
-  <text class="h" x="122" y="137">Source Heaven</text>
-  <text class="s" x="122" y="160">syntaxe acceptée</text>
+  <text class="h" x="122" y="137">Source Heaven</text><text class="s" x="122" y="160">syntaxe acceptée</text>
   <path class="edge" d="M210 144 H270"/>
-
   <rect class="box" x="275" y="105" width="190" height="78"/>
-  <text class="h" x="370" y="137">Frontend</text>
-  <text class="s" x="370" y="160">parse + lowering</text>
+  <text class="h" x="370" y="137">Frontend</text><text class="s" x="370" y="160">parse + lowering</text>
   <path class="edge" d="M465 144 H525"/>
-
   <rect class="mir" x="530" y="105" width="175" height="78"/>
-  <text class="h" x="617" y="137">MIR</text>
-  <text class="s" x="617" y="160">MirFunction</text>
-
+  <text class="h" x="617" y="137">MIR</text><text class="s" x="617" y="160">MirFunction</text>
   <path class="edge" d="M705 144 H755 V76 H790"/>
   <path class="edge" d="M705 144 H790"/>
   <path class="edge" d="M705 144 H755 V212 H790"/>
-
   <rect class="consumer" x="795" y="45" width="170" height="62"/>
-  <text class="h" x="880" y="71">MIR interpreter</text>
-  <text class="s" x="880" y="91">run-mir</text>
+  <text class="h" x="880" y="71">MIR interpreter</text><text class="s" x="880" y="91">run-mir</text>
   <rect class="consumer" x="795" y="113" width="170" height="62"/>
-  <text class="h" x="880" y="139">QBE backend</text>
-  <text class="s" x="880" y="159">compile-qbe</text>
+  <text class="h" x="880" y="139">QBE backend</text><text class="s" x="880" y="159">compile-qbe</text>
   <rect class="consumer" x="795" y="181" width="170" height="62"/>
-  <text class="h" x="880" y="207">WASM backend</text>
-  <text class="s" x="880" y="227">compile-wasm</text>
-
+  <text class="h" x="880" y="207">WASM backend</text><text class="s" x="880" y="227">compile-wasm</text>
+  <path class="dashed" d="M122 183 V245 H170 V265"/>
   <rect class="ref" x="35" y="270" width="270" height="74"/>
   <text class="h" x="170" y="300">AST interpreter</text>
-  <text class="s" x="170" y="323">run · oracle de référence distinct</text>
-  <path class="dashed" d="M122 183 V245 H170 V265"/>
-  <path class="dashed" d="M305 307 H370 V360 H617 V188"/>
-  <text class="s" x="500" y="384">Comparaison différentielle uniquement sur le corpus et les constructions pris en charge.</text>
-  <text class="s" x="500" y="403">Pas de garantie d'équivalence universelle entre tous les chemins.</text>
+  <text class="s" x="170" y="323">run · exécution indépendante de la source</text>
+  <path class="dashed" d="M305 307 H355"/>
+  <path class="dashed" d="M880 107 V285 H805"/>
+  <rect class="ref" x="360" y="270" width="440" height="74"/>
+  <text class="h" x="580" y="300">Comparaison différentielle</text>
+  <text class="s" x="580" y="323">résultats AST / MIR sur corpus et constructions pris en charge</text>
+  <text class="s" x="500" y="384">L'AST n'est pas une étape du lowering MIR : les chemins restent distincts.</text>
+  <text class="s" x="500" y="403">L'accord sur le corpus ne prouve pas une équivalence universelle.</text>
 </svg>
