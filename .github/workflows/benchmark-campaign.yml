@@ -124,6 +124,7 @@ jobs:
             cc --version | head -n 1
             objdump --version | head -n 1
           } > "$OUT/toolchain.txt"
+          sha256sum "$OUT/toolchain.txt" >> "$OUT/SHA256SUMS"
 
       - name: Run campaign
         env:
