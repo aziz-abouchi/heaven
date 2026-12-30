@@ -1,6 +1,6 @@
 # Learn You Some Heaven v2 — carte éditoriale
 
-> **État éditorial : 2026-12-24.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
+> **État éditorial : 2026-12-30.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
 >
 > **Source de vérité pour la navigation :** [SUMMARY.md](SUMMARY.md). Toute modification de l'ordre des chapitres doit commencer par ce sommaire et être répercutée ici.
 >
@@ -20,6 +20,7 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 ## Manuscrits et compléments hors décompte
 
 - **Interlude — Mesurer Heaven : Green & Fast sans classement artificiel** : guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel.
+- **Interlude — Mesurer et optimiser Heaven : état du 30 décembre 2026** : photographie de benchmark mainline, limites de provenance, décisions TCO/SCC et boucle d'optimisation vérifiable ; résultats diagnostiques, pas baseline propre.
 
 | Élément | Statut | Règle éditoriale |
 |---|---|---|
