@@ -47,9 +47,8 @@ Accès fichier avec handles de capabilities. ⚠️ Protection de scope V0 uniqu
 
 ## `stdlib/json/`
 
-### `build.hvn` — construction JSON ✅
-`json_obj pairs`, `json_arr items`, `json_str s`, `json_int n`, `json_pair k v`.
-Aucun test dédié (couvert via usages).
+### `legacy/build.hvn` — construction JSON historique
+Le constructeur historique se trouve dans `stdlib/legacy/build.hvn`, pas dans `stdlib/json/`. Il fournit notamment `json_obj`, `json_arr`, `json_str`, `json_int` et `json_pair`. Son statut legacy doit être conservé jusqu'à l'audit de ses consommateurs ; cette section n'affirme pas que l'API est stable.
 
 ### `parse.hvn` — parseur JSON ✅ V0+V1
 - ✅ V0 : `num`, `bool`, `null`, `ws` (`json_parse`, `json_as_int_s`, `json_as_bool_s`, `json_as_null_s`).
