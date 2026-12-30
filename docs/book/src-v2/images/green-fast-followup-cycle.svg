@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="t d">
+<title id="t">Cycle d'optimisation GREEN &amp; FAST</title>
+<desc id="d">Observer, transformer, vérifier et mesurer avec provenance et possibilité de retour arrière.</desc>
+<rect width="960" height="300" rx="18" fill="#f7f8fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#182230">
+<rect x="40" y="72" width="190" height="110" rx="12" fill="#e6eef8" stroke="#42678d" stroke-width="2"/>
+<text x="135" y="112" font-size="22" font-weight="700">Observer</text><text x="135" y="143" font-size="14">profil · provenance</text>
+<rect x="285" y="72" width="190" height="110" rx="12" fill="#e9f2e8" stroke="#527b50" stroke-width="2"/>
+<text x="380" y="112" font-size="22" font-weight="700">Transformer</text><text x="380" y="143" font-size="14">préconditions · budget</text>
+<rect x="530" y="72" width="190" height="110" rx="12" fill="#f5eee2" stroke="#97733b" stroke-width="2"/>
+<text x="625" y="112" font-size="22" font-weight="700">Vérifier</text><text x="625" y="143" font-size="14">différentiel · témoin</text>
+<rect x="775" y="72" width="145" height="110" rx="12" fill="#eee9f5" stroke="#765b91" stroke-width="2"/>
+<text x="847" y="112" font-size="22" font-weight="700">Mesurer</text><text x="847" y="143" font-size="14">FAST · GREEN</text>
+<g stroke="#34495e" stroke-width="3" fill="none"><path d="M230 127 H275 M265 119 L275 127 L265 135"/><path d="M475 127 H520 M510 119 L520 127 L510 135"/><path d="M720 127 H765 M755 119 L765 127 L755 135"/><path d="M847 190 V238 H135 V190 M127 199 L135 190 L143 199"/></g>
+<text x="480" y="270" font-size="16" font-weight="600">Échec ou régression : rejeter et revenir à l'IR initial</text>
+</g></svg>

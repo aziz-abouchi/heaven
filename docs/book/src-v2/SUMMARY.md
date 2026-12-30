@@ -62,11 +62,10 @@
 ## Interludes de mesure et de méthode
 
 - [Observabilité native : Heaven mesure et optimise Heaven](interlude-observabilite-native.md) — API cible, métriques, boucle d'optimisation vérifiable et progression pédagogique.
-
 - [Mesurer Heaven : Green & Fast sans classement artificiel](interlude-benchmarks-green-fast.md) — profils de comparaison, méthodologie, couverture réelle et limites des mesures.
-
 - [Mesurer le travail utile](interlude-benchmark-work-units.md) — unités sémantiques, débit, répétitions effectives et comparabilité.
 - [Mesurer et optimiser Heaven : état du 30 décembre 2026](interlude-green-fast-2026-12-30.md) — photographie mainline, décisions TCO/SCC et diagnostic du backend.
+- [Mesurer avant d'optimiser : suivi GREEN & FAST du 30 décembre 2026](interlude-green-fast-optimization-followup-2026-12-30.md) — provenance, priorités TCO/SCC et protocole d'optimisation vérifiable.
 
 ## Guides et parcours de recherche
 

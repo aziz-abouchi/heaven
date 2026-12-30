@@ -77,6 +77,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Profiling et optimisation
 
+- [`_green_fast_optimization_followup.md`](./_green_fast_optimization_followup.md) — contrat de provenance, préconditions de passes, niveaux de validation et publication des résultats.
+- [`../benchmarks/green-fast-followup-2026-12-30.md`](../benchmarks/green-fast-followup-2026-12-30.md) — audit de suivi, données historiques, limites et chantiers TCO/SCC.
+
 - [`_optimization_decisions_2026-12-30.md`](./_optimization_decisions_2026-12-30.md) — décisions et priorités d'optimisation fondées sur la revue GREEN & FAST du 2026-12-30 ; propositions non livrées distinguées des mesures et validations.
 
 - [`_native_observability.md`](./_native_observability.md) — contrat cible d'observabilité, de profiling et d'optimisation natifs Heaven ; architecture et trajectoire, non implémentation complète.
