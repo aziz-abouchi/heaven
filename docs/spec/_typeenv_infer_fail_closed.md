@@ -68,26 +68,18 @@ restent distinctes après canonicalisation.
 Tests ajoutés pour un littéral entier, un binding monomorphe et la propagation
 d'un désaccord de types arithmétiques. La CI sur le HEAD exact reste requise.
 
-## Déclarations de module
+## Portée des déclarations
 
-`Infer.registerTopLevelBinding` complète le contrat lexical de `typeOf`.
-Un nœud `.bind` de module est un conteneur de déclaration dont le
-corps par défaut vaut `Unit` ; l'inférer comme un `let` lexical
-retournerait donc le type du corps et non celui de la valeur déclarée.
+Les nœuds Core `.bind` sont traités par `Infer.typeOf` avec la
+généralisation HM locale et la restauration du schéma après le corps.
+Cela couvre les bindings représentés dans l'expression inférée.
 
-La nouvelle API extrait la valeur, l'infère, généralise son type par rapport
-à l'environnement HM courant, puis enregistre le schéma sous le nom de la
-déclaration. Les déclarations suivantes peuvent ainsi instancier le schéma
-indépendamment. Deux tests couvrent l'identité utilisée successivement à
-`Int` et `Bool`, ainsi que le rejet d'un appel incohérent
-à une fonction top-level `Int -> Int`.
-
-Les déclarations doivent être enregistrées dans l'ordre source pour que les
-références aux définitions précédentes soient disponibles. La récursion
-top-level n'est pas couverte par cette API : elle nécessite une déclaration
-récursive explicite et une stratégie de point fixe, plutôt qu'une généralisation
-prématurée. Aucun branchement automatique de `Typer` ou de
-`heaven check` n'est revendiqué par ce changement.
+En revanche, `TypeEnv.infer` crée un moteur HM neuf à chaque appel.
+Il importe les entrées de `TypeEnv` comme types monomorphes et ne conserve
+pas un environnement de module entre plusieurs appels. Il n'existe pas encore
+d'API dédiée d'enregistrement incrémental des déclarations top-level ni de
+prise en charge des groupes récursifs top-level. Le branchement de
+`heaven check` et du LSP reste à réaliser.
 
 ## Frontière d'erreurs du rendu
 

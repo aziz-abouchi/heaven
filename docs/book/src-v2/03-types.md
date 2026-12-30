@@ -100,9 +100,10 @@ encore l'unification Hindley–Milner générale.
 > utilise `Infer.typeOf` ; `TypeEnv.infer` délègue maintenant à ce
 > moteur HM au lieu de retourner systématiquement `Int`. Le moteur
 > gère les schémas HM, la généralisation des bindings locaux et
-> l'instanciation fraîche ; la PR #969 ajoute l'enregistrement explicite
-> des déclarations top-level dans l'ordre source. Les bindings importés
-> par `TypeEnv` restent monomorphes. Cette API n'est pas encore reliée
+> l'instanciation fraîche pour les bindings locaux `.bind`. `TypeEnv.infer`
+> crée un moteur HM par appel et importe les bindings externes comme
+> monomorphes ; il ne maintient pas d'environnement de module persistant.
+> Cette API n'est pas encore reliée
 > à `Typer`, `heaven check` ou au LSP. `DependentChecker.piType`,
 > `sigmaType` et les opérations Vec restent des stubs. La PR #969 doit
 > encore réussir la CI sur son HEAD exact avant fusion. Les résultats
