@@ -194,3 +194,19 @@ Le test contrôle aussi la désactivation du journal transactionnel et libère
 le moteur HM après chaque itération. Il vérifie une restauration observable
 sur ce scénario précis ; il ne démontre ni l'absence générale de fuite, ni
 l'atomicité de toutes les opérations du moteur.
+
+
+## Déterminisme de la généralisation HM
+
+Les variables quantifiées étaient collectées depuis une table de hachage.
+L'ordre d'itération de cette table n'est pas un contrat stable ; il pouvait
+donc modifier l'ordre des variables dans un schéma généralisé, puis l'ordre
+d'allocation des variables fraîches lors de son instanciation. La généralisation
+trie maintenant les noms de variables libres par ordre lexicographique avant
+de copier le tableau quantifié. Un test vérifie l'ordre strict des deux
+variables d'un type polymorphe imbriqué.
+
+Cette modification stabilise la représentation du schéma et l'ordre
+d'instanciation. Elle ne modifie pas les contraintes HM, ne garantit pas à elle
+seule le déterminisme de toute l'inférence et ne revendique aucun gain de
+performance.
