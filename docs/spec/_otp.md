@@ -387,8 +387,12 @@ réellement le state (l'un `is_alive sup`, l'autre garbage vs garbage).
 - Tout test qui n'assert pas explicitement la valeur attendue peut
   passer pour de mauvaises raisons (v2_new_pid).
 
-OTP complet au sens Erlang minimal. Reste (O3+) : MPST typé +
-captureCont + parse-level verification.
+> **Conclusion historique O2 (2026-10-28), explicitement supersédée :**
+> les tests et patterns O1/O2 avaient été décrits à tort comme « OTP complet
+> au sens Erlang minimal ». Cette conclusion ne tenait pas compte de
+> l'intégration incomplète au scheduler, de l'ownership des mailboxes, de la
+> reprise d'évaluateur et de la distribution. Le statut courant est celui
+> de l'avertissement en tête de ce document : OTP complet non livré.
 
 
 ## O3 — sous-ensemble MPST runtime-checked (prototype historique, 2026-10-28)
