@@ -1434,6 +1434,7 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
     try checker.declare("must_be_unused", .zero);
     try checker.declare("must_be_used", .one);
     try checker.use("must_be_unused");
+    try checker.use("must_be_used");
     try std.testing.expectError(error.LinearViolation, checker.check());
     const diagnostics = try checker.formatErrors(std.testing.allocator);
     defer std.testing.allocator.free(diagnostics);
