@@ -350,6 +350,41 @@ pub const Infer = struct {
         };
     }
 
+    fn deinitSubstitution(self: *Infer, substitution: *TypeSubst) void {
+        var it = substitution.iterator();
+        while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
+        substitution.deinit(self.env.allocator);
+        substitution.* = .{};
+    }
+
+    fn snapshotSubstitution(self: *Infer) TypeError!TypeSubst {
+        var snapshot: TypeSubst = .{};
+        errdefer self.deinitSubstitution(&snapshot);
+        var it = self.subst.iterator();
+        while (it.next()) |entry| {
+            const key = try self.env.allocator.dupe(u8, entry.key_ptr.*);
+            errdefer self.env.allocator.free(key);
+            try snapshot.put(self.env.allocator, key, entry.value_ptr.*);
+        }
+        return snapshot;
+    }
+
+    fn rollbackSubstitution(self: *Infer, snapshot: *TypeSubst) void {
+        self.deinitSubstitution(&self.subst);
+        self.subst = snapshot.*;
+        snapshot.* = .{};
+    }
+
+    /// Infer one root without retaining partial unification after an error.
+    /// This lets a module checker continue with independent roots safely.
+    pub fn typeOfIsolated(self: *Infer, id: Id) TypeError!Id {
+        var snapshot = try self.snapshotSubstitution();
+        errdefer self.rollbackSubstitution(&snapshot);
+        const result = try self.typeOf(id);
+        self.deinitSubstitution(&snapshot);
+        return result;
+    }
+
     fn deinitScheme(self: *Infer, scheme: *TypeScheme) void {
         for (scheme.quantified) |name| self.env.allocator.free(name);
         self.env.allocator.free(scheme.quantified);
@@ -820,6 +855,8 @@ pub const Infer = struct {
     /// is unified and generalized. Declarations must be registered in source
     /// order; mutually recursive top-level groups are not handled by this API.
     pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
+        var substitution_snapshot = try self.snapshotSubstitution();
+        errdefer self.rollbackSubstitution(&substitution_snapshot);
         if (binding_id == expr.NULL or binding_id >= self.store.len())
             return error.InvalidExprId;
         const binding_node = self.store.get(binding_id);
@@ -859,7 +896,9 @@ pub const Infer = struct {
             self.deinitScheme(&old);
         }
 
-        return try self.resolveType(placeholder);
+        const resolved_placeholder = try self.resolveType(placeholder);
+        self.deinitSubstitution(&substitution_snapshot);
+        return resolved_placeholder;
     }
 
     /// Register a mutually recursive top-level group as one HM binding unit.
@@ -885,6 +924,8 @@ pub const Infer = struct {
     /// installation is allocation-atomic.
     pub fn registerTopLevelBindingGroup(self: *Infer, binding_ids: []const Id) TypeError!void {
         if (binding_ids.len == 0) return;
+        var substitution_snapshot = try self.snapshotSubstitution();
+        errdefer self.rollbackSubstitution(&substitution_snapshot);
 
         const Pending = struct {
             value_id: Id,
@@ -1011,6 +1052,7 @@ pub const Infer = struct {
             }
             generalized_count -= 1;
         }
+        self.deinitSubstitution(&substitution_snapshot);
     }
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
