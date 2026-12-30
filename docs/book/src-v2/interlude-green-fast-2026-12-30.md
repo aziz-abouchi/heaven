@@ -82,7 +82,7 @@ La campagne #44 a été annulée pendant le bootstrap/documentation avant le lan
 
 ## Fiabilité de la campagne
 
-L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.
+L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. PR #944 a depuis été fusionnée dans main. Sa CI exacte a réussi (run 52783548835) et la campagne #52 a terminé avec 101 échantillons effectifs et des snapshots Git vides avant/après. La CI post-fusion de main est suivie séparément.
 
 
 ## Intrinsics mémoire i64 : abaissement QBE ciblé
