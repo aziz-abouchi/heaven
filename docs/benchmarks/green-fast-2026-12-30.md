@@ -203,3 +203,14 @@ Ratios Heaven/C : 1,411× / 1,362× / 1,868×. Ratios Heaven/Zig : 1,416× / 1,3
 5. Conserver les métriques énergie/allocation/copies comme inconnues tant qu'elles ne sont pas instrumentées avec une portée attribuable.
 
 La campagne est propre pour le commit de branche cité. La CI PR exacte (run 52779721350) était encore en cours lors de la publication de cet addendum ; validation du code et admissibilité de la mesure sont deux statuts distincts.
+
+
+## Rectification après audit du lowering TCO (2026-12-30)
+
+L'audit du code `src/core/mir.zig` confirme que la TCO n'est pas une fonctionnalité à implémenter depuis zéro : le MIR contient déjà la détection des self-tail-calls et la transformation en boucle, ainsi que la découverte/fusion de SCC de tail-calls mutuels. La documentation historique `docs/BACKENDS.md` décrit également ces chemins.
+
+La recommandation antérieure « ajouter le lowering self-tail-call » est donc retirée. Le chantier #929 doit être recentré sur l'audit de couverture et la preuve que les fixtures GREEN & FAST empruntent réellement le chemin TCO attendu. Il faut conserver des dumps MIR avant/après, vérifier les backedges et la préservation des arguments/effets, puis mesurer une variante Heaven itérative et une variante récursive sur le même commit. Le gap mesuré ne peut pas être imputé à l'absence de TCO.
+
+L'audit confirme aussi que `findTailSCCs` utilise toujours une matrice dense `n*n` et Floyd-Warshall. #928 reste donc un chantier réel de complexité/robustesse de compilation, distinct du coût d'exécution des trois microbenchmarks.
+
+Le Typer demeure un risque de correction séparé : les règles placeholder et l'unification permissive décrites dans #889, ainsi que le cache indexé uniquement par ID de nœud décrit dans #907, doivent être traités avant de promouvoir les résultats de typage comme garanties HM.
