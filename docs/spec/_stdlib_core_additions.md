@@ -18,10 +18,10 @@ Contract tests: `tests/test_stdlib_list.hvn`. The tests must be run by the repos
 
 ### `stdlib/path.hvn` — lexical path operations
 
-Pure byte-string operations using `/` as separator; no filesystem access, symlink resolution, cwd lookup, or platform-specific normalization.
+Pure byte-string operations using `/` as separator; no filesystem access, symlink resolution, cwd lookup, or platform-specific normalization. `basename("/")` and `basename("////")` return `/`; `dirname("")` returns `.`; `dirname("///file")` returns `/`. Trailing separators are scanned by index and trimmed with at most one result substring. `join(left, "")` returns `left`, `join("", right)` returns `right`, and an absolute right operand replaces left.
 
 - `path_is_empty`, `path_is_absolute`
 - `path_basename`, `path_dirname`, `path_extension`
 - `path_join` (absolute right operand replaces left)
 
-Contract tests: `tests/test_stdlib_path.hvn`. These helpers are deliberately lexical and must not be used as a filesystem security boundary; filesystem access remains capability-checked through `stdlib/fs.hvn`.
+Contract tests: `tests/test_stdlib_path.hvn`. The trimming and basename/dirname scans are O(n) time with at most one output substring allocation; recursive scans may use O(n) stack in the worst case, so callers must bound untrusted path lengths. `path_join` performs zero, one or two concatenations. These helpers are deliberately lexical and must not be used as a filesystem security boundary; filesystem access remains capability-checked through `stdlib/fs.hvn`.
