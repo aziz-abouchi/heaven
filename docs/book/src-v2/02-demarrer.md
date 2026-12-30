@@ -152,7 +152,7 @@ attendre un prompt qui ne viendra jamais.
 **Autre piège de la même famille** : `heaven eval '(+ 1 2)'`
 n'existe **pas**. `eval` est interprété comme un nom de port. Le
 binaire affiche l'usage ou démarre en mode bizarre. Si tu veux
-évaluer une expression unique, mets-la dans un fichier et `run`.
+évaluer une expression unique, mets-la dans un fichier et `run-mir`.
 
 **Règle** : `heaven run-mir FILE.hvn` est la commande d'exécution canonique. Le reste (`repl`) est
 pour l'exploration manuelle.
