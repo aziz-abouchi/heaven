@@ -17,7 +17,7 @@ Tout artefact distribué porte une version `MAJOR.MINOR.PATCH`, éventuellement 
 - **Préversions** : `alpha.N`, `beta.N`, `rc.N`. Elles sont explicitement instables et ne précèdent pas la release stable correspondante.
 - Les métadonnées `+BUILD` n'affectent pas l'ordre SemVer.
 
-Avant la première stabilité publique, chaque artefact reste en `0.y.z. La compatibilité peut évoluer, mais chaque rupture doit être signalée dans les notes de version et les migrations. Ne jamais prétendre à une compatibilité stable implicite en `0.x`.
+Avant la première stabilité publique, chaque artefact reste en `0.y.z`. La compatibilité peut évoluer, mais chaque rupture doit être signalée dans les notes de version et les migrations. Ne jamais prétendre à une compatibilité stable implicite en `0.x`.
 
 Le tag Git et les métadonnées de release utilisent le préfixe `v` par convention (par exemple `v0.3.0`) ; la valeur SemVer reste `0.3.0`. Un tag ne doit être créé qu'après validation du commit exact et des artefacts correspondants.
 
@@ -138,3 +138,37 @@ Ordre de préparation de la première release :
 ## 8. Règle de gouvernance
 
 Une version est un contrat vérifiable. Aucun jalon, nombre de commits, build local isolé ou CI partielle ne constitue une release. Les versions, les preuves, la compatibilité et les performances doivent toutes être rattachées à un commit et à des artefacts identifiables.
+
+
+## 9. Inventaire des composants et SBOM
+
+Chaque artefact distribué doit pouvoir être identifié indépendamment et accompagné d'un inventaire logiciel correspondant à son contenu réel.
+
+### 9.1 Commandes utilisateur
+
+Le contrat CLI cible est :
+
+```sh
+heaven version
+heaven version --json
+heaven sbom
+heaven sbom --format spdx
+heaven sbom --format cyclonedx
+heaven sbom --output <path>
+heaven sbom --verify <path>
+heaven sbom --check
+```
+
+`heaven version` expose les versions des composants intégrés et leur provenance. `heaven sbom` décrit les composants réellement présents dans un artefact donné. Ces commandes sont complémentaires ; elles ne doivent pas reconstruire chacune leur propre inventaire.
+
+### 9.2 Fidélité et provenance
+
+- Un SBOM est lié à un artefact précis par un digest cryptographique, une cible, une configuration et un identifiant de build.
+- Il distingue composants embarqués, dépendances dynamiques, options/plugins et outils de build. Une dépendance de développement non livrée n'est pas déclarée comme dépendance runtime.
+- Les versions ou licences inconnues restent explicitement inconnues ; aucune valeur n'est devinée.
+- La génération locale est déterministe et fonctionne hors ligne. Les enrichissements CVE/licences sont explicites, datés et indiquent leur source et leur fraîcheur.
+- SPDX et CycloneDX sont produits selon des versions de spécification déclarées et validés contre leurs schémas.
+- La signature du SBOM, l'attestation de provenance et la signature de l'artefact sont trois assertions distinctes ; chacune doit être vérifiée séparément.
+- Les SBOM de release sont archivés avec les artefacts et comparables entre versions. Un résultat « sans vulnérabilité connue » n'est jamais annoncé si la base n'a pas été consultée ou est périmée.
+
+Le contrat d'implémentation et ses tests sont suivis par #740 (identité/version CLI) et #790 (SBOM reproductible).
