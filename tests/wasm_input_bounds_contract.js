@@ -69,7 +69,7 @@ assert.match(snapshotBody, /eclass\.nodes\.items\.len > std\.math\.maxInt\(u32\)
 assert.match(snapshotBody, /checkedEgraphSnapshotSize\(/);
 assert.match(snapshotBody, /encoded_len > 65536/);
 const sizeHelperStart = source.indexOf('fn checkedEgraphSnapshotSize(');
-const sizeHelperEnd = source.indexOf('\\n}', sizeHelperStart);
+const sizeHelperEnd = source.indexOf('test "checkedEgraphSnapshotSize computes exact v1 framing"', sizeHelperStart);
 const sizeHelper = source.slice(sizeHelperStart, sizeHelperEnd < 0 ? source.length : sizeHelperEnd);
 assert.match(sizeHelper, /std\.math\.mul\(usize, node_count, 9\)/);
 assert.match(sizeHelper, /checkedAddEgraphClassSize\(total, class\.nodes\.items\.len\)/);
