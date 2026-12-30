@@ -35,6 +35,9 @@
 | ProofEnv legacy façade | `src/core/proof.zig` ignore l'allocateur dans `init`, laisse `deinit` vide, alloue les axiomes avec `page_allocator`, et expose des méthodes de preuve/lookup qui sont des stubs à résultat constant ; `formatAll` retourne `ProofEnv: stub`. Plusieurs callsites restent présents dans Heaven, le shell, les sessions, les commandes et les handlers réseau. | #832 |
 | LSP transport | `src/lsp/server.zig::readMessage` accepte une longueur `Content-Length` sans plafond avant allocation, tronque les en-têtes longs sans rejet explicite, et `writeMessage` ignore les erreurs d'écriture. Le serveur ne conserve qu'un seul buffer de document pour toutes les URI. | chantier LSP existant : framing borné et cycle multi-document |
 | Elaboration/typecheck | `elaborateSourceImpl` absorbe l'erreur de `inferType` et masque toute erreur CoreLowerer par un fallback legacy ; le parser de fallback n'est pas contrôlé contre syntax errors. | #831 |
+| Tree-sitter lower / LSP | `syntax.lowerSource` ignore `set_language`, ne contrôle ni arbre nul ni erreurs syntaxiques ; `runLsp` démarre silencieusement si parser/grammaire échoue. Correctif initial de lowerSource en PR #841. | #839, #841 |
+| Typer unification | `Typer.unify` retourne `true` même lorsque `subst.bind` échoue ; l'échec d'allocation/invariant devient un succès d'unification. | #840 |
+| LSP framing / documents | `Content-Length` est alloué sans plafond, header trop long tronqué, erreurs d'écriture ignorées ; un unique `doc_text` est partagé entre toutes les URI. | #842 |
 
 ## Code à ne pas classer à tort comme mort
 
