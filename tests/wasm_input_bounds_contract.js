@@ -17,7 +17,7 @@ const exports = [
 for (const name of exports) {
   const start = source.indexOf(`export fn ${name}(len: u32) u32 {`);
   assert.notEqual(start, -1, `missing export ${name}`);
-  const end = source.indexOf('\\nexport fn ', start + 10);
+  const end = source.indexOf('\nexport fn ', start + 10);
   const body = source.slice(start, end < 0 ? source.length : end);
   assert.match(body, /checkedInput\(len\) orelse/, `${name} must validate its input length`);
 }
