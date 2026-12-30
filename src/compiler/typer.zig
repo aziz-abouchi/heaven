@@ -392,7 +392,7 @@ pub const Typer = struct {
             const result = if (root_tag == .bind)
                 engine.registerTopLevelBinding(root_id)
             else
-                engine.typeOf(root_id);
+                engine.typeOfIsolated(root_id);
 
             result catch |err| self.reportHmError(err, root_id);
             root_index += 1;
