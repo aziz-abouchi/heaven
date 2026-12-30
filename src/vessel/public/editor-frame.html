@@ -437,8 +437,18 @@
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('This REPL session reached its bounded proof-attempt limit. Reload Studio to start a fresh session.');
         return;
       }
-      const proofLine = editor.value.match(/^\s*proof\s+by\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
-      const proofMatch = editor.value.match(/^\s*proof\s+by\s+(simplify|eval|induction|rewrite)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
+      const lines = editor.value.split(/\r?\n/);
+      const theoremLineIndex = lines.findIndex(line => line.trim().startsWith('theorem ' + theorem + ' :'));
+      let proofLine = null;
+      let proofMatch = null;
+      for (let i = theoremLineIndex + 1; i < lines.length; i++) {
+        const current = lines[i].trim();
+        if (!current || current.startsWith('--')) continue;
+        if (current.startsWith('theorem ') || /^(fn|type|data|module|import)\b/.test(current)) break;
+        proofLine = current.match(/^proof\s+by\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/);
+        proofMatch = current.match(/^proof\s+by\s+(simplify|eval|induction|rewrite)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/);
+        if (proofLine) break;
+      }
       if (proofLine && !proofMatch) {
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('Unsupported proof method: ' + proofLine[1] + '. Supported methods: simplify, eval, induction, rewrite.');
         return;
