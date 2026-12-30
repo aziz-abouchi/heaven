@@ -66,3 +66,19 @@
 4. Comparer les contrats CLI, runtime, ABI, LSP/MCP, protocoles réseau et manifestes entre code, tests, specs et livre v2.
 5. Exécuter les matrices de tests/builds par target, E2E navigateur et fuzz/adversarial tests ; aucun résultat n'est revendiqué ici sans exécution.
 6. Établir des profils FAST/GREEN représentatifs avant de remplacer les structures ou d'ajouter des abstractions.
+
+## Compléments après fusion de #830
+
+Inspection du code fusionné dans `src/inference/forge/universal.zig` :
+
+| Zone | Constat observé | Risque | Suivi |
+|---|---|---|---|
+| Tree-sitter → Matrix | Les erreurs de parsing entier/flottant sont converties en `0`/`0.0`; un opérateur inconnu devient `Add`. | Corruption sémantique silencieuse d'une entrée. | #845 |
+| FACT/RULE | Un dépassement de buffer fixe substitue un nœud entier nul. | Perte de contenu présentée comme une construction valide. | #845 |
+| Queries | Des erreurs de chargement, compilation et dispatch sont absorbées. | Résultat partiel impossible à distinguer d'une analyse complète. | #845 |
+| Ownership ingestion | Chaque fichier est borné individuellement à 10 MiB, mais l'arena conserve les sources et tableaux jusqu'au `deinit`; pas de budget agrégé visible. | Croissance mémoire liée au nombre d'ingestions. | #846 |
+| Atomicité Matrix | La traversée ajoute directement des nœuds/arêtes ; aucun rollback global n'est visible sur échec tardif. | Mutation partielle après échec d'ingestion. | #846 |
+
+Ces constats sont des observations statiques du code fusionné, pas des incidents d'exécution reproduits. Les risques sont donc qualifiés de potentiels jusqu'à l'ajout de tests ciblés. Le cycle de vie des références Matrix après `deinit` doit être vérifié avant de conclure à une use-after-free.
+
+Validation à réaliser : tests négatifs sur les conversions, échecs injectés après mutation partielle, budgets multi-fichiers, bilan des allocations et tests différentiels.
