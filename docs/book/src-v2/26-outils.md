@@ -23,17 +23,18 @@ Heaven a deux couches :
 | Compilateur | Zig | parse, type-check, eval, compile |
 | Outils | **Heaven (partiel)** | LSP en Heaven pur ; MCP a deux implémentations |
 
-Le compilateur est en Zig parce qu'il faut un bootstrap — on ne peut pas écrire
-le premier parseur en Heaven sans parser du Heaven. Les outils, eux, s'appuient
-sur le compilateur (déjà là) et n'ont besoin que d'I/O et de JSON-RPC. Le LSP
-suit cette logique : `lib/lsp/` est un ensemble de `.hvn` ordinaires. Le MCP
-suit une logique **mixte** : `lib/mcp/` (5 outils) en Heaven pur, et
-`src/runtime/mcp_server.zig` (11 outils) en Zig. La commande `heaven mcp` lance
-le serveur Zig.
+Le compilateur est en Zig parce que le bootstrap et le frontend
+principal restent hôtes. Certains outils sont écrits en Heaven, mais leurs
+dépendances, leur intégration et leur chemin d'exécution doivent être vérifiés
+séparément. Le LSP dispose de modules Heaven dans `lib/lsp/`; le MCP dispose
+de modules Heaven dans `lib/mcp/` et d'un serveur hôte dans
+`src/runtime/mcp_server.zig`. Ne déduisez pas de ces répertoires une parité
+fonctionnelle ni un nombre d'outils actuellement exposés : le registre,
+l'admission et les tests du serveur par défaut sont la source de vérité.
 
-**Conséquence pratique** : un bug dans `lib/lsp/` se corrige en éditant un
-`.hvn` et en testant (`heaven test tests/test_lsp.hvn`) ; un bug dans
-`mcp_server.zig` requiert une recompilation Zig.
+**Conséquence pratique** : un changement dans `lib/lsp/` ou `lib/mcp/` ne
+prouve pas que le binaire/serveur par défaut utilise le code modifié. Vérifiez
+le point d'entrée, le chargement du module et le test d'intégration concernés.
 
 ## 2. LSP en Heaven pur (`lib/lsp/`)
 
@@ -84,18 +85,15 @@ Les tests `tests/test_mcp.hvn` et `tests/test_mcp_tools.hvn` couvrent des
 parties du protocole et des handlers. Ils ne constituent pas une validation
 end-to-end du serveur MCP par défaut.
 
-## 3bis. Instantané historique du MCP (audit 2026-11-09)
+## 3bis. Instantané historique du MCP (audit 2026-11-09 / 2026-11-10)
 
-> Cette table décrit l'état observé en novembre 2026. Elle est conservée pour l'historique ; la section 3ter ci-dessous est la référence actuelle pour le cycle de vie, l'exposition et l'admission des outils.
-
-> **Note d'audit (mise à jour 2026-11-10).** Le serveur MCP par
-> défaut — celui que lance la commande `heaven mcp` — utilise
-> `src/runtime/mcp_server.zig`. Depuis les commits `8113a49` (B2)
-> et `8686629` (B3), ce serveur lit le registre
-> `lib/tool_registry.hvn` : **16 outils listés, 16 callables**.
-> Les 5 outils Heaven de `lib/mcp/` (`echo`, `fs_read`,
-> `count_chars`, `time_now`, `time_ms`) sont intégrés au serveur
-> via `TT.run_tool`. La table ci-dessous reflète l'état réel.
+> **Archive uniquement.** Les nombres, noms, états et références de commits
+> ci-dessous décrivent un audit ancien. Ils ne constituent pas une mesure du
+> HEAD actuel et ne doivent pas être utilisés pour annoncer le nombre d'outils,
+> leur disponibilité ou leur fiabilité aujourd'hui. Pour un état courant,
+> relire le registre autoritaire, le serveur par défaut, ses points d'entrée
+> et les tests MCP bloquants sur le même commit. La matrice datée en section
+> 3ter est elle aussi un snapshot du 2026-12-24, pas une référence courante.
 
 ![Instantané historique du registre MCP de novembre 2026](images/26-tool-status.svg)
 
