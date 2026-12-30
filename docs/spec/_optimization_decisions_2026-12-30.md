@@ -158,3 +158,17 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Risques : overflow de l'arithmétique d'adresse, alignement, validité/bornes du pointeur et cohérence avec les autres backends restent des propriétés préexistantes, non garanties par cette optimisation.
 - Validation requise : tests unitaires et différentiels AST/MIR/QBE/WASM, CI exacte, inspection du codegen, campagne appariée #946 sur même hôte et mêmes entrées. L'élimination d'un callsite n'est pas une preuve de réduction du temps.
 - Mesures : la dernière campagne complète reste #96. Ne pas mélanger ses médianes avec les futures mesures A/B ; publier les deltas appariés et IC bootstrap séparément.
+
+
+### OPT-020 — Campagne #100 et intégrité des preuves de performance
+
+- Statut : **campagne complète auditée ; CI exacte verte ; aucun gain causal démontré**.
+- Run 52808408346, artefact 18265263152, archive SHA-256 `054d655376043596c76a2fd26b1a2b45b54fdcc0588238136b41e94de537af63`.
+- Commit/tree mesurés : `5c89accce11951fffbb8a9d210d74c4758cbc943` / `634fe0ed5c701235e5dc2ef8bdb261c9961ad292`. Tree clean avant/après ; 101 échantillons, 3 warmups, seed 100, 4 000 bootstrap.
+- Médianes Heaven : somme 4,8446 ms ; mémoire 8,2336 ms ; Fibonacci 9,0715 ms. Ratios Heaven/C : 1,263× ; 1,174× ; 1,884×.
+- CI #100 (run 52808408360) : static-contracts, vfs-manifest et build-and-test réussis. Le job complet inclut différentiel, fuzz smoke, tests fonctionnels, Studio et doctests.
+- Hôte AMD EPYC 7763, 4 CPU visibles : comparaison directe aux campagnes #96/#97 non appariée et non causale.
+- Découverte de traçabilité : l'artefact #100 audité contient JSON/CSV et métadonnées hôte, mais aucune capture SSA/assembleur/désassemblage. Le workflow courant ne contient pas d'étape de capture codegen malgré les descriptions antérieures. Ouvrir un chantier dédié pour restaurer la capture et vérifier les sommes de contrôle.
+- Énergie, allocations, octets alloués et octets copiés : non mesurés.
+- Gate QBE : A/B apparié #946 obligatoire ; pas de promotion sur la seule suppression d'un callsite.
+- Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-100.md`.
