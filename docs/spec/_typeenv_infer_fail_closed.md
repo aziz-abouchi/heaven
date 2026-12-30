@@ -302,3 +302,16 @@ testée reste liée au contrat partagé plutôt qu'à deux nombres indépendants
 Cette vérification couvre le rejet en entrée ; elle ne démontre pas à elle
 seule l'absence de tout chemin de troncature dans les autres backends ou
 interfaces.
+
+### Alignement du parseur de définitions
+
+L'audit a trouvé une seconde borne indépendante dans
+`src/core/commands/defs.zig` : le chemin de déclaration des fonctions
+refusait plus de huit motifs et utilisait un tableau local de huit identifiants,
+alors que le moteur accepte seize motifs. Le garde et le tableau utilisent
+maintenant `engine_expr.MAX_FUNCTION_PATTERN_ARITY`.
+
+Le contrôle de source confirme que la collecte, la copie dans
+`FunctionClause.patterns` et le rendu de confirmation opèrent après ce garde.
+La validation de bout en bout par une commande REPL à neuf puis seize
+paramètres reste à ajouter/exécuter ; ce changement n'est pas déclaré testé.
