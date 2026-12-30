@@ -257,7 +257,7 @@ pub fn main() !void {
     defer if (allocation_stats_enabled) {
         const stats = allocation_stats.snapshot();
         platform.debug.print(
-            "HEAVEN_ALLOC_STATS allocation_count={d} allocated_bytes={d} live_bytes={d} peak_live_bytes={d} allocation_failures={d} copied_bytes=unavailable\\n",
+            "HEAVEN_ALLOC_STATS allocation_count={d} allocated_bytes={d} live_bytes={d} peak_live_bytes={d} allocation_failures={d} copied_bytes=unavailable\n",
             .{ stats.allocation_count, stats.allocated_bytes, stats.live_bytes, stats.peak_live_bytes, stats.allocation_failures },
         );
     };
