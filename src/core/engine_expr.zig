@@ -100,6 +100,7 @@ pub const EvalError = error{
     ActorNotFound,
     ProcessNotFound,
     ProcessDead,
+    ProcessIdExhausted,
     UnfilledHole,
     MailboxEmpty,
     InvalidInput,
@@ -345,6 +346,18 @@ pub const Process = struct {
         self.links.deinit(allocator);
     }
 };
+
+fn checkedFollowingProcessId(current: u32) EvalError!u32 {
+    return std.math.add(u32, current, 1) catch return error.ProcessIdExhausted;
+}
+
+test "Core process identifiers reject wraparound without advancing" {
+    try std.testing.expectEqual(@as(u32, 1), try checkedFollowingProcessId(0));
+    try std.testing.expectError(
+        error.ProcessIdExhausted,
+        checkedFollowingProcessId(std.math.maxInt(u32)),
+    );
+}
 
 test "Core process mailbox cursor preserves FIFO across dequeue and requeue" {
     var process = Process{};
@@ -3295,11 +3308,14 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
         const pid = engine.next_process_id;
-        engine.next_process_id += 1;
+        const following_pid = try checkedFollowingProcessId(pid);
+        // Commit the monotone ID only after insertion succeeds. Overflow and
+        // allocation failure therefore leave the process table and counter intact.
         try engine.processes.put(engine.allocator, pid, .{
             .handler = handler_val,
             .state = init_val,
         });
+        engine.next_process_id = following_pid;
         return try store.int(@intCast(pid));
     }
 
