@@ -145,3 +145,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Observation : memory_touch n'appelle plus les helpers peek/poke dans le SSA capturé. Hypothèse : suppression de l'indirection peut aider ; la mesure #96 seule n'isole pas cette variable.
 - Limites : #96 Azure contre #86 AWS, stratégies d'algorithme différentes sur somme et mémoire, énergie/allocations/copies non mesurées.
 - Gate : A/B apparié AB/BA sur même hôte, mêmes entrées et mêmes binaires hors lowering, au moins 101 paires et bootstrap des deltas ; voir #946. Profilage Fibonacci séparé ; variantes alignées suivies dans #926.
+
+
+### OPT-019 — Reprise du lowering QBE indexed-i64 sur main courant
+
+- Statut : **prototype repris dans PR #961 ; CI et campagne à examiner ; aucun gain causal démontré**.
+- Contexte : l'ancienne branche #950 avait divergé de main (63 commits en avance, 4 en retard au moment de la reprise), ce qui rendait une fusion directe inappropriée.
+- Changement isolé : reprise des 61 lignes du lowering et de son test unitaire dans une branche créée depuis d3c72bf9f21a1d76a166731d07517bb65b8811a6.
+- Sémantique préservée dans le lowering : index en éléments (index * 8), addition à la base, lecture/écriture 64 bits ; poke rend toujours l'unité représentée par 0 ; les autres externs gardent le chemin générique.
+- Risques : overflow de l'arithmétique d'adresse, alignement, validité/bornes du pointeur et cohérence avec les autres backends restent des propriétés préexistantes, non garanties par cette optimisation.
+- Validation requise : tests unitaires et différentiels AST/MIR/QBE/WASM, CI exacte, inspection du codegen, campagne appariée #946 sur même hôte et mêmes entrées. L'élimination d'un callsite n'est pas une preuve de réduction du temps.
+- Mesures : la dernière campagne complète reste #96. Ne pas mélanger ses médianes avec les futures mesures A/B ; publier les deltas appariés et IC bootstrap séparément.
