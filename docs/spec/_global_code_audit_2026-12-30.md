@@ -34,6 +34,8 @@
 
 | ProofEnv legacy façade | `src/core/proof.zig` ignore l'allocateur dans `init`, laisse `deinit` vide, alloue les axiomes avec `page_allocator`, et expose des méthodes de preuve/lookup qui sont des stubs à résultat constant ; `formatAll` retourne `ProofEnv: stub`. Plusieurs callsites restent présents dans Heaven, le shell, les sessions, les commandes et les handlers réseau. | #832 |
 | LSP transport | `src/lsp/server.zig::readMessage` accepte une longueur `Content-Length` sans plafond avant allocation, tronque les en-têtes longs sans rejet explicite, et `writeMessage` ignore les erreurs d'écriture. Le serveur ne conserve qu'un seul buffer de document pour toutes les URI. | chantier LSP existant : framing borné et cycle multi-document |
+
+| QTT shell diagnostics | `cmdQTT` ignore les erreurs de `declare/use/check`, tandis que `LinearChecker.formatErrors` retourne une chaîne vide ; une allocation échouée peut donc omettre des contraintes et les violations ne sont pas détaillées. | #835 |
 | Elaboration/typecheck | `elaborateSourceImpl` absorbe l'erreur de `inferType` et masque toute erreur CoreLowerer par un fallback legacy ; le parser de fallback n'est pas contrôlé contre syntax errors. | #831 |
 
 ## Code à ne pas classer à tort comme mort
