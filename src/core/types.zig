@@ -1492,9 +1492,10 @@ test "HM inference gives core list constructors polymorphic schemes" {
     defer allocator.free(int_text);
     try std.testing.expectEqualStrings("List Int", int_text);
 
+    const string_value = try store.lit(.{ .str = try store.interner.intern("a") });
     const cons_string = try store.apply(
         try store.sym("cons"),
-        &.{ try store.string("a"), try store.sym("nil") },
+        &.{ string_value, try store.sym("nil") },
     );
     const string_type = try infer.typeOf(try store.lowerRec(cons_string));
     const string_text = try infer.typeStr(&infer.subst, string_type, allocator);
