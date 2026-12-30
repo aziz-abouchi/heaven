@@ -258,6 +258,7 @@ pub const Typer = struct {
             error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
             error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
             error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
+            else => "Erreur interne pendant l'inférence HM.",
         };
         self.diags.errDetailed(pos.line, pos.col, end_pos.line, end_pos.col, code, message, null);
     }
