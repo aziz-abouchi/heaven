@@ -923,16 +923,6 @@ pub const Infer = struct {
         return resolved_placeholder;
     }
 
-    /// Register a mutually recursive top-level group as one HM binding unit.
-    ///
-    /// All names receive monomorphic placeholders before any body is inferred.
-    /// This permits mutual recursion while preventing premature polymorphic
-    /// instantiation inside the group. Schemes are generalized only after every
-    /// body has constrained the shared placeholders.
-    ///
-    /// The operation restores the previous schemes if inference fails. It does
-    /// not roll back Store nodes or substitutions created while attempting the
-    /// inference; callers should discard the Infer engine after an error.
     /// Register a mutually recursive top-level function group as one HM unit.
     ///
     /// Repeated names represent multiple equations/clauses of the same function:
