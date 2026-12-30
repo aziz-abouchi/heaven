@@ -62,3 +62,8 @@ L'hôte AMD EPYC 7763 diffère des hôtes des campagnes #96/#97. Les médianes d
 Campagne propre et reproductible du commit indiqué, avec CI complète verte. Aucun gain causal du prototype QBE n'est démontré. Pas de revendication d'amélioration énergétique, d'allocation ou de copie. Promouvoir une optimisation uniquement après validation différentielle et A/B apparié, avec données brutes et incertitudes publiées.
 
 Artefact brut : [heaven-green-fast-100-1](https://github.com/aziz-abouchi/heaven/actions/runs/52808408346).
+
+
+## Correctif post-campagne — restauration des captures codegen
+
+Après l'audit #100, la branche PR #961 réintroduit une étape dédiée qui compile les fixtures Heaven `fib_recursive` et `memory_touch`, conserve les fichiers SSA QBE, assembleur, binaire natif et désassemblage `objdump -dr`, consigne le commit du sous-module QBE et les empreintes des outils, puis vérifie un manifeste SHA-256 à chemins relatifs. Elle échoue si les callsites `__peek_int64`/`__poke_int64` restent dans le SSA mémoire. Un test de contrat est ajouté à la CI statique pour empêcher la suppression silencieuse de cette étape. Ces changements sont postérieurs au run #100 et ne sont donc pas validés par cet artefact ; ils doivent être validés par la campagne suivante sur le HEAD exact.
