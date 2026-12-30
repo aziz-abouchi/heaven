@@ -4,8 +4,10 @@
 Les contrôles de liens, de build des deux livres, de rendu Mermaid/MathJax,
 de numérotation et de structure XML SVG sont exécutés en CI via
 `.github/workflows/book-links.yml`, `check_book_links.py` et
-`check_book_render.py`. Le contrôle SVG signale encore 90 assets sans
-l'ensemble complet titre/description/nom accessible (budget CI actuel : 90).
+`check_book_render.py`. Sur 173 SVG inventoriés, 20 ont reçu title/desc/
+accessible-name en deux tranches ; 90 restent incomplets (budget CI actuel :
+90). Le build et le contrôle de rendu ont confirmé ce compte sur le HEAD
+documentaire précédent ; la CI est relancée après les derniers changements éditoriaux.
 La provenance des affirmations, l'exécutabilité de tous les exemples, la
 fidélité sémantique des diagrammes et la fraîcheur des statuts ne sont pas
 encore garanties automatiquement. Ce contrat ne certifie ni la vérité des
