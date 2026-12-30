@@ -1,4 +1,10 @@
-# Chapitre 26 — Outils : Heaven parle à lui-même
+# Chapitre 26 — Outils : du code Heaven aux adaptateurs hôtes
+
+> **Périmètre et fraîcheur.** Ce chapitre décrit des composants partiels,
+> pas un environnement d'outillage entièrement self-hosté. Les tableaux
+> datés de novembre et décembre 2026 sont des instantanés ; la matrice MCP
+> du 24 décembre doit être revalidée contre le registre et les tests du HEAD
+> avant d'être présentée comme un état courant. Voir #923 et #925.
 
 > **Piège d'entrée.** Vous vous attendez à ce qu'un langage en développement ait
 > des outils écrits dans son langage hôte (Zig, pour Heaven). C'est vrai pour le
@@ -13,7 +19,7 @@
 Heaven a deux couches :
 
 | Couche | Langage | Rôle |
-|---|---|---|
+|---|---|
 | Compilateur | Zig | parse, type-check, eval, compile |
 | Outils | **Heaven (partiel)** | LSP en Heaven pur ; MCP a deux implémentations |
 
@@ -34,16 +40,16 @@ le serveur Zig.
 LSP (Language Server Protocol) est du JSON-RPC sur stdio, avec un framing
 `Content-Length: N\r\n\r\n<body>`. Heaven implémente les deux côtés :
 
-| Fichier | Lignes | Rôle |
-|---|---|---|
-| `frame.hvn` | 45 | encode/décode `Content-Length` |
-| `stdio.hvn` | 12 | lecture/écriture sur stdin/stdout |
-| `handlers.hvn` | 25 | dispatch des méthodes (`initialize`, `hover`, etc.) |
-| `server.hvn` | 57 | boucle principale |
+| Fichier | Rôle |
+|---|---|
+| `frame.hvn` | encode/décode `Content-Length` |
+| `stdio.hvn` | lecture/écriture sur stdin/stdout |
+| `handlers.hvn` | dispatch des méthodes (`initialize`, `hover`, etc.) |
+| `server.hvn` | boucle principale |
 
-Total : **139 lignes de Heaven** pour un LSP fonctionnel. Le test
-`tests/test_lsp.hvn` (10 l., 6 assertions) couvre le cœur : `frame`,
-`parse_len`, `parse_body`.
+Le test `tests/test_lsp.hvn` couvre le cœur du framing (`frame`,
+`parse_len`, `parse_body`). Ce test unitaire ne démontre pas à lui seul
+la conformité complète du protocole ni l'intégration avec un éditeur.
 
 ```heaven
 import "lib/lsp/frame.hvn" as F
@@ -61,19 +67,22 @@ MCP (Model Context Protocol) est le protocole qui permet à un LLM de découvrir
 et d'appeler des outils. C'est du JSON-RPC, comme LSP, mais avec une API de
 découverte (`tools/list`, `tools/call`).
 
-Heaven implémente MCP **en .hvn pur** — le LLM peut donc appeler le compilateur
-Heaven via des tools déclarés en Heaven.
+Des composants MCP existent en Heaven (`lib/mcp/`), mais le serveur lancé
+par défaut via `heaven mcp` est une implémentation Zig. La présence d'un
+module `.hvn` ne démontre ni son usage par le serveur par défaut ni la
+parité complète des deux implémentations.
 
-| Fichier | Lignes | Rôle |
-|---|---|---|
-| `tools.hvn` | 72 | définition des tools (`run`, `test`, `parse`, …) |
-| `server_tools.hvn` | 31 | dispatch tool → handler |
-| `handlers.hvn` | 42 | handlers individuels |
-| `server.hvn` | 62 | boucle JSON-RPC |
-| `server_loop.hvn` | 6 | boucle externe |
+| Fichier | Rôle |
+|---|---|
+| `tools.hvn` | définition des tools (`run`, `test`, `parse`, …) |
+| `server_tools.hvn` | dispatch tool → handler |
+| `handlers.hvn` | handlers individuels |
+| `server.hvn` | boucle JSON-RPC |
+| `server_loop.hvn` | boucle externe |
 
-Total : **213 lignes de Heaven**. Deux tests : `tests/test_mcp.hvn` (protocol)
-et `tests/test_mcp_tools.hvn` (tools individuels).
+Les tests `tests/test_mcp.hvn` et `tests/test_mcp_tools.hvn` couvrent des
+parties du protocole et des handlers. Ils ne constituent pas une validation
+end-to-end du serveur MCP par défaut.
 
 ## 3bis. Instantané historique du MCP (audit 2026-11-09)
 
@@ -88,10 +97,10 @@ et `tests/test_mcp_tools.hvn` (tools individuels).
 > `count_chars`, `time_now`, `time_ms`) sont intégrés au serveur
 > via `TT.run_tool`. La table ci-dessous reflète l'état réel.
 
-![16 outils déclarés, 16 exposés, 12 fiables](images/26-tool-status.svg)
+![Instantané historique du registre MCP de novembre 2026](images/26-tool-status.svg)
 
 | Catégorie | Nombre | Outils |
-|---|---|---|
+|---|---|
 | **Stable** (résultat correct) | 12 | `heaven_eval`, `heaven_derive`, `heaven_simplify`, `heaven_prove` (kernel + sémantique), `mlcpd_parse`, `mlcpd_equiv`, `echo`, `time_now`, `time_ms`, `fs_read`, `count_chars`, `heaven_theorems` |
 | **Expérimental** (résultat faux) | 2 | `heaven_integrate`, `heaven_solve` |
 | **Désactivé** (`3f878fc`) | 2 | `egraph_query` (panic), `heaven_expand` (rupture JSON-RPC) |
@@ -122,7 +131,7 @@ aujourd'hui.
 En plus du LSP et du MCP, Heaven expose :
 
 | Outil | Commande | État |
-|---|---|---|
+|---|---|
 | Formatter | `heaven fmt <file>` | partiel (style infixe en migration) |
 | Docgen | `heaven doc <file>` | stable, utilisé pour ce livre |
 | Shell completions | `heaven --completions` | stable |
@@ -138,7 +147,7 @@ statistiques de ce livre — c'est lui qui a produit les chiffres du ch. 0.
 Comme dans les chapitres 23 et 24, la frontière est explicite :
 
 | Outil | Testé | Test |
-|---|---|---|
+|---|---|
 | LSP frame | ✅ | `tests/test_lsp.hvn` (6 assertions) |
 | LSP dispatch | ⚠️ | manuel, pas de test automatisé |
 | MCP protocol | ✅ | `tests/test_mcp.hvn` |
@@ -196,21 +205,27 @@ pour `check` ?
 
 ## Capot final
 
-Les outils sont **la partie du projet qui s'auto-héberge déjà**. 139 lignes
-de LSP, 213 lignes de MCP — toutes en Heaven pur, testées. Le compilateur reste
-en Zig, mais le jour où `heaven check` sera en Heaven, `lib/mcp/server.hvn`
-n'aura pas à changer : la frontière Zig ↔ Heaven est **le subprocess**, pas le
-protocole.
+Des composants d'outillage sont écrits en Heaven, notamment des modules LSP
+et MCP. Cela ne signifie pas que l'outillage est globalement self-hosté :
+le point d'entrée du compilateur et plusieurs commandes restent en Zig, et
+le serveur MCP lancé par défaut est encore une implémentation Zig. Les lignes
+de code d'un module ne démontrent ni son intégration de bout en bout ni sa
+parité avec l'outil hôte. L'inventaire et le transfert progressif sont suivis
+dans [l'epic self-hosting #923](https://github.com/aziz-abouchi/heaven/issues/923)
+et [la PR d'inventaire #925](https://github.com/aziz-abouchi/heaven/pull/925).
 
 ## Ce qu'il faut retenir
 
-1. **Deux couches** : compilateur Zig, outils Heaven. Bootstrap, pas défaut.
-2. **LSP** = framing + JSON-RPC + handlers. 139 lignes suffisent.
-3. **MCP** = même chose, avec tools déclarés. 213 lignes.
-4. **Outils ≠ selfhost** : appeler `heaven check` depuis Heaven via subprocess
-   est normal. Le jour où le compilateur sera en Heaven, l'appel deviendra direct.
-5. **Ce qui est testé** est le protocole (framing, dispatch). **Ce qui ne l'est
-   pas** est l'intégration VS Code ou LLM réel.
+1. **Le compilateur principal reste en Zig** ; certains modules LSP/MCP
+   sont écrits en Heaven, mais l'outillage complet n'est pas self-hosté.
+2. **LSP** : le framing et quelques handlers Heaven sont testés ; la conformité
+   complète et l'intégration éditeur demandent des tests end-to-end.
+3. **MCP** : le serveur par défaut est Zig ; les modules Heaven ne prouvent pas
+   encore la parité complète avec ce serveur.
+4. **Outils ≠ selfhost** : un outil écrit en Heaven qui appelle le compilateur
+   Zig ne rend pas le compilateur self-hosté.
+5. Les matrices datées sont des snapshots historiques tant qu'elles n'ont pas
+   été revalidées sur le HEAD courant.
 
 
 ## 3ter. Cycle de vie du registre (mise à jour 2026-12-24)
@@ -251,7 +266,7 @@ les outils ont une couverture exhaustive succès/échec. Ce travail reste
 une étape séparée de la fiabilisation MCP.
 
 
-### Matrice actuelle
+### Matrice observée au 2026-12-24 (snapshot à revalider)
 
 | État | Outils |
 |---|---|
@@ -259,7 +274,8 @@ une étape séparée de la fiabilisation MCP.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Seul heaven_prove est actuellement marqué validated=true, car son
+Dans ce snapshot, seul heaven_prove est marqué validated=true, car son
 discriminateur MCP est exécuté par la CI. Pour les autres outils,
 validated=false signifie « preuve de test MCP bloquante insuffisante »,
-et non « résultat faux ».
+et non « résultat faux ». Ces statuts ne sont pas une observation du HEAD
+2026-12-30 tant que le registre et la CI n'ont pas été relus.
