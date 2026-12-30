@@ -99,7 +99,7 @@ L'ordre d'évaluation des arguments est déjà matérialisé par les registres M
 
 ![Abaissement des intrinsics mémoire i64](images/45-qbe-inline-memory.svg)
 
-Le prototype est suivi dans [#946](https://github.com/aziz-abouchi/heaven/issues/946) et [PR #947](https://github.com/aziz-abouchi/heaven/pull/947). Son statut reste expérimental jusqu'à réussite des tests différentiels, de la CI et d'une campagne appariée. Le fait de supprimer un appel helper dans l'IL n'implique pas automatiquement un gain mesuré dans le binaire final.
+Le prototype est suivi dans [#946](https://github.com/aziz-abouchi/heaven/issues/946) et [PR #950](https://github.com/aziz-abouchi/heaven/pull/950). Son statut reste expérimental jusqu'à réussite des tests différentiels, de la CI et d'une campagne appariée. Le fait de supprimer un appel helper dans l'IL n'implique pas automatiquement un gain mesuré dans le binaire final.
 
 
 Les artefacts GREEN & FAST associés au prototype comprennent l'IL QBE, l'assembleur QBE, le binaire natif et son désassemblage, avec empreintes SHA-256. Cette capture est exécutée hors des mesures chronométrées. Elle permet de vérifier que le chemin helper a bien disparu du code produit, mais ne mesure pas à elle seule le coût dynamique ni l'effet sur la latence.
