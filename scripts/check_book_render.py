@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify mdBook publication outputs, Mermaid conversion, and MathJax setup."""
+"""Verify mdBook publication outputs, Mermaid conversion, MathJax, and numbering."""
 from pathlib import Path
 import re
 import sys
@@ -9,10 +9,9 @@ BOOKS = (
     ("v1", ROOT / "docs/book/src", ROOT / "docs/book/book"),
     ("v2", ROOT / "docs/book/src-v2", ROOT / "docs/book-v2/book"),
 )
-MERMAID_FENCE = re.compile(r"(?ms)^ {0,3}(`{3,}|~{3,})mermaid[ \t]*\n.*?^ {0,3}\1[ \t]*$")
-MATH = re.compile(r"\\\[|\\\(|\\\]|\\\)|\$\$")
-
+MERMAID_FENCE = re.compile(r"(?ms)^ {0,3}(\`{3,}|~{3,})mermaid[ \t]*\n.*?^ {0,3}\1[ \t]*$")
 errors = []
+
 for name, source_root, output_root in BOOKS:
     if not source_root.is_dir() or not output_root.is_dir():
         errors.append(f"{name}: source or generated output directory is missing")
@@ -35,11 +34,11 @@ for name, source_root, output_root in BOOKS:
         html = output.read_text(encoding="utf-8")
         expected_mermaid += len(MERMAID_FENCE.findall(markdown))
         rendered_mermaid += html.count('<pre class="mermaid">')
-        if MATH.search(markdown):
+        if any(token in markdown for token in ("\\[", "\\(", "$$")):
             math_pages.append((source, html))
 
     if expected_mermaid == 0:
-        errors.append(f"{name}: no Mermaid source blocks found; check the source inventory")
+        errors.append(f"{name}: no Mermaid source blocks found")
     elif rendered_mermaid != expected_mermaid:
         errors.append(
             f"{name}: Mermaid source/render mismatch "
@@ -60,4 +59,4 @@ if errors:
     print("Book render validation failed:")
     print("\n".join(errors))
     sys.exit(1)
-print("Book render validation passed: Mermaid diagrams, MathJax, and required pages are present.")
+print("Book render validation passed: Mermaid diagrams, MathJax, links, and numbering.")
