@@ -38,7 +38,10 @@
 - #719 / #723 / #724 : files, scheduler, acteurs et multiplexage I/O.
 - #773 : erreurs terminales des workers.
 - #790 / #794 : SBOM, signatures, provenance et VEX.
-- #795 : contrat de synchronisation WASM explicite.
+- #795 / #817 : contrats WASM, WebRTC et shutdown fail-closed.
+- #810 / #811 / #812 : validation multi-target et disponibilité réelle des métriques plateforme.
+- #815 : allowlist CI des actions GitHub vérifiée par occurrence.
+- #818 / #819 : modes de préemption et frontière de certification kernel.
 
 ## Prochaine passe requise pour déclarer l'audit exhaustif
 
