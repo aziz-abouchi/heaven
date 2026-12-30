@@ -1206,7 +1206,7 @@ test "EGraph v1 snapshot rejects omitted Store and graph state" {
 
 /// Returns the exact v1 wire size, or null on arithmetic overflow.
 fn checkedEgraphSnapshotSize(node_count: usize, classes: []const egraph_mod.EClass) ?usize {
-    var total: usize = 8; // store count + class count
+    var total: usize = 16; // magic + version + flags + two counts
     const node_bytes = std.math.mul(usize, node_count, 9) catch return null;
     total = std.math.add(usize, total, node_bytes) catch return null;
     for (classes) |class| {
