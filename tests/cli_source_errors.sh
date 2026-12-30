@@ -41,4 +41,12 @@ if ! cmp -s "$TMP/malformed.before" "$TMP/malformed.hvn"; then
 fi
 echo "OK fmt leaves malformed source untouched"
 
+for command in parse check doc transpile; do
+  if "$BIN" "$command" "$TMP/malformed.hvn" >"$TMP/$command-malformed.out" 2>"$TMP/$command-malformed.err"; then
+    echo "FAIL $command: malformed source returned success" >&2
+    exit 1
+  fi
+done
+echo "OK parse/check/doc/transpile reject malformed source"
+
 echo "CLI source errors: all checks passed"
