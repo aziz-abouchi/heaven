@@ -126,3 +126,29 @@ formateur saute maintenant le slot du callee et rend chaque argument de
 constructeur dans l'ordre. Cela corrige aussi le rendu des constructeurs
 paramétrés à plusieurs arguments. La sémantique d'inférence et le type inféré
 ne sont pas modifiés par cette correction.
+
+
+## Syntaxe de l'unité : parenthèses vides
+
+La vérification CI des commandes de type du REPL a exposé une divergence
+entre la syntaxe source et le parseur Core : le chemin parenthésé envoyait
+le contenu vide de `()` vers `parseSExpr`. Ce chemin pouvait produire un
+symbole vide, ensuite rejeté correctement par HM comme `UnboundVariable`.
+
+Le parseur reconnaît maintenant le contenu parenthésé vide après retrait
+des espaces horizontaux et produit directement `Store.unitLit()`. Le test
+`ExprParser parses empty parentheses as the unit literal` vérifie le tag
+Core `.lit` et la variante de littéral `.unit`.
+
+Cette correction ne rend pas les symboles inconnus permissifs et ne modifie
+pas le contrat de `Infer.typeOf`. Elle ne prouve pas à elle seule que tous
+les chemins de parsing de l'unité (syntaxe native, S-expression, REPL et
+imports) sont équivalents ; ces chemins doivent rester couverts séparément.
+
+## Validation du correctif du parseur
+
+Le commit `8b236a438c317280f4f1473f74184d25e95be855` contient le test
+direct du parseur. Le workflow CI associé à ce commit a été annulé pendant
+les mises à jour successives de la branche. Le contrôle de liens du livre
+a réussi, mais aucune réussite de la suite Zig n'est revendiquée ici.
+Une nouvelle exécution CI sur un HEAD stable est requise.
