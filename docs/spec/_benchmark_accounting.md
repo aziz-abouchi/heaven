@@ -97,3 +97,6 @@ Chaque workload ne peut déclarer qu'une implémentation par langage (comparaiso
 Une modification du lowering MIR ou d'un backend peut invalider les conclusions d'un benchmark même si les fixtures ne changent pas. Le workflow GREEN & FAST déclenche donc une campagne PR également lorsque `src/backend/mir_qbe.zig`, `src/core/mir/compile.zig` ou `src/core/mir/types.zig` changent. La campagne PR mesure le commit d'intégration synthétique ; elle ne doit pas être présentée comme une mesure de `main` seul.
 
 Pour le prototype d'inlining `peek_int64` / `poke_int64` (#946/#947), comparer les deux versions sur le même hôte et avec des sources/outputs identiques. La campagne PR seule ne remplace pas une campagne appariée A/B, car deux commits exécutés à des instants distincts ne contrôlent pas la dérive de l'hôte. Conserver les sorties brutes, les versions QBE/compiler et l'IL/assembleur.
+
+
+Les campagnes PR capturent désormais pour `fib_recursive` et `memory_touch` les fichiers `.ssa` QBE, l'assembleur produit par QBE, le binaire et son désassemblage `objdump -dr`, avec un manifeste SHA-256 et les versions d'outils disponibles. Ces artefacts servent au diagnostic statique et au choix des compteurs ; ils ne remplacent pas un profil échantillonné ni une campagne appariée. Le job de campagne utilise `--require-clean-tree`.
