@@ -88,3 +88,25 @@ racine du groupe, faute de provenance d'erreur HM plus fine.
 Un test de `Typer.checkRoots` vérifie maintenant qu'une première fonction peut
 référencer une seconde définie plus bas, et que les deux schémas généralisés
 restent instanciables avec des types différents après le groupe.
+
+
+## Isolation des échecs d'inférence
+
+Une erreur d'unification peut survenir après qu'une première contrainte a
+déjà enrichi la substitution HM. Continuer l'analyse avec cette substitution
+partielle pouvait contaminer les racines suivantes et produire des diagnostics
+dépendant de l'ordre.
+
+Le moteur prend maintenant un instantané de la substitution avant
+`registerTopLevelBinding` et `registerTopLevelBindingGroup`, puis la restaure
+sur erreur. `typeOfIsolated` applique le même contrat aux expressions racines
+indépendantes ; `Typer.checkRoots` l'utilise pour les appels hors déclaration.
+Les schémas de binding restent gérés par les garanties de restauration propres
+aux deux API d'enregistrement.
+
+Les nœuds Core temporaires créés pendant l'inférence échouée restent dans le
+Store append-only, mais ne sont pas publiés dans l'environnement HM restauré.
+Un test force une première unification réussie puis une seconde incompatible
+et vérifie que la substitution revient à son état initial. Aucun coût
+d'exécution n'est revendiqué : cette isolation ajoute une copie de la
+substitution par racine ou groupe et son coût devra être mesuré.
