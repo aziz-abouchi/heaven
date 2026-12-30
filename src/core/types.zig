@@ -1309,7 +1309,8 @@ test "HM top-level binding rejects a mismatched later application" {
 
     const x = try store.sym("x");
     const one = try store.int(1);
-    const body = try store.binop("+", x, one);
+    const plus = try store.sym("+");
+    const body = try store.apply(plus, &.{ x, one });
     const add_one = try store.lambdaNative(&.{"x"}, body);
     const binding = try store.bind("add_one", add_one);
     _ = try infer.registerTopLevelBinding(binding);
