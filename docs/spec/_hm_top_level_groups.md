@@ -210,3 +210,21 @@ Cette modification stabilise la représentation du schéma et l'ordre
 d'instanciation. Elle ne modifie pas les contraintes HM, ne garantit pas à elle
 seule le déterminisme de toute l'inférence et ne revendique aucun gain de
 performance.
+
+## LinearChecker: fermeture des usages non déclarés
+
+Le contrôle final parcourt désormais les deux ensembles : les ressources déclarées
+pour vérifier leur multiplicité, puis les ressources utilisées pour vérifier
+qu'elles possèdent toutes une déclaration. L'ordre de collecte reste libre :
+un usage peut précéder sa déclaration, mais il ne peut rester non résolu à la
+fin du contrôle.
+
+Avant cette correction, le parcours uniquement dirigé de `declared` vers
+`usage` détectait les violations de multiplicité, mais ignorait les entrées
+présentes uniquement dans `usage`. Une faute de nom ou un usage hors portée
+pouvait donc passer le contrôle.
+
+Un test de régression couvre l'usage non déclaré, le diagnostic correspondant,
+puis la résolution par déclaration. Ce contrôle reste un comptage global par
+nom : il ne constitue pas encore une analyse de portée lexicale, de shadowing
+ou une preuve de conformité QTT.
