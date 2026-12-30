@@ -1233,6 +1233,10 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     // Parse and validate the complete snapshot into temporary ownership first.
     // No global state is changed unless parsing and all capacity reservations succeed.
     if (data_len < 8 or data_len > 65536) return;
+    // v1 class member IDs are snapshot-local. Appending them to a populated
+    // Store would silently reinterpret those IDs and leave EGraph indexes stale.
+    // Until restore can rebuild every Store/EGraph index, accept only a fresh graph.
+    if (global_store.nodes.items.len != 0 or global_egraph.classes.items.len != 0) return;
     const data = data_ptr[0..@as(usize, @intCast(data_len))];
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
