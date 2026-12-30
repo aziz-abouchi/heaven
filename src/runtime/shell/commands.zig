@@ -148,8 +148,8 @@ pub fn cmdLoad(self: *Shell, input: []const u8) void {
     // Détection des fichiers Turtle (.ttl)
     const ext = platform.fs.path.extension(path);
     if (std.mem.eql(u8, ext, ".ttl")) {
-        const file = platform.fs.cwd().openFile(path, .{}) catch {
-            platform.debug.print("error: cannot open {s}\n", .{path});
+        const file = platform.fs.cwd().openFile(path, .{}) catch |err| {
+            platform.debug.print("error: cannot open {s}: {s}\n", .{ path, @errorName(err) });
             return;
         };
         defer file.close();
@@ -159,8 +159,8 @@ pub fn cmdLoad(self: *Shell, input: []const u8) void {
         };
         defer self.allocator.free(ttl_content);
         
-        const count = self.triple_store.addTurtle(ttl_content) catch {
-            platform.debug.print("error: parse failed for {s}\n", .{path});
+        const count = self.triple_store.addTurtle(ttl_content) catch |err| {
+            platform.debug.print("error: cannot import Turtle {s}: {s}\n", .{ path, @errorName(err) });
             return;
         };
         platform.debug.print("✓ loaded {d} triples from {s}\n", .{ count, path });
