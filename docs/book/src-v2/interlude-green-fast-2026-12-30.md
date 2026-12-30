@@ -73,3 +73,8 @@ L'audit du code montre que le lowering des self-tail-calls et la fusion de SCC p
 En revanche, la découverte SCC conserve une matrice dense et une fermeture de Floyd-Warshall. #928 reste une optimisation de temps/mémoire de compilation, à mesurer séparément des performances d'exécution.
 
 Le Typer est un chantier de correction prioritaire : #889 décrit les règles d'inférence incomplètes et #907 le risque de cache périmé lorsque l'environnement ou les substitutions changent. Ces garanties ne doivent pas être confondues avec les validations différentielles du backend.
+
+
+## Campagne #44 : arrêt avant les mesures
+
+La campagne #44 a été annulée pendant le bootstrap/documentation avant le lancement du runner statistique. Son artefact ne contient que des métadonnées d'hôte. Il n'existe donc aucun nouveau temps médian, intervalle de confiance ou ratio à publier. La cause de l'annulation reste inconnue ; la prochaine campagne doit être suivie jusqu'à son artefact de mesures complet.
