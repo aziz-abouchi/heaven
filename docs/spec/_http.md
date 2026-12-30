@@ -10,8 +10,8 @@ sur toutes les interfaces et construisait un chemin de fichier à partir de
 l'URL avant `io_open`. Il ne garantissait ni confinement à la racine publique,
 ni parsing HTTP correct, ni limites de framing. Il a donc été désactivé.
 
-Le module `core/http.hvn` ne conserve que quelques helpers purs nécessaires
-aux tests historiques. Il n'expose plus de boucle réseau, d'accept, de lecture
+Le module `core/http.hvn` ne conserve que quelques helpers de compatibilité et fixtures mémoire
+nécessaires aux tests historiques. Il n'expose plus de boucle réseau, d'accept, de lecture
 de requête, d'ouverture de fichier ou d'envoi de réponse. Toute réintroduction
 de ces effets dans ce module est interdite.
 
@@ -40,12 +40,14 @@ Voir #654, #692, #855 et #874.
 | `http_404` | fixture de réponse 404 |
 | `http_build_response` | fixture de sérialisation |
 | `http_normalize_path` | normalisation pure de suffixe `/` |
-| `http_mk_sa_8080` | fixture binaire historique testée |
+| `http_mk_sa_8080` | allocation d'une fixture binaire historique |
 
-Ces helpers ne donnent aucun accès réseau ni filesystem.
+Ces helpers ne donnent aucun accès réseau ni filesystem. `http_mk_sa_8080`
+alloue un tampon mémoire de fixture ; les autres fonctions conservées sont
+purement locales.
 
 ## Tests
 
-`tests/test_http.hvn` couvre les helpers purs conservés.
+`tests/test_http.hvn` couvre les helpers de compatibilité conservés.
 `tests/web/test_legacy_http_retired.mjs` vérifie que le module ne réintroduit
 pas les syscalls, primitives IO ou fonctions d'écoute du serveur historique.
