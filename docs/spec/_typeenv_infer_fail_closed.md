@@ -577,3 +577,13 @@ Cette restriction est intentionnelle jusqu'à l'implémentation d'un format v2 q
 La validation du framing a été extraite dans `isValidEmptyEgraphSnapshotV1`, une fonction pure qui reçoit une tranche d'octets. La restauration WASM délègue à ce décodeur après contrôle de l'état global. Les tests Zig vérifient explicitement : snapshot vide valide, magic incorrect, version inconnue, flags non nuls, compteurs Store/EGraph non nuls, troncature et octet final surnuméraire.
 
 Cette extraction rend le contrat binaire testable sans dépendre de l'état global du runtime. Elle ne constitue pas encore un test de round-trip du runtime WASM ni un fuzzing du protocole. Les tests et la compilation restent à confirmer par la CI sur le HEAD exact.
+
+
+## Corrections issues de la CI du HEAD 9651e50a
+
+La CI du HEAD précédent a révélé deux défauts précis, désormais corrigés :
+
+- `ensureTotalCapacity` attend la taille de capacité du HashMap en `u32`. L'arité est déjà bornée par `MAX_FUNCTION_PATTERN_ARITY` (16) ; la conversion explicite de `current_args_len` en `u32` intervient donc après ce contrôle et aligne le calcul sur l'API Zig 0.15.2.
+- Le contrat JavaScript sur l'allocateur WASM cherchait toute occurrence textuelle de `payload_offset + size`. Il rejetait donc aussi le commentaire explicatif et l'incrément final, qui ne sont pas le contrôle de borne. L'assertion cible désormais la forme dangereuse dans une condition `if`, tout en conservant la vérification du contrôle par soustraction.
+
+La première CI du HEAD `9651e50a` a échoué sur ces deux points. Les corrections sont commitées séparément ; une nouvelle CI sur le HEAD combiné est nécessaire avant toute conclusion de validation. Aucun résultat de compilation ou de test post-correction n'est encore revendiqué.
