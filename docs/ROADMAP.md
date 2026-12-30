@@ -1418,3 +1418,8 @@ Heaven mesure 3,5408 ms (sum_squares), 5,8158 ms (memory_touch) et 7,8023 ms (Fi
 ### Provenance benchmark — gate bootstrap fail-closed
 
 L'audit de #86 montre que `build.sh` régénère temporairement README.md et docs/STATUS.md. Le workflow les restaure et capture le statut après nettoyage. PR #950 ajoute désormais un échec explicite si le snapshot post-bootstrap n'est pas vide. Cette assertion doit encore être validée par la prochaine exécution CI/campagne ; elle ne remplace pas le snapshot final du runner.
+
+
+### Typer — blocage de soundness documenté
+
+L'audit statique de `src/compiler/typer.zig` et `src/core/types.zig` relève une représentation incohérente (`Type = expr.Id` face à des branches `.var_t`), un cache par Node ID sans contexte, des règles d'inférence placeholders et des erreurs d'allocation ignorées. Aucun patch local n'est accepté. Le chantier reste coordonné via #840/#889/#907 : établir les appels réellement compilés/utilisés, choisir un modèle HM cohérent ou déléguer au checker Core, puis ajouter les tests d'application, scopes, partage de nœuds, occurs-check et OOM. Jusqu'à cette validation, aucune garantie de soundness ne doit être attribuée à ce Typer.
