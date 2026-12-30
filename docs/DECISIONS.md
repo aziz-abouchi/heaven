@@ -1352,3 +1352,16 @@ naive casserait le reseau.
 **Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
 
 **Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.
+
+
+## D12 — Publication d'une campagne clean-tree sur l'arbre d'intégration PR #944 (PROPOSÉE 2026-12-30)
+
+**Observation :** le run GREEN & FAST #52 (52783549321, artefact 18253804938) a terminé avec 101 échantillons effectifs par implémentation, 3 warmups, ordre équilibré, seed 52 et 4 000 bootstrap resamples. Les snapshots Git porcelain v2 sont vides avant et après (`dirty_before=false`, `dirty_after=false`).
+
+**Arbre mesuré :** commit de fusion 2f1957d36ca3bed96d414c90e7a3bb2857843bec, qui fusionne le HEAD PR #944 88bef2e0609eabdff1213200155abf411bd5abf0 dans main ab5431759d504acd408d2c6ce7aa430b89fa5236. SHA arbre a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca.
+
+**Médianes Heaven :** 3,4854 ms somme, 6,7181 ms mémoire, 7,7543 ms Fibonacci. Ratios Heaven/C : 1,407×, 1,439×, 2,194× ; Heaven/Zig : 2,430×, 1,464×, 2,215×. IC bootstrap 95 % Heaven : 3,4791–3,4971 ; 6,6714–6,7538 ; 7,7340–7,7916 ms.
+
+**Décision :** accepter l'artefact comme mesure propre de cet arbre d'intégration précis, pas comme baseline main seule. Ne pas comparer #43 et #52 comme une amélioration/régression appariée (commits et hôtes différents). Prioriser le profilage Fibonacci, des variantes mémoire contrôlées et la mesure SCC séparée du temps d'exécution. Aucun gain de patch n'est revendiqué.
+
+**Limites :** énergie par processus, allocations, octets alloués/copiés non mesurés. Les workloads somme et mémoire ne partagent pas strictement la même stratégie de contrôle ou le même modèle mémoire entre langages.
