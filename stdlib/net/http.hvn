@@ -63,7 +63,8 @@ resp_headers (pair _ (pair _ h)) = h
 http_reason_phrase status =
   (if (eq status 200) "OK"
     (if (eq status 400) "Bad Request"
-      (if (eq status 404) "Not Found" "Internal Server Error")))
+      (if (eq status 404) "Not Found"
+        (if (eq status 405) "Method Not Allowed" "Internal Server Error"))))
 
 -- Variante avec Content-Type explicite (2026-10-27, E4).
 format_response_ct (pair status (pair ctype (pair body nil))) =
