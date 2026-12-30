@@ -1395,3 +1395,8 @@ La campagne #86 a terminé avec 101 mesures effectives par implémentation. L'ar
 Heaven mesure 3,5408 ms sur sum_squares, 5,8158 ms sur memory_touch et 7,8023 ms sur Fibonacci. Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. Les IC bootstrap 95 % Heaven sont 3,5352–3,5466, 5,6221–6,6708 et 7,7984–7,8078 ms. Le large intervalle mémoire impose de conserver une interprétation prudente. Les résultats complets sont dans `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
 
 **Rectification du statut D12 :** la campagne confirme la disparition des appels helpers ciblés dans l'IL, et confirme la chaîne de provenance/checksums. Elle ne constitue pas un A/B apparié baseline/candidate. Aucun gain du lowering inline n'est démontré. #950 reste expérimental jusqu'à l'expérience appariée de #946 et la CI complète exacte.
+
+
+### Amendement D11 — nettoyage bootstrap fail-closed
+
+L'artefact #86 conserve la preuve que `build.sh` modifie temporairement `README.md` et `docs/STATUS.md`, puis que le workflow restaure ces fichiers avant le snapshot post-bootstrap vide. PR #950 ajoute une assertion qui échoue si ce snapshot reste non vide. Décision : conserver les chemins générés comme diagnostic, restaurer explicitement les entrées suivies, et refuser de poursuivre si le workspace n'est pas propre après nettoyage. Cette nouvelle assertion attend encore sa validation sur la prochaine exécution ; elle ne remplace pas les snapshots avant/après de la campagne.
