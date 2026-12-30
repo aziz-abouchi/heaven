@@ -208,3 +208,7 @@ pub fn armPreemptTimer(_: *const fn (i32) callconv(.c) void) void {}
 
 // 2026-10-28 : rawSyscall portable (Linux-only, -1 ailleurs).
 pub const intrinsics = @import("intrinsics.zig");
+
+test "energy counter reports unsupported when no provider is available" {
+    try std.testing.expectError(error.Unsupported, readEnergyUJ());
+}
