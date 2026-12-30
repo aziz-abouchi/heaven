@@ -1,0 +1,19 @@
+-- Tests unitaires du logger Heaven. Le formatage et le filtrage
+-- restent purs et deterministes; les tests ne dependent pas du terminal.
+
+import "lib/std/log.hvn" as Log
+
+test "logger default threshold is INFO":
+  (Log.log_enabled (Log.logger_named "test") Log.Info) == true
+
+test "logger default threshold filters DEBUG":
+  (Log.log_enabled (Log.logger_named "test") Log.Debug) == false
+
+test "logger configured threshold accepts ERROR":
+  (Log.log_enabled (Log.logger_with_level (Log.logger_named "test") Log.Warn) Log.Error) == true
+
+test "logger configured threshold filters INFO":
+  (Log.log_enabled (Log.logger_with_level (Log.logger_named "test") Log.Warn) Log.Info) == false
+
+test "logger formats stable text record":
+  (Log.log_format "api" Log.Warn "retrying" == "[WARN] api: retrying")
