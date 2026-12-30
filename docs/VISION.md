@@ -77,11 +77,13 @@ ecrit du code privilegie l'esthetique.
 
 ### Plan Leibniz-MIR (2026-11-30)
 
-Le MIR (`src/core/mir.zig`) est le point de passage unique entre l'AST
-et les quatre voies d'exécution : `run` (interpréteur AST),
-`run-mir` (interpréteur MIR, `src/core/mir/interp.zig`), `compile-qbe`
-et `compile-wasm`. Le plan `_leibniz_mir_plan.md` acte cette
-unification en six phases (P1→P6).
+Le MIR (`src/core/mir.zig`) est le point de passage commun entre l'AST
+et les voies d'exécution de production : `run-mir` (interpréteur MIR,
+`src/core/mir/interp.zig`), `compile-qbe` et `compile-wasm`. Sur le `main`
+audité, `run` conserve encore l'évaluateur AST historique ; son retrait
+est une étape de migration. L'AST peut rester un oracle interne temporaire,
+mais ne doit pas être un second chemin public ni un fallback de production.
+Le plan `_leibniz_mir_plan.md` fixe cette cible.
 
 Ce plan pose aussi une carte Leibniz ↔ domaines Heaven :
 
