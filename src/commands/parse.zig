@@ -31,8 +31,9 @@ pub fn runParse(allocator: std.mem.Allocator, file_path: []const u8) !void {
     const child_count = ts.ts_node_child_count(root);
 
     if (has_error) {
-        // platform.debug.print("⚠ Parse errors in {s}\n", .{file_path});
+        platform.debug.print("Parse errors in {s}:\n", .{file_path});
         printErrors(root, source);
+        return error.InvalidSyntax;
     } else {
         // platform.debug.print("✓ {s} — {d} top-level declarations\n", .{ file_path, child_count });
     }
