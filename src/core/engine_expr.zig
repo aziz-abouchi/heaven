@@ -1223,7 +1223,7 @@ pub const Engine = struct {
         // Évite les réallocations pendant la copie et le fast path.
         try new_env.bindings.ensureTotalCapacity(
             self.allocator,
-            caller_env.bindings.count() + 8,
+            caller_env.bindings.count() + 16,
         );
 
         // Copier caller_env UNE SEULE FOIS avant la boucle TCO
