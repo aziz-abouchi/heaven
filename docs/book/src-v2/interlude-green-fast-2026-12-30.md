@@ -78,3 +78,8 @@ Le Typer est un chantier de correction prioritaire : #889 décrit les règles d'
 ## Campagne #44 : arrêt avant les mesures
 
 La campagne #44 a été annulée pendant le bootstrap/documentation avant le lancement du runner statistique. Son artefact ne contient que des métadonnées d'hôte. Il n'existe donc aucun nouveau temps médian, intervalle de confiance ou ratio à publier. La cause de l'annulation reste inconnue ; la prochaine campagne doit être suivie jusqu'à son artefact de mesures complet.
+
+
+## Fiabilité de la campagne
+
+L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.
