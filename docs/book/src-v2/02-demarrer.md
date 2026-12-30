@@ -41,7 +41,7 @@ Crée un fichier `hello.hvn` :
 
 Puis lance-le :
 
-    ./zig-out/bin/heaven run hello.hvn
+    ./zig-out/bin/heaven run-mir hello.hvn
 
     → 3
 
@@ -66,7 +66,7 @@ Le fichier suivant, `double.hvn` :
 
 Lance-le :
 
-    ./zig-out/bin/heaven run double.hvn
+    ./zig-out/bin/heaven run-mir double.hvn
 
     → 10
 
@@ -144,7 +144,7 @@ attendre un prompt qui ne viendra jamais.
 **Ce qu'il faut faire** :
 
 - **Pour un test rapide** : mets l'expression dans un fichier et
-  utilise `heaven run file.hvn`. C'est **toujours** déterministe.
+  utilise `heaven run-mir file.hvn`. C'est **toujours** déterministe.
 - **Pour l'interactif** : ouvre un vrai terminal (`gnome-terminal`,
   `kitty`, `tmux`, peu importe), tape `heaven repl` à la main.
 - **Pour un script** : n'utilise pas `repl`. Utilise `run`.
@@ -154,12 +154,12 @@ n'existe **pas**. `eval` est interprété comme un nom de port. Le
 binaire affiche l'usage ou démarre en mode bizarre. Si tu veux
 évaluer une expression unique, mets-la dans un fichier et `run`.
 
-**Règle** : `heaven run FILE.hvn` est ton ami. Le reste (`repl`) est
+**Règle** : `heaven run-mir FILE.hvn` est la commande d'exécution canonique. Le reste (`repl`) est
 pour l'exploration manuelle.
 
-## Sous le capot — que fait `heaven run` ?
+## Sous le capot — que fait `heaven run-mir` ?
 
-Quand tu lances `heaven run hello.hvn`, trois choses se passent dans
+Quand tu lances `heaven run-mir hello.hvn`, trois choses se passent dans
 cet ordre :
 
 1. **Lecture** : le fichier est lu, analysé (lexer + parser), et
@@ -177,7 +177,7 @@ Ce qui compte pour toi :
   compilateur natif — voir plus tard.)
 - **Pas de `main`**. Le fichier entier est le programme. La dernière
   expression est le résultat.
-- **L'environnement est frais** à chaque `heaven run`. Deux exécutions
+- **L'environnement est frais** à chaque `heaven run-mir`. Deux exécutions
   du même fichier donnent le même résultat, toujours.
 
 Le REPL fait la même chose, mais **boucle** : lit, évalue, affiche,
@@ -191,7 +191,7 @@ n'est pas jeté.
 
 Pour avancer sans brûler les étapes, garde le même petit programme et observe-le sous plusieurs angles :
 
-1. Évalue une expression infixe avec `heaven run`.
+1. Évalue une expression infixe avec `heaven run-mir`.
 2. Ajoute une définition par équation et appelle-la dans le même fichier.
 3. Dans le chapitre 4, remplace une définition simple par plusieurs clauses de pattern matching.
 4. Dans le chapitre 5, suis à la main les appels récursifs avant de les exécuter.
@@ -210,7 +210,7 @@ La règle éditoriale qui gouverne les exemples et leurs commandes est décrite 
    directe). Calcule `quadruple 3`. Vérifie que c'est `12`.
 
 3. **Casser exprès.** Écris `double "bonjour"` dans un fichier.
-   Lance `heaven run`. Note le message d'erreur exact. Puis essaie
+   Lance `heaven run-mir`. Note le message d'erreur exact. Puis essaie
    `double true`. Le message est-il le même ? Pourquoi ?
 
 4. **Le piège.** Lance `printf '1 + 2\n' | ./zig-out/bin/heaven repl`
@@ -227,7 +227,7 @@ qu'on apprend.
 Tu sais maintenant :
 
 - installer Heaven ;
-- écrire un fichier `.hvn` et l'évaluer avec `heaven run` ;
+- écrire un fichier `.hvn` et l'évaluer avec `heaven run-mir` ;
 - définir une fonction ;
 - comprendre (et éviter) le piège du REPL en pipe.
 
@@ -236,4 +236,4 @@ accepte `5` mais pas `"bonjour"` ? Qu'est-ce qui distingue un nombre
 d'une chaîne, au-delà du symbole ? Et comment Heaven le **sait** ?
 
 Tu n'as pas besoin du REPL pour suivre. Un éditeur, un terminal, et
-`heaven run` — c'est tout ce qu'il faut.
+`heaven run-mir` — c'est tout ce qu'il faut.
