@@ -798,3 +798,22 @@ Les gardes précédentes validaient plusieurs IDs enfants, mais Span.slice index
 ### Portée et limites
 
 Le contrôle protège les chemins HM et typeStr concernés. Il ne remplace pas un validateur structurel complet du Store : les spans secondaires, les tags qui possèdent d'autres références et les autres consommateurs de Span.slice doivent être audités séparément. Aucune amélioration de performance n'est revendiquée.
+
+
+## Validation des identifiants de symboles
+
+### Défaut observé
+
+StringInterner.resolve indexe directement son tableau. Les contrôles de bornes sur les IDs Core et les spans ne suffisent donc pas si le payload d'un nœud symbolique référence un identifiant d'interner inexistant.
+
+### Correction
+
+- Ajout de Infer.validateSymbol, qui vérifie le payload contre la longueur de la table d'interner avant resolve.
+- Application du contrôle aux symboles HM, paramètres lambda, opérateurs d'application et bindings.
+- Application du contrôle au rendu typeStr, y compris au symbole opérateur et au binder des produits dépendants.
+- Validation des spans et des références enfants lors du rendu des bindings dépendants.
+- Test de régression qui corrompt le payload d'un symbole et attend InvalidExprId.
+
+### Portée
+
+Les chemins d'inférence et de rendu cités sont protégés. Les autres lecteurs directs de StringInterner.resolve dans les composants du compilateur restent à auditer. Aucun gain de performance n'est revendiqué.
