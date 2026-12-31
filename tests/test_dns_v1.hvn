@@ -118,3 +118,9 @@ test "dns rejects nonzero rcode": D.dns_first_a_ip (dns_error_rcode 0) == (0 - 1
 test "dns answer name end": D.dns_answer_name_end (dns_fake 0) 23 == 25
 test "dns answer fields offset": D.dns_answer_fields_off (dns_fake 0) (D.dns_answer_name_end (dns_fake 0) 23) == 25
 test "dns answer rdata offset": D.dns_answer_rdata_off (dns_fake 0) == 35
+
+test "dns response id and flags accepted": D.dns_response_matches_id (dns_fake 0) 4660 == true
+test "dns question type class accepted": (peek_u16_be (string_ptr (dns_fake 0)) 23) == 1
+test "dns question class accepted": (peek_u16_be (string_ptr (dns_fake 0)) 25) == 1
+test "dns first answer reads expected address": D.dns_first_a_ip_answer (dns_fake 0) 35 == 1572395042
+test "dns checked answer reads expected address": D.dns_first_a_ip_checked (dns_fake 0) 23 == 1572395042
