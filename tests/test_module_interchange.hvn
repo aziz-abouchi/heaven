@@ -1,15 +1,22 @@
 -- tests/test_module_interchange.hvn
--- Build module fixtures with single-line definitions to stay within the
--- current surface parser's supported test-file grammar.
+-- Build fixtures with small expressions supported by the surface parser.
 import "lib/module_interchange.hvn" as MI
 
 quote = @char_string 34
 quoted s = string_concat quote (string_concat s quote)
 cat a b = string_concat a b
 module_source body = cat "(module " (cat (quoted "Demo") (cat " 1 " body))
-empty_module = module_source "(types) (functions)"
-declarations_module = module_source (cat "(types (type " (cat (quoted "A") (cat " (params) (constructors)) (type " (cat (quoted "B") (cat " (params) (constructors))) (functions (function " (cat (quoted "f") (cat " (clauses)) (function " (cat (quoted "g") " (clauses)))")))))))))
-wrong_kind_module = module_source (cat "(types (function " (cat (quoted "f") " (clauses))) (functions)"))
+type_a = cat "(type " (cat (quoted "A") " (params) (constructors))")
+type_b = cat "(type " (cat (quoted "B") " (params) (constructors))")
+function_f = cat "(function " (cat (quoted "f") " (clauses))")
+function_g = cat "(function " (cat (quoted "g") " (clauses))")
+types_empty = "(types)"
+functions_empty = "(functions)"
+types_full = cat "(types " (cat type_a (cat " " (cat type_b ")")))
+functions_full = cat "(functions " (cat function_f (cat " " (cat function_g ")")))
+empty_module = module_source (cat types_empty (cat " " functions_empty))
+declarations_module = module_source (cat types_full (cat " " functions_full))
+wrong_kind_module = module_source (cat "(types " (cat function_f (cat ") " functions_empty)))
 
 module_counts (MI.ModuleOk name types functions) = ((MI.expr_count types) + (MI.expr_count functions))
 module_counts (MI.ModuleErr message) = 0
