@@ -63,7 +63,7 @@ Les lambdas et evars restent refusés par l'unification structurelle : les accep
 
 ### Limites actuelles du typage
 
-Le contexte sait représenter les quantités QTT, mais son extraction depuis les environnements du compilateur n'est pas encore câblée. L'élaboration actuelle refuse encore certaines annotations de quantités. De plus, `src/core/types.zig` contient des parties HM et des stubs explicites : `DependentChecker` n'implémente pas le typage dépendant, et `TypeEnv.infer` reste un stub. Il serait incorrect de présenter aujourd'hui le type-driven development dépendant complet comme opérationnel.
+Le contexte sait représenter les quantités QTT, mais son extraction depuis les environnements du compilateur n'est pas encore câblée. L'élaboration actuelle refuse encore certaines annotations de quantités. De plus, `src/core/types.zig` contient des parties HM et un checker dépendant indisponible : `DependentChecker` ne met pas en œuvre les règles de typage dépendant et ses opérations concernées retournent désormais explicitement `DependentTypingUnavailable` ; `TypeEnv.infer` refuse également de fabriquer un type et retourne cette erreur. Ce comportement fail-closed évite les faux positifs, mais ne constitue pas un checker opérationnel. Il serait incorrect de présenter aujourd'hui le type-driven development dépendant complet comme opérationnel.
 
 La prochaine intégration doit connecter le compilateur au contexte sans reconstruire ni sérialiser prématurément les types : utiliser les IDs Core du même Store, préserver les multiplicité QTT et la provenance, puis construire des goals miniKanren/Prolog depuis un AST de contraintes typé. Le typechecker doit ensuite vérifier les candidats avec son implémentation réellement disponible.
 
