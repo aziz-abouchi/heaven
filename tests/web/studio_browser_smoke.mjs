@@ -33,6 +33,7 @@ try {
   const plainColor = await page.locator('#highlight').evaluate(el => getComputedStyle(el).color);
   assert.notEqual(keywordColor, plainColor, 'keyword highlighting must be visibly distinct from plain source text');
   assert.equal(await page.locator('#highlight .tok-number').innerText(), '42', 'numeric literals must be highlighted');
+  assert.equal(await page.locator('#cursor').innerText(), 'Ln 3, Col 17', 'cursor position must track the editor selection');
   assert.match(await page.locator('#highlight .tok-comment').innerText(), /Heaven comment/, 'comments must be highlighted');
   const editorBox = await page.locator('.editor-shell').boundingBox();
   assert.ok(editorBox && editorBox.height >= 400, 'editor must use the available vertical workspace');
