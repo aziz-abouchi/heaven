@@ -8,15 +8,10 @@ fi
 
 #rm -f .heaven_session.json
 
-# 1. Générer le WASM EN PREMIER
+# 1. Compiler l'artefact WASM autonome (non servi par le serveur Hab)
 zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
 
-# 2. Le copier dans public/
-
-# 3. Nettoyer : le natif doit lire le NOUVEAU public/heaven.wasm
-#rm -fr .zig-cache zig-out
-
-# 4. Compiler le natif (embarque le nouveau wasm)
+# 2. Compiler le serveur natif Heaven (aucun artefact web legacy n'est embarqué)
 zig build $NETWORK_FLAG
 
 # 5. Tests
