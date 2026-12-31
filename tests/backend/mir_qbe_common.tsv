@@ -13,5 +13,6 @@ shl|tmp|tmp2|y
 shr|result|tmp|y
 cmp_lt|tmp3|z|y
 cmp_eq|result|y|y
+band|result|tmp3|result
 ret|result
 expected|1
