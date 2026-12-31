@@ -39,6 +39,9 @@ jobs:
         run: node tests/hab_runtime_error_detection.js
       - name: Check native Heaven HTTP entrypoint
         run: node --test tests/web/test_native_http_entrypoint.mjs
+
+      - name: Verify native Hab is independent of Vessel
+        run: node tests/hab_native_routes_contract.js
       - name: Ensure legacy raw-syscall HTTP server stays retired
         run: node --test tests/web/test_legacy_http_retired.mjs
       - name: Check WASM host ABI inventory against Zig externs
