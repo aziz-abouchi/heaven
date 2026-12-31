@@ -137,7 +137,9 @@ pub fn readStdin(buf: []u8) !usize {
     return n;
 }
 
-pub fn getenv(_: []const u8) ?[]const u8 { return null; }
+pub fn hasEnvVar(_: []const u8) bool { return false; }
+pub fn getenvEquals(_: []const u8, _: []const u8) !bool { return false; }
+pub fn getenvFlagEnabled(_: []const u8) !bool { return false; }
 
 // ─── fs : path_open + fd_read ─────────────────────────────────
 pub const fs = struct {
@@ -232,6 +234,10 @@ pub const fs = struct {
 
     pub const path = std.fs.path;
 };
+
+pub fn getenvOwned(_: std.mem.Allocator, _: []const u8) !?[]u8 {
+    return null;
+}
 
 pub fn readFileAllocCwd(a: std.mem.Allocator, p: []const u8, m: usize) ![]u8 {
     return fs.cwd().readFileAlloc(a, p, m);

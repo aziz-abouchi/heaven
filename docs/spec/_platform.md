@@ -396,3 +396,18 @@ sandbox fs.
 - Écriture fs, réseau, threads
 - WASI preview2 / component model (wasmtime 49 supporte, stub
   non)
+
+
+## Variables d'environnement : présence et lecture de valeur
+
+Trois opérations doivent être distinguées :
+
+- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle délègue à `std.process.hasEnvVar` avec un repli sur pile de 128 octets et ne transfère aucune valeur possédée à l'appelant. Les valeurs nécessitant davantage de stockage utilisent l'allocateur de repli, libéré à la fin de l'appel. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
+- `platform.getenvOwned(allocator, key) -> !?[]u8` lit la valeur et en transfère explicitement la propriété à l'appelant. Le résultat doit être libéré avec le même allocator. Sur Windows, il utilise `std.process.getEnvVarOwned`; sur POSIX, il copie la vue empruntée retournée par `std.posix.getenv`. Les cibles WASI/freestanding retournent `null`.
+- `platform.getenvEquals(key, expected) -> !bool` compare une valeur sans transfert d'ownership. POSIX compare directement sa vue empruntée ; Windows utilise un petit allocateur avec repli sur pile et libère immédiatement tout stockage de repli. Les erreurs de lecture mémoire sont propagées ; une variable absente ou une valeur Windows non représentable en WTF-8 vaut `false`. WASI/freestanding retournent `false`.
+- `platform.getenvFlagEnabled(key) -> !bool` interprète un drapeau comme actif si sa valeur est présente, non vide et différente de `0`. POSIX lit sa vue empruntée ; Windows utilise le même repli sur pile de 128 octets. Les valeurs absentes, vides ou égales à `0` sont inactives. WASI/freestanding retournent `false`. Les erreurs de lecture (notamment `OutOfMemory` et `InvalidWtf8` sous Windows) sont propagées au lieu de désactiver silencieusement le drapeau.
+- L'ancienne API `platform.getenv(key)` a été supprimée après migration des consommateurs. Elle mélangeait vue empruntée POSIX et allocation process-lifetime Windows, sans contrat de libération exprimable.
+
+Toute condition qui ne teste que la présence doit utiliser `hasEnvVar`, jamais `getenv(key) != null`. Les lectures de configuration qui consomment la valeur doivent utiliser `getenvOwned` et libérer le résultat ; les comparaisons de drapeau doivent préférer `getenvEquals` pour éviter une copie POSIX. Les chemins principaux, le lowering MIR et la résolution de `HEAVEN_PATH` ont été migrés. Les drapeaux de démarrage et les options de lowering utilisent `getenvFlagEnabled`; `HEAVEN_ALLOC_STATS` et `HEAVEN_EQ_AS_INT` utilisent `getenvEquals`. Les prédicats POSIX ne copient aucune valeur ; les lectures Windows utilisent un repli sur pile de 128 octets et ne conservent aucune allocation. Les tests de présence restent sans allocation de valeur ; les lectures possédées copient aussi les valeurs POSIX, ce qui représente un coût ponctuel assumé pour garantir un contrat uniforme.
+
+Aucun gain de latence ou d'énergie n'est revendiqué. La réduction des allocations Windows non libérables est structurelle ; son impact quantitatif n'a pas encore été mesuré.

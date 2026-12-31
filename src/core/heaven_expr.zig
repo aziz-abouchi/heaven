@@ -9,14 +9,14 @@ const _is_freestanding: bool = @import("builtin").target.os.tag == .freestanding
 /// std.posix/std.Thread — interdits sur wasm32-freestanding. 2026-10-27 (E4).
 inline fn debugPrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime _is_freestanding) return;
-    if (platform.getenv("HEAVEN_DEBUG") == null) return;
+    if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
     platform.debug.print(fmt, args);
 }
 
 /// Trace conditionnelle (HEAVEN_DEBUG_HTTP=1), no-op freestanding.
 inline fn debugTrace(comptime fmt: []const u8, args: anytype) void {
     if (comptime _is_freestanding) return;
-    if (platform.getenv("HEAVEN_DEBUG_HTTP") == null) return;
+    if (!platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) return;
     platform.debug.print(fmt, args);
 }
 
@@ -2649,11 +2649,11 @@ pub const Heaven = struct {
                 }
             }
             const parsed = try self.parseExpression(tok);
-            if (platform.getenv("HEAVEN_DEBUG") != null) {
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                 const pn = self.store.get(parsed);
                 platform.dbg("[PATTERN] {s} -> {s}\\n", .{tok, @tagName(pn.tag)});
             }
-            if (platform.getenv("HEAVEN_DEBUG") != null) {
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                 const pn = self.store.get(parsed);
                 platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\\n",
                     .{ tok, parsed, @tagName(pn.tag) });
@@ -2669,7 +2669,7 @@ pub const Heaven = struct {
                 }
             }
             
-if (platform.getenv("HEAVEN_DEBUG") != null) {
+if (platform.hasEnvVar("HEAVEN_DEBUG")) {
     const pn = self.store.get(parsed);
     platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\n",
         .{ tok, parsed, @tagName(pn.tag) });

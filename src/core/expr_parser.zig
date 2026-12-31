@@ -126,7 +126,7 @@ pub const ExprParser = struct {
         if (self.parse_depth > 500) return error.InvalidInput;
 
         const trimmed = std.mem.trim(u8, input, " \t");
-        if (platform.getenv("HEAVEN_DEBUG") != null and
+        if (platform.hasEnvVar("HEAVEN_DEBUG") and
             std.mem.indexOf(u8, trimmed, "Num") != null)
         {
             platform.dbg("[PARSE-EXPR] input=<{s}>\\n", .{trimmed});
@@ -533,7 +533,7 @@ pub const ExprParser = struct {
 
         if (tokens.items.len == 0) return try self.store.sym("unit");
 
-        if (platform.getenv("HEAVEN_DEBUG") != null) {
+        if (platform.hasEnvVar("HEAVEN_DEBUG")) {
             const suspicious = std.mem.startsWith(u8, tokens.items[0], "(");
             if (suspicious) {
                 platform.dbg("[PARSE-TOKENS] inner=<{s}> count={d}\\n", .{ inner, tokens.items.len });

@@ -8,19 +8,6 @@ const Store = expr.Store;
 const MirFunction = mir.MirFunction;
 const Reg = mir.Reg;
 
-fn envFlagEnabled(value: ?[]const u8) bool {
-    const raw = value orelse return false;
-    return raw.len > 0 and !std.mem.eql(u8, raw, "0");
-}
-
-test "MIR strict SSA validation is opt-in" {
-    try std.testing.expect(!envFlagEnabled(null));
-    try std.testing.expect(!envFlagEnabled(""));
-    try std.testing.expect(!envFlagEnabled("0"));
-    try std.testing.expect(envFlagEnabled("1"));
-    try std.testing.expect(envFlagEnabled("true"));
-}
-
 pub fn isSkippable(line: []const u8) bool {
     const t = std.mem.trim(u8, line, " \t\r");
     if (t.len == 0) return true;
@@ -43,10 +30,7 @@ pub fn compileRoot(
     errdefer mf.deinit();
     mf.engine = engine;
 
-    const skip_std = if (platform.getenv("HEAVEN_NO_STD_FNS")) |v|
-        v.len > 0 and !std.mem.eql(u8, v, "0")
-    else
-        false;
+    const skip_std = try platform.getenvFlagEnabled("HEAVEN_NO_STD_FNS");
 
     // Le root doit etre identifie avant compileExpr pour que les closures
     // et trampolines soient leves dans le bon MIR.
@@ -72,9 +56,7 @@ pub fn compileRoot(
     }
 
     // Les SCC sont fusionnees apres la construction du graphe atteignable.
-    const scc_infos = if (mir.sccFusionEnabledFromEnv(
-        platform.getenv("HEAVEN_SCC_FUSION"),
-    ))
+    const scc_infos = if (try platform.getenvFlagEnabled("HEAVEN_SCC_FUSION"))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
@@ -98,7 +80,7 @@ pub fn compileRoot(
     // compiler corpus has been audited for unreachable blocks and legacy CFGs.
     // Parameter registers come from FnDef's canonical lowering metadata; never
     // infer them from undefined registers. The root expression has no formals.
-    if (envFlagEnabled(platform.getenv("HEAVEN_VALIDATE_MIR_SSA"))) {
+    if (try platform.getenvFlagEnabled("HEAVEN_VALIDATE_MIR_SSA")) {
         try mir.mir_validate.validateSsa(&mf, &.{});
         fn_it = mf.fn_defs.iterator();
         while (fn_it.next()) |entry| {

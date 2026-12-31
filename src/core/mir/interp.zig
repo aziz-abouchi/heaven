@@ -37,7 +37,7 @@ pub const RuntimeMutex = if (builtin.cpu.arch == .wasm32) NoopRuntimeMutex else 
 
 inline fn tracePrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime is_freestanding) return;
-    if (platform.getenv("HEAVEN_DEBUG") == null) return;
+    if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
     platform.debug.print(fmt, args);
 }
 

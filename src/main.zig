@@ -193,14 +193,6 @@ pub fn main() !void {
     // No-op sur Unix.
     platform.initConsole();
 
-    // Debug actif si HEAVEN_DEBUG est definie, non-vide et != "0".
-    // Une variable vide (HEAVEN_DEBUG=) ne suffit pas - voir go.sh
-    // qui passe HEAVEN_DEBUG="${HEAVEN_DEBUG:-}" (vide si non defini).
-    platform.io_console.debug_enabled = if (platform.getenv("HEAVEN_DEBUG")) |v|
-        v.len > 0 and !std.mem.eql(u8, v, "0")
-    else
-        false;
-
     // Sortie differee : std.process.exit() court-circuite TOUS les
     // defer, y compris le check de fuite gpa plus bas. On pose un
     // exit-defer EN PREMIER (donc execute EN DERNIER, LIFO) qui
@@ -208,6 +200,11 @@ pub fn main() !void {
     // engine/store/shell, check gpa) ont tourne.
     var requested_exit: ?u8 = null;
     defer if (requested_exit) |code| std.process.exit(code);
+
+    // Startup flags are predicates, not owned configuration values.
+    // POSIX compares borrowed environment views directly; Windows uses a
+    // bounded stack fallback and releases any overflow before returning.
+    platform.io_console.debug_enabled = try platform.getenvFlagEnabled("HEAVEN_DEBUG");
 
     // Allocator selection :
     // - Par defaut en Debug : GeneralPurposeAllocator (leak check complet).
@@ -230,10 +227,7 @@ pub fn main() !void {
         .never_unmap = true,
         .retain_metadata = false,
     }){};
-    const no_leak_check = if (platform.getenv("HEAVEN_NO_LEAK_CHECK")) |value|
-        value.len > 0 and !std.mem.eql(u8, value, "0")
-    else
-        false;
+    const no_leak_check = try platform.getenvFlagEnabled("HEAVEN_NO_LEAK_CHECK");
     defer {
         if (!no_leak_check) {
             const leaked = gpa.deinit();
@@ -248,10 +242,7 @@ pub fn main() !void {
     // Opt-in process-wide accounting. Keep the normal allocator path untouched
     // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
     // generic allocator cannot observe semantic copy operations.
-    const allocation_stats_enabled = if (platform.getenv("HEAVEN_ALLOC_STATS")) |value|
-        std.mem.eql(u8, value, "1")
-    else
-        false;
+    const allocation_stats_enabled = try platform.getenvEquals("HEAVEN_ALLOC_STATS", "1");
     var allocation_stats = counting_allocator.CountingAllocator.init(base_allocator);
     const allocator = if (allocation_stats_enabled) allocation_stats.allocator() else base_allocator;
     defer if (allocation_stats_enabled) {
@@ -286,7 +277,7 @@ pub fn main() !void {
     }
     const args = std.process.argsAlloc(allocator) catch return error.OutOfMemory;
 
-    if (platform.getenv("HEAVEN_DEBUG_ARGS") != null) {
+    if (platform.hasEnvVar("HEAVEN_DEBUG_ARGS")) {
         std.debug.print("[args] len={d}\n", .{args.len});
         for (args, 0..) |a, i| std.debug.print("[args {d}]={s}\n", .{i, a});
     }
@@ -636,7 +627,7 @@ pub fn main() !void {
         std.process.exit(2);
     }
     if (std.mem.eql(u8, args[1], "--http-serve") and args.len >= 3) {
-        if (platform.getenv("HEAVEN_DEBUG_HTTP") != null) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
+        if (platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
         const port = std.fmt.parseInt(u16, args[2], 10) catch |err| {
             platform.debug.print("invalid port '{s}': {any}\n", .{ args[2], err });
             return error.InvalidPort;
@@ -839,13 +830,12 @@ pub fn main() !void {
     // HEAVEN_NO_REPL=1 (ou stdin non-TTY) -> skip REPL. Evite SIGTTOU
     // quand lance en arriere-plan (bash &, docker -d, systemd).
     // Le REPL interactif necessite un TTY foreground.
-    const no_repl_env = platform.getenv("HEAVEN_NO_REPL");
     const is_tty = platform.isatty();
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
     // (used by scripts/doctest.py to pipe commands). =1 or any other
     // non-empty value forces server mode. Absent = auto (TTY check).
-    const force_repl = if (no_repl_env) |v| std.mem.eql(u8, v, "0") else false;
-    const force_server = if (no_repl_env) |v| v.len > 0 and !std.mem.eql(u8, v, "0") else false;
+    const force_repl = try platform.getenvEquals("HEAVEN_NO_REPL", "0");
+    const force_server = try platform.getenvFlagEnabled("HEAVEN_NO_REPL");
     const is_interactive = force_repl or (if (force_server) false else is_tty);
 
     if (is_interactive) {
