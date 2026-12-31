@@ -79,12 +79,16 @@ jobs:
             app="${pair%:*}"
             html="${pair#*:}"
             mkdir -p "site/$app"
-            cp -r src/vessel/public/* "site/$app/"
-            cp "src/vessel/public/$html" "site/$app/index.html"
-            cp "$WASM" "site/$app/heaven.wasm"
+            if [ "$app" = "studio" ]; then
+              cp "src/vessel/public/$html" "site/$app/index.html"
+            else
+              cp -r src/vessel/public/* "site/$app/"
+              cp "src/vessel/public/$html" "site/$app/index.html"
+              cp "$WASM" "site/$app/heaven.wasm"
+            fi
           done
           cp core/test_suite.hvn site/test/test_suite.hvn
-          for app in repl ide studio test dashboard docs process debugger; do
+          for app in repl ide test dashboard docs process debugger; do
             find core lib stdlib tests -name '*.hvn' | while read -r f; do
               dst="site/$app/$f"
               mkdir -p "$(dirname "$dst")"
@@ -95,8 +99,7 @@ jobs:
           done
           test -s site/studio/index.html
           grep -q "MODE NAVIGATEUR STATIQUE" site/studio/index.html
-          test -s site/studio/vfs.js
-          test -s site/studio/vfs_manifest.json
+          test ! -e site/studio/heaven.wasm
           echo "=== Apps disponibles ==="
           ls -la site/
           echo "=== Studio Pages ==="
