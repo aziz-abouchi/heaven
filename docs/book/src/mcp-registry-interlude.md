@@ -1,7 +1,9 @@
 # Interlude — cycle de vie des outils MCP
 
 Cet interlude complète le chapitre 38, consacré au tooling runtime. Il
-décrit le contrat actuel du serveur MCP Zig et du registre Heaven.
+décrit le registre Heaven et son transport MCP. Le transport et une partie
+des adaptateurs restent implémentés en Zig ; les outils Heaven-native sont
+exécutés via le runtime Heaven.
 
 ## Quatre propriétés, pas un seul booléen
 
@@ -40,15 +42,23 @@ insuffisante, et non que leur résultat est nécessairement incorrect.
 
 ## Limites assumées
 
-Cette étape ne valide pas encore exhaustivement chaque inputSchema
-contre son parseur d'arguments réel. Elle ne couvre pas non plus tous
-les chemins de succès et d'échec des quatorze outils exposés. Le
-dispatch d'implémentation demeure une cascade Zig ; le registre contrôle
-l'admission, mais ne génère pas encore la table de dispatch.
+Le registre Heaven est la source de vérité des 16 outils déclarés ; les
+outils désactivés ne sont pas exposés. Le transport MCP reste Zig, mais
+l'ancien catalogue statique du serveur a été retiré : le serveur sérialise
+le registre et appelle les outils Heaven-native via `TT.run_tool`.
 
-La suite du chantier doit rapprocher schémas et parseurs, étendre les
-tests de bout en bout, puis remplacer progressivement le dispatch par
-une table d'implémentations contrôlée par le registre.
+Le sous-dispatch de `lib/mcp/tools.hvn` pour les cinq outils Heaven-native
+historiques est désormais paresseux : seul le handler sélectionné est
+évalué. Cela évite notamment d'exécuter `fs_read` pour une requête qui
+appelle un autre outil. Il conserve des wrappers locaux à cause d'un
+problème connu d'appel qualifié dans une branche conditionnelle.
+
+Cette évolution ne signifie pas que tout le transport, les adaptateurs
+natifs et les seize outils sont implémentés en Heaven, ni que les schémas
+couvrent l'intégralité de JSON Schema. La couverture de bout en bout reste
+incomplète et `validated=true` ne concerne que le discriminateur MCP
+bloquant effectivement présent. Aucune preuve formelle d'absence d'effets
+de bord ni mesure FAST/GREEN n'est revendiquée.
 
 
 ## Validation des arguments avant dispatch

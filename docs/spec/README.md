@@ -289,4 +289,6 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
 ## Gouvernance documentaire
 
+- [`../architecture/CLAIMS_AUDIT_2026-12-31.md`](../architecture/CLAIMS_AUDIT_2026-12-31.md) — preuves vérifiées sur main au 2026-12-31, limites des affirmations et dettes de réconciliation documentaire.
+
 - [`_documentation_traceability.md`](./_documentation_traceability.md) — contrat de traçabilité entre specs, code, tests, livre et illustrations ; statuts épistémiques, validation reproductible et contrôles progressifs.

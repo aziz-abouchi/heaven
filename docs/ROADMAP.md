@@ -1362,14 +1362,17 @@ Ordre obligatoire :
 
 - [x] Définir les états stable / experimental / disabled dans la source de vérité Heaven.
 - [x] Filtrer les outils désactivés de tools/list.
-- [x] Refuser les outils désactivés et inconnus avant le dispatch Zig.
+- [x] Refuser les outils désactivés et inconnus à la frontière d'admission du transport.
 - [x] Exposer lifecycle, dispatchabilité et validation dans _meta namespacé.
 - [x] Signaler les erreurs d'outil via isError: true et tester la continuité du serveur après un refus.
+- [x] Rendre paresseux le dispatch des cinq handlers Heaven-native historiques : seul le handler sélectionné est évalué (commit 3f16187b).
+- [x] Retirer le catalogue d'outils statique obsolète du serveur MCP ; le registre Heaven reste la source de vérité.
 - [ ] Valider exhaustivement chaque inputSchema contre le parseur réel.
 - [ ] Couvrir les chemins succès/arguments invalides/échec de chacun des outils exposés.
-- [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
+- [ ] Réduire la frontière Zig du transport et des adaptateurs natifs, sans prétendre que le serveur MCP est déjà Heaven-native.
+- [ ] Remplacer les chaînes de dispatch restantes par une représentation contrôlée par le registre lorsque les contrats et tests le permettent.
 
-La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale. Le dispatch paresseux du sous-ensemble Heaven-native ne prouve ni l'absence générale d'effets de bord, ni la migration du transport hors de Zig.
 
 
 ## GREEN & FAST — campagne #96 (2026-12-30)
