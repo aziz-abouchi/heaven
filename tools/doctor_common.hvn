@@ -1,0 +1,10 @@
+-- Shared read-only repository file predicates.
+-- The default ReadFile effect handler returns nil on read failure.
+-- The capability-aware Core primitive can return a sentinel string instead.
+-- A successful zero-byte read returns the empty string, which is present.
+import io
+
+file_readable nil = false
+file_readable content = content != "ERROR: File not found or unreadable"
+
+file_present path = file_readable (readFile path)
