@@ -150,3 +150,26 @@ A failed gate blocks the corresponding independence claim. Skipping a target or 
 5. Add a first Zig-absent CI probe only after a real non-Zig compiler artifact exists.
 
 The first milestone is not deleting build.zig. It is producing one end-to-end compiler path whose correctness can be compared and whose execution does not invoke Zig. Removing the bootstrap comes later.
+
+## 9. État de migration vérifié — 2026-12-31
+
+**État : Zig reste requis. L'indépendance n'est pas acquise.** Le dépôt conserve `build.zig`, `zig build`, la bibliothèque standard Zig et des implémentations Zig du compilateur, du runtime, des commandes et des tests. La présence d'un exécutable Heaven/QBE qui s'exécute sans runtime Zig ne prouve pas que le compilateur ou le chemin de construction soit indépendant de Zig.
+
+La décision de désengagement est suivie par [l'issue #992](https://github.com/aziz-abouchi/heaven/issues/992). Elle est un chantier P0 de l'architecture et doit rester visible dans les roadmaps, les livres et les critères de release.
+
+| Étape | État au 2026-12-31 | Preuve exigée avant clôture |
+|---|---|---|
+| Z0 inventaire | Partiel : plusieurs contrats et tables de migration existent ; inventaire exhaustif automatisé non démontré | Liste des invocations, modules, jobs CI et dépendances avec propriétaires et remplaçants |
+| Z1 contrats neutres | Partiel : contrats Core/MIR et frontière bootstrap existent ; audit complet des fuites Zig non démontré | Fixtures/ABI sans types, allocateurs ou erreurs Zig |
+| Z2 outils et pipeline Heaven-native | Partiel : doctor Heaven-native limité ; compilateur, CLI, build et tests dépendent encore de Zig | Tranches verticales différentielles, diagnostics et parité |
+| Z3 bootstrap Stage0/1/2 | Non démontré | Rebuild complet du compilateur et des outils, comparaison reproductible |
+| Z4 CI sans Zig | Non démontré | Job clean sans Zig, sans fallback, couvrant build/test/compiler |
+| Z5 retrait du bootstrap | Non commencé | Suppression après réussite de Z3/Z4 et procédure de récupération éprouvée |
+
+**Premier relevé statique de Z0 (main `4fe87c9`, 2026-12-31) :** 286 fichiers suivis en `.zig` : 274 sous `src/`, 4 sous `tests/`, 3 sous `bench/`, 3 sous `vendor/`, 1 sous `scripts/` et `build.zig` à la racine. `build.zig.zon` et les manifests vendor sont des dépendances de build supplémentaires, non incluses dans ce nombre de sources. Ce comptage ne couvre pas encore les invocations indirectes, imports, jobs CI, caches, artefacts générés ni références documentaires ; il ne constitue donc pas la clôture de Z0.
+
+**Automatisation de Z0 :** l'inventaire reproductible des sources, invocations, dépendances et jobs CI est suivi dans [#1010](https://github.com/aziz-abouchi/heaven/issues/1010). Cette automatisation ne vaut pas migration : chaque entrée doit encore être classée, possédée et dotée d'un remplaçant et d'un critère de retrait.
+
+**Travaux liés :** [#1011](https://github.com/aziz-abouchi/heaven/issues/1011) porte l'optimiseur récursif vérifiable ; [#1012](https://github.com/aziz-abouchi/heaven/issues/1012) porte la métrologie GREEN. Ils doivent accompagner la migration Heaven-native sans repousser le jalon P0 de désengagement Zig (#992).
+
+**Règle de communication :** employer « exécution sans runtime Zig » uniquement pour le cas effectivement vérifié ; employer « self-hosting partiel » pour les tranches Heaven qui construisent/exécutent leurs propres artefacts ; réserver « indépendant de Zig » à la réussite de Z4 sur la matrice publiée. Le retrait des sources Zig est une étape ultérieure, distincte.

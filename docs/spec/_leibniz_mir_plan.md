@@ -275,3 +275,13 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 `src/core/types.zig:84-199`, `src/core/semantic.zig:18`,
 `src/runtime/actor/mailbox.zig`, `src/core/mpst.zig`.
 
+## État CLI vérifié — 2026-12-31
+
+Le chemin MIR unique reste un objectif non achevé. Sur `main` au commit `4fe87c9` :
+- `heaven run file` passe encore par `runRun` puis `--eval-file` (évaluation AST) ;
+- `heaven run --mir-interp file` passe par `qbe_cmd.runRunMir` ;
+- `heaven run-mir file` reste une commande CLI distincte qui appelle le même exécuteur MIR ;
+- `src/commands/mir_lower.zig` fournit la lowering racine partagée, mais cela ne rend pas encore MIR le chemin par défaut.
+
+Le suivi d'implémentation et les gates de migration sont maintenant explicites dans [l'issue #1013](https://github.com/aziz-abouchi/heaven/issues/1013). Aucun fallback AST silencieux ne doit subsister après le basculement ; les gaps doivent être implémentés ou rejetés explicitement avant la suppression de l'ancien chemin.
+

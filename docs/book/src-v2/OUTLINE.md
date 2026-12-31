@@ -1,6 +1,6 @@
 # Learn You Some Heaven v2 — carte éditoriale
 
-> **État éditorial : 2026-12-30.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
+> **État éditorial : 2026-12-31.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
 >
 > **Source de vérité pour la navigation :** [SUMMARY.md](SUMMARY.md). Toute modification de l'ordre des chapitres doit commencer par ce sommaire et être répercutée ici.
 >
@@ -19,8 +19,24 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 
 ## Manuscrits et compléments hors décompte
 
-- **Interlude — Mesurer Heaven : Green & Fast sans classement artificiel** : guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel.
-- **Interlude — Mesurer et optimiser Heaven : état du 30 décembre 2026** : photographie de benchmark mainline, limites de provenance, décisions TCO/SCC et boucle d'optimisation vérifiable ; résultats diagnostiques, pas baseline propre.
+Le sommaire `SUMMARY.md` reste la source de vérité pour la liste exhaustive et l'ordre de navigation. Cette carte résume les compléments éditoriaux ; elle ne doit pas servir de substitut au sommaire.
+
+Le sommaire v2 comporte actuellement neuf interludes, répartis en deux groupes. Ils sont tous hors du décompte des 36 chapitres :
+
+**Architecture et suite**
+- Auto-optimisation : boucle commune Heaven/programmes utilisateurs, avec garanties et mesures indépendantes.
+- Compilation certifiée : proposition d'architecture, non chaîne complète implémentée.
+- Target-Native First : politique d'architecture ; JVM/BEAM prospectifs.
+- Suite Web, HDE et confiance distribuée : trajectoire et contrats, non preuve d'une suite complète livrée.
+
+**Mesure et méthode**
+- Observabilité native : contrat cible, progression et limites d'implémentation.
+- Green & Fast sans classement artificiel : profils et méthodologie comparative.
+- Mesurer le travail utile : unités sémantiques et comparabilité.
+- État du 30 décembre 2026 : photographie diagnostique mainline, pas baseline propre.
+- Suivi du 30 décembre 2026 : provenance, priorités TCO/SCC et protocole d'optimisation vérifiable.
+
+Le détail des titres et liens fait foi dans [SUMMARY.md](SUMMARY.md) ; cette liste résume les thèmes sans remplacer la navigation.
 
 | Élément | Statut | Règle éditoriale |
 |---|---|---|

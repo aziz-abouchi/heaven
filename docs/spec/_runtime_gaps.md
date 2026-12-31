@@ -1,4 +1,4 @@
-# Runtime gaps (OTP + Hab, 2026-10-28)
+# Journal historique — Runtime gaps (OTP + Hab, 2026-10-28)
 
 > **Note historique (2026-11-12)** — Ce fichier est un journal daté
 > conservé comme record de diagnostic. Certaines sections pré-`31b5ba1`
@@ -1533,3 +1533,4 @@ Options écartées :
 
 **Impact** : le chapitre 29 du livre promet QTT « pour tout », seul `let` est couvert.
 **Non prioritaire** : UTCP/MCP (RFC `d9479d8`) a un impact supérieur.
+

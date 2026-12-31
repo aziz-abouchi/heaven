@@ -1,6 +1,6 @@
 # Chapitre 4 — Voir comme : le pattern matching
 
-> **Version 2 (2026-11-04)** — refonte style LYAH/LYSE.
+> **Version 2 — révision éditoriale (2026-12-31)** — refonte style LYAH/LYSE.
 > Version publiée : `03-syntax-in-functions.md` (v1).
 > Référentiel de style : `05-recursion.md` (v2, pilote).
 
@@ -199,6 +199,16 @@ proprement, c'est partitionner correctement*. Si les cas se
 recouvrent, la définition est ambiguë. S'ils ne couvrent pas tout,
 elle est incomplète.
 
+## 4 bis. Quand choisir un pattern plutôt que `if`
+
+La règle pratique est simple : **si tu distingues des formes de données, écris les formes**. Pour une valeur qui peut être `nil` ou `cons x xs`, des constructeurs d'un type `data`, ou les états d'un protocole, préfère des clauses de pattern matching. La structure, les variables extraites et les cas traités sont alors visibles ensemble.
+
+Garde `if` lorsqu'il exprime réellement un prédicat booléen : comparer une mesure, tester une limite, choisir selon une condition calculée, faire un retour anticipé ou contrôler une boucle. Une garde comme `x < 0` reste une garde ; elle ne devient pas un constructeur.
+
+Ne transforme donc pas chaque `if` en pattern. Le bon critère n'est pas la quantité de syntaxe, mais la nature de la décision : **décomposition structurelle → pattern ; prédicat booléen → condition**.
+
+Les clauses Heaven restent ordonnées : le premier pattern dont la forme et la garde réussissent gagne. Le projet de mutualisation en decision plan est décrit dans [le contrat de pattern dispatch](../../spec/pattern-dispatch.md), mais cette optimisation est une cible et non une capacité à considérer comme déjà livrée. La règle de style est détaillée dans [la spec de pattern matching](../../spec/_pattern_matching_style.md).
+
 ## 5. Récursivité structurelle
 
 Le pattern matching et la récursion vont ensemble. Voyons pourquoi.
@@ -246,7 +256,9 @@ Rien à comprendre, tout à voir.
 >     fn_def.clauses[i].body     = (x + 1)          -- expression
 >     fn_def.num_clauses         = N
 >
-> **Plafond** : `num_clauses` était un `u8` à `[16]` (défaut Zig).
+> **Note historique à revalider** : le plafond et le détail d'implémentation décrits ci-dessous sont une photographie du compilateur au moment de la rédaction. Ne pas les utiliser comme contrat courant sans vérifier `src/core/` et les tests sur le HEAD étudié.
+>
+> **Plafond historique** : `num_clauses` était un `u8` à `[16]` (défaut Zig).
 > Passé à `[32]` le 2026-11-02. Si tu écris >32 clauses pour une même
 > fonction, **les dernières sont ignorées silencieusement**.
 >

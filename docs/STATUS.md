@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-12-25
+Dernière mise à jour : 2026-12-31
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -15,6 +15,10 @@ Légende :
 
 ## Progrès récents
 
+- **2026-12-31** : Chemin d'exécution MIR unique : audit du HEAD `4fe87c9` confirme que `heaven run` utilise encore `--eval-file` (AST), tandis que `--mir-interp` et `run-mir` utilisent MIR. Migration suivie par #1013 ; le basculement par défaut et le retrait de l'alias ne sont pas livrés.
+- **2026-12-31** : Nouveaux chantiers reliés à la trajectoire P0 : inventaire Zig automatisé Z0 (#1010), optimiseur récursif avec preuves, validation sémantique et rollback (#1011), métrologie GREEN énergie/ressources (#1012). Ces issues décrivent des travaux ouverts, pas des capacités livrées. Le désengagement de Zig reste non acquis ; les gains FAST/GREEN ne sont pas démontrés sans campagnes contrôlées.
+- **2026-12-31** : Désengagement de Zig confirmé comme chantier P0 (issue #992) : inventaire Z0, contrats neutres, migration Heaven-native, bootstrap Stage0/1/2, CI sans Zig, puis retrait conditionné. L'indépendance n'est pas acquise ; `build.zig`, `zig build` et les modules Zig restent requis. Pattern matching préféré aux cascades conditionnelles structurelles (issue #991), sans conversion mécanique des gardes/conditions booléennes.
+- **2026-12-31** : Mises à jour mainline vérifiées : PR #977 clarifie les métriques benchmark indisponibles sans substituts estimés (commit d8e7732) ; PR #980 remplace l'attente parent par pidfd/poll sous Linux avec fallback portable borné (55e1d31) ; PR #979 verrouille le contrat WAT self-tail-call via `return_call` et retire huit locals i64 mortes par fonction (efcba12) ; PR #981 ajoute des compteurs d'allocations du processus opt-in (`HEAVEN_ALLOC_STATS=1`), sans prétendre mesurer les allocations du runtime benchmarké ni les copies sémantiques (12bad34). La CI principale a ensuite terminé avec succès sur le HEAD précédent de cette PR (`6c98452e`) : static-contracts, build-and-test et vfs-manifest. Cette validation ne vaut pas pour les commits documentaires ultérieurs sans nouvelle exécution.
 - **2026-12-25** : Consolidation runtime et backends : signatures typées/quantifiées préservées dans Core (`aa8be39`), `DataStack` MIR borné (`4957927`), région bump QBE (`6c1ed17`) et durcissement de la région WASM (`653b557`). Mailboxes d'acteurs bornées en nombre et en octets (`ecca1b2`). Machine d'évaluation R1 à petits pas avec reprise du sous-ensemble arithmétique/conditionnel et comparaisons partielles (`77d3eb3` et évolutions associées). Pont navigateur Hab durci, copie servie synchronisée et documentation des limites (`6563fc6` à `2118eff`). La CI du dernier HEAD doit encore confirmer l'ensemble.
 - **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.
 - **2026-11-05** : P1c runtime — `heaven check` **syntax + arity CI-verrouilles** (`7addadd` → `c521867`, 5 faux diagnostics leves). `buildEqDecl` construit lambda+bind, `assign` dispatche, arity via `app_expr`+`simple_expr`+`msg_pool`. Curryfication **deja fonctionnelle** (edge case `(((f a) b) c)` documente). Book v2 : `SUMMARY.md` + `G-pieges.md` + 5 SVG manquants. `check_all.sh` §7b + 3 tests regression (`tests/hvn-check/`). PROJET SAIN.
@@ -158,10 +162,10 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `prove by eval` | ✅ | `verifyByEval` | — |
 | `prove by simplify` | ✅ | `verifyBySimplify` (fixpoint) | — |
 | perf `prove by simplify` | ✅ | t_distrib 1416ms -> 66ms (a0a8485/9c90969) | convergence structurelle du pipeline -- comparaison d'Id jamais valide sur arbres ré-alloués |
-| `prove by induction x` | ⏸️ | `verifyByInduction` désactivé | Ancien prototype invalidait le théorème demandé ; statut `proposed`, aucun effet de bord, aucune certification |
+| `prove by induction x` | 🚧 | `verifyByInduction` désactivé (prototype non fiable) | retourne proposed ; réactivation conditionnée à une preuve construite et typée pour le théorème courant |
 | `prove by rewrite` | ⚠️ | `verifyByRewrite` | dépend de `canonEqStr` (appelle structuralEql, canon.zig:234) |
 | `prove t by { ... }` (tactics) | ✅ | `runTacticsBlock` | simplify/refl/exact/induction/rewrite/apply/seq/try/repeat |
-| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
+| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | fragment testé, non formellement vérifié ; Eq/refl universe-polymorphes, élimination eq_rect_nat limitée à Nat ; axiomes et réductions dans le TCB |
 | Types quotients | ⚠️ | `src/kernel/test_quotient.zig` | kernel prêt, exposition .hvn reste à faire |
 | Proof irrelevance | ⚠️ | `src/kernel/test_proof_irrelevance.zig` | kernel prêt, non exposé en .hvn |
 | Skills (`:skill`) | ✅ | `skill.zig` + `ProofSession` | refactor v2 : `body: []const u8` unifié |

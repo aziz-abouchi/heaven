@@ -4,6 +4,8 @@
 
 ## Navigation
 
+- [Audit de cohérence documentaire (2026-12-31)](../architecture/DOCUMENTATION_AUDIT_2026-12-31.md) — état des deux éditions, des spécifications et des illustrations.
+
 La table des matières canonique est [src/SUMMARY.md](src/SUMMARY.md). Elle répertorie les chapitres, annexes, guides et interludes. Cette page ne maintient volontairement pas une seconde liste manuelle des chapitres, afin d'éviter les divergences.
 
 - [Livre v1 publié](https://aziz-abouchi.github.io/heaven/)

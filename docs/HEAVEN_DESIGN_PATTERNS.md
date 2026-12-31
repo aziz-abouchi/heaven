@@ -1,5 +1,9 @@
 # Heaven Design Patterns — Self-Hosting Edition
 
+> **Journal historique d'expériences — 2026-12-28, non norme générale.** Les observations et contournements ci-dessous doivent être revalidés contre le compilateur courant avant réutilisation. En particulier, la règle « 6+ constructeurs » et la séparation systématique en petits types sont des hypothèses/workarounds locaux, pas une règle de conception des ADT.
+>
+> Pour le style courant, préférer le pattern matching aux cascades conditionnelles lorsqu'elles représentent des formes structurelles ; conserver `if` pour les prédicats booléens, gardes, early returns et boucles. Voir [la spec de style](spec/_pattern_matching_style.md), [le contrat de dispatch](spec/pattern-dispatch.md) et [issue #991](https://github.com/aziz-abouchi/heaven/issues/991).
+
 Découvertes issues de la session 2026-12-28 (Voie C du self-hosting).
 
 ## 1. Pattern Matching et Nombre de Constructeurs

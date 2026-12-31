@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svg-title svg-desc" viewBox="0 0 500 320" font-family="Georgia, serif">
+  <title id="svg-title">Trois gardes pour définir signe</title>
+  <desc id="svg-desc">Un arbre de décision part de signe x et présente trois gardes ordonnées : x inférieur à zéro produit moins un ; x égal à zéro produit zéro ; otherwise produit un. Le schéma illustre une sélection par prédicats booléens, pas un dispatch par constructeurs.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Diviser pour définir

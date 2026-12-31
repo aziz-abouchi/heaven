@@ -4,6 +4,20 @@
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
 > binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
 
+## Addendum vérifié — 2026-12-31
+
+Les lignes ci-dessous complètent la photographie du 2026-12-24 ; elles ne réécrivent pas les observations historiques. Les commits de référence sont intégrés à `main` au HEAD `12bad348`.
+
+| Domaine | État vérifié sur main | Limite à ne pas masquer |
+|---|---|---|
+| Comparaison benchmark | Les métriques d'allocations/copies non instrumentées restent nulles avec une raison explicite (PR #977). | Pas d'estimation depuis RSS ou durée ; les compteurs compilateur ne sont pas les compteurs d'exécution. |
+| Attente processus benchmark | pidfd + poll sous Linux ; fallback portable borné (PR #980). | Optimisation du runner, pas accélération du programme mesuré démontrée. |
+| Self-tail-call WASM | Le WAT généré vérifie `return_call` sur un fixture récursif ; les locals i64 mortes sont retirées (PR #979). | Contrat d'émission et test de correction ; aucun gain runtime général revendiqué. Wasmtime absent peut faire sauter l'exécution après les assertions d'émission. |
+| Observabilité allocations processus | Compteurs opt-in `HEAVEN_ALLOC_STATS=1` : allocations réussies, octets demandés cumulés, live/peak et échecs (PR #981). | Mesure du processus instrumenté, non attribution au runtime d'un programme benchmarké, non RSS OS, non copies sémantiques ; snapshots atomiques non transactionnels. |
+| Statistiques appariées | PR #982 en cours hors main à la date de cet addendum. | Ne pas présenter les comparaisons par index de round comme le protocole A/B causal complet (#926/#946). |
+
+Le statut du binaire et les fonctionnalités courantes doivent être relus dans `docs/STATUS.md`, généré depuis `docs/status.json`. Les notes de cette section restent attachées aux commits cités et ne remplacent pas une validation CI du HEAD courant.
+
 ## Statut du binaire
 
 - **Version binaire** : `v0.1.0` (voir `heaven --version`)
@@ -30,7 +44,7 @@
 | 14 | `heaven check` = typechecker | ✅ syntax (exit 1, ERROR tree-sitter) + arity (`fn_arity`, `msg_pool`). Pas d'unification complète (Typer minimal). | ⚠️ Partiel |
 | 15 | `heaven test` tous les tests | Oui, si on utilise `heaven test tests/`. `heaven run` = 1 test | ⚠️ Piège |
 | 16 | Magics d'algebre symbolique (expand, integrate, solve) | OK `b615f69` : vtable + backend + shell, runtime verifie (x^3/3, 2, -2) | OK |
-| 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-11, 68/68 fixtures validées sur QBE, MIR et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
+| 17 | Interpréteur MIR et chemin d'exécution unique | Sur `main` (`4fe87c9`, 2026-12-31), `heaven run file` appelle encore `runRun` puis `--eval-file` (chemin AST). `heaven run --mir-interp file` et `heaven run-mir file` passent par `qbe_cmd.runRunMir` (interpréteur MIR). La lowering racine partagée existe (`src/commands/mir_lower.zig`), mais le chemin MIR par défaut et la suppression de l'ancienne voie ne sont pas livrés. Les anciens résultats différentiels datés ne certifient que leurs fixtures historiques. Voir [plan Leibniz-MIR](./_leibniz_mir_plan.md), jalons P2b/P5. | ⚠️ MIR opt-in ; chemin unique non atteint |
 
 | 18 | CLI `heaven dump-sexpr` | Commande restaurée via `sexpr_dump.formatId` (pas `formatInfix`) ; sortie bufferisée, rejets explicites sans sortie partielle, déclarations hors sous-ensemble refusées, `--diag` différé. Smoke CLI complet vert en CI sur `7ec5391` (2026-12-24). | ⚠️ Sous-ensemble expressions validé |
 ## Ce qui **est** vrai (livré et testé)
