@@ -18,6 +18,10 @@ Cet instantané complète les entrées historiques ci-dessous ; il ne les rééc
 
 Le statut courant des fonctionnalités doit être revalidé depuis le code, les tests et la CI du HEAD considéré. Les tableaux datés ci-dessous restent des traces historiques tant que leur preuve n'a pas été réexécutée.
 
+> **Registre historique — ne pas utiliser comme état courant sans revalidation.** Les tableaux, pourcentages, versions, résultats de tests et affirmations qui suivent proviennent de relevés effectués à des dates et sur des commits différents. Ils ne constituent pas une photographie cohérente du HEAD actuel. Une ligne ne peut redevenir un claim courant qu'après vérification du code, d'un test pertinent et de la CI sur le SHA visé. En cas de divergence, l’« Instantané vérifié » ci-dessus et les preuves attachées au HEAD contrôlé prévalent.
+
+## Registre historique à revalider claim par claim
+
 ## Statut du binaire
 
 - **Version binaire** : `v0.1.0` (voir `heaven --version`)
