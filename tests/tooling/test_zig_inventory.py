@@ -13,7 +13,7 @@ class ZigInventoryTests(unittest.TestCase):
     def test_tracks_every_zig_source_and_classifies_by_role(self):
         files = {
             "build.zig": 'const std = @import("std");\n',
-            "src/core/mir.zig": 'const std = @import("std");\nconst parser = @import("../parse.zig");\n',
+            "src/core/mir.zig": 'const std = @import("std");\nconst parser = @import("parse.zig");\n',
             "src/parse.zig": 'const builtin = @import("builtin");\n',
             "src/platform/tls.zig": 'const std = @import("std");\n',
             "tests/unit_test.zig": 'const std = @import("std");\n',
@@ -34,7 +34,7 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertEqual(1, categories["legacy_vessel_subsystem"])
         self.assertEqual(1, categories["vendored_dependency"])
         self.assertIn(
-            {"source": "src/core/mir.zig", "line": 2, "module": "../parse.zig", "kind": "tracked_source", "target": "src/parse.zig"},
+            {"source": "src/core/mir.zig", "line": 2, "module": "parse.zig", "kind": "tracked_source", "target": "src/parse.zig"},
             data["imports"],
         )
 
@@ -93,13 +93,13 @@ const options = @import("build_options");
 
     def test_scans_multiline_imports_and_absolute_zig_commands(self):
         files = {
-            "src/multiline.zig": 'const parser = @import(\n    "../parse.zig"\n);\\n',
+            "src/multiline.zig": 'const parser = @import(\n    "parse.zig"\n);\\n',
             "src/parse.zig": "",
             "scripts/build.sh": "/opt/zig/zig build-exe src/main.zig\\n",
         }
         data = INVENTORY.build_inventory(files)
         self.assertIn(
-            {"source": "src/multiline.zig", "line": 1, "module": "../parse.zig",
+            {"source": "src/multiline.zig", "line": 1, "module": "parse.zig",
              "kind": "tracked_source", "target": "src/parse.zig"},
             data["imports"],
         )
