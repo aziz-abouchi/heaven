@@ -69,8 +69,10 @@ pub fn streamRead(stream: std.net.Stream, buffer: []u8) std.net.Stream.ReadError
     return stream.read(buffer);
 }
 
-pub fn readEnergyUJ() !u64 {
-    return 0;
+/// Energy counters are not implemented on macOS.
+/// Do not encode unavailability as a physically meaningful zero.
+pub fn readEnergyUJ() error{Unsupported}!u64 {
+    return error.Unsupported;
 }
 
 // 2026-10-28 (macOS) : no-op pour compiler engine_expr.zig.
