@@ -27,16 +27,24 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
       arrayBuffer: async () => data.slice().buffer,
     };
   };
+  let decoderConstructions = 0;
+  class CountingTextDecoder extends TextDecoder {
+    constructor(...args) {
+      super(...args);
+      decoderConstructions += 1;
+    }
+  }
   const window = { HEAVEN_VFS_DEBUG: false };
   vm.runInNewContext(source, {
     window,
     fetch: fakeFetch,
     console: { log() {}, warn() {} },
-    TextDecoder,
+    TextDecoder: CountingTextDecoder,
     Uint8Array,
     Map,
   });
 
+  assert.equal(decoderConstructions, 1);
   await window.HeavenVFS.vfsInit("/assets");
   const memory = { buffer: new ArrayBuffer(256) };
   const imports = window.HeavenVFS.makeVfsImports(() => memory);
@@ -46,6 +54,7 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   const emptyPath = pathBytes.encode("empty.hvn");
   bytes.set(emptyPath, 0);
   assert.equal(imports.js_vfs_read_file(0, emptyPath.length), 1);
+  assert.equal(decoderConstructions, 1);
   imports.js_vfs_copy_buffer(128, 0);
 
   const onePath = pathBytes.encode("one.hvn");
