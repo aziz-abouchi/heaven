@@ -31,7 +31,7 @@ tier_mark tier =
 render_feature3 feature =
   (cat3 "| "
     (cat5 (escape_pipe (field_str feature "name")) " | "
-      (tier_mark (field_str feature "tier)) " | "
+      (tier_mark (field_str feature "tier")) " | "
       (cat3 (escape_pipe (field_str feature "proof")) " |\\n" "")) "")
 
 render_feature4 feature =
