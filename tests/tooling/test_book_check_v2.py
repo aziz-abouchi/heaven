@@ -15,7 +15,7 @@ SPEC.loader.exec_module(BOOK_CHECK)
 class McpErrorReportingTests(unittest.TestCase):
     def test_mcp_transport_errors_keep_expected_case_and_do_not_raise(self):
         def fake_run(command, **kwargs):
-            if command[-1] == "mcp" and '"id":2' in kwargs.get("input", ""):
+            if command[-1] == "mcp" and '"statement"' in kwargs.get("input", ""):
                 raise OSError("simulated MCP transport failure")
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
