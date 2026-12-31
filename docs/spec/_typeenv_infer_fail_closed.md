@@ -905,4 +905,4 @@ Le diagnostic des usages non déclarés se termine par un véritable saut de lig
 
 Les diagnostics de `LinearChecker.formatErrors` sont maintenant émis dans l'ordre lexicographique des noms, indépendamment de l'ordre d'insertion dans les tables de hachage. Le formatter rassemble les noms déclarés et les usages hors contexte, trie cette liste, puis produit les diagnostics. Un test construit deux contextes équivalents avec des ordres d'insertion différents et compare les sorties octet par octet.
 
-Le tri ajoute un coût O(n log n) et un tampon temporaire O(n) au formatage des erreurs. Ce chemin n'est exécuté que pour produire des diagnostics ; aucun gain de performance n'est revendiqué. Les lignes temporaires sont libérées après leur copie dans le buffer final.
+Le tri ajoute un coût O(n log n) et un tampon temporaire O(n) au formatage des erreurs. Ce chemin n'est exécuté que pour produire des diagnostics ; aucun gain de performance n'est revendiqué. Chaque ligne formatée est libérée à la sortie de son bloc, immédiatement après sa copie dans le buffer final, y compris si l'ajout au buffer échoue.
