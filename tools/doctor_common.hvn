@@ -1,6 +1,6 @@
 -- Shared read-only repository file predicates.
--- The current @fs_read contract returns this sentinel on read failure.
--- Empty content remains distinct from the failure sentinel.
+-- The default ReadFile effect returns no value on read failure.
+-- Empty content is a valid string and remains distinct from nil.
 import io
 
-file_present path = (readFile path) != "ERROR: File not found or unreadable"
+file_present path = (readFile path) != nil
