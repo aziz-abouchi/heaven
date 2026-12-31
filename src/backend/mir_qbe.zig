@@ -1140,19 +1140,24 @@ test "QBE secondary functions use the root string pool after compiler migration"
     try std.testing.expect(std.mem.indexOf(u8, qbe, "$str_f1235_0") == null);
 }
 
-test "QBE indirect calls guard table bounds and target arity" {
+test "QBE indirect calls guard closure memory, table bounds and target arity" {
     const allocator = std.testing.allocator;
     var root = MirFunction.init(allocator);
     defer root.deinit();
 
     const entry = try root.newBlock();
+    const closure = root.newReg();
     const callee = root.newReg();
+    const fn_index = root.newReg();
     const result = root.newReg();
     try root.blocks.items[entry].instrs.append(allocator, .{
-        .fn_ref = .{ .dest = callee, .name = 77 },
+        .fn_ref = .{ .dest = fn_index, .name = 77 },
+    });
+    try root.blocks.items[entry].instrs.append(allocator, .{
+        .load_at = .{ .dest = callee, .base = closure, .offset = 0 },
     });
     const args = try allocator.alloc(Reg, 1);
-    args[0] = callee;
+    args[0] = closure;
     try root.blocks.items[entry].instrs.append(allocator, .{
         .call_indirect = .{ .dest = result, .callee = callee, .args = args },
     });
@@ -1173,10 +1178,11 @@ test "QBE indirect calls guard table bounds and target arity" {
     const qbe = try emitQbe(allocator, &root);
     defer allocator.free(qbe);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "data $__fmeta = { l 1 }") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r0, 0") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r0, 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "@closure_bad") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "copy $__heaven_data") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r1, 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r1, 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "ceql %t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "hlt") != null);
 }
 
 test "QBE backend rejects unresolved fallthrough" {
