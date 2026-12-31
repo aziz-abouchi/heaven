@@ -435,3 +435,10 @@ Le prototype Heaven introduit maintenant un modèle séparé du flux linéaire h
 - l'émetteur dédié produit les labels `@bN`, les cibles de branche et les listes `phi @bN %value`.
 
 Des snapshots Heaven couvrent les cibles de branche, les sauts, les retours et l'identité des prédécesseurs de phi. Cette étape ne constitue PAS encore l'adaptateur exhaustif : le parseur du corpus partagé et `mir_to_heaven.zig` construisent toujours le sous-ensemble linéaire C04 ; ils ne transportent pas encore des `BasicBlock` Zig complets vers `CfgMirFn`. La validation des prédécesseurs, des arités phi, du dominance/SSA et l'exécution native d'un CFG multi-blocs restent à faire. Aucune validation de compilation/exécution de ces nouveaux snapshots n'est revendiquée à ce stade.
+
+
+### CFG C05 — branch/phi multi-blocs (tests ajoutés, validation en attente)
+
+Le test Zig construit un vrai MIR à quatre blocs : bloc d'entrée avec branche conditionnelle, deux prédécesseurs qui produisent chacun une valeur, puis bloc de fusion avec un `phi` à deux entrées. Il exécute les deux chemins (condition vraie et fausse) dans l'interpréteur MIR et dans le binaire natif produit via QBE. Le test Heaven construit le même graphe sous forme de `CfgMirFn`, émet les labels/terminators/phi, puis soumet la sortie au parseur QBE lorsqu'il est disponible.
+
+Ces tests sont ajoutés mais n'ont pas encore été exécutés dans cette session. La parité sémantique Heaven ↔ Zig n'est donc pas certifiée : le test Heaven valide actuellement la structure et la syntaxe QBE, tandis que le test Zig valide l'exécution des deux chemins. La prochaine étape est un adaptateur commun de vrais blocs MIR vers `CfgMirFn`, puis l'exécution native des deux sorties sur les mêmes entrées.
