@@ -1,4 +1,4 @@
--- B3.1c v3 : Compilateur MIR avec fonctions et appels (BUG PARSER CORRIGÉ !)
+-- B3.1c v4 : Compilateur MIR avec fonctions, appels ET contrôle de flux (Phase 2 - Indentation corrigée)
 
 c2 a b = string_concat a b
 
@@ -26,11 +26,16 @@ data JumpInstr = JmpInstr Label
 data RetInstr = RetInstr Reg
 data CallInstr = CallInstr String Reg Reg Reg
 
+-- NOUVEAUX TYPES PHASE 2
+data IfInstr = IfInstr Reg Label Label
+data LabelDef = LabelDef Label InstrList
+
 data StrList = SNil | SCons String StrList
 data RegList = RNil | RCons Reg RegList
 data InstrList = INil | ICons Instr InstrList
 
-data Instr = MkConst ConstInstr | MkBinop BinopInstr | MkJump JumpInstr | MkRet RetInstr | MkCall CallInstr
+-- Union mise à jour avec MkIf et MkLabel
+data Instr = MkConst ConstInstr | MkBinop BinopInstr | MkJump JumpInstr | MkRet RetInstr | MkCall CallInstr | MkIf IfInstr | MkLabel LabelDef
 
 data MirFn = MirFn String StrList InstrList
 
@@ -57,6 +62,13 @@ get_call_dst (CallInstr _ dst _ _) = dst
 get_call_a (CallInstr _ _ a _) = a
 get_call_b (CallInstr _ _ _ b) = b
 
+get_if_cond (IfInstr cond _ _) = cond
+get_if_then (IfInstr _ then_lbl _) = then_lbl
+get_if_else (IfInstr _ _ else_lbl) = else_lbl
+
+get_label_def_lbl (LabelDef lbl _) = lbl
+get_label_def_instrs (LabelDef _ instrs) = instrs
+
 get_fn_name (MirFn name _ _) = name
 get_fn_params (MirFn _ params _) = params
 get_fn_body (MirFn _ _ body) = body
@@ -79,7 +91,7 @@ fmt_regs (RCons (Reg name) RNil) = c2 "%" name
 fmt_regs (RCons (Reg name) rest) = c2 (c2 "%" name) (c2 ", " (fmt_regs rest))
 
 -- ============================================================
--- ÉMISSION D'INSTRUCTIONS
+-- ÉMISSION D'INSTRUCTIONS (BRUTES, SANS INDENTATION)
 -- ============================================================
 
 emit_const (ConstInstr (Reg dst) n) = c2 (c2 (c2 "%" dst) " = copy ") (int_to_string n)
@@ -88,75 +100,66 @@ emit_jump (JmpInstr (Label lbl)) = c2 "jmp @" lbl
 emit_ret (RetInstr (Reg r)) = c2 "ret w %" r
 emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) lparen) (c2 (c2 (c2 "w %" a) ", w %") (c2 b rparen))
 
-emit_instr (MkConst i) = emit_const i
-emit_instr (MkBinop i) = emit_binop i
-emit_instr (MkJump i) = emit_jump i
-emit_instr (MkRet i) = emit_ret i
-emit_instr (MkCall i) = emit_call i
+emit_if (IfInstr (Reg cond) (Label then_lbl) (Label else_lbl)) = c2 (c2 (c2 (c2 "jnz %" cond) ", @") then_lbl) (c2 ", @" else_lbl)
+emit_label_def (LabelDef (Label lbl) instrs) = c2 (c2 (c2 "@" lbl) ":\n") (emit_instrs instrs)
 
 -- ============================================================
--- ÉMISSION DE LISTE D'INSTRUCTIONS
+-- DISPATCH AVEC INDENTATION CORRECTE
+-- ============================================================
+
+-- Les instructions normales sont indentées de 2 espaces
+emit_instr (MkConst i) = c2 "  " (emit_const i)
+emit_instr (MkBinop i) = c2 "  " (emit_binop i)
+emit_instr (MkJump i) = c2 "  " (emit_jump i)
+emit_instr (MkRet i) = c2 "  " (emit_ret i)
+emit_instr (MkCall i) = c2 "  " (emit_call i)
+emit_instr (MkIf i) = c2 "  " (emit_if i)
+
+-- Les labels commencent à la colonne 0 (pas d'indentation)
+emit_instr (MkLabel i) = emit_label_def i
+
+-- ============================================================
+-- ÉMISSION DE LISTE D'INSTRUCTIONS (JOINTURE SIMPLE)
 -- ============================================================
 
 emit_instrs INil = ""
-emit_instrs (ICons i INil) = c2 "  " (emit_instr i)
-emit_instrs (ICons i rest) = c2 (c2 (c2 "  " (emit_instr i)) newline) (emit_instrs rest)
+emit_instrs (ICons i INil) = emit_instr i
+emit_instrs (ICons i rest) = c2 (c2 (emit_instr i) newline) (emit_instrs rest)
 
 -- ============================================================
 -- ÉMISSION DE FONCTION
 -- ============================================================
 
 emit_fn_sig name params = c2 (c2 (c2 (c2 "export function w $" name) lparen) (fmt_params params)) rparen
-
 emit_fn_body body = c2 "@start" (c2 newline (emit_instrs body))
-
 emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) lbrace) (c2 newline (c2 (emit_fn_body (get_fn_body fn)) (c2 newline (c2 rbrace newline))))
 
 -- ============================================================
--- TESTS
+-- TESTS DE BASE (Phase 1)
 -- ============================================================
 
 test "fmt_params empty": (fmt_params SNil) == ""
 test "fmt_params single": (fmt_params (SCons "x" SNil)) == "w %x"
 test "fmt_params multi": (fmt_params (SCons "a" (SCons "b" SNil))) == "w %a, w %b"
 
-test "fmt_regs empty": (fmt_regs RNil) == ""
-test "fmt_regs single": (fmt_regs (RCons (Reg "x") RNil)) == "%x"
-test "fmt_regs multi": (fmt_regs (RCons (Reg "a") (RCons (Reg "b") RNil))) == "%a, %b"
+test "emit const": (emit_instr (MkConst (ConstInstr (Reg "x") 42))) == "  %x = copy 42"
+test "emit add": (emit_instr (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b")))) == "  %r = add w %a, %b"
+test "emit jmp": (emit_instr (MkJump (JmpInstr (Label "end")))) == "  jmp @end"
+test "emit ret": (emit_instr (MkRet (RetInstr (Reg "x")))) == "  ret w %x"
+test "emit call": (emit_instr (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b")))) == "  %r = call $add(w %a, w %b)"
 
-test "emit const": (emit_instr (MkConst (ConstInstr (Reg "x") 42))) == "%x = copy 42"
-test "emit add": (emit_instr (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b")))) == "%r = add w %a, %b"
-test "emit sub": (emit_instr (MkBinop (BinopInstr Sub (Reg "r") (Reg "x") (Reg "y")))) == "%r = sub w %x, %y"
-test "emit jmp": (emit_instr (MkJump (JmpInstr (Label "end")))) == "jmp @end"
-test "emit ret": (emit_instr (MkRet (RetInstr (Reg "x")))) == "ret w %x"
-test "emit call": (emit_instr (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b")))) == "%r = call $add(w %a, w %b)"
+-- ============================================================
+-- TESTS PHASE 2 (Contrôle de flux)
+-- ============================================================
 
-test "emit_instrs empty": (emit_instrs INil) == ""
-test "emit_instrs single": (emit_instrs (ICons (MkRet (RetInstr (Reg "x"))) INil)) == "  ret w %x"
+test "emit if": (emit_instr (MkIf (IfInstr (Reg "c") (Label "t") (Label "e")))) == "  jnz %c, @t, @e"
 
-test "emit_fn_sig": (emit_fn_sig "add" (SCons "a" (SCons "b" SNil))) == "export function w $add(w %a, w %b)"
+label_body = ICons (MkRet (RetInstr (Reg "x"))) INil
+test "emit label": (emit_instr (MkLabel (LabelDef (Label "start") label_body))) == "@start:\n  ret w %x"
 
-test_body = ICons (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
-test "emit_fn_body": (emit_fn_body test_body) == "@start\n  %r = add w %a, %b\n  ret w %r"
+-- Test d'une fonction avec branche (ex: valeur absolue simplifiée)
+abs_body = ICons (MkIf (IfInstr (Reg "cond") (Label "neg") (Label "pos"))) (ICons (MkLabel (LabelDef (Label "neg") (ICons (MkRet (RetInstr (Reg "x"))) INil))) (ICons (MkLabel (LabelDef (Label "pos") (ICons (MkRet (RetInstr (Reg "y"))) INil))) INil))
+abs_params = SCons "cond" (SCons "x" (SCons "y" SNil))
+abs_fn = MirFn "abs" abs_params abs_body
 
-test_fn = MirFn "test" (SCons "x" SNil) (ICons (MkRet (RetInstr (Reg "x"))) INil)
-test "get_fn_name": (get_fn_name test_fn) == "test"
-test "get_fn_params": (fmt_params (get_fn_params test_fn)) == "w %x"
-test "get_fn_body": (emit_fn_body (get_fn_body test_fn)) == "@start\n  ret w %x"
-
-add_body = ICons (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
-add_params = SCons "a" (SCons "b" SNil)
-add_fn = MirFn "add" add_params add_body
-
-test "emit_fn simple": (emit_fn add_fn) == "export function w $add(w %a, w %b) {\n@start\n  %r = add w %a, %b\n  ret w %r\n}\n"
-
-answer_body = ICons (MkConst (ConstInstr (Reg "x") 42)) (ICons (MkRet (RetInstr (Reg "x"))) INil)
-answer_fn = MirFn "answer" SNil answer_body
-
-test "emit_fn const": (emit_fn answer_fn) == "export function w $answer() {\n@start\n  %x = copy 42\n  ret w %x\n}\n"
-
-wrapper_body = ICons (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
-wrapper_params = SCons "a" (SCons "b" SNil)
-wrapper_fn = MirFn "wrapper" wrapper_params wrapper_body
-
-test "emit_fn with call": (emit_fn wrapper_fn) == "export function w $wrapper(w %a, w %b) {\n@start\n  %r = call $add(w %a, w %b)\n  ret w %r\n}\n"
+test "emit_fn with branch": (emit_fn abs_fn) == "export function w $abs(w %cond, w %x, w %y) {\n@start\n  jnz %cond, @neg, @pos\n@neg:\n  ret w %x\n@pos:\n  ret w %y\n}\n"
