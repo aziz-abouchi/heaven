@@ -268,7 +268,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     typer.node_positions = &bridge.node_positions;
     typer.node_end_positions = &bridge.node_end_positions;
     typer.checkAll();
-    if (typer.allocation_failed) return error.OutOfMemory;
+    if (typer.allocation_failed or diags.allocation_failed) return error.OutOfMemory;
 
     var diag_json = std.ArrayListUnmanaged(u8){};
     defer diag_json.deinit(allocator);
