@@ -16,19 +16,24 @@ parse_request raw =
   let line_end = (string_index_of_byte raw 13) in
   (if (< line_end 0)
     (_invalid_request unit)
-    (let first = (string_substring raw 0 line_end) in
-      let space1 = (string_index_of_byte first 32) in
-      (if (<= space1 0)
+    (if (>= (+ line_end 1) (string_length raw))
+      (_invalid_request unit)
+      (if ((string_substring raw (+ line_end 1) 1) != "\\n")
         (_invalid_request unit)
-        (let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
-          let space2 = (string_index_of_byte rest 32) in
-          (if (<= space2 0)
+        (let first = (string_substring raw 0 line_end) in
+          let space1 = (string_index_of_byte first 32) in
+          (if (<= space1 0)
             (_invalid_request unit)
-            (let method = (string_substring first 0 space1) in
-              let path = (string_substring rest 0 space2) in
-              (if ((string_length path) == 0)
+            (let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
+              let space2 = (string_index_of_byte rest 32) in
+              (if (<= space2 0)
                 (_invalid_request unit)
-                (pair method (pair path nil)))))))))
+                (let method = (string_substring first 0 space1) in
+                  let path = (string_substring rest 0 space2) in
+                  let version = (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1))) in
+                  (if (((string_length path) == 0) || ((string_length version) == 0))
+                    (_invalid_request unit)
+                    (pair method (pair path nil))))))))))
 
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
