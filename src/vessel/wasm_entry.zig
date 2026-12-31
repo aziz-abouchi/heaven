@@ -96,7 +96,7 @@ pub fn log(
     var buf: [1024]u8 = undefined;
     const msg = std.fmt.bufPrint(&buf, prefix ++ format, args) catch return;
 
-    js_env.hostLogWrite(msg.ptr, msg.len);
+    js_env.js_console_log(msg.ptr, msg.len);
 }
 
 const allocator = platform.allocator;
