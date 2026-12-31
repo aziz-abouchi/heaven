@@ -4,14 +4,14 @@
 
 
 **Synchronisation :** 2026-12-31.  
-**Base :** branche `main` au moment de la création de cette révision.  
+**Base :** `main` synchronisée sur `a5ff24a8a9443cf31cc39a4cd7d6997420787557`.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
 Ce document est la gouvernance active. Les anciens tableaux de PR et les états datés ne doivent pas être interprétés comme l'état courant du dépôt ; GitHub, les SHA et les runs CI exacts font foi.
 
 ## État Studio et service Web — 2026-12-31
 
-- Branche `refactor/remove-vessel-runtime` : retrait du démarrage `startVesselServer`, suppression de `src/vessel/`, déplacement des entrées WASI/WASM vers `src/wasm/`, suppression des anciens iframes et assets ; le serveur natif `core/http_server.hvn` reste le seul chemin Web cible. CI et intégration `main` en attente.
+- [PR #1014](https://github.com/aziz-abouchi/heaven/pull/1014), branche `refactor/remove-vessel-runtime` : retrait du démarrage `startVesselServer`, suppression de `src/vessel/`, déplacement des entrées WASI/WASM vers `src/wasm/`, suppression des anciens iframes et assets ; le serveur natif `core/http_server.hvn` reste le seul chemin Web cible. Une première CI a révélé un ancien test qui lisait un asset supprimé ; le fixture est maintenant sous `tests/web/fixtures/` et doit être revalidé.
 - Studio : éditeur scratch avec coloration Heaven et synchronisation du scroll ; aucun workspace persistant ni service build/test/run n'est encore connecté. Open/Save/Build/Test/Run/Proof restent désactivés.
 - REPL et Dashboard : pages d'attente natives, sans iframes, WASM legacy ou données synthétiques.
 - Prochaines tranches : workspace capability-scoped et confinement filesystem ; jobs natifs corrélés ; diagnostics structurés ; REPL sur la même session ; snapshots runtime/processus et debugger réels.
