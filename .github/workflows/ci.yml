@@ -62,7 +62,7 @@ jobs:
       - name: Differential fuzzer classifier unit tests
         run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
       - name: Book doctest parser unit tests
-        run: python3 -m unittest discover -s tests/tooling -p 'test_doctest.py' -v
+        run: python3 -m unittest discover -s tests/tooling -p 'test_*.py' -v
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       - name: Name collisions between lib/parse modules and heaven_parse
