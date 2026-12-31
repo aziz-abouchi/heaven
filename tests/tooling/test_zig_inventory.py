@@ -19,9 +19,11 @@ class ZigInventoryTests(unittest.TestCase):
             "tests/unit_test.zig": 'const std = @import("std");\n',
             "bench/fixture.zig": "pub fn main() void {}\n",
             "src/main.pre-loader.zig": "historical\n",
+            "src/vessel/bridge.zig": "legacy bridge\n",
+            "vendor/tree-sitter-heaven/bindings/zig/root.zig": "vendored binding\n",
         }
         data = INVENTORY.build_inventory(files)
-        self.assertEqual(7, data["zig_source_count"])
+        self.assertEqual(9, data["zig_source_count"])
         categories = data["zig_source_categories"]
         self.assertEqual(1, categories["bootstrap_build"])
         self.assertEqual(2, categories["semantic_compiler_runtime"])
@@ -29,6 +31,8 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertEqual(1, categories["test"])
         self.assertEqual(1, categories["benchmark_fixture"])
         self.assertEqual(1, categories["historical_backup"])
+        self.assertEqual(1, categories["legacy_vessel_subsystem"])
+        self.assertEqual(1, categories["vendored_dependency"])
         self.assertIn(
             {"source": "src/core/mir.zig", "line": 2, "module": "../parse.zig", "kind": "tracked_source", "target": "src/parse.zig"},
             data["imports"],
