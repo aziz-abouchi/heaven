@@ -5,11 +5,10 @@
 //! (exit code = 8 bits, insuffisant pour un i64).
 
 const std = @import("std");
+const platform = @import("platform");
 const builtin = @import("builtin");
 
-/// Presence-only probe: borrow the POSIX environment without allocation;
-/// on Windows, use the allocator-aware API which releases its temporary buffer.
-fn hasEnvVarSafe(allocator: std.mem.Allocator, key: []const u8) bool {
+const u8) bool {
     if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) return false;
     if (comptime builtin.os.tag == .windows)
         return std.process.hasEnvVar(allocator, key) catch false;
@@ -76,7 +75,7 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
-    const no_libc = hasEnvVarSafe(allocator, "HEAVEN_NO_LIBC");
+    const no_libc = platform.hasEnvVar("HEAVEN_NO_LIBC");
     try validateLoopCount(loop_count, no_libc);
 
     // Fail-fast : verifier tous les call_user AVANT d'ecrire un seul
@@ -131,7 +130,7 @@ pub fn emitQbeLoop(
         try fn_names.append(allocator, k.*);
     }
 
-    if (hasEnvVarSafe(allocator, "HEAVEN_SCC_DUMP")) {
+    if (platform.hasEnvVar("HEAVEN_SCC_DUMP")) {
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
