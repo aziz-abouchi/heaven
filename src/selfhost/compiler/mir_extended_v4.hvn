@@ -14,6 +14,8 @@ newline = "\n"
 data Reg = Reg String
 data Label = Label String
 data BinOp = Add | Sub | Mul | Div | Rem | And | Or | Shl | Shr
+data CmpOp = Lt | Eq
+data CmpInstr = CmpInstr CmpOp Reg Reg Reg
 
 data ConstInstr = ConstInstr Reg Int
 data BinopInstr = BinopInstr BinOp Reg Reg Reg
@@ -39,7 +41,7 @@ data RegList = RNil | RCons Reg RegList
 data InstrList = INil | ICons Instr InstrList
 
 # Union complète
-data Instr = MkConst ConstInstr | MkBinop BinopInstr | MkJump JumpInstr | MkRet RetInstr | MkCall CallInstr | MkIf IfInstr | MkLabel LabelDef | MkAlloc AllocInstr | MkStore StoreInstr | MkLoad LoadInstr | MkMakeClosure MakeClosureInstr | MkCallClosure CallClosureInstr
+data Instr = MkConst ConstInstr | MkBinop BinopInstr | MkJump JumpInstr | MkRet RetInstr | MkCall CallInstr | MkIf IfInstr | MkLabel LabelDef | MkAlloc AllocInstr | MkStore StoreInstr | MkLoad LoadInstr | MkMakeClosure MakeClosureInstr | MkCallClosure CallClosureInstr | MkCmp CmpInstr
 
 data MirFn = MirFn String StrList InstrList
 
@@ -97,6 +99,8 @@ fmt_binop And = "and"
 fmt_binop Or = "or"
 fmt_binop Shl = "shl"
 fmt_binop Shr = "sar"
+fmt_cmp Lt = "csltl"
+fmt_cmp Eq = "ceql"
 fmt_params SNil = ""
 fmt_params (SCons name SNil) = c2 "l %" name
 fmt_params (SCons name rest) = c2 (c2 (c2 "l %" name) ", ") (fmt_params rest)
@@ -106,6 +110,7 @@ fmt_params (SCons name rest) = c2 (c2 (c2 "l %" name) ", ") (fmt_params rest)
 # ============================================================
 emit_const (ConstInstr (Reg dst) n) = c2 "  " (c2 (c2 (c2 "%" dst) " =l copy ") (int_to_string n))
 emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l ") (fmt_binop op)) (c2 " %" a)) (c2 ", %" b))
+emit_cmp (CmpInstr op (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 (c2 "  %t_cmp =w " (fmt_cmp op)) (c2 " %" a)) (c2 ", %" b)) (c2 newline (c2 "  %" dst))) " =l extsw %t_cmp")
 emit_jump (JmpInstr (Label lbl)) = c2 "  " (c2 "jmp @" lbl)
 emit_ret (RetInstr (Reg r)) = c2 "  " (c2 "ret %" r)
 emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l call $") fn) lparen) (c2 (c2 (c2 "l %" a) ", l %") (c2 b rparen)))
@@ -137,6 +142,7 @@ expand_call_closure (CallClosureInstr (Reg dst) (Reg clos) (Reg arg)) =
 # ============================================================
 emit_instr (MkConst i) = emit_const i
 emit_instr (MkBinop i) = emit_binop i
+emit_instr (MkCmp i) = emit_cmp i
 emit_instr (MkJump i) = emit_jump i
 emit_instr (MkRet i) = emit_ret i
 emit_instr (MkCall i) = emit_call i
@@ -202,3 +208,6 @@ test "common QBE and i64": (emit_instr (MkBinop (BinopInstr And (Reg "r") (Reg "
 test "common QBE or i64": (emit_instr (MkBinop (BinopInstr Or (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l or %a, %b"
 test "common QBE shl i64": (emit_instr (MkBinop (BinopInstr Shl (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l shl %a, %b"
 test "common QBE arithmetic shr i64": (emit_instr (MkBinop (BinopInstr Shr (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l sar %a, %b"
+
+test "common QBE cmp_lt signed i64": (emit_instr (MkCmp (CmpInstr Lt (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp =w csltl %a, %b\n  %r =l extsw %t_cmp"
+test "common QBE cmp_eq i64": (emit_instr (MkCmp (CmpInstr Eq (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp =w ceql %a, %b\n  %r =l extsw %t_cmp"
