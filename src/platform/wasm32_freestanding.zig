@@ -174,6 +174,10 @@ pub fn getenv(_: []const u8) ?[]const u8 {
     return null;
 }
 
+pub fn getenvOwned(_: std.mem.Allocator, _: []const u8) !?[]u8 {
+    return null;
+}
+
 pub fn hasEnvVar(_: []const u8) bool {
     return false;
 }
