@@ -172,8 +172,12 @@ Hab conserve son modèle de composants et ses transitions MVU en Heaven, et adop
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les
 modifier manuellement : exécuter `python3 scripts/docgen.py` après un build
 et des suites de tests réussis, ou `python3 scripts/docgen.py --check`
-pour vérifier leur fraîcheur. Les commandes de test ci-dessus reprennent
-les profils sans réseau et ReleaseFast utilisés par la CI.
+pour vérifier leur fraîcheur. Les scripts `build.sh` et `go.sh` ne lancent
+plus ce générateur implicitement : il relance plusieurs suites de tests et
+peut sinon modifier les chiffres avant la fin de la validation CI.
+Pour l'activer explicitement depuis ces scripts : `HEAVEN_UPDATE_DOCS=1`.
+Les commandes de test ci-dessus reprennent les profils sans réseau et
+ReleaseFast utilisés par la CI.
 
 ```sh
 zig build -Dnetwork=false test
