@@ -2,6 +2,18 @@
 
 > **Avertissement (2026-12-31) :** les chiffres, chemins, volumes de TODO/stubs, tailles de fichiers, priorités et estimations ci-dessous sont un relevé historique du 2026-10-26/2026-11-05, pas un inventaire courant. Ne pas les utiliser pour planifier une migration sans réexécuter un inventaire sur le HEAD visé. La priorité actuelle est le désengagement complet de Zig (#992), en commençant par l'inventaire Z0 (#1010) et la classification des dépendances (sémantique, build, runtime, adaptateur hôte, outillage, dépendance externe). Le document de référence est [la roadmap d'indépendance Zig](./_zig_independence_roadmap.md).
 
+
+## État vérifié au 2027-01-01
+
+Cet addendum remplace les affirmations historiques incompatibles avec l'état courant. Les inventaires chiffrés ci-dessous restent historiques et doivent être régénérés avant toute décision de refactorisation.
+
+- Dans `src/core/types.zig`, les API `DependentChecker.vecType`, `piType`, `sigmaType` et `checkVecAppend` ne fabriquent plus d'identifiants Core factices : elles retournent explicitement `error.DependentTypingUnavailable`.
+- `TypeEnv.infer` ne renvoie plus arbitrairement `"Int"` ; il retourne la même erreur explicite d'indisponibilité.
+- `formatJudgment` marque désormais le jugement `[UNVERIFIED]` lorsque le typage dépendant n'est pas disponible.
+- Cette correction est une fermeture sûre des chemins incomplets, pas l'implémentation du checker dépendant. Les règles Π, Σ, vecteurs, quantités et leur validation restent à implémenter.
+- Les anciens passages de ce document qui décrivent des retours `0` ou `"Int"` décrivent l'état antérieur au changement et ne doivent plus être lus comme l'état courant.
+- La trajectoire Z0 actuelle est documentée dans [la roadmap d'indépendance Zig](./_zig_independence_roadmap.md). Les outils Z0 doivent être évalués sur le HEAD courant, sans réutiliser les anciens comptages de stubs.
+
 ## Fichiers obèses (>1500 lignes)
 
 | Fichier | Lignes | Verdict |
