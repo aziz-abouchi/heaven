@@ -24,7 +24,7 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertEqual(7, data["zig_source_count"])
         categories = data["zig_source_categories"]
         self.assertEqual(1, categories["bootstrap_build"])
-        self.assertEqual(1, categories["semantic_compiler_runtime"])
+        self.assertEqual(2, categories["semantic_compiler_runtime"])
         self.assertEqual(1, categories["host_adapter"])
         self.assertEqual(1, categories["test"])
         self.assertEqual(1, categories["benchmark_fixture"])
