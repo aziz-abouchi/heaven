@@ -429,9 +429,8 @@ pub const LinearChecker = struct {
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
         }
-        if (output.items.len == 0) {
-            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\n");
-        }
+        // An empty diagnostic buffer means the context is valid.
+        // Do not fabricate an error message for a successful check.
         return try output.toOwnedSlice(allocator);
     }
 };
@@ -2626,6 +2625,19 @@ test "LinearChecker enforces zero one and many usage quantities" {
     try checker.use("many");
     try checker.use("many");
     try checker.check();
+}
+
+test "LinearChecker formats a valid context as empty diagnostics" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("x", .one);
+    try checker.use("x");
+    try checker.check();
+
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.len);
 }
 
 test "LinearChecker rejects and reports uses without declarations" {
