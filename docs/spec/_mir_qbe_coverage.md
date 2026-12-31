@@ -411,3 +411,15 @@ Le corpus partage `tests/backend/mir_qbe_common.tsv` conserve les operations ari
 | `shr` | `sar` | `Shr` -> `sar` | C03 |
 
 **Limites de preuve inchangées :** C03 ajoute une couverture de generation commune et un cas positif, mais ne couvre pas les valeurs negatives, les comptes de decalage hors plage, ni les comparaisons `cmp_lt` / `cmp_eq`. Il ne prouve pas l'execution native du QBE emis par Heaven. Le corpus C03 et les modifications de parseurs n'ont pas encore ete executes dans cette session ; aucune ligne de la matrice ne doit donc etre requalifiee comme test passant.
+
+
+## Corpus partage C04 — comparaisons
+
+Le corpus C04 ajoute `cmp_lt` et `cmp_eq` a C03. Le backend Zig emet `csltl` et `ceql` dans un temporaire QBE de classe `w`, puis `extsw` vers le registre MIR de classe `l`. Le Thin Bridge expose `CmpOp = Lt | Eq`, `CmpInstr` et `MkCmp`; les temporaires sont uniques par registre destination (`t_cmp_<dest>`), afin de ne pas redefinir un meme nom temporaire entre comparaisons distinctes.
+
+| Variante MIR | QBE | Extension vers registre MIR | Corpus |
+|---|---|---|---|
+| `cmp_lt` | `csltl` | `extsw` | C04 |
+| `cmp_eq` | `ceql` | `extsw` | C04 |
+
+Le scenario compare `100 < 2` (faux), puis `2 == 2` (vrai), et retourne `1`. Les cas signes negatifs, limites i64, comparaisons dans CFG/phi, et execution native du QBE Heaven restent a valider. L'ajout C04 n'a pas ete execute dans cette session et ne constitue pas une certification.
