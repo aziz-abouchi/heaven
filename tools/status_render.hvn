@@ -18,7 +18,7 @@ escape_pipe_at s i =
   else (escape_pipe_step s i (string_char_at s i))
 escape_pipe_step s i ch =
   if (= ch 124) then
-    (cat3 (@char_string 92) (cat3 (string_substring s i 1) (escape_pipe_at s (+ i 1)) ""))
+    (cat3 (@char_string 92) (string_substring s i 1) (escape_pipe_at s (+ i 1)))
   else
     (cat3 (string_substring s i 1) (escape_pipe_at s (+ i 1)) "")
 
@@ -36,11 +36,11 @@ render_feature3 feature =
       (cat3 (escape_pipe (field_str feature "proof")) " |\n" "")) "")
 
 render_feature4 feature =
-  (cat3 "| "
-    (cat5 (escape_pipe (field_str feature "name")) " | "
-      (tier_mark (field_str feature "tier")) " | "
-      (cat3 (escape_pipe (field_str feature "proof"))
-        (cat3 " | " (cat3 (escape_pipe (field_str feature "limit")) " |\n" "")) "")) "")
+  (cat5 "| "
+    (escape_pipe (field_str feature "name")) " | "
+    (tier_mark (field_str feature "tier"))
+    (cat4 " | " (escape_pipe (field_str feature "proof")) " | "
+      (cat3 (escape_pipe (field_str feature "limit")) " |\\n" "")))
 
 render_features3 J.JVNil = ""
 render_features3 (J.JVCons feature rest) =
@@ -107,9 +107,15 @@ status_render data =
 
 -- Validate the required top-level status document shape before file writes.
 status_document_valid (J.JObj fields) =
-  (status_updated_valid (J.json_obj_get fields "updated"))
-  && (status_sections_valid (J.json_obj_get fields "sections"))
+  status_document_valid_updated
+    (J.json_obj_get fields "updated")
+    (J.json_obj_get fields "sections")
 status_document_valid _ = false
+
+status_document_valid_updated updated sections =
+  if (status_updated_valid updated) then
+    (status_sections_valid sections)
+  else false
 
 status_updated_valid (J.JStr value) = (> (string_length value) 0)
 status_updated_valid _ = false
