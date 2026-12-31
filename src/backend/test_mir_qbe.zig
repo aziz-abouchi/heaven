@@ -548,3 +548,56 @@ test "qbe — MIR allocations use the bounded data region, not malloc" {
     try std.testing.expect(!has(ssa, "$malloc"));
     try std.testing.expect(!has(ssa, "$free"));
 }
+
+
+// Same fixture is consumed by the Heaven Thin Bridge test.
+fn commonCorpusReg(name: []const u8) !Reg {
+    if (std.mem.eql(u8, name, "x")) return 0;
+    if (std.mem.eql(u8, name, "y")) return 1;
+    if (std.mem.eql(u8, name, "result")) return 2;
+    return error.UnknownCorpusRegister;
+}
+
+test "qbe common corpus C01: Zig MIR interpreter and native QBE agree" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+    const entry = try mf.newBlock();
+    mf.next_value = 3;
+
+    const corpus = @embedFile("../../tests/backend/mir_qbe_common.tsv");
+    var expected: ?i64 = null;
+    var lines = std.mem.splitScalar(u8, corpus, '\\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \\t\\r");
+        if (trimmed.len == 0 or trimmed[0] == '#') continue;
+        var fields = std.mem.tokenizeScalar(u8, trimmed, '|');
+        const op = fields.next() orelse continue;
+        if (std.mem.eql(u8, op, "const_int")) {
+            const dst = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const value = try std.fmt.parseInt(i64, fields.next() orelse return error.InvalidCorpus, 10);
+            try mf.blocks.items[entry].instrs.append(alloc, .{ .const_int = .{ .dest = dst, .value = value } });
+        } else if (std.mem.eql(u8, op, "add")) {
+            const dst = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            try mf.blocks.items[entry].instrs.append(alloc, .{ .add = .{ .dest = dst, .lhs = lhs, .rhs = rhs } });
+        } else if (std.mem.eql(u8, op, "ret")) {
+            const value = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            mf.blocks.items[entry].terminator = .{ .ret = value };
+        } else if (std.mem.eql(u8, op, "expected")) {
+            expected = try std.fmt.parseInt(i64, fields.next() orelse return error.InvalidCorpus, 10);
+        } else {
+            return error.UnsupportedCorpusOpcode;
+        }
+    }
+
+    const want = expected orelse return error.MissingCorpusExpectation;
+    var globals = std.AutoHashMap(u32, i64).init(alloc);
+    defer globals.deinit();
+    try std.testing.expectEqual(want, try mf.execute(&globals));
+
+    const ssa = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(ssa);
+    try std.testing.expectEqual(want, try runNative(alloc, ssa));
+}
