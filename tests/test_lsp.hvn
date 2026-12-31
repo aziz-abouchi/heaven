@@ -56,3 +56,6 @@ test "combined offset parser returns first body and next offset": F.parse_frame_
 test "combined offset parser returns second body and end offset": F.parse_frame_from_checked (two_frames 0) (second_frame_offset 0) == (pair true (pair "BC" (string_length (two_frames 0))))
 test "combined offset parser rejects truncated frame": F.parse_frame_from_checked (raw_frame 5 "HI") 0 == (pair false (pair "" (0 - 1)))
 test "offset separator scan enforces relative header budget": F.find_sep_from_at "x" 1025 0 == (0 - 1)
+optional_content_type_frame _ = "Content-Length: 2\\r\\nContent-Type: application/vscode-jsonrpc; charset=utf-8\\r\\n\\r\\nHI"
+test "frame parser accepts optional Content-Type header": F.frame_valid (optional_content_type_frame 0) == true
+test "frame parser extracts body after optional Content-Type": F.parse_body_checked (optional_content_type_frame 0) == "HI"
