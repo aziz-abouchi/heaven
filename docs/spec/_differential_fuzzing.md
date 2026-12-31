@@ -91,8 +91,21 @@ L'AST rend le texte de l'expression, MIR et QBE rendent 4. Constats vérifiés :
 - **placé dans le corps d'une fonction** (`f x = (+ (string_length "a") (let v 2 x))`, puis `(f 3)`), le même calcul est correct ;
 - l'écart se retrouve avec `=`, `<` et `*`.
 
-Cause non cherchée dans cette passe. Le générateur met donc l'expression dans une
-fonction par défaut, pour que F1 ne masque pas les autres écarts.
+**Cause (trouvée ensuite).** `Heaven.eval` envoie toute expression racine qui contient
+`let ` ou `lambda` (n'importe où, malgré le nom `containsKeywordAtRoot`) vers
+`bridge.importExpr`. Ce `bridge` est un `MatrixBridge` : un ancien mini-parseur infixe, pensé
+pour les matrices, qui lit `"a"` comme un symbole. L'évaluateur ne trouvait alors pas
+`"a"` (`sym '"a"' NON trouvé dans env`) et `interpForAssert(id) catch id` rendait
+l'expression telle quelle, sans erreur. Dans une fonction, le corps passe par le vrai
+parseur, d'où l'absence d'écart.
+
+**Correction.** Cette route essaie d'abord `parseExpression` (le vrai parseur) et ne garde
+l'ancien qu'en repli. Test : `tests/diff/86-root-let-string.hvn` (valeur 4, sur les quatre
+moteurs). Reste ouvert : `catch id` transforme encore tout échec d'évaluation en
+« expression non évaluée » silencieuse (convention : pas de repli silencieux).
+
+Le générateur met l'expression dans une fonction par défaut, pour que F1 ne masque pas
+les autres écarts ; `FUZZ_ROOT=1` permet de la mesurer.
 
 ### F2 — le MIR rend une valeur sans signification sur un programme mal typé
 

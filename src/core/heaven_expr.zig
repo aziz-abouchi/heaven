@@ -1343,7 +1343,11 @@ pub const Heaven = struct {
             if (containsKeywordAtRoot(trimmed, "let ") or
                 containsKeywordAtRoot(trimmed, "lambda"))
             {
-                if (self.bridge.importExpr(trimmed)) |id| {
+                // Le vrai parseur d'abord : `bridge.importExpr` est l'ancien mini-parseur
+                // infixe des matrices, qui lit "a" comme un symbole (F1 : une chaine
+                // litterale + un `let` laissaient l'expression non evaluee).
+                const parsed = self.parseExpression(trimmed) catch self.bridge.importExpr(trimmed);
+                if (parsed) |id| {
                     const result = self.interpForAssert(id) catch id;
                     return try expr.toStringInfix(self.store, result, self.allocator);
                 } else |_| {}
