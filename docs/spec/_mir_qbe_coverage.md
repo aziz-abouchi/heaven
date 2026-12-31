@@ -289,3 +289,22 @@ simples tests de présence doivent utiliser `hasEnvVar`.
 - Aucun test n'est déclaré exécuté par cet audit statique. Au contrôle du
   HEAD `e5451d2b`, GitHub ne renvoyait aucun workflow ni status ; la PR était
   ouverte et non mergeable. Ne pas fusionner avant CI verte sur le HEAD exact.
+
+
+### Correctif FAST/GREEN — sondes d'environnement du backend QBE
+
+Commit `3b39879766c7fe0cdf7e6a7e44f364345ebfc976` : les deux sondes
+`HEAVEN_NO_LIBC` et `HEAVEN_SCC_DUMP` de `mir_qbe.zig` n'utilisent
+plus `std.process.getEnvVarOwned(std.heap.page_allocator, ...)`. Elles passent
+par un test de présence sans transfert de propriété :
+
+- POSIX : `std.posix.getenv(key) != null`, vue empruntée sans allocation ;
+- Windows : `std.process.hasEnvVar` avec `stackFallback`, allocation de
+  secours bornée et libérée à la sortie ;
+- WASI/freestanding : résultat `false`, sans dépendance POSIX.
+
+Cela supprime une allocation à durée de vie processus à chaque émission QBE
+pour ces deux sondes et aligne leur sémantique sur le contrôle de présence
+adopté dans la couche plateforme de main. C'est une correction de consommation
+mémoire attendue, pas encore un gain mesuré : aucune mesure FAST/GREEN ni
+compilation croisée n'a été exécutée dans cet environnement.
