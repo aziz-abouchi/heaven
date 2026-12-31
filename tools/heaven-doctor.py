@@ -30,7 +30,7 @@ def diagnose(root: Path) -> list[dict[str, str]]:
 
     for relative in ('build.zig', 'build.zig.zon', 'build.sh', 'src', 'core/test_suite.hvn'):
         exists = (root / relative).exists()
-        add(f'repository:{relative}', 'ok' if exists else 'error', 'present' if exists else 'missing')
+        add(f'repository:{relative}', 'present' if exists else 'error', 'present' if exists else 'missing')
 
     zig_path, zig_version = command_version('zig', ['version'])
     if zig_path is None:
@@ -68,7 +68,7 @@ def main() -> int:
     else:
         print(f'Heaven doctor | {root}')
         for item in checks:
-            mark = {'ok': 'OK', 'warning': 'WARN', 'error': 'FAIL'}[item['status']]
+            mark = {'ok': 'OK', 'present': 'INFO', 'warning': 'WARN', 'error': 'FAIL'}[item['status']]
             print('[{:<4}] {}: {}'.format(mark, item['name'], item['detail']))
         print(f'\n{errors} error(s), {warnings} warning(s).')
         if errors:
