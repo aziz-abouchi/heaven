@@ -54,8 +54,6 @@ jobs:
         run: node --test tests/hab_web_manifest_contract.js
       - name: Check bounded runtime telemetry contract
         run: node tests/wasm_runtime_stats_contract.js
-      - name: Check Vessel postMessage security
-      - name: Check WebRTC message security
       - name: Check Hab reactive cells and propagators
         run: node --test hab/tests/reactive.test.js
       - name: Differential fuzzer classifier unit tests
@@ -91,7 +89,7 @@ jobs:
           # Zig's cache is content-addressed. Keep a configuration/dependency
           # key and restore the newest compatible cache across source commits.
           # The compiler still validates every cached artifact by its hash.
-          key: ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}-${{ github.sha }}
+          key: ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'hab/public/**') }}-${{ github.sha }}
           # Zig cache entries are content-addressed; compiler/build hashes
           # validate reuse even when source or build configuration changed.
           restore-keys: |
@@ -371,6 +369,7 @@ jobs:
 
       - name: Exercise native Studio over curl and headless Chromium
         run: bash tests/web/studio_http_smoke.sh
+  # Keep the existing required-check identifier while validating the Hab asset root.
   vfs-manifest:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -386,18 +385,18 @@ jobs:
             exit 1
           fi
 
-      - name: Generate book_suite.hvn (gitignored, needed by vfs_manifest)
-        run: bash tools/extract_book_tests.sh
-
-      - name: vfs_manifest entries must exist on disk
+      - name: Validate native Hab public asset root
         run: |
           python3 - <<'PY'
-          import json, pathlib, sys
-          m = json.load(open('src/vessel/public/vfs_manifest.json'))
-          missing = [e for e in m if not pathlib.Path(e).is_file()]
-          if missing:
-              for e in missing:
-                  print(f"::error::manifest entry missing on disk: {e}")
-              sys.exit(1)
-          print(f"OK: {len(m)} entries, all present")
+          from pathlib import Path
+          root = Path("hab/public")
+          assert root.is_dir(), "Hab public asset root is missing"
+          assert (root / "common.css").is_file(), "shared Hab stylesheet is missing"
+          for path in root.rglob("*"):
+              if path.is_symlink():
+                  raise SystemExit(f"::error::symlink is not allowed in public assets: {path}")
+              if path.is_file() and root.resolve() not in path.resolve().parents:
+                  raise SystemExit(f"::error::asset escapes public root: {path}")
+          assert not Path("src/vessel").exists(), "retired Vessel source tree reappeared"
+          print("OK: Hab public assets are rooted and contain no symlinks")
           PY
