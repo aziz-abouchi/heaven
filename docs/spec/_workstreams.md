@@ -13,12 +13,12 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides) ; CI et déploiement Book/WASM REPL verts sur `c500116c`.
 
-- **P0 Zig (#992)** : toujours requis par la CI ; inventaire Z0 (#1010) et migration vers un bootstrap autonome restent ouverts. Aucun jalon Z3/Z4 n'est démontré.
-- **FAST/GREEN (#638, #1011, #1012)** : la CI main (`52998042163`) et le déploiement Book/WASM REPL sont terminés avec succès. Les benchmarks de référence sont des smoke tests à trois échantillons ; Heaven est plus lent que Zig sur les trois fixtures et énergie/allocations restent indisponibles. Aucun gain global n'est revendiqué.
+- **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054) compte 286 fichiers, 1 232 imports, 120 alias et 19 imports non résolus sur son HEAD. Catégorisation heuristique, audit humain restant. Migration vers un bootstrap autonome ouverte ; aucun jalon Z3/Z4 démontré.
+- **FAST/GREEN (#638, #926, #946, #1011, #1012)** : CI main `52998042163` et déploiement Book/WASM REPL `52998042173` verts. La campagne #96 comporte 101 processus par implémentation/workload mais n'est pas appariée et mesure le tree synthétique #950, pas `main`. Ratios Heaven/Zig : 1,758×, 1,365×, 1,663× ; énergie, allocations et copies non mesurées. Aucun gain global n'est revendiqué.
 - **Forge (#1022)** : les poids internes ne sont pas des scores de performance ; correction Sparsemax et validation des variantes requises.
 - **MIR (#1013)** : `run` n'utilise pas encore MIR par défaut.
 - **VESSEL (#1019)** : migration en cours ; le contrôle CI de sécurité postMessage est encore présent et doit être remplacé avant suppression.
-- **Docs/illustrations (#1020, #986, #990)** : les builds des livres et liens ont passé les contrôles ciblés ; audit feature-par-feature et revue des 171 SVG encore incomplets.
+- **Docs/illustrations (#1020, #986, #990)** : 66 liens locaux v1 et 50 v2 vérifiés, aucun cassé ; 171 SVG dans les livres, 172 au total. Premier lot ARIA de trois diagrammes v2 ; audit feature-par-feature et revue sémantique des SVG encore incomplets.
 
 Cette section donne les priorités actives ; les instantanés plus anciens plus bas restent historiques et ne constituent pas le statut du HEAD courant.
 
