@@ -151,10 +151,10 @@ La distribution OTP reste différée selon D15. Le transport P2P ne signifie pas
 
 Cette architecture décrit les invariants et les contrats à atteindre. Les issues ne sont pas des preuves d'implémentation.
 
-| Domaine | État de référence au 2026-12-29 | Suivi |
+| Domaine | État vérifié au 2026-12-31 sur la branche de retrait | Suivi |
 |---|---|---|
 | Hab / Web IDE | Framework et prototype navigateur partiels ; renderer et imports WASM limités | #660, #704 |
-| Service natif | Chemin `--http-serve` existe ; VESSEL encore utilisé dans le démarrage historique | #654, #663, #664 |
+| Service natif | `src/main.zig` ne démarre plus l'ancien bridge ; `src/vessel/` est retiré sur `refactor/remove-vessel-runtime`. `--http-serve` charge `core/http_server.hvn`. CI et intégration main en attente. | #654, #663, #664 |
 | API/événements HDE | Contrats en cours, snapshots/deltas pas encore complets de bout en bout | #657, #691 |
 | Sessions/workspaces | Durcissement requis | #692 |
 | Jobs/processus/métriques | Supervision et mesures à compléter | #695, #699 |
@@ -171,11 +171,11 @@ Les vérifications source suivantes affinent l'état de maturité ci-dessus. Ell
 
 | Surface | Constat observé | Conséquence / suivi |
 |---|---|---|
-| Bridge VESSEL / CORS | `respond()` ajoute un wildcard global ; la réponse `/telemetry` construit séparément un second wildcard. | La suppression doit couvrir toutes les réponses manuelles et les routes, pas uniquement `respond()`. Politique par route, same-origin par défaut et tests sur les octets HTTP. #780 |
-| Bridge VESSEL / dispatch | Des branches recherchent `GET /...` par sous-chaîne dans la requête brute au lieu d'utiliser une requête HTTP déjà parsée. | Parser strictement request-line, méthode, target, version et headers avant routage ; tester les préfixes ambigus, méthodes inattendues et chaînes dans les headers. #663 |
+| Ancien bridge / CORS (historique) | Le bridge concerné a été supprimé de la branche de retrait ; ses réponses wildcard ne sont plus un chemin actif. | Conserver ces constats comme historique de threat model ; vérifier la politique du serveur natif séparément. #780 |
+| Ancien bridge / dispatch (historique) | Le dispatch par sous-chaîne appartenait au bridge retiré. | Le serveur natif doit néanmoins terminer le parsing HTTP strict et borné avant routage ; conserver #663 comme gate de sécurité. |
 | Renderer HTML Hab | `hab/render/html.hvn::html_render` renvoie les feuilles `leaf` sans échappement et concatène directement les tags. `mk_page` concatène le titre dans un fragment HTML brut. | Séparer explicitement texte échappé et markup statique de confiance ; ne jamais présenter le renderer historique comme sûr pour du contenu non fiable. #781 |
-| Studio Hab | Save/Run/Prove envoient actuellement un `postMessage` minimal `{type}`, sans version, corrélation, session/workspace/job, ack ni résultat structuré. | Remplacer les messages ad hoc par les envelopes versionnés de §3 ; vérifier origine, source, session, séquence et état du job. #704, #690 |
-| Observabilité Studio | Le panneau « Processes & memory » actuel annonce une télémétrie WASM ; le panneau Debugger est explicitement une vue de traces, pas une session de debug native. | Afficher séparément WASM, acteurs/tâches et processus OS/PID ; état unavailable tant que le backend natif n'est pas branché. Ne jamais présenter ces panneaux comme l'inspection native déjà livrée. #704, #699 |
+| Studio Hab | Éditeur scratch natif sans iframe ni `postMessage` ; Open/Save/Build/Test/Run/Proof restent désactivés. | Implémenter workspace et jobs natifs avec sessions, capabilities, corrélation et événements versionnés avant d'activer les commandes. #933, #704, #690 |
+| Observabilité Studio | `/hab/dashboard` est une page d'attente ; aucun graphe de processus ni métrique synthétique n'est présenté. | Brancher snapshots et flux natifs sourcés ; distinguer acteurs/tâches et processus OS/PID ; état unavailable tant que les services n'existent pas. #704, #699 |
 
 **Garde de sécurité :** CORS n'est ni une authentification ni une autorisation. L'absence de wildcard ne remplace pas Host/Origin checks, sessions, capabilities, CSRF selon le mode d'authentification, ni la validation côté serveur. Les tests de politique doivent couvrir toutes les routes et réponses d'erreur, ainsi que les préflights lorsqu'ils sont pris en charge.
 
