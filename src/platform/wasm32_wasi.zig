@@ -112,7 +112,7 @@ pub fn getenv(_: []const u8) ?[]const u8 { return null; }
 pub const fs = struct {
     pub const File = struct {
         fd: fd_t,
-        pub const OpenError = error{ FileNotFound, AccessDenied, Unsupported };
+        pub const OpenError = error{ FileNotFound, AccessDenied, OpenFailed, Unsupported };
         pub const ReadError = error{ ReadFailed, EndOfStream, FileTooBig, Unsupported };
         pub const WriteError = error{ WriteFailed, Unsupported };
 
@@ -126,11 +126,32 @@ pub const fs = struct {
         }
     };
 
+    // WASI preview1 errno values from wasi/api.h.
+    // Preserve the distinction between absent paths, denied authority,
+    // and all other host-side failures.
+    fn mapOpenErrno(errno: errno_t) error{FileNotFound, AccessDenied, OpenFailed}!void {
+        return switch (errno) {
+            0 => {},
+            2, 63, 76 => error.AccessDenied, // ACCES, PERM, NOTCAPABLE
+            44 => error.FileNotFound, // NOENT
+            else => error.OpenFailed,
+        };
+    }
+
+    test "WASI path_open preserves errno categories" {
+        try mapOpenErrno(0);
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(2));
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(63));
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(76));
+        try std.testing.expectError(error.FileNotFound, mapOpenErrno(44));
+        try std.testing.expectError(error.OpenFailed, mapOpenErrno(29));
+    }
+
     fn openRead(p: []const u8) !fd_t {
         var fd: fd_t = 0;
         const RIGHTS_READ: rights_t = 2;
         const err = path_open(3, 0, p.ptr, p.len, 0, RIGHTS_READ, 0, 0, &fd);
-        if (err != 0) return error.FileNotFound;
+        try mapOpenErrno(err);
         return fd;
     }
 
