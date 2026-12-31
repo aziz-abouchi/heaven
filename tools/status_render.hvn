@@ -12,13 +12,18 @@ field _ key = J.JNull
 field_str obj key = (J.jv_as_str (field obj key))
 field_int obj key = (J.jv_as_int (field obj key))
 
+status_backslash =
+  (let b (raw_alloc 1) in
+    (let _ (poke_byte b 0 92) in
+      (string_of_bytes b 1)))
+
 escape_pipe s = (escape_pipe_at s 0)
 escape_pipe_at s i =
   if (>= i (string_length s)) then ""
   else (escape_pipe_step s i (string_char_at s i))
 escape_pipe_step s i ch =
   if (= ch 124) then
-    (cat3 (@char_string 92) (string_substring s i 1) (escape_pipe_at s (+ i 1)))
+    (cat3 status_backslash (string_substring s i 1) (escape_pipe_at s (+ i 1)))
   else
     (cat3 (string_substring s i 1) (escape_pipe_at s (+ i 1)) "")
 
