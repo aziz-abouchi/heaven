@@ -240,3 +240,52 @@ Les commits propres à `main` incluent aussi des corrections WASM/VFS, JSON, WAS
 Ne pas déplacer le pointeur de la branche, ne pas forcer une mise à jour et ne pas fusionner automatiquement `main` dans cette branche avec les seuls outils de modification de fichiers : les fichiers critiques se recouvrent et un remplacement par le contenu d'un côté écraserait les changements de l'autre. La réconciliation doit être un merge/rebase Git réel avec résolution des conflits, suivi des tests complets.
 
 La branche reste volontairement non fusionnée. L'audit comparatif est statique ; aucun résultat de build ou de CI n'est déduit de cette comparaison.
+
+
+## Réconciliation main / PR #1068 — audit détaillé du 2026-12-31
+
+Références : base commune `88b85db00cc57ff7756e5ef2ce07ce356c590c70`,
+main contrôlé au moment de l'audit, branche PR HEAD
+`e5451d2bb784fc66e95a7ed820f5719b408c69a4`.
+
+La comparaison GitHub confirme 23 commits propres à main et 72 propres à la
+branche (historique divergent), avec 72 chemins modifiés côté main et 19 dans
+la PR. L'intersection exacte des fichiers modifiés est de cinq fichiers :
+
+| Fichier | Changement main à conserver | Changement PR à conserver |
+|---|---|---|
+| `build.zig` | Modifications de build apportées après la base commune | Ajout du test `mir_to_heaven.zig` au graphe `zig build test` et macros POSIX pour les stubs C |
+| `docs/spec/_claims_vs_reality.md` | Référence et état de main les plus récents | État non fusionné B3.1c/B3.2/B3.3, explicitement séparé de main |
+| `src/backend/mir_qbe.zig` | Adaptation de l'accès aux variables d'environnement à l'API plateforme récente | Validation CFG, pools de chaînes secondaires, table d'arités et garde closure, suppression de l'état thread-local |
+| `src/core/engine_expr.zig` | Contrôle de présence via `platform.hasEnvVar` | No-op freestanding par branche comptime et diagnostic d'arité plus explicite |
+| `src/core/expr_parser.zig` | Contrôle de présence via `platform.hasEnvVar` | Correction de parsing de fin de ligne |
+
+### Compatibilité de la couche plateforme
+
+Main a fait évoluer `io_console` et les adaptateurs de plateformes :
+`getenvOwned`, `hasEnvVar`, `getenvEquals` et
+`getenvFlagEnabled` remplacent progressivement l'ancien accès `getenv`.
+Les adaptateurs Linux, macOS, Windows, WASI et freestanding sont concernés.
+
+La branche PR est encore fondée sur l'ancienne interface dans ses adaptateurs
+et certains callsites. La réconciliation des deux fichiers
+`engine_expr.zig` et `expr_parser.zig` doit donc utiliser
+`platform.hasEnvVar` tout en conservant les protections comptime du chemin
+freestanding et les diagnostics ajoutés par la PR. Le lowering MIR non modifié
+par la PR doit recevoir les versions main de ses callsites et de l'API plateforme.
+Ne pas faire un remplacement global aveugle : les usages qui lisent la valeur
+d'une variable doivent adopter une API propriétaire/libérable, tandis que les
+simples tests de présence doivent utiliser `hasEnvVar`.
+
+### Décision de réconciliation
+
+- Préserver les cinq changements PR et les changements main indépendants.
+- Résoudre explicitement les cinq intersections, sans choisir globalement une
+  version de fichier.
+- Porter ensemble les adaptateurs plateforme et leurs callsites ; vérifier
+  toutes les cibles native, Windows, macOS, WASI et freestanding.
+- Après merge/rebase réel, exécuter au minimum build natif et WASM,
+  `zig build test`, tests MIR soundness, QBE et Thin Bridge E2E.
+- Aucun test n'est déclaré exécuté par cet audit statique. Au contrôle du
+  HEAD `e5451d2b`, GitHub ne renvoyait aucun workflow ni status ; la PR était
+  ouverte et non mergeable. Ne pas fusionner avant CI verte sur le HEAD exact.
