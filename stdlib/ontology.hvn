@@ -39,3 +39,59 @@ kb_count (Kcons (MkTriple s2 p2 o) rest) s p = if s2 == s then if p2 == p then (
 -- ═══ kb_has : existence d'un triple (s, p, o) ═══
 kb_has Knil _ _ _ = false
 kb_has (Kcons (MkTriple s2 p2 o2) rest) s p o = if s2 == s then if p2 == p then if o2 == o then true else (kb_has rest s p o) else (kb_has rest s p o) else (kb_has rest s p o)
+
+
+-- ═══ Requêtes composées ═══
+-- Ces filtres conservent l'ordre des assertions et les doublons.
+filter_obj o Knil = Knil
+filter_obj o (Kcons (MkTriple s p o2) rest) =
+  if o2 == o then (Kcons (MkTriple s p o2) (filter_obj o rest))
+  else (filter_obj o rest)
+
+filter_sp s p Knil = Knil
+filter_sp s p (Kcons (MkTriple s2 p2 o) rest) =
+  if s2 == s then
+    if p2 == p then (Kcons (MkTriple s2 p2 o) (filter_sp s p rest))
+    else (filter_sp s p rest)
+  else (filter_sp s p rest)
+
+filter_po p o Knil = Knil
+filter_po p o (Kcons (MkTriple s p2 o2) rest) =
+  if p2 == p then
+    if o2 == o then (Kcons (MkTriple s p2 o2) (filter_po p o rest))
+    else (filter_po p o rest)
+  else (filter_po p o rest)
+
+filter_exact s p o Knil = Knil
+filter_exact s p o (Kcons (MkTriple s2 p2 o2) rest) =
+  if s2 == s then
+    if p2 == p then
+      if o2 == o then (Kcons (MkTriple s2 p2 o2) (filter_exact s p o rest))
+      else (filter_exact s p o rest)
+    else (filter_exact s p o rest)
+  else (filter_exact s p o rest)
+
+-- ═══ Lookup sans sentinelle ambiguë ═══
+-- kb_query garde sa compatibilité historique ("" si absent).
+-- kb_lookup distingue une valeur littérale vide d'une absence.
+data KbLookup = KbMissing | KbFound String
+
+kb_lookup Knil _ _ = KbMissing
+kb_lookup (Kcons (MkTriple s2 p2 o) rest) s p =
+  if s2 == s then
+    if p2 == p then KbFound o
+    else (kb_lookup rest s p)
+  else (kb_lookup rest s p)
+
+-- Tous les objets associés à (s,p), dans l'ordre d'insertion.
+kb_objects Knil _ _ = nil
+kb_objects (Kcons (MkTriple s2 p2 o) rest) s p =
+  if s2 == s then
+    if p2 == p then cons o (kb_objects rest s p)
+    else (kb_objects rest s p)
+  else (kb_objects rest s p)
+
+kb_subjects Knil _ = nil
+kb_subjects (Kcons (MkTriple s p o) rest) p0 =
+  if p == p0 then cons s (kb_subjects rest p0)
+  else (kb_subjects rest p0)
