@@ -45,12 +45,34 @@ pub const target = struct {
 pub const allocator = std.heap.wasm_allocator;
 
 // ─── io : fd_write/read WASI ───────────────────────────────────
+fn checkReadErrno(errno: errno_t) error{ReadFailed}!void {
+    if (errno != 0) return error.ReadFailed;
+}
+
+fn checkWriteErrno(errno: errno_t) error{WriteFailed}!void {
+    if (errno != 0) return error.WriteFailed;
+}
+
+test "WASI stream errno is not reported as successful I/O" {
+    try checkReadErrno(0);
+    try checkWriteErrno(0);
+    try std.testing.expectError(error.ReadFailed, checkReadErrno(29));
+    try std.testing.expectError(error.WriteFailed, checkWriteErrno(29));
+}
+
 pub const io = struct {
     fn writeFd(fd: fd_t, bytes: []const u8) void {
-        if (bytes.len == 0) return;
-        var iov = ciovec_t{ .buf = bytes.ptr, .buf_len = bytes.len };
-        var n: usize = 0;
-        _ = fd_write(fd, @ptrCast(&iov), 1, &n);
+        var offset: usize = 0;
+        while (offset < bytes.len) {
+            var iov = ciovec_t{
+                .buf = bytes[offset..].ptr,
+                .buf_len = bytes.len - offset,
+            };
+            var n: usize = 0;
+            checkWriteErrno(fd_write(fd, @ptrCast(&iov), 1, &n)) catch return;
+            if (n == 0 or n > bytes.len - offset) return;
+            offset += n;
+        }
     }
 
     pub fn print(comptime fmt: []const u8, args: anytype) void {
@@ -69,8 +91,9 @@ pub const io = struct {
         var tmp: [4096]u8 = undefined;
         var iov = iovec_t{ .buf = &tmp, .buf_len = tmp.len };
         var n: usize = 0;
-        if (fd_read(0, @ptrCast(&iov), 1, &n) != 0) return error.ReadFailed;
+        try checkReadErrno(fd_read(0, @ptrCast(&iov), 1, &n));
         if (n == 0) return error.EndOfStream;
+        if (n > tmp.len) return error.ReadFailed;
         var line = tmp[0..n];
         if (line.len > 0 and line[line.len - 1] == '\n') line = line[0 .. line.len - 1];
         return a.dupe(u8, line);
@@ -91,18 +114,26 @@ pub const debug = struct {
 };
 
 pub fn writeStdout(buf: []const u8) !usize {
-    if (buf.len == 0) return 0;
-    var iov = ciovec_t{ .buf = buf.ptr, .buf_len = buf.len };
-    var n: usize = 0;
-    _ = fd_write(1, @ptrCast(&iov), 1, &n);
-    return n;
+    var offset: usize = 0;
+    while (offset < buf.len) {
+        var iov = ciovec_t{
+            .buf = buf[offset..].ptr,
+            .buf_len = buf.len - offset,
+        };
+        var n: usize = 0;
+        try checkWriteErrno(fd_write(1, @ptrCast(&iov), 1, &n));
+        if (n == 0 or n > buf.len - offset) return error.WriteFailed;
+        offset += n;
+    }
+    return offset;
 }
 
 pub fn readStdin(buf: []u8) !usize {
     if (buf.len == 0) return 0;
     var iov = iovec_t{ .buf = buf.ptr, .buf_len = buf.len };
     var n: usize = 0;
-    _ = fd_read(0, @ptrCast(&iov), 1, &n);
+    try checkReadErrno(fd_read(0, @ptrCast(&iov), 1, &n));
+    if (n > buf.len) return error.ReadFailed;
     return n;
 }
 
