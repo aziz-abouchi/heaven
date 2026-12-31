@@ -8,19 +8,6 @@ const Store = expr.Store;
 const MirFunction = mir.MirFunction;
 const Reg = mir.Reg;
 
-fn envFlagEnabled(value: ?[]const u8) bool {
-    const raw = value orelse return false;
-    return raw.len > 0 and !std.mem.eql(u8, raw, "0");
-}
-
-test "MIR strict SSA validation is opt-in" {
-    try std.testing.expect(!envFlagEnabled(null));
-    try std.testing.expect(!envFlagEnabled(""));
-    try std.testing.expect(!envFlagEnabled("0"));
-    try std.testing.expect(envFlagEnabled("1"));
-    try std.testing.expect(envFlagEnabled("true"));
-}
-
 pub fn isSkippable(line: []const u8) bool {
     const t = std.mem.trim(u8, line, " \t\r");
     if (t.len == 0) return true;
@@ -43,9 +30,7 @@ pub fn compileRoot(
     errdefer mf.deinit();
     mf.engine = engine;
 
-    const skip_std_env = try platform.getenvOwned(alloc, "HEAVEN_NO_STD_FNS");
-    defer if (skip_std_env) |value| alloc.free(value);
-    const skip_std = envFlagEnabled(skip_std_env);
+    const skip_std = platform.getenvFlagEnabled("HEAVEN_NO_STD_FNS");
 
     // Le root doit etre identifie avant compileExpr pour que les closures
     // et trampolines soient leves dans le bon MIR.
@@ -71,9 +56,7 @@ pub fn compileRoot(
     }
 
     // Les SCC sont fusionnees apres la construction du graphe atteignable.
-    const scc_fusion_env = try platform.getenvOwned(alloc, "HEAVEN_SCC_FUSION");
-    defer if (scc_fusion_env) |value| alloc.free(value);
-    const scc_infos = if (mir.sccFusionEnabledFromEnv(scc_fusion_env))
+    const scc_infos = if (platform.getenvFlagEnabled("HEAVEN_SCC_FUSION"))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
@@ -97,9 +80,7 @@ pub fn compileRoot(
     // compiler corpus has been audited for unreachable blocks and legacy CFGs.
     // Parameter registers come from FnDef's canonical lowering metadata; never
     // infer them from undefined registers. The root expression has no formals.
-    const validate_ssa_env = try platform.getenvOwned(alloc, "HEAVEN_VALIDATE_MIR_SSA");
-    defer if (validate_ssa_env) |value| alloc.free(value);
-    if (envFlagEnabled(validate_ssa_env)) {
+    if (platform.getenvFlagEnabled("HEAVEN_VALIDATE_MIR_SSA")) {
         try mir.mir_validate.validateSsa(&mf, &.{});
         fn_it = mf.fn_defs.iterator();
         while (fn_it.next()) |entry| {
