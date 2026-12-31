@@ -233,7 +233,7 @@ Trois erreurs de syntaxe ont causé 2 jours de faux positifs en O1 :
    s'emboîte pas de la même façon. Convention : toujours `let many`
    (avec `_` pour l'unité), toujours parenthéser tout l'arbre.
 
-Ces trois règles sont documentées dans `src/vessel/public/test_suite.hvn`
+Ces trois règles sont documentées dans `core/test_suite.hvn`
 par l'exemple. Le contrat "prelude auto + test one-liner" est
 maintenu, mais **tout est parenthésé**.
 
