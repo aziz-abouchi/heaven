@@ -81,9 +81,14 @@ pub fn splitStatements(
         }
         try buffer.appendSlice(allocator, trimmed);
 
+        var in_str = false;
         for (trimmed) |c| {
-            if (c == '{') brace_depth += 1;
-            if (c == '}') brace_depth -= 1;
+            if (c == '"') {
+                in_str = !in_str;
+            } else if (!in_str) {
+                if (c == '{') brace_depth += 1;
+                if (c == '}') brace_depth -= 1;
+            }
         }
     }
     if (buffer.items.len > 0) {
