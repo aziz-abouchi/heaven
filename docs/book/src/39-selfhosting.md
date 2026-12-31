@@ -10,6 +10,16 @@
 
 ![Contrat du dump S-expression canonique](images/39-sexpr-dump.svg)
 
+## Thin Bridge MIR → Heaven → QBE — chantier en cours (PR #1068)
+
+La PR [#1068](https://github.com/aziz-abouchi/heaven/pull/1068) travaille une étape différente de la preuve de concept ci-dessus : le MIR construit par le compilateur hôte est converti en AST Heaven, puis l'émetteur `.hvn` doit produire le QBE IL.
+
+**Statut sur la branche de la PR au 2026-12-31 :** le chargement de l'émetteur et la construction du MIR sont en place, mais le test `Thin Bridge E2E: MIR to QBE via Heaven emitter` échoue encore avec `error.ArityMismatch` dans le dispatch d'un constructeur ADT. Le constructeur fautif reste à identifier. Le contrôle strict des arités ne doit pas être contourné.
+
+Le dernier run CI observé sur le commit `1661eca` échoue également à la compilation `wasm32-freestanding` avant les tests. Un correctif de compilation conditionnelle du diagnostic a été poussé ensuite (`b12d77d`), mais il n'a pas encore de résultat CI confirmé dans cet instantané.
+
+Cette étape ne signifie donc **ni que le backend QBE est désormais émis par Heaven de bout en bout, ni que Heaven est selfhost**. Les critères de validation, les invariants et les étapes vers le bootstrap reproductible sont détaillés dans la [spécification Thin Bridge](../../spec/_thin_bridge_mir_qbe.md).
+
 ## Pipeline selfhost
 
 ![Pipeline selfhost](images/39-selfhost-pipeline.svg)
