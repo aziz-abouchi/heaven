@@ -121,7 +121,20 @@ frame_header_line_valid s off line_end sep =
   else if line_end > sep then false
   else if line_end + 1 >= (string_length s) then false
   else if (peek_byte (string_ptr s) line_end) != 13 then false
-  else (peek_byte (string_ptr s) (line_end + 1)) == 10
+  else if (peek_byte (string_ptr s) (line_end + 1)) != 10 then false
+  else if line_end == sep then true
+  else frame_extra_headers_crlf_valid s (line_end + 2) sep
+
+frame_extra_headers_crlf_valid s i sep =
+  if i == sep then true
+  else if i > sep then false
+  else if (peek_byte (string_ptr s) i) == 13 then
+    if i + 1 > sep then false
+    else if (peek_byte (string_ptr s) (i + 1)) == 10 then
+      frame_extra_headers_crlf_valid s (i + 2) sep
+    else false
+  else if (peek_byte (string_ptr s) i) == 10 then false
+  else frame_extra_headers_crlf_valid s (i + 1) sep
 
 frame_valid_from s off =
   frame_from_valid (parse_frame_from_checked s off)
