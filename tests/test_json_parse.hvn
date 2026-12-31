@@ -76,3 +76,14 @@ test "json literals reject truncated true": (json_error (JP.json_parse "tru" 0))
 test "json literals reject truncated false": (json_error (JP.json_parse "fals" 0)) == true
 test "json literals accept whitespace boundary": JP.json_parse "true " 0 == (JP.JOk (JP.JBool 1) 4)
 test "json literals accept array delimiters": (json_error (JP.json_parse "[true,false,null]" 0)) == false
+
+test "json integer accepts negative value": JP.json_parse "-42" 0 == (JP.JOk (JP.JNum (- 42)) 3)
+test "json integer accepts negative zero": JP.json_parse "-0" 0 == (JP.JOk (JP.JNum 0) 2)
+test "json integer rejects bare minus": (json_error (JP.json_parse "-" 0)) == true
+test "json integer rejects leading zero": (json_error (JP.json_parse "01" 0)) == true
+test "json integer rejects negative leading zero": (json_error (JP.json_parse "-01" 0)) == true
+test "json integer rejects decimal suffix": (json_error (JP.json_parse "1.5" 0)) == true
+test "json integer rejects exponent suffix": (json_error (JP.json_parse "1e2" 0)) == true
+test "json integer rejects alphabetic suffix": (json_error (JP.json_parse "12x" 0)) == true
+test "json integer rejects nonnumeric input": (json_error (JP.json_parse "x" 0)) == true
+test "json integer accepts array delimiter": (json_error (JP.json_parse "[0,-1,42]" 0)) == false
