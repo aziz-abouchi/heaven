@@ -1,40 +1,66 @@
 # Etat B3.1c - Emetteur QBE en Heaven (2026-12-31)
 
-## Statut : 88/93 tests passent (94.6%)
+## Statut : 94/94 tests passent (100%)
 
-### Ce qui fonctionne
+## Resume
 
-Instructions QBE (100%) :
+Implementation complete d'un emetteur MIR -> QBE en Heaven pur.
+Le compilateur peut desormais emettre du code QBE pour des fonctions
+avec constantes, operations binaires, sauts, retours et appels.
+
+## Performance
+
+- Temps total : 4.52 ms
+- Temps moyen : 0.05 ms / test
+- Memoire pic : 48 396 KB
+- Fuites memoire : 0
+
+## Ce qui fonctionne
+
+### Types de donnees
+- Reg, Label, BinOp (Add, Sub, Mul, Div)
+- Instructions : ConstInstr, BinopInstr, JumpInstr, RetInstr, CallInstr
+- Listes : StrList, RegList, InstrList
+- Union : Instr (MkConst, MkBinop, MkJump, MkRet, MkCall)
+- Fonction : MirFn (nom, parametres, corps)
+
+### Emission d'instructions (100%)
 - Constantes : %x = copy 42
 - Operations binaires : %r = add w %a, %b
 - Sauts : jmp @end
 - Retours : ret w %x
 - Appels : %r = call $add(w %a, w %b)
 
-Formatage (100%) :
-- Listes de parametres : w %a, w %b
-- Listes de registres : %a, %b
-- Listes d instructions avec indentation
+### Emission de fonctions (100%)
+- Signature complete : export function w $add(w %a, w %b)
+- Corps avec label @start
+- Accolades ouvrantes/fermantes
+- Sauts de ligne corrects
 
-Composants de fonction (partiel) :
-- Signature : export function w $add(w %a, w %b)
-- Corps : @start + instructions
+## Bug parser corrige
 
-### Ce qui ne fonctionne pas (5 tests)
+Le bug qui bloquait B3.1c etait dans src/runtime/test_runner.zig :
+le comptage des accolades etait naif et ne filtrait pas les strings.
+Une string comme " {" incrementait brace_depth, fusionnant les lignes
+suivantes dans le meme statement.
 
-Assemblage final de emit_fn avec accolades et newlines.
-Cause : bug parser avec strings speciales.
+Fix : ajout d'un drapeau in_str dans la boucle de comptage.
 
-### Prochaines etapes
+## Prochaines etapes
 
-1. Fix bug parser (P2)
-2. Completer emit_fn
-3. Phase 2 : controle de flux
-4. Phase 3 : constructeurs
-5. Phase 4 : closures
+1. Phase 2 : Controle de flux (if/else, labels, boucles)
+2. Phase 3 : Constructeurs et pattern matching
+3. Phase 4 : Closures et environnements lexicaux
+4. B3.2 : Lowering MIR (Zig) -> mir_extended.hvn
 
-### Validation
+## Validation
 
     cd /tmp/b31b
     ./zig-out/bin/heaven --run-test src/selfhost/compiler/mir_extended_v2.hvn
-    # Resultat : 88 passed, 5 failed
+    # Resultat : 94 passed, 0 failed
+
+## Fichiers
+
+- src/selfhost/compiler/mir_extended_v2.hvn : Version finale (94/94 tests)
+- docs/spec/_parser_bug_space_brace.md : Documentation du bug parser (resolu)
+- docs/spec/_b31c_status.md : Ce fichier
