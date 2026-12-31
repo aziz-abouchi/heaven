@@ -2,6 +2,19 @@
 
 > La feuille de route produit (versions, utilisateurs, promesses et critères de sortie) est désormais séparée dans [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Le parcours pédagogique et les lignées de référence sont décrits dans [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md). Ce document conserve les chantiers techniques détaillés et leur historique ; ses entrées datées ne constituent pas automatiquement l'état courant.
 
+## Priorités transversales actives — vérifiées le 2026-12-31
+
+Ordre de livraison, à ne pas confondre avec l'ordre des sections historiques ci-dessous :
+
+1. **P0 — Désengagement Zig** : inventaire exhaustif automatisé (#1010), contrats neutres, compilateur et build Heaven-native, bootstrap Stage 0/1/2, CI sans Zig, puis retrait du bootstrap (#992). Zig reste aujourd'hui requis.
+2. **FAST** : profiler les workloads représentatifs, identifier les coûts du MIR/QBE/runtime, optimiser uniquement avec équivalence différentielle et benchmarks reproductibles (#638, #1011).
+3. **GREEN** : mesurer séparément CPU, RSS, allocations, copies, I/O, réseau et énergie ; ne jamais convertir une mesure indisponible en zéro (#1012).
+4. **Fiabilité de l'optimiseur** : corriger les scores Forge, exiger validation sémantique et mesure avant adoption, avec provenance et rollback (#1022).
+5. **Architecture d'exécution** : faire converger `run` vers MIR sans conserver durablement deux chemins concurrents (#1013).
+6. **Vérité documentaire et retrait VESSEL** : claims sourcés, livres/illustrations audités, migration des derniers contrôles VESSEL avant suppression (#1020, #1019, #990).
+
+**Preuve de référence** : main `da666712e31bb89c3db7a2c7c51379f087c9d281`, CI et déploiement des livres verts. La CI utilise toujours Zig ; les benchmarks disponibles sont des smoke tests, pas une preuve de supériorité FAST/GREEN.
+
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
 - [x] Serveur HTTP 1-shot
