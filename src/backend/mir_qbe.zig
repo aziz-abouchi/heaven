@@ -514,9 +514,8 @@ fn cfgHasEdge(source: BasicBlock, target: BlockId) bool {
     };
 }
 
-/// Validate block references and the predecessor identity of every phi input.
-/// Empty phi nodes remain accepted for the legacy orphan-merge lowering below;
-/// non-empty nodes may only name real CFG predecessors, exactly once.
+/// Validate block references and exact predecessor coverage for every phi.
+/// Empty phi nodes are only valid in predecessor-free legacy orphan merges.
 fn validateCfgBlockReferences(f: *const MirFunction) !void {
     const block_count = f.blocks.items.len;
     for (f.blocks.items, 0..) |*blk, block_index| {
@@ -531,6 +530,17 @@ fn validateCfgBlockReferences(f: *const MirFunction) !void {
                             if (previous.block == incoming.block)
                                 return error.DuplicatePhiPredecessor;
                         }
+                    }
+                    for (f.blocks.items, 0..) |predecessor, predecessor_index| {
+                        if (!cfgHasEdge(predecessor, @intCast(block_index))) continue;
+                        var found = false;
+                        for (p.incoming) |incoming| {
+                            if (incoming.block == predecessor_index) {
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (!found) return error.MissingPhiInput;
                     }
                 },
                 else => {},
@@ -1262,4 +1272,34 @@ test "QBE no-libc wrapper rejects unsupported repeated execution" {
     try validateLoopCount(1, false);
     try validateLoopCount(2, false);
     try validateLoopCount(1000, false);
+}
+
+
+test "QBE rejects phi nodes missing a real CFG predecessor input" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const left = try mf.newBlock();
+    const right = try mf.newBlock();
+    const merge = try mf.newBlock();
+
+    const cond = mf.newReg();
+    const left_value = mf.newReg();
+    const right_value = mf.newReg();
+    const merged = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(allocator, .{ .const_int = .{ .dest = cond, .value = 1 } });
+    mf.blocks.items[entry].terminator = .{ .branch = .{ .cond = cond, .then_block = left, .else_block = right } };
+    try mf.blocks.items[left].instrs.append(allocator, .{ .const_int = .{ .dest = left_value, .value = 11 } });
+    mf.blocks.items[left].terminator = .{ .jump = merge };
+    try mf.blocks.items[right].instrs.append(allocator, .{ .const_int = .{ .dest = right_value, .value = 22 } });
+    mf.blocks.items[right].terminator = .{ .jump = merge };
+
+    const incoming = try allocator.alloc(mir.PhiEntry, 1);
+    incoming[0] = .{ .block = left, .value = left_value };
+    try mf.blocks.items[merge].instrs.append(allocator, .{ .phi = .{ .dest = merged, .incoming = incoming } });
+    mf.blocks.items[merge].terminator = .{ .ret = merged };
+
+    try std.testing.expectError(error.MissingPhiInput, qbe.emitQbe(allocator, &mf));
 }
