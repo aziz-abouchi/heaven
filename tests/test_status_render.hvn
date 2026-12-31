@@ -63,3 +63,12 @@ test "status renderer rejects missing sections":
 
 test "status renderer rejects non-object root":
   (SR.status_document_valid (J.JArr J.JVNil)) == false
+
+test "status renderer accepts complete JSON input":
+  (SR.status_json_complete "{}" (J.json_parse "{}" 0)) == true
+
+test "status renderer rejects trailing JSON data":
+  (SR.status_json_complete "{} trailing" (J.json_parse "{} trailing" 0)) == false
+
+test "status renderer rejects malformed JSON input":
+  (SR.status_json_complete "{" (J.json_parse "{" 0)) == false
