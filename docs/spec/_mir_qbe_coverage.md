@@ -136,7 +136,9 @@ Au commit `82f07d75`, l'émetteur QBE ajoute deux contrôles avant tout chargeme
 
 Une table parallèle `$__fmeta`, alignée sur l'ordre déterministe de `$__ftab`, porte les arités. Tout échec déclenche `hlt` avant le chargement du pointeur de fonction. Le cas d'une table vide est également rejeté par la garde de borne. Un test de génération vérifie la présence des gardes et de la métadonnée.
 
-**Limites restantes :** ce test de forme n'est pas une validation par le parseur QBE ni une exécution native. Il faut confirmer que le QBE utilisé accepte exactement les labels, comparaisons, chargements et traps émis, puis tester indices négatifs, indice égal à la taille, arités divergentes et appels valides. Cette garde ne valide pas l'adresse de l'objet closure avant le `load_at` qui extrait l'index ; la sûreté de cette référence mémoire reste un chantier distinct. Le contrat de signature QBE reste également limité au modèle actuel où les paramètres MIR sont émis en `long`.
+Au commit `80012b22`, le backend identifie désormais la closure portée en premier argument de `call_indirect` et émet, avant son premier `load_at`, une garde sur l'adresse : elle doit appartenir à la région allouée par `$__bump` (`$__heaven_data` jusqu'à `$__heaven_data_top`) et contenir au moins les 24 octets de l'en-tête closure. Les closures sans argument explicite sont rejetées par `InvalidIndirectCall`. Le test de génération vérifie la présence de cette garde avant les contrôles d'indice et d'arité.
+
+**Limites restantes :** les tests présents ne sont que des tests de génération, pas une validation par le parseur QBE ni une exécution native. Il faut confirmer que le QBE utilisé accepte exactement les labels, comparaisons, chargements et traps émis, puis tester pointeurs nuls, hors heap, fin de heap, indices négatifs, indice égal à la taille, arités divergentes et appels valides. La garde suppose que la closure est allouée par le même `$__bump` ; elle ne constitue pas un handle opaque ni une preuve de provenance du contenu. Le contrat de signature QBE reste également limité au modèle actuel où les paramètres MIR sont émis en `long`.
 
 ### Appels externes : ABI partiellement spécifiée
 
@@ -164,4 +166,4 @@ Les commits `7341a6bd` et `3f2e7f3d` retirent la variable `threadlocal qbe_ftab`
 
 Cela supprime un état implicite partagé entre invocations sur un même thread et évite qu'une émission imbriquée/réentrante remplace la table utilisée par l'émission en cours. Cela améliore aussi l'isolation entre threads, sous réserve que les objets MIR fournis soient eux-mêmes immuables pendant l'émission. La table est triée et dédupliquée par `collectFtab`, puis utilisée pour encoder les indices de `fn_ref`.
 
-Le contrôle dynamique de borne et d'arité est désormais émis par QBE ; la validation native et la sûreté du pointeur de closure restent à démontrer.
+Le contrôle dynamique de l'adresse de closure (minimum 24 octets dans le heap Heaven), de la borne de table et de l'arité est désormais émis par QBE. La validation par le parseur QBE et l'exécution native restent à démontrer.
