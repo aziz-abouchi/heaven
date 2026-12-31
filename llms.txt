@@ -4,6 +4,8 @@
 
 ## Start here
 
+- [AGENTS.md](AGENTS.md): repository-wide instructions automatically useful to coding agents.
+
 - [Agent Skill](skills/heaven-language/SKILL.md): reusable instructions for coding agents.
 - [Local MCP setup](docs/AI_AGENT_GUIDE.md#connecter-un-agent-via-mcp): connect an agent to the live compiler registry.
 
