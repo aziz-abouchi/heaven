@@ -36,14 +36,246 @@ json_num_val s end i acc =
 json_parse_num_finish s i end = (JOk (JNum (json_num_val s end i 0)) end)
 json_parse_num s i = (json_parse_num_finish s i (json_digits_end s i))
 
+-- Scan and decode a JSON string body. The caller passes the index after
+-- the opening quote. Invalid escapes and unescaped control bytes fail closed.
+json_hex_value c =
+  if (and (>= c 48) (<= c 57)) then (- c 48)
+  else if (and (>= c 65) (<= c 70)) then (+ (- c 65) 10)
+  else if (and (>= c 97) (<= c 102)) then (+ (- c 97) 10)
+  else (- 0 1)
+
+json_hex4 s i =
+  (+ (* 4096 (json_hex_value (string_char_at s i)))
+    (+ (* 256 (json_hex_value (string_char_at s (+ i 1))))
+      (+ (* 16 (json_hex_value (string_char_at s (+ i 2))))
+        (json_hex_value (string_char_at s (+ i 3))))))
+
+json_hex4_valid s i =
+  (and (>= (json_hex_value (string_char_at s i)) 0)
+    (and (>= (json_hex_value (string_char_at s (+ i 1))) 0)
+      (and (>= (json_hex_value (string_char_at s (+ i 2))) 0)
+        (>= (json_hex_value (string_char_at s (+ i 3))) 0))))
+
+-- Decode into one source-sized scratch buffer. JSON escapes never expand:
+-- raw UTF-8 is copied, two-byte escapes emit one byte, and each Unicode
+-- escape emits at most four bytes from six or twelve source bytes.
+-- string_of_bytes copies the final payload once; raw_free releases scratch
+-- memory on native/QBE (WASM bump allocation remains region-scoped).
+json_copy_bytes s i end buf out =
+  if (>= i end) then out
+  else
+    (let _ = (poke_byte buf out (string_char_at s i)) in
+      (json_copy_bytes s (+ i 1) end buf (+ out 1)))
+
+json_write_scalar buf out cp =
+  if (< cp 128) then
+    (let _ = (poke_byte buf out cp) in (+ out 1))
+  else if (< cp 2048) then
+    (let _ = (poke_byte buf out (+ 192 (/ cp 64))) in
+      (let _ = (poke_byte buf (+ out 1) (+ 128 (% cp 64))) in (+ out 2)))
+  else if (< cp 65536) then
+    (let _ = (poke_byte buf out (+ 224 (/ cp 4096))) in
+      (let _ = (poke_byte buf (+ out 1) (+ 128 (% (/ cp 64) 64))) in
+        (let _ = (poke_byte buf (+ out 2) (+ 128 (% cp 64))) in (+ out 3))))
+  else
+    (let _ = (poke_byte buf out (+ 240 (/ cp 262144))) in
+      (let _ = (poke_byte buf (+ out 1) (+ 128 (% (/ cp 4096) 64))) in
+        (let _ = (poke_byte buf (+ out 2) (+ 128 (% (/ cp 64) 64))) in
+          (let _ = (poke_byte buf (+ out 3) (+ 128 (% cp 64))) in (+ out 4)))))
+
+json_str_decode s i end acc =
+  (json_str_decode_alloc s i end acc
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
+
+json_str_decode_alloc s i end acc capacity =
+  (let buf = (raw_alloc capacity) in
+    (let prefix_len = (string_length acc) in
+      (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
+        (let out = (json_str_decode_into s i end buf prefix_end) in
+          (json_str_decode_finish buf capacity out (+ end 1))))))
+
+json_str_decode_finish buf capacity out next =
+  if (< out 0) then
+    (let _ = (raw_free buf capacity) in JErr)
+  else
+    (let value = (string_of_bytes buf out) in
+      (let _ = (raw_free buf capacity) in (JOk (JStr value) next)))
+
+json_str_decode_into s i end buf out =
+  if (>= i end) then out
+  else (json_str_decode_char_into s i end buf out (string_char_at s i))
+
+json_str_decode_char_into s i end buf out 92 =
+  (json_str_decode_escape_into s (+ i 1) end buf out)
+json_str_decode_char_into s i end buf out ch =
+  if (< ch 32) then (- 0 1)
+  else (json_str_decode_raw_into s i end buf out ch)
+
+json_str_decode_raw_into s i end buf out lead =
+  (json_str_decode_raw_width s i end buf out lead
+    (json_utf8_raw_width s i end lead))
+
+json_str_decode_raw_width s i end buf out lead width =
+  if (= width 0) then (- 0 1)
+  else (json_str_decode_raw_copy s (+ i width) end buf
+    (json_copy_bytes s i (+ i width) buf out))
+
+json_str_decode_raw_copy s next end buf out =
+  (json_str_decode_into s next end buf out)
+
+json_str_decode_escape_into s i end buf out =
+  if (>= i end) then (- 0 1)
+  else (json_str_decode_escape_char_into s i end buf out (string_char_at s i))
+
+json_str_decode_escape_char_into s i end buf out 34 =
+  (json_str_decode_emit s (+ i 1) end buf out 34)
+json_str_decode_escape_char_into s i end buf out 92 =
+  (json_str_decode_emit s (+ i 1) end buf out 92)
+json_str_decode_escape_char_into s i end buf out 47 =
+  (json_str_decode_emit s (+ i 1) end buf out 47)
+json_str_decode_escape_char_into s i end buf out 98 =
+  (json_str_decode_emit s (+ i 1) end buf out 8)
+json_str_decode_escape_char_into s i end buf out 102 =
+  (json_str_decode_emit s (+ i 1) end buf out 12)
+json_str_decode_escape_char_into s i end buf out 110 =
+  (json_str_decode_emit s (+ i 1) end buf out 10)
+json_str_decode_escape_char_into s i end buf out 114 =
+  (json_str_decode_emit s (+ i 1) end buf out 13)
+json_str_decode_escape_char_into s i end buf out 116 =
+  (json_str_decode_emit s (+ i 1) end buf out 9)
+json_str_decode_escape_char_into s i end buf out 117 =
+  (json_str_decode_unicode_into s (+ i 1) end buf out)
+json_str_decode_escape_char_into _ _ _ _ _ _ = (- 0 1)
+
+json_str_decode_emit s next end buf out byte =
+  (let _ = (poke_byte buf out byte) in
+    (json_str_decode_into s next end buf (+ out 1)))
+
+json_str_decode_unicode_into s i end buf out =
+  if (> (+ i 4) end) then (- 0 1)
+  else (json_str_decode_unicode_checked_into s i end buf out
+    (json_hex4_valid s i))
+
+json_str_decode_unicode_checked_into s i end buf out true =
+  (json_str_decode_unicode_value_into s i end buf out (json_hex4 s i))
+json_str_decode_unicode_checked_into _ _ _ _ _ false = (- 0 1)
+
+json_str_decode_unicode_value_into s i end buf out cp =
+  if (and (>= cp 55296) (<= cp 56319)) then
+    (json_str_decode_surrogate_into s i end buf out cp)
+  else if (and (>= cp 56320) (<= cp 57343)) then (- 0 1)
+  else (json_str_decode_unicode_emit s (+ i 4) end buf out cp)
+
+json_str_decode_unicode_emit s next end buf out cp =
+  (let next_out = (json_write_scalar buf out cp) in
+    (json_str_decode_into s next end buf next_out))
+
+json_str_decode_surrogate_into s i end buf out high =
+  if (> (+ i 10) end) then (- 0 1)
+  else if (string_char_at s (+ i 4)) != 92 then (- 0 1)
+  else if (string_char_at s (+ i 5)) != 117 then (- 0 1)
+  else (json_str_decode_surrogate_checked s i end buf out high
+    (json_hex4_valid s (+ i 6)))
+
+json_str_decode_surrogate_checked s i end buf out high true =
+  (json_str_decode_surrogate_value s i end buf out high
+    (json_hex4 s (+ i 6)))
+json_str_decode_surrogate_checked _ _ _ _ _ _ false = (- 0 1)
+
+json_str_decode_surrogate_value s i end buf out high low =
+  if (and (>= low 56320) (<= low 57343)) then
+    (json_str_decode_unicode_emit s (+ i 10) end buf out
+      (+ 65536 (+ (* (- high 55296) 1024) (- low 56320))))
+  else (- 0 1)
+
+
+-- UTF-8 validation for unescaped JSON string bytes. Return the complete
+-- scalar width, or zero for malformed/truncated encodings.
+json_utf8_cont c = (and (>= c 128) (<= c 191))
+json_utf8_at s i end = (if (< i end) (string_char_at s i) 0)
+json_utf8_raw_width s i end lead =
+  if (< lead 128) then 1
+  else if (and (>= lead 194) (<= lead 223)) then
+    (if (and (< (+ i 1) end) (json_utf8_cont (json_utf8_at s (+ i 1) end))) then 2 else 0)
+  else if (and (>= lead 224) (<= lead 239)) then
+    (json_utf8_width3 s i end lead (json_utf8_at s (+ i 1) end) (json_utf8_at s (+ i 2) end))
+  else if (and (>= lead 240) (<= lead 244)) then
+    (json_utf8_width4 s i end lead (json_utf8_at s (+ i 1) end)
+      (json_utf8_at s (+ i 2) end) (json_utf8_at s (+ i 3) end))
+  else 0
+json_utf8_width3 s i end lead b c =
+  if (> (+ i 3) end) then 0
+  else if (not (json_utf8_cont b)) then 0
+  else if (not (json_utf8_cont c)) then 0
+  else if (and (= lead 224) (< b 160)) then 0
+  else if (and (= lead 237) (> b 159)) then 0
+  else 3
+json_utf8_width4 s i end lead b c d =
+  if (> (+ i 4) end) then 0
+  else if (not (json_utf8_cont b)) then 0
+  else if (not (json_utf8_cont c)) then 0
+  else if (not (json_utf8_cont d)) then 0
+  else if (and (= lead 240) (< b 144)) then 0
+  else if (and (= lead 244) (> b 143)) then 0
+  else 4
+
+-- Compatibility helpers use the same byte encoder as the active decoder.
+-- A single four-byte scratch buffer avoids treating UTF-8 bytes as Unicode
+-- scalar values through @char_string.
+json_utf8_encode cp =
+  (let buf = (raw_alloc 4) in
+    (let out = (json_write_scalar buf 0 cp) in
+      (let value = (string_of_bytes buf out) in
+        (let _ = (raw_free buf 4) in value))))
+json_utf8_bmp cp =
+  if (and (>= cp 0) (< cp 65536)) then
+    (if (and (>= cp 55296) (<= cp 57343)) then ""
+    else (json_utf8_encode cp))
+  else ""
+json_utf8_scalar cp =
+  if (and (>= cp 0) (<= cp 1114111)) then
+    (if (and (>= cp 55296) (<= cp 57343)) then ""
+    else (json_utf8_encode cp))
+  else ""
+
+json_str_decode_char s i end acc ch =
+  (json_str_decode_char_alloc s i end acc ch
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
+json_str_decode_char_alloc s i end acc ch capacity =
+  (let buf = (raw_alloc capacity) in
+    (let prefix_len = (string_length acc) in
+      (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
+        (let out = (json_str_decode_char_into s i end buf prefix_end ch) in
+          (json_str_decode_finish buf capacity out (+ end 1))))))
+json_str_decode_escape_char s i end acc ch =
+  (json_str_decode_escape_char_alloc s i end acc ch
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
+json_str_decode_escape_char_alloc s i end acc ch capacity =
+  (let buf = (raw_alloc capacity) in
+    (let prefix_len = (string_length acc) in
+      (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
+        (let out = (json_str_decode_escape_char_into s i end buf prefix_end ch) in
+          (json_str_decode_finish buf capacity out (+ end 1))))))
+
 json_str_end s i =
   if (>= i (string_length s)) then i
   else if (= (string_char_at s i) 34) then i
-  else if (= (string_char_at s i) 92) then (json_str_end s (+ i 2))
+  else if (= (string_char_at s i) 92) then (json_str_end_escape s i)
   else (json_str_end s (+ i 1))
 
-json_parse_str_finish s i end = (JOk (JStr (string_substring s i (- end i))) (+ end 1))
-json_parse_str s i = (json_parse_str_finish s i (json_str_end s (+ i 1)))
+json_str_end_escape s i =
+  if (>= (+ i 1) (string_length s)) then (string_length s)
+  else (json_str_end s (+ i 2))
+
+json_parse_str_finish s i end =
+  (json_str_decode s i end "")
+
+json_parse_str_checked s i end =
+  if (>= end (string_length s)) then JErr
+  else (json_parse_str_finish s i end)
+
+json_parse_str s i =
+  (json_parse_str_checked s i (json_str_end s i))
 
 json_parse s i = (json_parse2 s (json_skip s i))
 json_parse2 s i =

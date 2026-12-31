@@ -1,14 +1,24 @@
--- tests/test_json_parse.hvn — Parseur JSON V0 (2026-10-19).
--- Strings construites via string_of_bytes (escape \" non supporte).
+-- tests/test_json_parse.hvn — JSON parser regression tests.
 import "stdlib/json/parse.hvn" as JP
 
--- Helper : construit une string avec le byte c repete n fois.
 mk_bytes c n =
   let b = (raw_alloc n) in
   let _ = (poke_byte b 0 c) in
   (string_of_bytes b 1)
 
 q = (mk_bytes 34 1)
+bs = (mk_bytes 92 1)
+newline = (mk_bytes 10 1)
+tab = (mk_bytes 9 1)
+backspace = (mk_bytes 8 1)
+formfeed = (mk_bytes 12 1)
+carriage = (mk_bytes 13 1)
+slash = (mk_bytes 47 1)
+quote = (mk_bytes 34 1)
+backslash = (mk_bytes 92 1)
+parse_string s = (JP.json_as_str_finish (JP.json_parse s 0))
+json_error JP.JErr = true
+json_error (JP.JOk _ _) = false
 
 test "num 42": (JP.json_as_int_s "42") == 42
 test "num 123": (JP.json_as_int_s "123") == 123
@@ -18,3 +28,97 @@ test "bool false": (JP.json_as_bool_s "false") == 0
 test "null": (JP.json_as_null_s "null") == 1
 test "ws prefix": (JP.json_as_int_s "  42") == 42
 test "ws post": (JP.json_as_int_s "42  ") == 42
+test "json string decodes newline": (parse_string (q + bs + "n" + q)) == newline
+test "json string decodes tab": (parse_string (q + bs + "t" + q)) == tab
+test "json string decodes backspace": (parse_string (q + bs + "b" + q)) == backspace
+test "json string decodes form feed": (parse_string (q + bs + "f" + q)) == formfeed
+test "json string decodes carriage return": (parse_string (q + bs + "r" + q)) == carriage
+test "json string decodes solidus": (parse_string (q + bs + "/" + q)) == slash
+test "json string decodes escaped quote": (parse_string (q + bs + quote + q)) == quote
+test "json string decodes escaped backslash": (parse_string (q + bs + bs + q)) == backslash
+utf8_e_acute = (string_concat (@char_string 195) (@char_string 169))
+utf8_euro = (string_concat (string_concat (@char_string 226) (@char_string 130)) (@char_string 172))
+test "json string decodes BMP unicode to UTF-8": (parse_string (q + bs + "u00E9" + q)) == utf8_e_acute
+test "json string decodes three-byte BMP unicode to UTF-8": (parse_string (q + bs + "u20AC" + q)) == utf8_euro
+test "json hex decoder rejects non-hex digit": JP.json_hex4_valid "00G0" 0 == false
+test "json hex decoder accepts uppercase digits": JP.json_hex4_valid "00E9" 0 == true
+test "json BMP encoder preserves ASCII": JP.json_utf8_bmp 65 == "A"
+test "json BMP encoder rejects surrogate code points": JP.json_utf8_bmp 55296 == ""
+test "json scalar encoder rejects values above Unicode range": JP.json_utf8_scalar 1114112 == ""
+test "json string rejects unknown escape": (json_error (JP.json_parse (q + bs + "x" + q) 0)) == true
+test "json string rejects malformed unicode": (json_error (JP.json_parse (q + bs + "u00G0" + q) 0)) == true
+test "json string rejects surrogate code point": (json_error (JP.json_parse (q + bs + "uD800" + q) 0)) == true
+test "json string rejects trailing escape": (json_error (JP.json_parse (q + bs) 0)) == true
+test "json string rejects missing closing quote": (json_error (JP.json_parse (q + "unterminated") 0)) == true
+test "json string rejects raw control byte": (json_error (JP.json_parse (q + newline + q) 0)) == true
+test "json scanner finds plain closing quote": JP.json_str_end (q + "a" + q) 1 == 2
+test "json scanner skips escaped byte": JP.json_str_end (q + bs + "n" + q) 1 == 3
+test "json decoder preserves plain string": parse_string (q + "a" + q) == "a"
+test "json decoder returns escaped newline result": JP.json_str_decode (q + bs + "n" + q) 1 3 "" == (JP.JOk (JP.JStr newline) 4)
+test "json string preserves plain ASCII": parse_string (q + "plain" + q) == "plain"
+test "json string decodes escaped slash": parse_string (q + bs + "/" + q) == "/"
+test "json test fixture contains raw backslash byte": string_char_at (q + bs + "x" + q) 1 == 92
+test "json escape helper rejects unknown byte": (json_error (JP.json_str_decode_escape_char (q + bs + "x" + q) 2 3 "" 120)) == true
+test "json escape helper decodes newline byte": JP.json_str_decode_escape_char (q + bs + "n" + q) 2 3 "" 110 == (JP.JOk (JP.JStr newline) 4)
+test "json decoder handles explicit backslash byte": JP.json_str_decode_char (q + bs + "n" + q) 1 3 "" 92 == (JP.JOk (JP.JStr newline) 4)
+
+utf8_07ff = (string_concat (@char_string 223) (@char_string 191))
+utf8_0800 = (string_concat (string_concat (@char_string 224) (@char_string 160)) (@char_string 128))
+test "json BMP encoder handles two-byte upper boundary": JP.json_utf8_bmp 2047 == utf8_07ff
+test "json BMP encoder handles three-byte lower boundary": JP.json_utf8_bmp 2048 == utf8_0800
+test "json string decodes two-byte upper boundary": parse_string (q + bs + "u07FF" + q) == utf8_07ff
+test "json string decodes three-byte lower boundary": parse_string (q + bs + "u0800" + q) == utf8_0800
+utf8_grinning = (string_concat (string_concat (@char_string 240) (@char_string 159)) (string_concat (@char_string 152) (@char_string 128)))
+test "json string decodes UTF-16 surrogate pair to four-byte UTF-8": (parse_string (q + bs + "uD83D" + bs + "uDE00" + q)) == utf8_grinning
+test "json string rejects unpaired high surrogate": (json_error (JP.json_parse (q + bs + "uD83D" + q) 0)) == true
+test "json string rejects unpaired low surrogate": (json_error (JP.json_parse (q + bs + "uDE00" + q) 0)) == true
+test "json string rejects high surrogate followed by non-low surrogate": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "u0041" + q) 0)) == true
+test "json string rejects truncated surrogate pair": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "uDE0" + q) 0)) == true
+
+utf8_u10000 = (string_concat (string_concat (@char_string 240) (@char_string 144)) (string_concat (@char_string 128) (@char_string 128)))
+utf8_10ffff = (string_concat (string_concat (@char_string 244) (@char_string 143)) (string_concat (@char_string 191) (@char_string 191)))
+test "json UTF-8 encoder handles U+10000 boundary": JP.json_utf8_scalar 65536 == utf8_u10000
+test "json UTF-8 encoder handles U+10FFFF boundary": JP.json_utf8_scalar 1114111 == utf8_10ffff
+test "json string decodes minimum supplementary scalar": parse_string (q + bs + "uD800" + bs + "uDC00" + q) == utf8_u10000
+test "json string decodes maximum Unicode scalar": parse_string (q + bs + "uDBFF" + bs + "uDFFF" + q) == utf8_10ffff
+
+raw_bytes2 a b =
+  let p = (raw_alloc 2) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  (let out = (string_of_bytes p 2) in (let _ = (raw_free p 2) in out))
+raw_bytes3 a b c =
+  let p = (raw_alloc 3) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  let _ = (poke_byte p 2 c) in
+  (let out = (string_of_bytes p 3) in (let _ = (raw_free p 3) in out))
+raw_bytes4 a b c d =
+  let p = (raw_alloc 4) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  let _ = (poke_byte p 2 c) in
+  let _ = (poke_byte p 3 d) in
+  (let out = (string_of_bytes p 4) in (let _ = (raw_free p 4) in out))
+
+raw_utf8_grinning = (raw_bytes4 240 159 152 128)
+test "json string preserves valid raw four-byte UTF-8": parse_string (q + raw_utf8_grinning + q) == raw_utf8_grinning
+test "json string rejects isolated UTF-8 continuation": (json_error (JP.json_parse (q + (mk_bytes 128 1) + q) 0)) == true
+test "json string rejects overlong UTF-8 lead": (json_error (JP.json_parse (q + (raw_bytes2 192 175) + q) 0)) == true
+test "json string rejects truncated three-byte UTF-8": (json_error (JP.json_parse (q + (raw_bytes2 226 130) + q) 0)) == true
+test "json string rejects UTF-8 encoded surrogate": (json_error (JP.json_parse (q + (raw_bytes3 237 160 128) + q) 0)) == true
+test "json string rejects code point above U+10FFFF": (json_error (JP.json_parse (q + (raw_bytes4 244 144 128 128) + q) 0)) == true
+test "json string rejects truncated four-byte UTF-8": (json_error (JP.json_parse (q + (raw_bytes3 240 159 152) + q) 0)) == true
+test "json string rejects invalid continuation byte": (json_error (JP.json_parse (q + (raw_bytes3 226 40 172) + q) 0)) == true
+test "json string rejects invalid third UTF-8 byte": (json_error (JP.json_parse (q + (raw_bytes3 226 130 40) + q) 0)) == true
+test "json string rejects invalid four-byte continuation": (json_error (JP.json_parse (q + (raw_bytes4 240 159 40 128) + q) 0)) == true
+
+raw_utf8_cent = (raw_bytes2 194 162)
+raw_utf8_euro = (raw_bytes3 226 130 172)
+test "json string preserves valid raw two-byte UTF-8": parse_string (q + raw_utf8_cent + q) == raw_utf8_cent
+test "json string preserves valid raw three-byte UTF-8": parse_string (q + raw_utf8_euro + q) == raw_utf8_euro
+
+test "json string decodes empty payload": parse_string (q + q) == ""
+test "json string decodes mixed raw and escaped bytes": parse_string (q + "ab" + bs + "n" + "cd" + bs + "u20AC" + q) == ("ab" + newline + "cd" + utf8_euro)
+test "json string decodes consecutive escapes": parse_string (q + bs + "n" + bs + "t" + bs + "r" + bs + "b" + bs + "f" + q) == (newline + tab + carriage + backspace + formfeed)
+test "json string decodes long ASCII payload": parse_string (q + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + q) == "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
