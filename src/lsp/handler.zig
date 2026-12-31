@@ -102,6 +102,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     defer store.deinit();
     var scope = Scope.init(allocator);
     defer scope.deinit();
+    if (scope.allocation_failed) return error.OutOfMemory;
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
     defer diags.deinit();
@@ -255,6 +256,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     defer store.deinit();
     var scope = Scope.init(allocator);
     defer scope.deinit();
+    if (scope.allocation_failed) return error.OutOfMemory;
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
     defer diags.deinit();
