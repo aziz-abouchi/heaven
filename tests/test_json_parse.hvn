@@ -43,6 +43,8 @@ test "json string decodes three-byte BMP unicode to UTF-8": (parse_string (q + b
 test "json hex decoder rejects non-hex digit": JP.json_hex4_valid "00G0" 0 == false
 test "json hex decoder accepts uppercase digits": JP.json_hex4_valid "00E9" 0 == true
 test "json BMP encoder preserves ASCII": JP.json_utf8_bmp 65 == "A"
+test "json BMP encoder rejects surrogate code points": JP.json_utf8_bmp 55296 == ""
+test "json scalar encoder rejects values above Unicode range": JP.json_utf8_scalar 1114112 == ""
 test "json string rejects unknown escape": (json_error (JP.json_parse (q + bs + "x" + q) 0)) == true
 test "json string rejects malformed unicode": (json_error (JP.json_parse (q + bs + "u00G0" + q) 0)) == true
 test "json string rejects surrogate code point": (json_error (JP.json_parse (q + bs + "uD800" + q) 0)) == true
