@@ -370,11 +370,17 @@ pub const LinearChecker = struct {
     }
 
     pub fn check(self: *LinearChecker) !void {
-        var it = self.declared.iterator();
-        while (it.next()) |e| {
-            const name = e.key_ptr.*;
-            const expected = e.value_ptr.*;
-            const actual = self.usage.get(name) orelse .zero;
+        // Uses outside the declared context must never be silently accepted.
+        var used = self.usage.iterator();
+        while (used.next()) |entry| {
+            if (!self.declared.contains(entry.key_ptr.*))
+                return error.LinearViolation;
+        }
+
+        var declared = self.declared.iterator();
+        while (declared.next()) |entry| {
+            const expected = entry.value_ptr.*;
+            const actual = self.usage.get(entry.key_ptr.*) orelse .zero;
             const ok = switch (expected) {
                 .zero => actual == .zero,
                 .one => actual == .one,
@@ -407,6 +413,18 @@ pub const LinearChecker = struct {
                 allocator,
                 "  linearity violation: {s} expects {s} use(s), observed {s}\n",
                 .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        var used = self.usage.iterator();
+        while (used.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (self.declared.contains(name)) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: {s} is used but not declared\\n",
+                .{name},
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
@@ -2608,6 +2626,19 @@ test "LinearChecker enforces zero one and many usage quantities" {
     try checker.use("many");
     try checker.use("many");
     try checker.check();
+}
+
+test "LinearChecker rejects and reports uses without declarations" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.use("undeclared");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    try std.testing.expect(checker.hasErrors());
+
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "undeclared is used but not declared") != null);
 }
 
 test "LinearChecker reports a concrete duplicate-use violation" {
