@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svg-title svg-desc" viewBox="0 0 500 300" font-family="Georgia, serif">
+  <title id="svg-title">Figure ambiguë du canard-lapin</title>
+  <desc id="svg-desc">Une figure schématique partage un contour de tête, un œil et une forme saillante. Selon l'interprétation, les deux formes allongées à gauche évoquent les oreilles d'un lapin et la forme à droite un bec de canard, ou bien un museau. Les deux légendes nomment les aspects lapin et canard.</desc>
   <rect width="500" height="300" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Le canard-lapin de Wittgenstein
