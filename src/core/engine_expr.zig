@@ -465,7 +465,7 @@ pub const RecCtx = struct {
 
 // HEAVEN:CAPS_V0
 pub const CapKind = enum {
-    net_sendto, net_recvfrom, net_set_timeout, net_socket_udp, net_socket_tcp,
+    net_sendto, net_recvfrom, net_set_timeout, net_socket_udp, net_close_udp, net_socket_tcp,
     net_connect, net_listen, net_accept, net_read, net_write, net_close,
     tls_connect, tls_read, tls_write, tls_close,
     fs_read, egraph_snapshot,
@@ -477,6 +477,7 @@ fn parseCapKind(s: []const u8) ?CapKind {
          .{"net:recvfrom", CapKind.net_recvfrom},
         .{"net:set_timeout", CapKind.net_set_timeout},
         .{"net:socket_udp", CapKind.net_socket_udp},
+        .{"net:close_udp", CapKind.net_close_udp},
         .{"net:socket", CapKind.net_socket_tcp},
         .{"net:socket_tcp", CapKind.net_socket_tcp},
         .{"net:connect", CapKind.net_connect},
@@ -3972,6 +3973,26 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         return try store.unitLit();
     }
 
+    // UDP sockets are raw platform descriptors; close them explicitly
+    // under a capability distinct from TCP handle closure.
+    if (std.mem.eql(u8, op, "@net_close_udp")) {
+        if (comptime platform.target.os == .freestanding) return error.NotSupported;
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_close_udp, "");
+        const fd_value = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const fd_node = store.get(fd_value);
+        if (fd_node.tag != .lit) return error.TypeError;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.InvalidInput;
+        platform.net.close(fd_lit.int);
+        return try store.lit(.{ .int = 0 });
+    }
+
     if (std.mem.eql(u8, op, "@net_connect")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
@@ -6747,7 +6768,30 @@ test "UDP timeout capability is distinct from receive capability" {
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 2, .net_socket_udp, ""));
 }
 
+test "UDP close capability is distinct from receive capability" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_recvfrom,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 2, .{
+        .kind = .net_close_udp,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_close_udp, ""));
+    try checkCap(&engine, 2, .net_close_udp, "");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 2, .net_recvfrom, ""));
+}
+
 test "TLS and UDP capability names are parsed independently" {
     try std.testing.expectEqual(CapKind.net_set_timeout, parseCapKind("net:set_timeout").?);
+    try std.testing.expectEqual(CapKind.net_close_udp, parseCapKind("net:close_udp").?);
     try std.testing.expect(parseCapKind("net:timeout") == null);
 }
