@@ -18,7 +18,7 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   ]);
   const fakeFetch = async url => {
     if (url === "/assets/vfs_manifest.json") {
-      return { ok: true, json: async () => ["empty.hvn", "one.hvn"] };
+      return { ok: true, json: async () => ["empty.hvn", "one.hvn", "three.hvn"] };
     }
     const data = files.get(url);
     if (!data) return { ok: false };
