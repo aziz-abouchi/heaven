@@ -66,6 +66,49 @@ pub fn mkInstrList(store: *expr.Store, instrs: []const expr.Id) !expr.Id {
     return list;
 }
 
+pub fn mkBlockId(store: *expr.Store, id: u32) !expr.Id {
+    return try store.apply(try store.sym("BlockId"), &.{try store.int(@as(i64, @intCast(id)))});
+}
+
+pub fn mkPhiIncoming(store: *expr.Store, block: u32, value: []const u8) !expr.Id {
+    return try store.apply(try store.sym("PhiIncoming"), &.{ try mkBlockId(store, block), try mkReg(store, value) });
+}
+
+pub fn mkPhi(store: *expr.Store, dst: []const u8, incoming: []const expr.Id) !expr.Id {
+    var list = try store.sym("PNil");
+    var i = incoming.len;
+    while (i > 0) {
+        i -= 1;
+        list = try store.apply(try store.sym("PCons"), &.{ incoming[i], list });
+    }
+    const phi = try store.apply(try store.sym("PhiInstr"), &.{ try mkReg(store, dst), list });
+    return try store.apply(try store.sym("CfgPhi"), &.{phi});
+}
+
+pub fn mkCfgInstrList(store: *expr.Store, instrs: []const expr.Id) !expr.Id {
+    var list = try store.sym("CNil");
+    var i = instrs.len;
+    while (i > 0) {
+        i -= 1;
+        list = try store.apply(try store.sym("CCons"), &.{ instrs[i], list });
+    }
+    return list;
+}
+
+pub fn mkCfgBlock(store: *expr.Store, id: u32, instrs: expr.Id, terminator: expr.Id) !expr.Id {
+    return try store.apply(try store.sym("CfgBlock"), &.{ try mkBlockId(store, id), instrs, terminator });
+}
+
+pub fn mkCfgBlockList(store: *expr.Store, blocks: []const expr.Id) !expr.Id {
+    var list = try store.sym("BNil");
+    var i = blocks.len;
+    while (i > 0) {
+        i -= 1;
+        list = try store.apply(try store.sym("BCons"), &.{ blocks[i], list });
+    }
+    return list;
+}
+
 pub fn mkMirFn(store: *expr.Store, name: []const u8, params: []const []const u8, body: expr.Id) !expr.Id {
     var param_list = try store.sym("SNil");
     var i: usize = params.len;
@@ -331,4 +374,48 @@ test "Thin Bridge E2E C04: SSA MIR arithmetic, bit and comparison corpus to QBE 
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_eq =l extsw %t_cmp_v_eq") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l and %v_lt, %v_eq") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
+
+    // 8. Build an actual four-block Heaven CFG with a two-input phi.
+    const cond_const = try mkConst(heaven.store, "cond", 1);
+    const cond_op = try heaven.store.apply(try heaven.store.sym("CfgOp"), &.{cond_const});
+    const b0_instrs = try mkCfgInstrList(heaven.store, &.{cond_op});
+    const branch = try heaven.store.apply(try heaven.store.sym("TermBranch"), &.{
+        try mkReg(heaven.store, "cond"), try mkBlockId(heaven.store, 1), try mkBlockId(heaven.store, 2),
+    });
+    const b0 = try mkCfgBlock(heaven.store, 0, b0_instrs, branch);
+
+    const left_const = try mkConst(heaven.store, "left", 11);
+    const left_op = try heaven.store.apply(try heaven.store.sym("CfgOp"), &.{left_const});
+    const b1_instrs = try mkCfgInstrList(heaven.store, &.{left_op});
+    const jump_b3 = try heaven.store.apply(try heaven.store.sym("TermJump"), &.{try mkBlockId(heaven.store, 3)});
+    const b1 = try mkCfgBlock(heaven.store, 1, b1_instrs, jump_b3);
+
+    const right_const = try mkConst(heaven.store, "right", 22);
+    const right_op = try heaven.store.apply(try heaven.store.sym("CfgOp"), &.{right_const});
+    const b2_instrs = try mkCfgInstrList(heaven.store, &.{right_op});
+    const b2 = try mkCfgBlock(heaven.store, 2, b2_instrs, jump_b3);
+
+    const incoming = [_]expr.Id{
+        try mkPhiIncoming(heaven.store, 1, "left"),
+        try mkPhiIncoming(heaven.store, 2, "right"),
+    };
+    const phi_op = try mkPhi(heaven.store, "merged", &incoming);
+    const b3_instrs = try mkCfgInstrList(heaven.store, &.{phi_op});
+    const ret_merged = try heaven.store.apply(try heaven.store.sym("TermRet"), &.{try mkReg(heaven.store, "merged")});
+    const b3 = try mkCfgBlock(heaven.store, 3, b3_instrs, ret_merged);
+
+    const cfg_blocks = try mkCfgBlockList(heaven.store, &.{ b0, b1, b2, b3 });
+    const cfg_fn = try heaven.store.apply(try heaven.store.sym("CfgMirFn"), &.{
+        try mkString(heaven.store, "cfg_phi"), try heaven.store.sym("SNil"),
+        try heaven.store.sym("SNil"), cfg_blocks,
+    });
+    const emit_cfg_sym = try heaven.store.sym("emit_cfg_fn");
+    const cfg_app = try heaven.store.apply(emit_cfg_sym, &.{cfg_fn});
+    const cfg_result = try heaven.evaluateExpr(cfg_app);
+    const cfg_qbe = try heaven.store.toString(cfg_result, allocator);
+    defer allocator.free(cfg_qbe);
+    try validateQbe(allocator, cfg_qbe);
+    try std.testing.expect(std.mem.indexOf(u8, cfg_qbe, "jnz %cond, @b1, @b2") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cfg_qbe, "%merged =l phi @b1 %left, @b2 %right") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cfg_qbe, "ret %merged") != null);
 }
