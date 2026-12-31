@@ -19,7 +19,6 @@ pub const rtc = @import("webrtc.zig");
 
 pub const io_console = @import("io_console.zig");
 pub const dbg = io_console.dbg;
-pub const getenv = io_console.getenv;
 pub const getenvOwned = io_console.getenvOwned;
 pub const hasEnvVar = io_console.hasEnvVar;
 pub const ConsoleRawMode = io_console.ConsoleRawMode;
