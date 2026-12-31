@@ -4,6 +4,8 @@
 > `chore/dismantle-vessel-phase3-2026-12-31` et de la PR #1068. Ce document
 > n'est ni un pentest indépendant, ni une validation d'exécution. Les points
 > non exécutés ou non mesurés sont explicitement laissés ouverts.
+>
+> Références de révision : base `main` contrôlée `ea09b72edbc3051b9b36916aab6c371d2f2b9234` ; correctif de code Thin Bridge `eb817da3` ; HEAD documentaire de la branche au dernier contrôle `60cf44fdd9d9144daa990814c176160b0c001438`. Sur ce HEAD, aucun workflow PR n'a été créé et le statut GitHub reste `pending`. Les workflows CI, Developer tooling et Deploy Book/WASM REPL sont terminés avec succès sur le SHA main contrôlé.
 
 ## Résumé exécutif
 
