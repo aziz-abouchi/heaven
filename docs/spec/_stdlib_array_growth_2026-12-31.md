@@ -117,3 +117,51 @@ Inspection statique de :
 
 Il s'agit d'une observation de code, pas d'une mesure de mémoire en
 exécution ni d'une preuve formelle de l'ensemble des comportements mémoire.
+
+
+## Redimensionnement vers une capacité plus petite
+
+### Problème observé
+
+L'ancienne implémentation copiait toujours `len` éléments, quelle que soit
+la nouvelle capacité. Un appel direct à `array_resize arr new_cap` avec
+`new_cap < len` pouvait donc écrire au-delà du nouveau buffer. Elle
+conservait également une longueur supérieure à la capacité annoncée.
+Une capacité négative pouvait atteindre `raw_alloc`.
+
+### Correction
+
+- Une capacité négative laisse le tableau d'origine inchangé.
+- Une réduction de capacité tronque explicitement la longueur à
+  `min(len, new_cap)`.
+- Seul le préfixe conservé est copié dans le nouveau buffer.
+- Le tableau retourné respecte donc toujours `0 <= len <= cap`, sous
+  réserve que l'allocation réussisse.
+
+### Alternatives
+
+- Interdire toute réduction : simple, mais empêche un usage normal de
+  redimensionnement.
+- Conserver la longueur et allouer au moins `len` : contredit la capacité
+  demandée et rend le contrat de resize trompeur.
+- Tronquer la longueur à la nouvelle capacité : retenu, car explicite et
+  cohérent avec un tableau à capacité bornée.
+
+### Risques et limites
+
+Le contrat de retour de `raw_alloc` n'est pas encore typé. Cette
+correction ne résout donc pas l'échec d'allocation, le débordement de
+`new_cap * 8`, ni celui du doublement dans `array_next_capacity`.
+Ces cas doivent être traités avec une primitive d'allocation vérifiable
+et un résultat d'erreur explicite, plutôt qu'avec un pointeur sentinelle
+supposé valide.
+
+### Tests ajoutés
+
+- réduction de trois éléments à deux : longueur et préfixe conservés ;
+- réduction à zéro : tableau vide de capacité zéro ;
+- capacité négative : tableau d'origine inchangé.
+
+Ces tests sont dans `tests/test_array.hvn`, qui est couvert par le
+job CI « Run multi-file test suites (tests/*.hvn) ». Leur succès reste
+à établir sur le HEAD exact de la branche.
