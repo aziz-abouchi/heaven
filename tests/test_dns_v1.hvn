@@ -100,3 +100,16 @@ test "dns rejects oversized qname label": D.dns_first_a_ip (dns_bad_qname 0) == 
 test "dns rejects zero answers": D.dns_first_a_ip (dns_no_answers 0) == (0 - 1)
 test "dns rejects non A answer": D.dns_first_a_ip (dns_wrong_type 0) == (0 - 1)
 test "dns rejects truncated A rdata": D.dns_first_a_ip (string_substring (dns_fake 0) 0 36) == (0 - 1)
+
+dns_wrong_id _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 1 53) in
+  s
+
+dns_error_rcode _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 3 131) in
+  s
+
+test "dns rejects mismatched transaction id": D.dns_response_matches_id (dns_wrong_id 0) 4660 == false
+test "dns rejects nonzero rcode": D.dns_first_a_ip (dns_error_rcode 0) == (0 - 1)
