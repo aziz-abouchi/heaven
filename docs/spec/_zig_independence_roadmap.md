@@ -166,4 +166,8 @@ La décision de désengagement est suivie par [l'issue #992](https://github.com/
 | Z4 CI sans Zig | Non démontré | Job clean sans Zig, sans fallback, couvrant build/test/compiler |
 | Z5 retrait du bootstrap | Non commencé | Suppression après réussite de Z3/Z4 et procédure de récupération éprouvée |
 
+**Automatisation de Z0 :** l'inventaire reproductible des sources, invocations, dépendances et jobs CI est suivi dans [#1010](https://github.com/aziz-abouchi/heaven/issues/1010). Cette automatisation ne vaut pas migration : chaque entrée doit encore être classée, possédée et dotée d'un remplaçant et d'un critère de retrait.
+
+**Travaux liés :** [#1011](https://github.com/aziz-abouchi/heaven/issues/1011) porte l'optimiseur récursif vérifiable ; [#1012](https://github.com/aziz-abouchi/heaven/issues/1012) porte la métrologie GREEN. Ils doivent accompagner la migration Heaven-native sans repousser le jalon P0 de désengagement Zig (#992).
+
 **Règle de communication :** employer « exécution sans runtime Zig » uniquement pour le cas effectivement vérifié ; employer « self-hosting partiel » pour les tranches Heaven qui construisent/exécutent leurs propres artefacts ; réserver « indépendant de Zig » à la réussite de Z4 sur la matrice publiée. Le retrait des sources Zig est une étape ultérieure, distincte.
