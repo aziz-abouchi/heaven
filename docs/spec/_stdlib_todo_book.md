@@ -41,7 +41,7 @@ qui présente les modules de `stdlib/` avec exemples **doctest-ables**.
 - `http_client` : GET une URL (V0, mention limites).
 
 ### Section 5 — `stdlib/fs.hvn` + capabilities
-- `fs_read_public` (V0 : scope `src/vessel/public/`).
+- `fs_read_public` (V0 : scope `hab/public/`).
 - Capabilities : pourquoi `cap_acquire`, comment le sandbox bloque.
 
 ### Section 6 — Tests et doctests
