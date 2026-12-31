@@ -13,7 +13,7 @@ class ZigInventoryTests(unittest.TestCase):
     def test_tracks_every_zig_source_and_classifies_by_role(self):
         files = {
             "build.zig": 'const std = @import("std");\n',
-            "src/core/mir.zig": 'const std = @import("std");\nconst parser = @import("parse.zig");\n',
+            "src/core/mir.zig": 'const std = @import("std");\nconst parser = @import("../parse.zig");\n',
             "src/parse.zig": 'const builtin = @import("builtin");\n',
             "src/platform/tls.zig": 'const std = @import("std");\n',
             "tests/unit_test.zig": 'const std = @import("std");\n',
