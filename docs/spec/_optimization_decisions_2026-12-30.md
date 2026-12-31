@@ -145,3 +145,22 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Observation : memory_touch n'appelle plus les helpers peek/poke dans le SSA capturé. Hypothèse : suppression de l'indirection peut aider ; la mesure #96 seule n'isole pas cette variable.
 - Limites : #96 Azure contre #86 AWS, stratégies d'algorithme différentes sur somme et mémoire, énergie/allocations/copies non mesurées.
 - Gate : A/B apparié AB/BA sur même hôte, mêmes entrées et mêmes binaires hors lowering, au moins 101 paires et bootstrap des deltas ; voir #946. Profilage Fibonacci séparé ; variantes alignées suivies dans #926.
+
+
+### OPT-020 — Contrat d'exécution de la TCO WASM
+
+- Statut : **test de régression ajouté ; validation CI exacte en attente**.
+- Le backend WAT avait un test d'émission général, mais aucun test isolé ne démontrait qu'un self-tail-call était effectivement abaissé en `return_call` et exécuté avec une profondeur importante.
+- Une fixture MIR dédiée construit `f42(n) = if n == 0 then 42 else f42(n - 1)`, appelle `f42(100000)`, vérifie qu'un unique `return_call $f42` est émis et qu'un unique appel ordinaire reste au point d'entrée.
+- Le test exécute ensuite le WAT avec Wasmtime et vérifie le résultat exact. Si Wasmtime est absent, le test suit la convention existante `SkipZigTest` et est marqué comme ignoré ; ses assertions d'émission ont toutefois été exécutées avant l'appel à Wasmtime.
+- Ce test couvre le self-tail-call WASM. Il ne prouve pas encore la parité complète des SCC mutuellement récursives, les cas d'effets/handlers, ni l'équivalence de toutes les formes de CFG.
+- Aucun gain de performance n'est revendiqué : le but est de verrouiller la sémantique et l'utilisation réelle de `return_call`.
+
+
+### OPT-021 — Suppression des locals WASM TCO inutilisés
+
+- Statut : **optimisation implémentée dans la PR #979 ; CI exacte en attente**.
+- L'émetteur WAT déclarait huit locals i64 supplémentaires par fonction au motif de temporaires TCO.
+- L'abaissement actuel de la TCO émet directement les arguments via les locals de registres existants et ne lit ni n'écrit ces huit locals.
+- Les déclarations mortes ont été supprimées. Le test de self-tail-call vérifie désormais le nombre exact de locals de registres attendus à partir des compteurs MIR, en plus de vérifier `return_call` et l'exécution Wasmtime.
+- Effet attendu limité : WAT généré plus petit et moins de locals à traiter lors de la validation/compilation WASM. Aucun gain d'exécution n'est revendiqué.

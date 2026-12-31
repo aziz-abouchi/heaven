@@ -333,11 +333,6 @@ fn emitBody(w: anytype, ctx: *const Ctx, f: *const MirFunction, def: ?*const FnD
     while (r < f.next_value) : (r += 1) {
         try w.print("(local $r{d} i64)\n", .{r});
     }
-    // 8 temporaires TCO
-    var t: u32 = 0;
-    while (t < 8) : (t += 1) {
-        try w.print("(local $r{d} i64)\n", .{ f.next_value + t });
-    }
     try w.writeAll("(local $cur i32)\n");
 
     if (def) |d| {
