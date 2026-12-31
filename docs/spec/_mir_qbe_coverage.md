@@ -115,3 +115,23 @@ Au commit `a386ee15`, le backend n'exclut plus les `fn_defs` qui possèdent un p
 Au commit `dde26c76`, l'émetteur rejette aussi explicitement tout index `const_str` hors du pool de sa fonction avec `error.InvalidStringPoolReference`. Un test négatif couvre cette validation. Le commit `88c6438a` ajoute un test de forme vérifiant qu'une fonction secondaire avec une chaîne est émise et référence bien son pool qualifié.
 
 **Limite de validation :** ces tests sont présents dans le dépôt, mais leur compilation/exécution n'a pas encore été confirmée par un runner CI sur ce HEAD. Le correctif ne prouve pas encore la parité native de ces fonctions avec Heaven.
+
+
+## Validation des arêtes phi et risques d'appels indirects
+
+Au commit `e8d6f80f`, le backend QBE vérifie maintenant que chaque entrée non vide d'un `phi` :
+- référence un bloc existant ;
+- provient d'un véritable prédécesseur du bloc contenant le `phi` ;
+- n'est pas dupliquée pour un même prédécesseur.
+
+Deux tests négatifs couvrent les entrées provenant d'un bloc non prédécesseur et les doublons. Les `phi` sans entrée restent provisoirement acceptés pour préserver le cas historique des blocs de fusion orphelins, que l'émetteur abaisse actuellement en `copy 0`. Cette exception n'est pas une preuve SSA : il reste à établir si ces blocs sont réellement inaccessibles et si cette valeur par défaut préserve la sémantique. La complétude des entrées `phi` pour tous les prédécesseurs n'est donc pas encore certifiée.
+
+### Appels indirects : risque non résolu
+
+L'émetteur calcule actuellement l'adresse de `$__ftab[callee]` sans contrôle dynamique de l'indice. Le commentaire suppose que le registre provient toujours d'un `fn_ref`, mais cette provenance n'est pas prouvée par la validation structurelle QBE. Avant certification, il faut établir et vérifier la chaîne de provenance (y compris les valeurs transitant par des `phi` ou paramètres), ou ajouter une représentation de handle typée et une vérification de bornes avant le chargement/appel. La seule existence de la fonction dans `fn_defs` ne suffit pas à prouver que l'indice runtime est valide.
+
+### Appels externes : ABI partiellement spécifiée
+
+Le backend spécialise `strcmp` comme retour C `int` signé 32 bits ; tous les autres `extern_call` sont émis comme retours QBE `long`. Le MIR ne porte pas actuellement de signature ABI complète (types/largeurs de paramètres et résultat, conventions, attributs). Ce comportement n'est pas suffisant pour certifier les appels externes arbitraires. Ils doivent être associés à un contrat de signature explicite ou rejetés quand la signature ne peut pas être déterminée sans supposition.
+
+**Validation CI :** le commit `e8d6f80f` ajoute les contrôles et tests, mais leur compilation et exécution restent à confirmer par CI sur le HEAD exact.
