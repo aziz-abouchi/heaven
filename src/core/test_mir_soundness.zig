@@ -1025,9 +1025,9 @@ test "MIR compilePow preserves the final block of an if operand" {
                 try std.testing.expectEqual(@as(usize, 2), instruction.phi.incoming.len);
                 const initial_predecessor: usize = instruction.phi.incoming[0].block;
                 try std.testing.expect(initial_predecessor < mf.blocks.items.len);
-                try std.testing.expect(initial_predecessor != entry);
+                try std.testing.expect(initial_predecessor != @as(usize, entry));
                 switch (mf.blocks.items[initial_predecessor].terminator) {
-                    .jump => |target| try std.testing.expectEqual(@as(usize, block_index), target),
+                    .jump => |target| try std.testing.expectEqual(@as(usize, block_index), @as(usize, @intCast(target))),
                     else => return error.InvalidInitialPhiPredecessor,
                 }
                 checked_result_phi = true;
