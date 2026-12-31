@@ -1,20 +1,24 @@
-# Decouplage Vessel du noyau Astra (D9)
+# Découplage du sous-système VESSEL historique
 
-> Statut : **inventaire** (2026-10-02). Ce document recense ce qui
-> depend vraiment de `matrix` dans le bridge Vessel. L'implementation
-> reste a faire.
+> **Avertissement de statut (2026-12-31).** Le présent inventaire daté du 2026-10-02 est historique ; ses estimations de temps, son périmètre de routes et ses conclusions de suppression ne sont pas des critères actuels. Ne pas confondre **Hab**, le framework web général de Heaven, **Studio**, une application construite sur Hab, et **VESSEL**, le sous-système Zig historique.
 
-## Contexte
+## État actuel vérifié — main `ea09b72e`
 
-`DECISIONS.md` D9 annoncait 1-2 sessions. L'inventaire du
-2026-10-02 corrige l'estimation : c'est **2-4 heures**, parce que
-sur 16 routes HTTP du bridge, seules 2 touchent vraiment `matrix`.
+Le scanner Z0 (#1054/#1062/#1067) recense cinq fichiers sous `src/vessel/` : quatre atteignables dans le graphe statique, trois racines de build. `build.zig` sélectionne explicitement :
 
-Vessel est l'environnement web de Heaven (IDE, REPL web,
-visualisateur eGraph, process monitor). Il porte une grande partie
-de l'experience utilisateur. Ne pas casser.
+- `src/vessel/wasi_main.zig` comme racine d'exécutable pour WASI ;
+- `src/vessel/wasm_entry.zig` comme racine pour wasm32/freestanding ;
+- `src/vessel/telemetry_store.zig` comme racine de module.
 
-## Inventaire des routes
+`src/vessel/bridge.zig` est également atteignable ; `src/vessel/wasm.zig` n'est pas atteint par le graphe actuel, ce qui ne suffit pas à autoriser sa suppression. VESSEL n'est donc pas retiré et n'est pas seulement un vestige documentaire.
+
+**Règle de migration :** remplacer d'abord les entrypoints et services VESSEL par des composants Heaven-native/Hab avec parité fonctionnelle, ABI, cycle de vie, capacités, isolation, validations d'entrées et E2E natif/WASM/WASI. Le contrôle postMessage ne peut être retiré qu'après remplacement et tests de sécurité équivalents. Le chantier reste suivi dans #1019 ; Zig independence est suivie dans #992.
+
+## Portée historique — inventaire du 2026-10-02
+
+Les sections qui suivent décrivent le snapshot d'origine. Les nombres et estimations sont à revalider avant toute décision d'architecture ou de suppression.
+
+## Inventaire historique des routes (2026-10-02)
 
 `src/vessel/bridge.zig` (474 lignes) expose 16 routes GET.
 
@@ -84,7 +88,7 @@ filtrage de tags :
 - `Fact` -> présence dans le KB kanren
 - `Bob` -> `spawn` / acteurs dans `engine.actors`
 
-**Effort** : 1-2h.
+**Estimation historique (2026-10-02), non revalidée** : 1-2h.
 
 ### Pour handleLsp didSave
 
@@ -103,7 +107,7 @@ dashboard lit alors le Store au lieu de la matrix.
 | Supprimer l'import matrix_lib/autofab_lib du bridge | 15 min |
 | Tester Vessel fonctionne toujours (dashboard, LSP) | 30 min |
 
-**Total : 3-4 heures**, pas 1-2 sessions. Une session courte suffit.
+**Total historique : 3-4 heures (2026-10-02), estimation obsolète et non revalidée.** Ne pas l'utiliser comme plan ou engagement.
 
 ## Ce qui disparaît après
 
