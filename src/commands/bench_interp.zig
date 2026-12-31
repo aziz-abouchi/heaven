@@ -98,6 +98,19 @@ fn cpuDeltaNs(before: anytype, after: @TypeOf(before)) ?u64 {
     return end - start;
 }
 
+fn energyDeltaUj(start: u64, end: u64) ?u64 {
+    // Sans largeur de compteur connue, un recul ne permet pas de
+    // distinguer un reset d'un wrap : ne pas inventer un delta.
+    if (end < start) return null;
+    return end - start;
+}
+
+test "bench energy metric distinguishes zero from invalid delta" {
+    try std.testing.expectEqual(@as(?u64, 0), energyDeltaUj(42, 42));
+    try std.testing.expectEqual(@as(?u64, 8), energyDeltaUj(42, 50));
+    try std.testing.expectEqual(@as(?u64, null), energyDeltaUj(50, 42));
+}
+
 test "bench CPU metric remains unavailable when platform has no counter" {
     const Usage = struct {
         utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
@@ -613,14 +626,18 @@ pub fn runBenchInterp(
 
     if (energy_before) |e0| {
         if (platform.profiler.readEnergyUj()) |e1| {
-            if (e1 > e0) {
+            if (energyDeltaUj(e0, e1)) |delta_uj| {
                 const total_runs = @as(u64, n) * @as(u64, m);
-                const per_run_uj: f64 = @as(f64, @floatFromInt(e1 - e0)) / @as(f64, @floatFromInt(total_runs));
+                const per_run_uj: f64 = @as(f64, @floatFromInt(delta_uj)) / @as(f64, @floatFromInt(total_runs));
                 platform.debug.print(
                     "[BENCH-INTERP] energy total : {d} uJ  ({d:.1} uJ/run)\n",
-                    .{ e1 - e0, per_run_uj },
+                    .{ delta_uj, per_run_uj },
                 );
+            } else {
+                platform.debug.print("[BENCH-INTERP] energy : compteur réinitialisé ou delta invalide\n", .{});
             }
+        } else {
+            platform.debug.print("[BENCH-INTERP] energy : indisponible\n", .{});
         }
     } else {
         platform.debug.print("[BENCH-INTERP] energy : indisponible\n", .{});
