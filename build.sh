@@ -284,9 +284,10 @@ zig build test
 
 #─── Documentation factuelle ───
 # Regenere les chiffres du README (tests, dates) pour eviter que le
-# CI (docgen --check) echoue sur un push. Non bloquant.
-if command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
-    echo "[FORGE] Mise a jour doc (docgen)..."
+# Les builds ordinaires ne relancent pas les suites de tests de docgen.
+# Rafraichissement explicite apres validation : HEAVEN_UPDATE_DOCS=1 bash build.sh.
+if [ "${HEAVEN_UPDATE_DOCS:-0}" = "1" ] && command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
+    echo "[FORGE] Mise a jour explicite des documents factuels..."
     python3 scripts/docgen.py || echo "[FORGE] docgen echoue (non bloquant)"
     python3 scripts/status_gen.py || echo "[FORGE] status_gen echoue (non bloquant)"
 fi
