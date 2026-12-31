@@ -5,8 +5,7 @@
 > Cela ne signifie ni que le compilateur Heaven est auto-hébergé, ni que le
 > build/test est indépendant de Zig : le parseur du pipeline ci-dessous est
 > encore Zig et la CI utilise toujours Zig pour les builds natif/WASM.
-> Voir [la feuille de route d'indépendance Zig](../../spec/_zig_independence_roadmap.md)
-> et l'annexe G (G.25 → G.34) pour les limites et pièges rencontrés.
+> Sur le main `ea09b72e`, `build.zig` sélectionne encore `src/vessel/wasi_main.zig` et `src/vessel/wasm_entry.zig` comme racines WASI/wasm32 ; VESSEL n'est donc pas retiré. Voir [la feuille de route d'indépendance Zig](../../spec/_zig_independence_roadmap.md), [le suivi VESSEL](../../spec/_vessel_decouple.md) et l'annexe G (G.25 → G.34).
 
 ![Contrat du dump S-expression canonique](images/39-sexpr-dump.svg)
 
