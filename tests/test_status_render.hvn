@@ -39,3 +39,8 @@ test "three-column feature row escapes note and terminates with newline" :
         (J.JPCons (J.JPair "tier" (J.JStr "experimental"))
           (J.JPCons (J.JPair "proof" (J.JStr "note|source")) J.JPNil)))))
   == "| A\\|B | experimental | note\\|source |\n"
+
+test "status renderer reads fields from JSON objects":
+  (SR.field_str
+    (J.JObj (J.JPCons (J.JPair "updated" (J.JStr "ok")) J.JPNil))
+    "updated") == "ok"
