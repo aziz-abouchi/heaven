@@ -174,5 +174,5 @@ test "getenvEquals returns false for an absent variable" {
 }
 
 test "getenvFlagEnabled is false for an absent variable" {
-    try std.testing.expect(!try getenvFlagEnabled("HEAVEN_TEST_ENV_MISSING_7F3A9C21"));
+    try std.testing.expect(!(try getenvFlagEnabled("HEAVEN_TEST_ENV_MISSING_7F3A9C21")));
 }
