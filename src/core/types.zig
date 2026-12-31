@@ -423,7 +423,7 @@ pub const LinearChecker = struct {
             if (self.declared.contains(name)) continue;
             const line = try std.fmt.allocPrint(
                 allocator,
-                "  linearity violation: {s} is used but not declared\\n",
+                "  linearity violation: {s} is used but not declared\n",
                 .{name},
             );
             defer allocator.free(line);
@@ -2638,7 +2638,8 @@ test "LinearChecker rejects and reports uses without declarations" {
 
     const diagnostics = try checker.formatErrors(std.testing.allocator);
     defer std.testing.allocator.free(diagnostics);
-    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "undeclared is used but not declared") != null);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "undeclared is used but not declared\\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "\\\\n") == null);
 }
 
 test "LinearChecker reports a concrete duplicate-use violation" {
