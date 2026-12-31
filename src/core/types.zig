@@ -462,6 +462,7 @@ pub const TypeError = error{
     ExtensionNotLowered,
     StoreCapacityExceeded,
     IncompleteType,
+    CyclicType,
 };
 
 pub const TypeEnv = struct {
@@ -615,13 +616,23 @@ pub const Infer = struct {
     ) TypeError!void {
         // Match occurs-check's explicit traversal so generalization is also
         // safe for deeply nested Core type terms.
-        var pending = std.ArrayListUnmanaged(Id){};
+        const Work = struct { id: Id, exit: bool = false };
+        var pending = std.ArrayListUnmanaged(Work){};
         defer pending.deinit(self.env.allocator);
-        try pending.append(self.env.allocator, ty);
+        var active = std.AutoHashMapUnmanaged(Id, void){};
+        defer active.deinit(self.env.allocator);
+        try pending.append(self.env.allocator, .{ .id = ty });
 
         while (pending.items.len != 0) {
-            const current = pending.pop().?;
-            const resolved = try self.resolveType(current);
+            const work = pending.pop().?;
+            if (work.exit) {
+                _ = active.remove(work.id);
+                continue;
+            }
+            const resolved = try self.resolveType(work.id);
+            if (active.contains(resolved)) return error.CyclicType;
+            try active.put(self.env.allocator, resolved, {});
+            try pending.append(self.env.allocator, .{ .id = resolved, .exit = true });
             const node = self.store.get(resolved);
             switch (node.tag) {
                 .sym => {
@@ -637,9 +648,11 @@ pub const Infer = struct {
                     if (!is_excluded) try set.put(name, {});
                 },
                 .apply => {
-                    try pending.append(self.env.allocator, node.payload);
-                    for (try self.validatedApplyArgs(node)) |arg|
-                        try pending.append(self.env.allocator, arg);
+                    const args = try self.validatedApplyArgs(node);
+                    var i = args.len;
+                    while (i > 0) : (i -= 1)
+                        try pending.append(self.env.allocator, .{ .id = args[i - 1] });
+                    try pending.append(self.env.allocator, .{ .id = node.payload });
                 },
                 // HM type terms currently consist only of symbols and
                 // applications. Other Core terms require dependent-type
@@ -1004,13 +1017,23 @@ pub const Infer = struct {
     fn occurs(self: *Infer, variable: []const u8, ty: Id) TypeError!bool {
         // Type terms can be deeply nested (including adversarial Core input).
         // An explicit worklist avoids consuming the native call stack.
-        var pending = std.ArrayListUnmanaged(Id){};
+        const Work = struct { id: Id, exit: bool = false };
+        var pending = std.ArrayListUnmanaged(Work){};
         defer pending.deinit(self.env.allocator);
-        try pending.append(self.env.allocator, ty);
+        var active = std.AutoHashMapUnmanaged(Id, void){};
+        defer active.deinit(self.env.allocator);
+        try pending.append(self.env.allocator, .{ .id = ty });
 
         while (pending.items.len != 0) {
-            const current = pending.pop().?;
-            const resolved = try self.resolveType(current);
+            const work = pending.pop().?;
+            if (work.exit) {
+                _ = active.remove(work.id);
+                continue;
+            }
+            const resolved = try self.resolveType(work.id);
+            if (active.contains(resolved)) return error.CyclicType;
+            try active.put(self.env.allocator, resolved, {});
+            try pending.append(self.env.allocator, .{ .id = resolved, .exit = true });
             const node = self.store.get(resolved);
             switch (node.tag) {
                 .sym => {
@@ -1018,9 +1041,11 @@ pub const Infer = struct {
                         return true;
                 },
                 .apply => {
-                    try pending.append(self.env.allocator, node.payload);
-                    for (try self.validatedApplyArgs(node)) |arg|
-                        try pending.append(self.env.allocator, arg);
+                    const args = try self.validatedApplyArgs(node);
+                    var i = args.len;
+                    while (i > 0) : (i -= 1)
+                        try pending.append(self.env.allocator, .{ .id = args[i - 1] });
+                    try pending.append(self.env.allocator, .{ .id = node.payload });
                 },
                 // Type terms are restricted to symbols and applications. A
                 // Core expression node (hole/evar/lambda/...) in a type position
