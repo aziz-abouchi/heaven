@@ -81,7 +81,11 @@ fn validateQbe(allocator: std.mem.Allocator, source: []const u8) !void {
     try tmp.dir.writeFile(.{ .sub_path = "program.ssa", .data = source });
 
     const qbe_path = build_options.qbe_path;
-    try std.fs.accessAbsolute(qbe_path, .{});
+    std.fs.accessAbsolute(qbe_path, .{}) catch {
+        const strict = std.process.hasEnvVar(std.testing.allocator, "HEAVEN_STRICT_QBE") catch false;
+        if (strict) @panic("HEAVEN_STRICT_QBE=1 but QBE is missing");
+        return error.SkipZigTest;
+    };
 
     var child = std.process.Child.init(
         &.{ qbe_path, "-o", "program.s", "program.ssa" },
@@ -90,7 +94,7 @@ fn validateQbe(allocator: std.mem.Allocator, source: []const u8) !void {
     child.cwd_dir = tmp.dir;
     child.stdout_behavior = .Pipe;
     child.stderr_behavior = .Pipe;
-    try child.spawn();
+    child.spawn() catch |err| return if (err == error.FileNotFound) error.SkipZigTest else err;
 
     const stdout_data = try child.stdout.?.readToEndAlloc(allocator, 64 * 1024);
     defer allocator.free(stdout_data);
