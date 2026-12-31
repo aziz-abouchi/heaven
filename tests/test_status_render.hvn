@@ -23,3 +23,19 @@ test "empty feature table suppresses optional surrounding text like Python refer
           (J.JPCons (J.JPair "trailing_text" (J.JStr "trailing")) J.JPNil)))))
   == "(pas de tableau)\\n"
 
+test "four-column feature row escapes pipes and terminates with newline" :
+  (SR.render_feature4
+    (J.JObj
+      (J.JPCons (J.JPair "name" (J.JStr "A|B"))
+        (J.JPCons (J.JPair "tier" (J.JStr "stable"))
+          (J.JPCons (J.JPair "proof" (J.JStr "proof|source"))
+            (J.JPCons (J.JPair "limit" (J.JStr "known|limit")) J.JPNil))))))
+  == "| A\\\\|B | ✅ | proof\\\\|source | known\\\\|limit |\\n"
+
+test "three-column feature row escapes note and terminates with newline" :
+  (SR.render_feature3
+    (J.JObj
+      (J.JPCons (J.JPair "name" (J.JStr "A|B"))
+        (J.JPCons (J.JPair "tier" (J.JStr "experimental"))
+          (J.JPCons (J.JPair "proof" (J.JStr "note|source")) J.JPNil)))))
+  == "| A\\\\|B | experimental | note\\\\|source |\\n"
