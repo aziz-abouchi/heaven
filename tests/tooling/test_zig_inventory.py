@@ -190,6 +190,58 @@ const std = @import("std");
         report = INVENTORY.render_markdown(data)
         self.assertIn("not proof that a file is dead", report)
 
+
+    def test_reachability_includes_conditional_executable_roots(self):
+        files = {
+            "build.zig": '''
+const exe = b.addExecutable(.{
+    .root_source_file = b.path(
+        if (target.result.os.tag == .wasi)
+            "src/vessel/wasi_main.zig"
+        else if (target.query.cpu_arch == .wasm32)
+            "src/vessel/wasm_entry.zig"
+        else
+            "src/main.zig",
+    ),
+});
+''',
+            "src/main.zig": 'const core = @import("core.zig");\n',
+            "src/core.zig": "pub const value = 1;\n",
+            "src/vessel/wasi_main.zig": "",
+            "src/vessel/wasm_entry.zig": "",
+            "src/orphan.zig": "",
+        }
+        data = INVENTORY.build_inventory(files)
+        self.assertEqual(
+            ["src/main.zig", "src/vessel/wasi_main.zig", "src/vessel/wasm_entry.zig"],
+            data["build_root_sources"],
+        )
+        self.assertEqual(
+            ["src/core.zig", "src/main.zig", "src/vessel/wasi_main.zig", "src/vessel/wasm_entry.zig"],
+            data["reachable_sources"],
+        )
+        self.assertEqual(["src/orphan.zig"], data["unreachable_sources"])
+
+    def test_reachability_expands_formatted_build_root_patterns(self):
+        files = {
+            "build.zig": '''
+const platform_file = b.fmt("src/platform/{s}_{s}.zig", .{ arch, os });
+const exe = b.addExecutable(.{
+    .root_source_file = b.path(platform_file),
+});
+''',
+            "src/platform/x86_linux.zig": "",
+            "src/platform/wasm_wasi.zig": "",
+            "src/platform/unrelated.zig": "",
+        }
+        data = INVENTORY.build_inventory(files)
+        self.assertEqual(["src/platform/{s}_{s}.zig"], data["build_root_patterns"])
+        self.assertEqual(
+            ["src/platform/wasm_wasi.zig", "src/platform/x86_linux.zig"],
+            data["build_root_sources"],
+        )
+        self.assertEqual(["src/platform/unrelated.zig"], data["unreachable_sources"])
+
     def test_scans_multiline_imports_and_absolute_zig_commands(self):
         files = {
             "src/multiline.zig": 'const parser = @import(\n    "parse.zig"\n);\\n',

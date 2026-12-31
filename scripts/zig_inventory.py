@@ -15,6 +15,7 @@ IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
 MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.(addModule|createModule)\((.*?)\);", re.S)
 CONDITIONAL_MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*if\s*\([^)]*\)(.*?)else\s+blk:\s*\{(.*?)\};", re.S)
 ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
+ROOT_SOURCE_EXPR_RE = re.compile(r"\.root_source_file\s*=\s*b\.path\((.*?)\)\s*[,}]", re.S)
 DYNAMIC_ROOT_SOURCE_RE = re.compile(r"\.root_source_file\s*=\s*b\.path\(\s*(\w+)\s*\)")
 FMT_PATH_RE = re.compile(r'const\s+(\w+)\s*=\s*b\.fmt\(\s*"([^"]+)"')
 MODULE_ADD_OPTIONS_RE = re.compile(r'\w+\.addOptions\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
@@ -169,13 +170,30 @@ def strip_line_comments(content: str) -> str:
     return "".join(result)
 
 
-def build_reachability(files: dict[str, str], sources: list[dict], imports: list[dict]) -> tuple[list[str], list[str], list[str]]:
-    """Approximate reachability from statically declared build.zig roots."""
+def build_reachability(files: dict[str, str], sources: list[dict], imports: list[dict]) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Approximate reachability from literal, conditional and formatted build roots."""
     tracked = {item["path"] for item in sources if item["path"] not in ("build.zig", "build.zig.zon")}
-    roots = set()
+    root_patterns = set()
     for path, content in files.items():
-        if posixpath.basename(path) == "build.zig":
-            roots.update(ROOT_SOURCE_RE.findall(strip_line_comments(content)))
+        if posixpath.basename(path) != "build.zig":
+            continue
+        clean = strip_line_comments(content)
+        dynamic_paths = {name: template for name, template in FMT_PATH_RE.findall(clean)}
+        for match in ROOT_SOURCE_EXPR_RE.finditer(clean):
+            expression = match.group(1)
+            # Include every target-specific branch as a conservative over-approximation.
+            root_patterns.update(re.findall(r'"([^"]+\.zig)"', expression))
+            for variable in re.findall(r"\b[A-Za-z_]\w*\b", expression):
+                if variable in dynamic_paths:
+                    root_patterns.add(dynamic_paths[variable])
+
+    roots = set()
+    for template in root_patterns:
+        if "{s}" in template:
+            pattern = re.escape(template).replace(r"\{s\}", r"[^/]+")
+            roots.update(path for path in tracked if re.fullmatch(pattern, path))
+        elif template in tracked:
+            roots.add(template)
 
     adjacency: dict[str, set[str]] = defaultdict(set)
     for item in imports:
@@ -192,14 +210,14 @@ def build_reachability(files: dict[str, str], sources: list[dict], imports: list
         adjacency[item["source"]].update(candidates & tracked)
 
     reachable = set()
-    pending = sorted(roots & tracked, reverse=True)
+    pending = sorted(roots, reverse=True)
     while pending:
         source = pending.pop()
         if source in reachable:
             continue
         reachable.add(source)
         pending.extend(sorted(adjacency[source] - reachable, reverse=True))
-    return sorted(roots), sorted(reachable), sorted(tracked - reachable)
+    return sorted(roots), sorted(reachable), sorted(tracked - reachable), sorted(root_patterns)
 
 
 def build_inventory(files: dict[str, str]) -> dict:
@@ -226,7 +244,7 @@ def build_inventory(files: dict[str, str]) -> dict:
             for kind in found:
                 references.append({"path": path, "line": line_number, "kind": kind,
                                    "category": classify_reference(path), "excerpt": line.strip()[:240]})
-    build_roots, reachable_sources, unreachable_sources = build_reachability(files, sources, imports)
+    build_roots, reachable_sources, unreachable_sources, build_root_patterns = build_reachability(files, sources, imports)
     unreachable_set = set(unreachable_sources)
     unresolved_kinds = ("build_injected_or_unresolved_module", "unresolved_local_import")
     categories = Counter(item["category"] for item in sources)
@@ -248,6 +266,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         "unresolved_imports_from_reachable_sources": sum(1 for item in imports if item["source"] in set(reachable_sources) and item["kind"] in unresolved_kinds),
         "unresolved_imports_from_unreachable_sources": sum(1 for item in imports if item["source"] in unreachable_set and item["kind"] in unresolved_kinds),
         "build_root_sources": build_roots,
+        "build_root_patterns": build_root_patterns,
         "reachable_sources": reachable_sources,
         "reachable_source_count": len(reachable_sources),
         "unreachable_source_count": len(unreachable_sources),
@@ -279,6 +298,7 @@ def render_markdown(data: dict) -> str:
         f"- Unresolved import edges: **{data['unresolved_import_count']}**",
         f"- Unresolved imports from reachable sources: **{data['unresolved_imports_from_reachable_sources']}**",
         f"- Unresolved imports from unreachable sources: **{data['unresolved_imports_from_unreachable_sources']}**",
+        f"- Declared build root patterns: **{len(data['build_root_patterns'])}**",
         f"- Sources reachable from declared build roots: **{data['reachable_source_count']}**",
         f"- Tracked sources not reachable from declared build roots: **{data['unreachable_source_count']}**",
         f"- Non-source Zig references: **{data['reference_count']}**", "",
