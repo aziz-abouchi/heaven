@@ -316,3 +316,30 @@ test "unbound references become located actionable compiler diagnostics" {
     try std.testing.expectEqual(@as(u32, 21), diagnostic.end.col);
     try std.testing.expect(diagnostic.help != null);
 }
+
+
+test "unbound walker propagates allocation failure while collecting import aliases" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const root = try store.bind("main", try store.int(1));
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    try std.testing.expectError(
+        error.OutOfMemory,
+        checkUnboundV2(
+            fixed.allocator(),
+            &store,
+            &.{root},
+            &.{"ExternalAlias"},
+            &positions,
+            &diagnostics,
+        ),
+    );
+}
