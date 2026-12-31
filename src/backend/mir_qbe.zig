@@ -108,11 +108,6 @@ pub fn emitQbeLoop(
     var fit = root.fn_defs.keyIterator();
     while (fit.next()) |k| {
         const fd = root.fn_defs.get(k.*).?;
-        // 2026-10-30 G.31 : skip les fn_defs dont le str_pool n'est pas émis
-        // (mir_qbe n'émet data $str_ que pour root.str_pool). Ces fns
-        // proviennent du prelude (f173, etc.) et ne sont pas appelées
-        // par main. TODO session dédiée : pool global partagé.
-        if (fd.fn_mir.str_pool.items.len > 0) continue;
         try collectGlobals(&global_set, &fd.fn_mir);
     }
     var git = global_set.keyIterator();
@@ -124,9 +119,6 @@ pub fn emitQbeLoop(
     defer fn_names.deinit(allocator);
     var kit = root.fn_defs.keyIterator();
     while (kit.next()) |k| {
-        // G.31 : skip fn_defs avec str_pool (data $str_ non émis pour ces fns)
-        const fd = root.fn_defs.get(k.*).?;
-        if (fd.fn_mir.str_pool.items.len > 0) continue;
         try fn_names.append(allocator, k.*);
     }
 
@@ -202,6 +194,19 @@ pub fn emitQbeLoop(
         try w.print("data $str_{d} = {{ ", .{i});
         for (bytes) |b| try w.print("b {d}, ", .{b});
         try w.writeAll("b 0 }\n");
+    }
+
+    // Chaque fn_def possède son propre espace d'indices de pool.
+    // Les symboles sont qualifiés par fonction pour éviter collisions
+    // entre deux pools locaux dont les index commencent à zéro.
+    var string_defs = root.fn_defs.iterator();
+    while (string_defs.next()) |entry| {
+        const owner = entry.key_ptr.*;
+        for (entry.value_ptr.fn_mir.str_pool.items, 0..) |bytes, i| {
+            try w.print("data $str_f{d}_{d} = {{ ", .{ owner, i });
+            for (bytes) |b| try w.print("b {d}, ", .{b});
+            try w.writeAll("b 0 }\n");
+        }
     }
     // peek_byte : octet non signe a p+i (pas de libc).
     try w.writeAll(
@@ -747,7 +752,7 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             for (blk.instrs.items[0 .. blk.instrs.items.len - 1]) |inst| {
                 switch (inst) {
                     .phi => {},
-                    else => try emitInstr(w, inst, &tmp, f.store),
+                    else => try emitInstr(w, inst, &tmp, f.store, cur_sym),
                 }
             }
             for (c.args, 0..) |arg, k| {
@@ -759,17 +764,23 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => {},
-                else => try emitInstr(w, inst, &tmp, f.store),
+                else => try emitInstr(w, inst, &tmp, f.store, cur_sym),
             }
         }
         try emitTerm(w, blk);
     }
 }
 
-fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
+fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype, string_owner: ?u32) !void {
     switch (inst) {
         .const_int => |c| try w.print("    %r{d} =l copy {d}\n", .{ c.dest, c.value }),
-        .const_str => |c| try w.print("    %r{d} =l copy $str_{d}\n", .{ c.dest, c.sym }),
+        .const_str => |c| {
+            if (string_owner) |owner| {
+                try w.print("    %r{d} =l copy $str_f{d}_{d}\n", .{ c.dest, owner, c.sym });
+            } else {
+                try w.print("    %r{d} =l copy $str_{d}\n", .{ c.dest, c.sym });
+            }
+        },
         .add => |a| try w.print("    %r{d} =l add %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .sub => |a| try w.print("    %r{d} =l sub %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .mul => |a| try w.print("    %r{d} =l mul %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
