@@ -12,7 +12,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 ## Priorité et état de preuve — 2026-12-31
 
 - **P0 Zig (#992)** : toujours requis par la CI ; inventaire Z0 (#1010) et migration vers un bootstrap autonome restent ouverts. Aucun jalon Z3/Z4 n'est démontré.
-- **FAST/GREEN (#638, #1011, #1012)** : la CI main est verte, mais les benchmarks du run de référence sont des smoke tests à trois échantillons ; Heaven est plus lent que Zig sur les trois fixtures et l'énergie n'est pas disponible. Aucun gain global n'est revendiqué.
+- **FAST/GREEN (#638, #1011, #1012)** : la CI du HEAD `c500116c` est en cours (contrats statiques et VFS verts, build-and-test en cours), mais les benchmarks du run de référence sont des smoke tests à trois échantillons ; Heaven est plus lent que Zig sur les trois fixtures et l'énergie n'est pas disponible. Aucun gain global n'est revendiqué.
 - **Forge (#1022)** : les poids internes ne sont pas des scores de performance ; correction Sparsemax et validation des variantes requises.
 - **MIR (#1013)** : `run` n'utilise pas encore MIR par défaut.
 - **VESSEL (#1019)** : migration en cours ; le contrôle CI de sécurité postMessage est encore présent et doit être remplacé avant suppression.
