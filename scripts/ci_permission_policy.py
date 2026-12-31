@@ -118,4 +118,4 @@ def action_reference_errors(path, source, approved_actions):
 
 def requires_zig_toolchain_verification(workflow_source):
     """Only workflows that compile Zig/WASM must pin and verify the Zig archive."""
-    return bool(re.search(r"(?m)^\s*(?:zig\s+build|[^\n]*Build WASM)", workflow_source))
+    return "zig build" in workflow_source or "Build WASM" in workflow_source
