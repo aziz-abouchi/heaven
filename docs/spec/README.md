@@ -33,6 +33,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_qbe_loop_contract.md`](./_qbe_loop_contract.md) — contrat descriptif du wrapper QBE, compte effectif, stdout et code de sortie.
 - [`_thin_bridge_mir_qbe.md`](./_thin_bridge_mir_qbe.md) — contrat du pont MIR → AST Heaven → émetteur QBE Heaven, statut E2E de la PR #1068 et critères d'autonomie.
+- [Audit FAST / GREEN / sécurité du 2026-12-31](../audits/2026-12-31-fast-green-security.md) — constats vérifiés, limites de mesure et priorités de correction.
 
 ## Exécution et machine virtuelle
 
