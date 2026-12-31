@@ -8,3 +8,56 @@ test "parse_len_5": F.parse_len (fr 0) == 5
 test "parse_body_hello": F.parse_body (fr 0) == "HELLO"
 test "parse_len_17": F.parse_len (fr_long 0) == 17
 test "parse_body_long": F.parse_body (fr_long 0) == "a longer body 123"
+
+-- Strict framing rejection cases.
+bad_missing_header _ = "Content-Len: 5\r\n\r\nHELLO"
+bad_empty_length _ = "Content-Length: \r\n\r\n"
+bad_non_digit _ = "Content-Length: x\r\n\r\nHELLO"
+bad_no_separator _ = "Content-Length: 5\r\nHELLO"
+bad_too_large _ = "Content-Length: 16777217\r\n\r\n"
+
+test "parse_len rejects wrong header": F.parse_len (bad_missing_header 0) == (0 - 1)
+test "parse_len rejects empty length": F.parse_len (bad_empty_length 0) == (0 - 1)
+test "parse_len rejects non digit": F.parse_len (bad_non_digit 0) == (0 - 1)
+test "parse_len rejects missing separator": F.parse_len (bad_no_separator 0) == (0 - 1)
+test "parse_len rejects over 16 MiB": F.parse_len (bad_too_large 0) == (0 - 1)
+
+-- Body extraction must honor the validated Content-Length, not consume the buffer.
+
+cr = @char_string 13
+lf = @char_string 10
+crlf = string_concat cr lf
+raw_frame n body = string_concat ("Content-Length: " + int_to_string n + crlf + crlf) body
+test "frame validity accepts complete frame": F.frame_valid (F.frame "HELLO") == true
+test "frame validity rejects truncated body": F.frame_valid (raw_frame 5 "HI") == false
+test "frame validity rejects malformed length": F.frame_valid (string_concat ("Content-Length: x" + crlf + crlf) "HELLO") == false
+test "checked body extraction accepts complete frame": F.parse_body_checked (F.frame "HELLO") == "HELLO"
+test "checked body extraction rejects truncated body": F.parse_body_checked (raw_frame 5 "HI") == ""
+test "checked body extraction stops at declared length": F.parse_body_checked (raw_frame 2 "HIthere") == "HI"
+two_frames _ = F.frame "A" + F.frame "BC"
+second_frame_offset _ = string_length (F.frame "A")
+test "offset parser reads first frame length": F.parse_len_from (two_frames 0) 0 == 1
+test "offset parser reads second frame length": F.parse_len_from (two_frames 0) (second_frame_offset 0) == 2
+test "offset parser validates second frame": F.frame_valid_from (two_frames 0) (second_frame_offset 0) == true
+test "offset parser extracts second frame body": F.parse_body_from_checked (two_frames 0) (second_frame_offset 0) == "BC"
+test "offset parser computes next frame boundary": F.frame_next_offset (two_frames 0) 0 == (second_frame_offset 0)
+test "combined frame parser returns valid body": F.parse_frame_checked (F.frame "HELLO") == (pair true "HELLO")
+test "combined frame parser rejects truncated body": F.parse_frame_checked (raw_frame 5 "HI") == (pair false "")
+bad_cr_junk _ = string_concat ("Content-Length: 2" + cr + "X" + crlf + crlf) "HI"
+test "parse_len rejects junk after carriage return": F.parse_len (bad_cr_junk 0) == (0 - 1)
+test "frame validity rejects junk after carriage return": F.frame_valid (bad_cr_junk 0) == false
+test "length parser rejects oversized header span": F.parse_len_checked_start "Content-Length: 1" 1025 == (0 - 1)
+test "offset length parser rejects oversized header span": F.parse_len_from_sep "Content-Length: 1" 0 1025 == (0 - 1)
+test "separator scan rejects offset beyond header budget": F.find_sep "x" 1025 == (0 - 1)
+test "offset parser rejects negative frame offset": F.frame_valid_from (two_frames 0) (0 - 1) == false
+test "offset parser rejects negative length offset": F.parse_len_from (two_frames 0) (0 - 1) == (0 - 1)
+test "length parser rejects separator beyond input": F.parse_len_checked_start "Content-Length: 1" 40 == (0 - 1)
+test "combined offset parser returns first body and next offset": F.parse_frame_from_checked (two_frames 0) 0 == (pair true (pair "A" (second_frame_offset 0)))
+test "combined offset parser returns second body and end offset": F.parse_frame_from_checked (two_frames 0) (second_frame_offset 0) == (pair true (pair "BC" (string_length (two_frames 0))))
+test "combined offset parser rejects truncated frame": F.parse_frame_from_checked (raw_frame 5 "HI") 0 == (pair false (pair "" (0 - 1)))
+test "offset separator scan enforces relative header budget": F.find_sep_from_at "x" 1025 0 == (0 - 1)
+optional_content_type_frame _ = "Content-Length: 2" + crlf + "Content-Type: application/vscode-jsonrpc; charset=utf-8" + crlf + crlf + "HI"
+test "frame parser accepts optional Content-Type header": F.frame_valid (optional_content_type_frame 0) == true
+test "frame parser extracts body after optional Content-Type": F.parse_body_checked (optional_content_type_frame 0) == "HI"
+test "offset parser accepts optional Content-Type header": F.parse_frame_from_checked (optional_content_type_frame 0) 0 == (pair true (pair "HI" (string_length (optional_content_type_frame 0))))
+test "parse_len accepts complete header with optional fields": F.parse_len (optional_content_type_frame 0) == 2
