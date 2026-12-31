@@ -11,16 +11,18 @@ bytes belonging to a following frame could be passed to the JSON handler.
 
 - `parse_len_checked` accepts only a decimal Content-Length in the supported
   16 MiB bound and requires the complete header delimiter.
-- `frame_valid` verifies that the declared body length is available before
-  dispatch.
+- `parse_frame_checked` computes the delimiter and length once and returns
+  a validity flag with the bounded payload.
+- `frame_valid` and `parse_body_checked` remain convenience projections of
+  that combined result.
 - `parse_body_checked` extracts exactly the declared body length.
 - Offset-aware `parse_len_from`, `frame_valid_from`,
   `parse_body_from_checked` and `frame_next_offset` support strict parsing
   of coalesced frames in an existing buffer.
 - The obsolete permissive recursive length parser was removed; the checked
   decimal parser is now the sole implementation.
-- `serve_once_buffer` rejects malformed or truncated frames before invoking
-  a method handler.
+- `serve_once_buffer` consumes the combined parse result, avoiding a second
+  scan of the same header before invoking a method handler.
 
 ## Invariants and limits
 
