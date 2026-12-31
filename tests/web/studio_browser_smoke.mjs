@@ -57,6 +57,7 @@ try {
   const scrollState = await page.evaluate(() => ({ source: document.querySelector('#source').scrollTop, highlightTransform: document.querySelector('#highlight').style.transform }));
   assert.ok(scrollState.source > 0, 'long source must reach a non-zero scroll position');
   assert.equal(scrollState.highlightTransform, 'translate(0px, -' + scrollState.source + 'px)', 'highlight layer must stay visually synchronized without an independent scroll container');
+  assert.equal(await editor.getAttribute('wrap'), 'off', 'editor must preserve long source lines without wrapping');
   const longLine = 'let horizontal = ' + 'x'.repeat(240);
   await editor.fill(longLine);
   await editor.evaluate(el => { el.scrollLeft = el.scrollWidth; el.dispatchEvent(new Event('scroll')); });
