@@ -826,6 +826,13 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             for (blk.instrs.items[0 .. blk.instrs.items.len - 1]) |inst| {
                 switch (inst) {
                     .phi => {},
+                    .load_at => |load| {
+                        if (closure_bases.contains(load.base) and !checked_closures.contains(load.base)) {
+                            try emitClosurePointerGuard(w, &tmp, load.base);
+                            try checked_closures.put(load.base, {});
+                        }
+                        try emitInstr(w, inst, &tmp, f.store, cur_sym, ftab);
+                    },
                     else => try emitInstr(w, inst, &tmp, f.store, cur_sym, ftab),
                 }
             }
@@ -838,6 +845,13 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => {},
+                .load_at => |load| {
+                    if (closure_bases.contains(load.base) and !checked_closures.contains(load.base)) {
+                        try emitClosurePointerGuard(w, &tmp, load.base);
+                        try checked_closures.put(load.base, {});
+                    }
+                    try emitInstr(w, inst, &tmp, f.store, cur_sym, ftab);
+                },
                 else => try emitInstr(w, inst, &tmp, f.store, cur_sym, ftab),
             }
         }
