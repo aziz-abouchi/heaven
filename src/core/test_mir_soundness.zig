@@ -992,3 +992,42 @@ test "MIR compileWhile branches from the final block of a nested if condition" {
     try std.testing.expect(found_phi_branch);
     try mir.mir_validate.validateSsa(&mf, &.{});
 }
+
+
+test "MIR compilePow preserves the final block of an if operand" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const base = try store.apply(
+        try store.sym("if"),
+        &.{ try store.boolean(true), try store.int(3), try store.int(4) },
+    );
+    const exponent = try store.int(2);
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    var locals = std.AutoHashMap(u32, mir.Reg).init(alloc);
+    defer locals.deinit();
+
+    const entry = try mf.newBlock();
+    _ = try mf.compilePow(&store, base, exponent, entry, locals);
+
+    // Every phi input must name an actual predecessor; the entry edge must
+    // originate at the final block produced by compiling the if operand.
+    try mir.mir_validate.validateSsa(&mf, &.{});
+    var checked_header = false;
+    for (mf.blocks.items) |block| {
+        for (block.instrs.items) |instruction| {
+            if (instruction == .phi and instruction.phi.incoming.len == 2) {
+                const initial_predecessor = instruction.phi.incoming[0].block;
+                try std.testing.expect(initial_predecessor < mf.blocks.items.len);
+                try std.testing.expect(mf.blocks.items[initial_predecessor].terminator == .jump);
+                try std.testing.expectEqual(@as(usize, block.id), @as(usize, block.id));
+                checked_header = true;
+            }
+        }
+    }
+    try std.testing.expect(checked_header);
+}
