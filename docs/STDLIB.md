@@ -122,7 +122,7 @@ Type : `Fd = Int`.
 
 ## `stdlib/net/dns.hvn` + `dns_parse.hvn`
 
-DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client UDP reste V0, sans validation complète de transaction et sans couverture réseau reproductible.
+DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client vérifie le transaction ID attendu, mais la couverture réseau reproductible et le cycle de vie complet du socket restent à valider.
 
 ### `dns.hvn`
 | Fonction | Sémantique |
@@ -139,7 +139,7 @@ DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors r
 | `dns_answer_rdata_off s` | offset RDATA |
 | `dns_first_a_ip s` | IP int de la 1re answer A, `-1` si réponse invalide/tronquée |
 
-Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, le QNAME, QR, opcode, TC, RCODE, QDCOUNT, ANCOUNT, QTYPE/QCLASS et TYPE/CLASS/RDLENGTH du premier enregistrement A. `dns_response_matches_id` vérifie séparément le transaction ID, utilisé par le client avec l’identifiant de requête fixé à 4660. Les cibles des pointeurs de compression, les chaînes CNAME et les réponses multi-enregistrements restent hors périmètre.
+Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, le QNAME, QR, opcode, TC, RCODE, QDCOUNT, ANCOUNT, QTYPE/QCLASS et TYPE/CLASS/RDLENGTH du premier enregistrement A. `dns_response_matches_id` vérifie séparément le transaction ID, utilisé par le client avec l’identifiant de requête fixé à 4660. Le premier nom de réponse compressé n'est accepté que si son pointeur cible le QNAME validé à l'offset 12. Les autres cibles, chaînes CNAME et réponses multi-enregistrements restent hors périmètre. Le QNAME de la section question doit être non compressé.
 
 ---
 
