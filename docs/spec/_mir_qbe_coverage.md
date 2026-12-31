@@ -423,3 +423,15 @@ Le corpus C04 ajoute `cmp_lt` et `cmp_eq` a C03. Le backend Zig emet `csltl` et 
 | `cmp_eq` | `ceql` | `extsw` | C04 |
 
 Le scenario est maintenant SSA : chaque instruction définit un registre distinct (`v_div`, `v_mul`, `v_rem`, `v_sub`, `v_and`, `v_or`, `v_shl`, `v_shr`, `v_lt`, `v_eq`, `result`). Il compare `-3 < 2` et `2 == 2`, puis combine explicitement les deux résultats avec `band` avant le retour. Le résultat attendu `1` dépend donc des deux comparaisons ; aucune des deux ne peut être supprimée sans changer le résultat. Cette correction évite les redéfinitions de registres qui invalideraient un vrai graphe SSA. Les cas signes negatifs, limites i64, comparaisons dans CFG/phi, et execution native du QBE Heaven restent a valider. L'ajout C04 n'a pas ete execute dans cette session et ne constitue pas une certification.
+
+
+## CFG/SSA — représentation Heaven explicite (étape de modélisation)
+
+Le prototype Heaven introduit maintenant un modèle séparé du flux linéaire historique :
+- `BlockId` et `CfgBlock` conservent les identifiants de blocs ;
+- `TermJump`, `TermBranch` et `TermRet` représentent les terminators ;
+- `PhiIncoming` conserve le couple exact `(block, value)` ;
+- `CfgPhi` est distinct des instructions ordinaires ;
+- l'émetteur dédié produit les labels `@bN`, les cibles de branche et les listes `phi @bN %value`.
+
+Des snapshots Heaven couvrent les cibles de branche, les sauts, les retours et l'identité des prédécesseurs de phi. Cette étape ne constitue PAS encore l'adaptateur exhaustif : le parseur du corpus partagé et `mir_to_heaven.zig` construisent toujours le sous-ensemble linéaire C04 ; ils ne transportent pas encore des `BasicBlock` Zig complets vers `CfgMirFn`. La validation des prédécesseurs, des arités phi, du dominance/SSA et l'exécution native d'un CFG multi-blocs restent à faire. Aucune validation de compilation/exécution de ces nouveaux snapshots n'est revendiquée à ce stade.
