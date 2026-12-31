@@ -1763,6 +1763,41 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 const n_reg = try self.compileExpr(store, args[0], target_block, locals);
                 return emitExternCall(self, store_ref, "__int_to_string", &.{n_reg}, target_block.*);
             }
+
+            // perform "Print" e : effet d'impression compile nativement —
+            // write(1) de l'entier puis du "\n". Seul label supporte :
+            // fail-closed, les autres labels restent UnsupportedOp (refus
+            // explicite, pas d'effet silencieux). Chaine statique refusee
+            // (isStaticString) : pas d'echo d'adresse. Rend 0 (~unit),
+            // comme le handler interp qui resume unit (core/io.hvn).
+            // WASM : pas de cible raw_syscall — skip documente (run.sh).
+            if (std.mem.eql(u8, op_name, "perform") and args.len == 2) {
+                const lbl_node = store.get(args[0]);
+                if (lbl_node.tag != .lit) return error.UnsupportedOp;
+                const lbl_lit = store.lits.items[lbl_node.aux];
+                switch (lbl_lit) {
+                    .str => |sym| {
+                        if (!std.mem.eql(u8, store.interner.resolve(sym), "Print")) return error.UnsupportedOp;
+                    },
+                    else => return error.UnsupportedOp,
+                }
+                const store_ref = self.store orelse return error.UnsupportedExpr;
+                if (isStaticString(store, args[1])) return error.UnsupportedOp;
+                const n = try self.compileExpr(store, args[1], target_block, locals);
+                const s = try emitExternCall(self, store_ref, "__int_to_string", &.{n}, target_block.*);
+                const l = try emitExternCall(self, store_ref, "strlen", &.{s}, target_block.*);
+                const w = self.newReg();
+                try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = w, .value = 1 } });
+                const z = self.newReg();
+                try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = z, .value = 0 } });
+                _ = try emitExternCall(self, store_ref, "__raw_syscall6", &.{ w, w, s, l, z, z, z }, target_block.*);
+                const nl_idx: u32 = @intCast(self.str_pool.items.len);
+                try self.str_pool.append(self.allocator, "\n");
+                const nl = self.newReg();
+                try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_str = .{ .dest = nl, .sym = nl_idx } });
+                _ = try emitExternCall(self, store_ref, "__raw_syscall6", &.{ w, w, nl, w, z, z, z }, target_block.*);
+                return z;
+            }
             if (std.mem.eql(u8, op_name, "str_eq") and args.len == 2) {
                 const store_ref = self.store orelse return error.UnsupportedExpr;
                 const a_reg = try self.compileExpr(store, args[0], target_block, locals);

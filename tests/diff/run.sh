@@ -19,7 +19,7 @@ fi
 
 # Liste explicite des cas WASM volontairement exclus.
 # 73-stdio-output, 76-raw-syscall3 : appels systeme (raw_syscall), pas de cible WASM.
-WASM_UNSUPPORTED="73-stdio-output 76-raw-syscall3"
+WASM_UNSUPPORTED="73-stdio-output 76-raw-syscall3 87-lambda-arg-print"
 
 shopt -s nullglob
 all_files=(tests/diff/*.hvn)
