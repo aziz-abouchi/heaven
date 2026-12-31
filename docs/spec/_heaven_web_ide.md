@@ -38,7 +38,7 @@ Avant chaque jalon, relever les chemins de code et tests sur le commit concerné
 
 ## 4. Incrément effectivement présent — Studio scratch (PR #1053)
 
-Cette section distingue le premier écran Studio utilisable du jalon H1 complet. Elle décrit le contenu de la branche `feat/studio-editor-browser-ux-2026-12-31` au commit `cb87fcb2`; la validation CI de ce commit doit être consultée avant de considérer cet incrément comme livré.
+Cette section distingue le premier écran Studio utilisable du jalon H1 complet. Elle décrit le contenu de la branche `feat/studio-editor-browser-ux-2026-12-31` au commit `535f4497`; la validation CI de ce commit doit être consultée avant de considérer cet incrément comme livré.
 
 - La route native `/hab/ide` sert une page Studio sans iframe de l'ancien shell.
 - L'éditeur est un `textarea` natif superposé à un calque de coloration lexicale. La coloration reconnaît un ensemble explicite de mots-clés, builtins, chaînes, nombres et commentaires ; elle n'est **ni un parseur Heaven, ni une analyse sémantique, ni du LSP**.
@@ -48,7 +48,7 @@ Cette section distingue le premier écran Studio utilisable du jalon H1 complet.
 - Le tampon est local à la page : aucun workspace serveur, stockage persistant, accès implicite au système de fichiers ou upload n'est fourni. L'export télécharge `scratch.hvn`.
 - Open, Save, Build, Test, Run et Proof restent désactivés tant que les services natifs correspondants et leurs capacités ne sont pas raccordés. Les panneaux workspace, diagnostics/preuves et runtime affichent explicitement leur indisponibilité.
 
-Le smoke test HTTP vérifie les marqueurs de la route et lance le smoke test Playwright Chromium. Celui-ci couvre le rendu, la coloration lexicale, le curseur, le défilement, l'import/export, les fichiers invalides/surdimensionnés, les imports concurrents, les raccourcis et les contrôles désactivés. **Un test source ou HTTP ne remplace pas le résultat Chromium ; le jalon n'est acceptable qu'après réussite du job complet sur le HEAD exact.**
+Le script expose un marqueur `data-studio-ready` après l'initialisation effective de l'éditeur ; le test Chromium attend ce marqueur avant toute interaction, afin d'éviter une course entre la navigation et l'installation des écouteurs. Le smoke test HTTP vérifie les marqueurs de la route et lance le smoke test Playwright Chromium. Celui-ci couvre le rendu, la coloration lexicale, le curseur, le défilement, l'import/export, les fichiers invalides/surdimensionnés, les imports concurrents, les raccourcis et les contrôles désactivés. **Un test source ou HTTP ne remplace pas le résultat Chromium ; le jalon n'est acceptable qu'après réussite du job complet sur le HEAD exact.**
 
 Ce premier incrément rend la surface d'édition testable, mais ne satisfait pas encore la sortie H1 : workspace multi-fichier, diagnostics LSP, navigation, build/test depuis le navigateur et équivalence CLI/CI restent à réaliser.
 
