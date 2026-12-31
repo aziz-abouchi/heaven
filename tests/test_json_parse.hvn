@@ -18,3 +18,32 @@ test "bool false": (JP.json_as_bool_s "false") == 0
 test "null": (JP.json_as_null_s "null") == 1
 test "ws prefix": (JP.json_as_int_s "  42") == 42
 test "ws post": (JP.json_as_int_s "42  ") == 42
+
+bs = (mk_bytes 92 1)
+newline = (mk_bytes 10 1)
+tab = (mk_bytes 9 1)
+backslash = (mk_bytes 92 1)
+quote = (mk_bytes 34 1)
+
+parse_string s = (JP.json_as_str_finish (JP.json_parse s 0))
+
+test "json string decodes newline escape":
+  (parse_string (q + bs + "n" + q)) == newline
+
+test "json string decodes tab escape":
+  (parse_string (q + bs + "t" + q)) == tab
+
+test "json string decodes escaped quote":
+  (parse_string (q + bs + quote + q)) == quote
+
+test "json string decodes escaped backslash":
+  (parse_string (q + bs + bs + q)) == backslash
+
+test "json string rejects unknown escape":
+  (JP.json_parse (q + bs + "x" + q) 0) == JP.JErr
+
+test "json string rejects trailing escape":
+  (JP.json_parse (q + bs) 0) == JP.JErr
+
+test "json string rejects missing closing quote":
+  (JP.json_parse (q + "unterminated") 0) == JP.JErr
