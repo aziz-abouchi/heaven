@@ -61,10 +61,11 @@ render_feature_table_width section _ =
 render_raw_section section = (cat3 (field_str section "content") "\n" "")
 
 render_table_section section =
-  (if (= (J.jv_len (J.json_as_arr_finish (J.JOk (field section "features") 0))) 0)
-    "(pas de tableau)\n"
-    (render_table_nonempty section))
+  render_table_section_features section
+    (J.json_as_arr_finish (J.JOk (field section "features") 0))
 
+render_table_section_features section J.JVNil = "(pas de tableau)\\n"
+render_table_section_features section (J.JVCons _ _) = (render_table_nonempty section)
 render_table_nonempty section =
   (cat4
     (render_table_leading section (field_str section "leading_text"))
