@@ -554,12 +554,19 @@ test "qbe — MIR allocations use the bounded data region, not malloc" {
 // Same fixture is consumed by the Heaven Thin Bridge test.
 fn commonCorpusReg(name: []const u8) !Reg {
     if (std.mem.eql(u8, name, "x")) return 0;
-    if (std.mem.eql(u8, name, "z")) return 2;
     if (std.mem.eql(u8, name, "y")) return 1;
-    if (std.mem.eql(u8, name, "tmp")) return 3;
-    if (std.mem.eql(u8, name, "tmp2")) return 4;
-    if (std.mem.eql(u8, name, "tmp3")) return 5;
-    if (std.mem.eql(u8, name, "result")) return 6;
+    if (std.mem.eql(u8, name, "z")) return 2;
+    if (std.mem.eql(u8, name, "v_div")) return 3;
+    if (std.mem.eql(u8, name, "v_mul")) return 4;
+    if (std.mem.eql(u8, name, "v_rem")) return 5;
+    if (std.mem.eql(u8, name, "v_sub")) return 6;
+    if (std.mem.eql(u8, name, "v_and")) return 7;
+    if (std.mem.eql(u8, name, "v_or")) return 8;
+    if (std.mem.eql(u8, name, "v_shl")) return 9;
+    if (std.mem.eql(u8, name, "v_shr")) return 10;
+    if (std.mem.eql(u8, name, "v_lt")) return 11;
+    if (std.mem.eql(u8, name, "v_eq")) return 12;
+    if (std.mem.eql(u8, name, "result")) return 13;
     return error.UnknownCorpusRegister;
 }
 
@@ -568,7 +575,7 @@ test "qbe common corpus C04: Zig MIR interpreter and native QBE agree" {
     var mf = MirFunction.init(alloc);
     defer mf.deinit();
     const entry = try mf.newBlock();
-    mf.next_value = 7;
+    mf.next_value = 14;
 
     const corpus = @embedFile("../../tests/backend/mir_qbe_common.tsv");
     var expected: ?i64 = null;
