@@ -62,6 +62,12 @@ dns_bad_qname _ =
   let buf = (raw_alloc 13) in
   let _ = (poke_byte buf 4 0) in
   let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 2 129) in
+  let _ = (poke_byte buf 3 128) in
+  let _ = (poke_byte buf 4 0) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 6 0) in
+  let _ = (poke_byte buf 7 1) in
   let _ = (poke_byte buf 12 64) in
   (string_of_bytes buf 13)
 
@@ -85,11 +91,9 @@ dns_no_answers _ =
   (string_of_bytes buf 39)
 
 dns_wrong_type _ =
-  let buf = (raw_alloc 39) in
-  let src = (string_ptr (dns_fake 0)) in
-  let _ = (mem_copy buf src 39) in
-  let _ = (poke_byte buf 26 28) in
-  (string_of_bytes buf 39)
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 26 28) in
+  s
 
 test "dns rejects short header": D.dns_first_a_ip (dns_short 0) == (0 - 1)
 test "dns rejects oversized qname label": D.dns_first_a_ip (dns_bad_qname 0) == (0 - 1)
