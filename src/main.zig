@@ -193,6 +193,14 @@ pub fn main() !void {
     // No-op sur Unix.
     platform.initConsole();
 
+    // Sortie differee : std.process.exit() court-circuite TOUS les
+    // defer, y compris le check de fuite gpa plus bas. On pose un
+    // exit-defer EN PREMIER (donc execute EN DERNIER, LIFO) qui
+    // appelle exit une fois que tous les autres defers (cleanup
+    // engine/store/shell, check gpa) ont tourne.
+    var requested_exit: ?u8 = null;
+    defer if (requested_exit) |code| std.process.exit(code);
+
     // Values are explicitly owned and released at function exit. Presence-only
     // checks use platform.hasEnvVar and never allocate a returned value.
     var env_stack_fallback = std.heap.stackFallback(2048, std.heap.page_allocator);
@@ -212,14 +220,6 @@ pub fn main() !void {
         value.len > 0 and !std.mem.eql(u8, value, "0")
     else
         false;
-
-    // Sortie differee : std.process.exit() court-circuite TOUS les
-    // defer, y compris le check de fuite gpa plus bas. On pose un
-    // exit-defer EN PREMIER (donc execute EN DERNIER, LIFO) qui
-    // appelle exit une fois que tous les autres defers (cleanup
-    // engine/store/shell, check gpa) ont tourne.
-    var requested_exit: ?u8 = null;
-    defer if (requested_exit) |code| std.process.exit(code);
 
     // Allocator selection :
     // - Par defaut en Debug : GeneralPurposeAllocator (leak check complet).
