@@ -443,6 +443,8 @@ def paired_wall_comparison(left_runs, right_runs, bootstrap_iterations=4000, see
     common = sorted(left.keys() & right.keys())
     ratios = [left[index] / right[index] for index in common]
     deltas = [left[index] - right[index] for index in common]
+    minimum_pairs_for_ci = 101
+    ci_eligible = len(common) >= minimum_pairs_for_ci
     return {
         "pair_count": len(common),
         "paired_round_indices": common,
@@ -451,12 +453,17 @@ def paired_wall_comparison(left_runs, right_runs, bootstrap_iterations=4000, see
         "left_over_right_wall_ratio_median": median(ratios),
         "left_over_right_wall_ratio_median_bootstrap_ci95": (
             bootstrap_median_ci(ratios, bootstrap_iterations, 0.95, seed)
-            if len(ratios) >= 2 else None
+            if ci_eligible else None
         ),
         "wall_delta_median_seconds": median(deltas),
         "wall_delta_median_bootstrap_ci95_seconds": (
             bootstrap_median_ci(deltas, bootstrap_iterations, 0.95, seed + 1)
-            if len(deltas) >= 2 else None
+            if ci_eligible else None
+        ),
+        "bootstrap_minimum_pair_count": minimum_pairs_for_ci,
+        "ci_eligibility": (
+            "eligible" if ci_eligible else
+            "no_valid_pairs" if not common else "insufficient_pairs"
         ),
         "interpretation": "ratio > 1 or delta > 0 means right implementation has lower wall time",
     }

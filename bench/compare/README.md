@@ -65,12 +65,16 @@ ont été validées et si les deux durées sont finies et strictement positives.
 Un index dupliqué dans une implémentation est considéré ambigu et exclu
 entièrement ; une durée booléenne n'est pas acceptée comme mesure numérique.
 Le rapport conserve les indices et les ratios/deltas bruts, la médiane et un
-bootstrap percentile à 95 %.
+bootstrap percentile à 95 % uniquement à partir de 101 paires valides.
+En dessous, les médianes et échantillons bruts restent disponibles, mais les
+intervalles sont `null` et `ci_eligibility` indique `insufficient_pairs`
+ou `no_valid_pairs`. Le smoke CI à trois répétitions ne peut donc pas publier
+un intervalle apparié trompeur.
 
 Le ratio est `left_wall_seconds / right_wall_seconds` : une valeur supérieure
 à 1 indique que l'implémentation droite a un temps mural inférieur. Le delta
 est `left_wall_seconds - right_wall_seconds` : une valeur positive indique
-également que la droite est plus rapide. Avec moins de deux paires, aucun
+également que la droite est plus rapide. Avec moins de 101 paires valides, aucun
 intervalle bootstrap n'est publié. Les paires ne sont pas construites pour les
 profils idiomatiques, dont les stratégies peuvent différer.
 

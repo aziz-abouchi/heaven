@@ -181,7 +181,18 @@ class PairedComparisonTests(unittest.TestCase):
         self.assertEqual(result["wall_delta_samples_seconds"], [1.0, 2.0, 4.0])
         self.assertEqual(result["left_over_right_wall_ratio_median"], 2.0)
         self.assertEqual(result["wall_delta_median_seconds"], 2.0)
+        self.assertEqual(result["ci_eligibility"], "insufficient_pairs")
+        self.assertEqual(result["bootstrap_minimum_pair_count"], 101)
+        self.assertIsNone(result["left_over_right_wall_ratio_median_bootstrap_ci95"])
+
+    def test_bootstrap_ci_requires_at_least_101_valid_pairs(self):
+        left = [self.sample(index, 2.0) for index in range(101)]
+        right = [self.sample(index, 1.0) for index in range(101)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 17)
+        self.assertEqual(result["pair_count"], 101)
+        self.assertEqual(result["ci_eligibility"], "eligible")
         self.assertIsNotNone(result["left_over_right_wall_ratio_median_bootstrap_ci95"])
+        self.assertIsNotNone(result["wall_delta_median_bootstrap_ci95_seconds"])
 
     def test_rejects_mismatched_rounds_and_invalid_samples(self):
         left = [self.sample(0, 2.0), self.sample(1, 3.0),
