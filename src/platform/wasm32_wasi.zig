@@ -111,11 +111,19 @@ pub fn getenv(_: []const u8) ?[]const u8 { return null; }
 // ─── fs : path_open + fd_read ─────────────────────────────────
 pub const fs = struct {
     pub const File = struct {
+        fd: fd_t,
         pub const OpenError = error{ FileNotFound, AccessDenied, Unsupported };
         pub const ReadError = error{ ReadFailed, EndOfStream, FileTooBig, Unsupported };
         pub const WriteError = error{ WriteFailed, Unsupported };
-        pub fn close(_: *const File) void {}
-        pub fn writeAll(_: *const File, _: []const u8) !void { return error.Unsupported; }
+
+        /// Close the descriptor acquired by Dir.openFile.
+        pub fn close(self: *const File) void {
+            _ = fd_close(self.fd);
+        }
+
+        pub fn writeAll(_: *const File, _: []const u8) !void {
+            return error.Unsupported;
+        }
     };
 
     fn openRead(p: []const u8) !fd_t {
@@ -144,8 +152,7 @@ pub const fs = struct {
             return out.toOwnedSlice(a);
         }
         pub fn openFile(_: Dir, p: []const u8, _: anytype) !File {
-            _ = try openRead(p);
-            return File{};
+            return .{ .fd = try openRead(p) };
         }
         pub fn createFile(_: Dir, _: []const u8, _: anytype) !File {
             return error.Unsupported;
