@@ -12,28 +12,40 @@ _list_nth xs n =
 -- must reject this sentinel before routing or filesystem access.
 _invalid_request unit = (pair "" (pair "" nil))
 
-parse_request raw =
-  let line_end = (string_index_of_byte raw 13) in
-  (if (< line_end 0)
-    (_invalid_request unit)
-    (if (>= (+ line_end 1) (string_length raw))
-      (_invalid_request unit)
-      (if ((string_substring raw (+ line_end 1) 1) != "\\n")
-        (_invalid_request unit)
-        (let first = (string_substring raw 0 line_end) in
-          let space1 = (string_index_of_byte first 32) in
-          (if (<= space1 0)
-            (_invalid_request unit)
-            (let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
-              let space2 = (string_index_of_byte rest 32) in
-              (if (<= space2 0)
-                (_invalid_request unit)
-                (let method = (string_substring first 0 space1) in
-                  let path = (string_substring rest 0 space2) in
-                  let version = (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1))) in
-                  (if (((string_length path) == 0) || ((string_length version) == 0))
-                    (_invalid_request unit)
-                    (pair method (pair path nil))))))))))
+-- Keep the parser in small clauses: this avoids deeply nested let/if syntax
+-- and makes every validation boundary independently testable.
+parse_request raw = parse_request_cr raw (string_index_of_byte raw 13)
+
+parse_request_cr raw line_end =
+  if line_end < 0 then (_invalid_request unit)
+  else if line_end + 1 >= (string_length raw) then (_invalid_request unit)
+  else parse_request_lf raw line_end (string_char_at raw (line_end + 1))
+
+parse_request_lf raw line_end lf =
+  if lf != 10 then (_invalid_request unit)
+  else parse_request_first (string_substring raw 0 line_end)
+
+parse_request_first first =
+  parse_request_method first (string_index_of_byte first 32)
+
+parse_request_method first space1 =
+  if space1 <= 0 then (_invalid_request unit)
+  else parse_request_rest (string_substring first 0 space1)
+    (string_substring first (space1 + 1) ((string_length first) - (space1 + 1)))
+
+parse_request_rest method rest =
+  parse_request_target method rest (string_index_of_byte rest 32)
+
+parse_request_target method rest space2 =
+  if space2 <= 0 then (_invalid_request unit)
+  else parse_request_version method
+    (string_substring rest 0 space2)
+    (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1)))
+
+parse_request_version method path version =
+  if (string_length path) == 0 then (_invalid_request unit)
+  else if (string_length version) == 0 then (_invalid_request unit)
+  else (pair method (pair path nil))
 
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
@@ -51,12 +63,12 @@ format_response_ct (pair status (pair ctype (pair body nil))) =
     (string_concat (int_to_string status)
       (string_concat " "
         (string_concat status_text
-          (string_concat "\r\nContent-Type: "
+          (string_concat "\\r\\nContent-Type: "
             (string_concat ctype
-              (string_concat "\r\nCache-Control: max-age=60"
-                (string_concat "\r\nContent-Length: "
+              (string_concat "\\r\\nCache-Control: max-age=60"
+                (string_concat "\\r\\nContent-Length: "
                   (string_concat body_len
-                    (string_concat "\r\nConnection: close\r\n\r\n" body))))))))))
+                    (string_concat "\\r\\nConnection: close\\r\\n\\r\\n" body))))))))))
 
 format_response (pair status (pair body _)) =
   let status_text = (if (eq status 200) "OK" "Not Found") in
@@ -65,6 +77,6 @@ format_response (pair status (pair body _)) =
     (string_concat (int_to_string status)
       (string_concat " "
         (string_concat status_text
-          (string_concat "\r\nContent-Length: "
+          (string_concat "\\r\\nContent-Length: "
             (string_concat body_len
-              (string_concat "\r\n\r\n" body)))))))
+              (string_concat "\\r\\n\\r\\n" body)))))))
