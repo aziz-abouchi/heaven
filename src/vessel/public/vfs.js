@@ -38,7 +38,8 @@
         if (window.HEAVEN_VFS_DEBUG) console.log('[vfs] read', JSON.stringify(path), '->', data ? data.length + ' bytes' : 'NOT FOUND');
         if (!data) return 0;
         pending = data;
-        return data.length;
+        // Zero is reserved for "not found"; +1 preserves empty files.
+        return data.length + 1;
       },
       js_vfs_copy_buffer: (outPtr, len) => {
         if (!pending) return;
