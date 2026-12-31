@@ -41,3 +41,5 @@ test "offset parser reads second frame length": F.parse_len_from (two_frames 0) 
 test "offset parser validates second frame": F.frame_valid_from (two_frames 0) (second_frame_offset 0) == true
 test "offset parser extracts second frame body": F.parse_body_from_checked (two_frames 0) (second_frame_offset 0) == "BC"
 test "offset parser computes next frame boundary": F.frame_next_offset (two_frames 0) 0 == (second_frame_offset 0)
+test "combined frame parser returns valid body": F.parse_frame_checked (F.frame "HELLO") == (pair true "HELLO")
+test "combined frame parser rejects truncated body": F.parse_frame_checked (raw_frame 5 "HI") == (pair false "")
