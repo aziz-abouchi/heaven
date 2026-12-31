@@ -8,7 +8,7 @@ import posixpath
 import re
 import subprocess
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
@@ -143,6 +143,65 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
         return "unresolved_local_import", candidates[0]
     return "build_injected_or_unresolved_module", None
 
+def strip_line_comments(content: str) -> str:
+    """Blank Zig // comments while preserving strings and exact line offsets."""
+    result = list(content)
+    quote = None
+    escaped = False
+    index = 0
+    while index < len(content):
+        char = content[index]
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char in ('"', "'"):
+            quote = char
+        elif char == "/" and index + 1 < len(content) and content[index + 1] == "/":
+            while index < len(content) and content[index] != "\\n":
+                result[index] = " "
+                index += 1
+            continue
+        index += 1
+    return "".join(result)
+
+
+def build_reachability(files: dict[str, str], sources: list[dict], imports: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """Approximate reachability from statically declared build.zig roots."""
+    tracked = {item["path"] for item in sources}
+    roots = set()
+    for path, content in files.items():
+        if posixpath.basename(path) == "build.zig":
+            roots.update(ROOT_SOURCE_RE.findall(strip_line_comments(content)))
+
+    adjacency: dict[str, set[str]] = defaultdict(set)
+    for item in imports:
+        target = item.get("target")
+        candidates = set()
+        if target and target.startswith("conditional:"):
+            candidates.update(target[len("conditional:"):].split("|"))
+        elif target and target.startswith("dynamic:"):
+            template = target[len("dynamic:"):]
+            pattern = re.escape(template).replace(r"\\{s\\}", r"[^/]+")
+            candidates.update(path for path in tracked if re.fullmatch(pattern, path))
+        elif target:
+            candidates.add(target)
+        adjacency[item["source"]].update(candidates & tracked)
+
+    reachable = set()
+    pending = sorted(roots & tracked, reverse=True)
+    while pending:
+        source = pending.pop()
+        if source in reachable:
+            continue
+        reachable.add(source)
+        pending.extend(sorted(adjacency[source] - reachable, reverse=True))
+    return sorted(roots), sorted(reachable), sorted(tracked - reachable)
+
+
 def build_inventory(files: dict[str, str]) -> dict:
     tracked = set(files)
     module_aliases, option_modules = build_module_aliases(files)
@@ -155,7 +214,8 @@ def build_inventory(files: dict[str, str]) -> dict:
                             "review_required": category in ("semantic_compiler_runtime", "host_adapter", "legacy_vessel_subsystem", "vendored_dependency", "other_zig")})
             line_starts = [0]
             line_starts.extend(index + 1 for index, char in enumerate(content) if char == "\n")
-            for match in IMPORT_RE.finditer(content):
+            importable_content = strip_line_comments(content)
+            for match in IMPORT_RE.finditer(importable_content):
                 module = match.group(1)
                 line_number = bisect_right(line_starts, match.start())
                 kind, target = resolve_import(path, module, tracked, module_aliases, option_modules)
@@ -166,6 +226,9 @@ def build_inventory(files: dict[str, str]) -> dict:
             for kind in found:
                 references.append({"path": path, "line": line_number, "kind": kind,
                                    "category": classify_reference(path), "excerpt": line.strip()[:240]})
+    build_roots, reachable_sources, unreachable_sources = build_reachability(files, sources, imports)
+    unreachable_set = set(unreachable_sources)
+    unresolved_kinds = ("build_injected_or_unresolved_module", "unresolved_local_import")
     categories = Counter(item["category"] for item in sources)
     reference_categories = Counter(item["category"] for item in references)
     return {
@@ -181,7 +244,13 @@ def build_inventory(files: dict[str, str]) -> dict:
         "build_options_modules": sorted(option_modules),
         "import_count": len(imports),
         "import_kinds": dict(sorted(Counter(item["kind"] for item in imports).items())),
-        "unresolved_import_count": sum(1 for item in imports if item["kind"] in ("build_injected_or_unresolved_module", "unresolved_local_import")),
+        "unresolved_import_count": sum(1 for item in imports if item["kind"] in unresolved_kinds),
+        "unresolved_imports_from_reachable_sources": sum(1 for item in imports if item["source"] in set(reachable_sources) and item["kind"] in unresolved_kinds),
+        "unresolved_imports_from_unreachable_sources": sum(1 for item in imports if item["source"] in unreachable_set and item["kind"] in unresolved_kinds),
+        "build_root_sources": build_roots,
+        "reachable_source_count": len(reachable_sources),
+        "unreachable_source_count": len(unreachable_sources),
+        "unreachable_sources": unreachable_sources,
         "reference_count": len(references),
         "reference_categories": dict(sorted(reference_categories.items())),
         "sources": sources,
@@ -189,7 +258,8 @@ def build_inventory(files: dict[str, str]) -> dict:
         "references": references,
         "limitations": [
             "Path-based categories are heuristic and require human review.",
-            "Import extraction uses a lexical pattern, not a Zig parser; comments and string examples may create false positives.",
+            "Import extraction uses a lexical pattern, not a Zig parser; line comments are stripped, but multiline string examples may still create false positives.",
+            "Build reachability follows statically declared build.zig roots and imports; dynamic/generated loading may be missed.",
             "Build module alias extraction is heuristic and may miss unusual build.zig construction patterns.",
             "Dynamic shell indirection and generated commands may require manual discovery.",
             "Non-UTF-8 and binary tracked files are skipped by the text scanner.",
@@ -221,6 +291,9 @@ def render_markdown(data: dict) -> str:
     for item in data["sources"]:
         if item["review_required"]:
             lines.append(f"- {item['path']} — {item['category']}")
+    lines += ["", "## Sources not reachable from declared build roots", "",
+              "> This is a static graph result, not proof that a file is dead or safe to delete.", ""]
+    lines.extend("- " + path for path in data["unreachable_sources"])
     lines += ["", "## Unresolved or build-injected imports", ""]
     unresolved = [item for item in data["imports"]
                   if item["kind"] in ("build_injected_or_unresolved_module", "unresolved_local_import")]

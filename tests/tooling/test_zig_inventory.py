@@ -167,6 +167,26 @@ const egraph_mod = b.createModule(.{
         self.assertEqual("tests/core/matrix.zig", data["imports"][0]["target"])
         self.assertEqual(1, data["unresolved_import_count"])
 
+    def test_ignores_imports_inside_line_comments(self):
+        data = INVENTORY.build_inventory({
+            "src/kernel/kernel.zig": '// const strategy = @import("strategy.zig");\\nconst std = @import("std");\\n'
+        })
+        self.assertEqual(["std"], [item["module"] for item in data["imports"]])
+        self.assertEqual(0, data["unresolved_import_count"])
+
+    def test_reports_static_build_root_reachability_without_calling_files_dead(self):
+        data = INVENTORY.build_inventory({
+            "build.zig": 'const exe = b.addExecutable(.{ .root_source_file = b.path("src/main.zig") });\\n',
+            "src/main.zig": 'const lib = @import("lib.zig");\\n',
+            "src/lib.zig": 'pub const value = 1;\\n',
+            "src/orphan.zig": 'pub const value = 2;\\n',
+        })
+        self.assertEqual(["src/main.zig"], data["build_root_sources"])
+        self.assertEqual(["src/lib.zig", "src/main.zig"], data["reachable_sources"])
+        self.assertEqual(["src/orphan.zig"], data["unreachable_sources"])
+        report = INVENTORY.render_markdown(data)
+        self.assertIn("not proof that a file is dead", report)
+
     def test_scans_multiline_imports_and_absolute_zig_commands(self):
         files = {
             "src/multiline.zig": 'const parser = @import(\n    "parse.zig"\n);\\n',
