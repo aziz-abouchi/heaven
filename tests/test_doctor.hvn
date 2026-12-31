@@ -1,0 +1,8 @@
+-- Regression: repository presence is independent of file byte length.
+import "tools/doctor_common.hvn" as Common
+
+test "doctor recognizes an empty existing file":
+  (Common.file_present "tests/fixtures/doctor_empty_file.txt") == true
+
+test "doctor rejects a missing file":
+  (Common.file_present "tests/fixtures/doctor_missing_file.txt") == false
