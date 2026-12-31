@@ -34,7 +34,7 @@ compile le premier compilateur ? La réponse classique :
 
 Heaven est en **Phase 0**. Le compilateur (`src/`) est en Zig. Les outils
 (LSP, MCP) sont en Heaven mais **appellent** le compilateur Zig via subprocess
-(ch. 26). La Phase 1 n'est pas commencée.
+(ch. 26). La Phase 1 — réécrire le compilateur complet en Heaven — n'est pas démontrée. La PR #1068 prépare un sous-composant (l'émetteur QBE) ; elle ne constitue pas encore cette réécriture.
 
 ## 2. `bin/heaven.hvn` — 15 lignes qui compilent
 
@@ -138,14 +138,16 @@ Pour passer de 15 + 96 lignes à un vrai compilateur selfhosté, il faudrait :
 | Bootstrap (compiler le tout) | 1–2 sessions | absent |
 | **Total restant** | **~8 sessions** | **~40 %** |
 
-**Conséquence honnête** : le selfhost de Heaven n'est pas « en cours ». C'est un
-**jalon futur** (roadmap dans `_roadmap_v2.md`), et les 15 + 96 lignes actuelles
-sont des **preuves de concept** — des briques qui existent pour valider que
-Heaven *peut* manipuler son AST, pas pour valider qu'il le fait.
+**Conséquence honnête** : le bootstrap complet n'est pas encore démontré. Le
+Thin Bridge de la PR #1068 est un chantier préparatoire réel, mais son E2E reste
+en échec et il ne remplace ni le compilateur Zig ni un bootstrap Stage 0/1/2.
+Les 15 + 96 lignes citées restent des **preuves de concept** : elles montrent
+que Heaven peut manipuler son AST, pas qu'il reconstruit sa propre toolchain.
 
-> **Capot final.** Le selfhost est un objectif **à long terme**, pas un état
-> actuel. Tant que `heaven parse` appelle `heaven_expr.zig`, le projet n'est
-> pas selfhost. Les briques existent, l'édifice non.
+> **Capot final.** Le selfhost complet reste un objectif **à long terme**, pas
+> un état actuel. Tant que `heaven parse` appelle `heaven_expr.zig` et que le
+> bootstrap Stage 0/1/2 n'est pas reproductible, le projet n'est pas autonome.
+> Le Thin Bridge est une étape intermédiaire, pas l'édifice final.
 
 
 ## Exercices
