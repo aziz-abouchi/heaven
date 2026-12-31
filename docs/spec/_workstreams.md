@@ -4,7 +4,7 @@
 
 
 **Revue d'architecture :** 2026-12-28.  
-**Synchronisation des branches/CI :** 2026-12-31 ; PR documentaire #962, HEAD `381af8d442a2766839887c2a969730baf1c4591a`, base connue `ae6325fe6a577e45b2318cf1fc4e8f08a362f93f`, 2 commits derrière `main` au contrôle. CI et build des deux livres réussis sur ce HEAD exact ; branche non intégrable tant qu'elle n'est pas resynchronisée et revalidée.
+**Synchronisation des branches/CI :** 2026-12-31 ; PR documentaire #962, HEAD `381af8d442a2766839887c2a969730baf1c4591a`, base connue `ae6325fe6a577e45b2318cf1fc4e8f08a362f93f`, 2 commits derrière `main` au contrôle initial ; une comparaison ultérieure du 2026-12-31 constate 4 commits de retard. CI et build des deux livres réussis sur le HEAD initial ; le HEAD resynchronisé doit être revalidé avant intégration.
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
