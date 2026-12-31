@@ -142,3 +142,4 @@ recon_*.txt
 # Résultats locaux des benchmarks de performance
 bench/results/
 build/
+node_modules/
