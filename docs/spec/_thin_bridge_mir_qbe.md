@@ -70,6 +70,10 @@ Branche : `chore/dismantle-vessel-phase3-2026-12-31`.
 
 Le jalon n'est pas « Heaven peut émettre une chaîne QBE ». Le jalon est « la chaîne de compilation peut être reconstruite par Heaven, avec des résultats reproductibles et des garanties vérifiées ».
 
+## Couverture MIR exhaustive
+
+La matrice exhaustive des variantes MIR, des capacités transverses et des critères de validation est maintenue dans [Matrice de couverture MIR → QBE](_mir_qbe_coverage.md). Elle prévaut sur les exemples ponctuels de cette page : aucune couverture n'est acquise sans pont fidèle, validation QBE, exécution et test différentiel.
+
 ## Sources de vérité
 
 - Code : `src/selfhost/compiler/mir_to_heaven.zig`, `src/selfhost/compiler/mir_extended_v4.hvn`.
