@@ -54,4 +54,11 @@ dispatch m i =
 handle body = dispatch (extract_method body) (extract_id body)
 
 serve_once n =
-  IO.write_stdout (F.frame (handle (F.parse_body (IO.read_stdin n))))
+  serve_once_buffer (IO.read_stdin n)
+
+serve_once_buffer raw =
+  serve_once_result (F.parse_frame_checked raw)
+
+serve_once_result (pair valid body) =
+  if valid then IO.write_stdout (F.frame (handle body))
+  else unit
