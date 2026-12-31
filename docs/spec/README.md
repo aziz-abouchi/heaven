@@ -273,7 +273,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 ## Documents récents (2026-12-28)
 
 - [River continuation leases v1](./_river_continuation_leases_v1.md)
-- [Sécurité Vessel et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
+- [Sécurité réseau et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
 - [`_qtt_usage_analysis.md`](./_qtt_usage_analysis.md): conservative, path-sensitive usage intervals and the current QTT soundness boundary.
 
 
