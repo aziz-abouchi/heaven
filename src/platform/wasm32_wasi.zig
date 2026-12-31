@@ -107,6 +107,7 @@ pub fn readStdin(buf: []u8) !usize {
 }
 
 pub fn getenv(_: []const u8) ?[]const u8 { return null; }
+pub fn hasEnvVar(_: []const u8) bool { return false; }
 
 // ─── fs : path_open + fd_read ─────────────────────────────────
 pub const fs = struct {
