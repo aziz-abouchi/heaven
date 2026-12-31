@@ -208,6 +208,9 @@ pub const fs = struct {
             var chunk: [4096]u8 = undefined;
             while (true) {
                 const remaining = max - out.items.len;
+                // Read at most one byte past the remaining budget. That byte
+                // distinguishes exact EOF at max from a file exceeding max;
+                // it is never appended to the returned buffer.
                 const read_len = boundedReadLen(max, out.items.len, chunk.len);
                 var iov = iovec_t{ .buf = &chunk, .buf_len = read_len };
                 var n: usize = 0;
