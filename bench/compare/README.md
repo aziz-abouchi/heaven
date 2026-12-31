@@ -55,6 +55,28 @@ La ligne `HEAVEN_ALLOC_STATS` est écrite sur stderr à la fin du processus. Ell
 
 Ce mode est destiné au diagnostic et à l'attribution, pas aux campagnes de temps/énergie : les atomiques et la sortie de diagnostic ajoutent un coût. Les mesures de performance standard restent en mode instrumentation désactivée. Le runner comparatif ne collecte pas encore automatiquement cette ligne dans ses colonnes JSON/CSV ; les valeurs restent donc nulles jusqu'à l'intégration et la validation de cette collecte.
 
+
+### Comparaisons appariées par round
+
+Pour les workloads déclarés `algorithmically_controlled`, le JSON expose
+`paired_comparisons`. Chaque paire d'implémentations associe les mesures de
+processus frais portant le même index de round, uniquement si les deux sorties
+ont été validées et si les deux durées sont finies et strictement positives.
+Le rapport conserve les indices et les ratios/deltas bruts, la médiane et un
+bootstrap percentile à 95 %.
+
+Le ratio est `left_wall_seconds / right_wall_seconds` : une valeur supérieure
+à 1 indique que l'implémentation droite a un temps mural inférieur. Le delta
+est `left_wall_seconds - right_wall_seconds` : une valeur positive indique
+également que la droite est plus rapide. Avec moins de deux paires, aucun
+intervalle bootstrap n'est publié. Les paires ne sont pas construites pour les
+profils idiomatiques, dont les stratégies peuvent différer.
+
+Cette analyse par blocs appariés ne remplace pas un protocole d'optimisation
+A/B dédié sur le même binaire/source contrôlé, avec alternance AB/BA, mesure
+des phases séparées et vérification de l'overhead. Elle ne justifie aucun
+classement causal entre algorithmes différents.
+
 ## Lire les chiffres sans les surinterpréter
 
 - **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
