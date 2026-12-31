@@ -183,6 +183,9 @@ jobs:
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
+
+      - name: Compile WASI Preview 1 target
+        run: zig build -Dtarget=wasm32-wasi -Doptimize=ReleaseFast
       - name: Run first Heaven-native doctor
         run: |
           set -euo pipefail
