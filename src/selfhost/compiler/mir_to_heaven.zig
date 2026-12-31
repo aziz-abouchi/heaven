@@ -1,5 +1,6 @@
 const std = @import("std");
 const expr = @import("expr");
+const build_options = @import("build_options");
 
 fn mkString(store: *expr.Store, value: []const u8) !expr.Id {
     const symbol = try store.interner.intern(value);
@@ -71,6 +72,35 @@ pub fn mkMirFn(store: *expr.Store, name: []const u8, params: []const []const u8,
     }
     const fn_name = try mkString(store, name);
     return try store.apply(try store.sym("MirFn"), &.{ fn_name, param_list, body });
+}
+
+
+fn validateQbe(allocator: std.mem.Allocator, source: []const u8) !void {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(.{ .sub_path = "program.ssa", .data = source });
+
+    const qbe_path = build_options.qbe_path;
+    try std.fs.accessAbsolute(qbe_path, .{});
+
+    var child = std.process.Child.init(
+        &.{ qbe_path, "-o", "program.s", "program.ssa" },
+        allocator,
+    );
+    child.cwd_dir = tmp.dir;
+    child.stdout_behavior = .Pipe;
+    child.stderr_behavior = .Pipe;
+    try child.spawn();
+
+    const stdout_data = try child.stdout.?.readToEndAlloc(allocator, 64 * 1024);
+    defer allocator.free(stdout_data);
+    const stderr_data = try child.stderr.?.readToEndAlloc(allocator, 64 * 1024);
+    defer allocator.free(stderr_data);
+    const term = try child.wait();
+    if (term.Exited != 0) {
+        std.debug.print("QBE rejected Heaven output:\n{s}\n", .{stderr_data});
+        return error.QbeRejectedHeavenOutput;
+    }
 }
 
 fn astEqual(store: *expr.Store, a: expr.Id, b: expr.Id) bool {
@@ -229,6 +259,9 @@ test "Thin Bridge E2E: MIR to QBE via Heaven emitter" {
     // 6. Convertir le résultat en chaîne de caractères
     const qbe_output = try heaven.store.toString(result_id, allocator);
     defer allocator.free(qbe_output);
+
+    // Validation par le parseur QBE réel, pas seulement par snapshots texte.
+    try validateQbe(allocator, qbe_output);
 
     // 7. Vérifier le sous-ensemble commun QBE i64.
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "export function l $test_fn()") != null);
