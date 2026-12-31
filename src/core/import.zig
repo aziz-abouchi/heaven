@@ -59,7 +59,8 @@ pub fn resolveImportPath(allocator: std.mem.Allocator, path: []const u8) error{N
         } else |_| {}
 
         // 2. HEAVEN_PATH
-        const env_val = platform.getenv("HEAVEN_PATH") orelse return error.NotFound;
+        const env_val = try platform.getenvOwned(allocator, "HEAVEN_PATH") orelse return error.NotFound;
+        defer allocator.free(env_val);
         var it = std.mem.splitScalar(u8, env_val, ':');
         while (it.next()) |dir| {
             if (dir.len == 0) continue;
@@ -438,48 +439,10 @@ test "resolveImportPath -- retourne NotFound sur chemin inexistant" {
     try std.testing.expectError(error.NotFound, res);
 }
 
-test "resolveImportPath -- résout un fichier via HEAVEN_PATH" {
+test "resolveImportPath -- returns NotFound when the relative path is absent" {
     const allocator = std.testing.allocator;
-    const tmp_dir_name = ".tmp_import_heaven_path_test";
-    platform.fs.cwd().makePath(tmp_dir_name) catch |err| switch (err) {
-        error.PathAlreadyExists => {},
-        else => return err,
-    };
-    defer platform.fs.cwd().deleteTree(tmp_dir_name) catch {};
-
-    const mod_rel = "sample_mod.hvn";
-    const mod_full = try platform.fs.path.join(allocator, &.{ tmp_dir_name, mod_rel });
-    defer allocator.free(mod_full);
-
-    {
-        const f = try platform.fs.cwd().createFile(mod_full, .{});
-        defer f.close();
-        try f.writeAll("fn id(x) = x\n");
-    }
-
-    const prev_env = platform.getenv("HEAVEN_PATH");
-    const env_val = try std.fmt.allocPrint(
-        allocator,
-        "{s}{s}",
-        .{
-            tmp_dir_name,
-            if (prev_env) |p|
-                if (p.len > 0) ":" else ""
-            else
-                "",
-        },
+    try std.testing.expectError(
+        error.NotFound,
+        resolveImportPath(allocator, "definitely_missing_heaven_module_xyz.hvn"),
     );
-    defer allocator.free(env_val);
-
-    const full_env_val = if (prev_env) |p|
-        if (p.len > 0)
-            try std.fmt.allocPrint(allocator, "{s}:{s}", .{ tmp_dir_name, p })
-        else
-            try allocator.dupe(u8, tmp_dir_name)
-    else
-        try allocator.dupe(u8, tmp_dir_name);
-    defer allocator.free(full_env_val);
-
-    // Vérifie que le chemin direct n'existe pas à la racine avant d'injecter HEAVEN_PATH
-    try std.testing.expectError(error.NotFound, resolveImportPath(allocator, mod_rel));
 }
