@@ -2023,7 +2023,7 @@ pub fn compilePow(
     const exp_val = try self.compileExpr(store, exp_id, &b_entry, locals);
 
     const acc0 = self.newReg();
-    try self.blocks.items[entry_block].instrs.append(self.allocator, .{
+    try self.blocks.items[b_entry].instrs.append(self.allocator, .{
         .const_int = .{ .dest = acc0, .value = 1 },
     });
 
@@ -2031,7 +2031,7 @@ pub fn compilePow(
     const body_block = try self.newBlock();
     const exit_block = try self.newBlock();
 
-    self.blocks.items[entry_block].terminator = .{ .jump = hdr_block };
+    self.blocks.items[b_entry].terminator = .{ .jump = hdr_block };
 
     const cur_acc = self.newReg();
     const cur_exp = self.newReg();
@@ -2039,7 +2039,7 @@ pub fn compilePow(
     const exp_next = self.newReg();
 
     const hdr_acc_in = try self.allocator.dupe(PhiEntry, &.{
-        .{ .value = acc0, .block = entry_block },
+        .{ .value = acc0, .block = b_entry },
         .{ .value = acc_next, .block = body_block },
     });
     errdefer self.allocator.free(hdr_acc_in);
@@ -2048,7 +2048,7 @@ pub fn compilePow(
     });
 
     const hdr_exp_in = try self.allocator.dupe(PhiEntry, &.{
-        .{ .value = exp_val, .block = entry_block },
+        .{ .value = exp_val, .block = b_entry },
         .{ .value = exp_next, .block = body_block },
     });
     errdefer self.allocator.free(hdr_exp_in);
