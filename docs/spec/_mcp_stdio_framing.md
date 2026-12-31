@@ -1,0 +1,54 @@
+# MCP stdio framing contract
+
+## Problem
+
+The MCP server reads stdin in chunks of up to 65,536 bytes. A read boundary is
+not a protocol boundary: one JSON-RPC/NDJSON line may span several reads, and
+one read may contain several complete lines. Treating each read as a complete
+set of lines can reject valid fragmented messages or lose message boundaries.
+
+## Contract
+
+- Input is newline-delimited JSON-RPC (NDJSON).
+- The receiver retains an incomplete suffix between reads.
+- Every complete line is processed exactly once, in arrival order.
+- Multiple complete lines in one read are processed independently.
+- At normal EOF, a non-empty final line without LF is processed once.
+- A frame larger than 1 MiB fails closed with `error.FrameTooLarge`.
+- Empty or whitespace-only lines are ignored.
+- A JSON-RPC message without an `id` is a notification and produces no response,
+  including when its method is unknown.
+- A stdin read error is propagated. It is not treated as normal EOF, and a
+  buffered partial frame is not dispatched after an input failure.
+- Stdout write errors are propagated instead of silently dropping a response.
+
+## Implementation and trade-offs
+
+The receiver uses one reusable `ArrayListUnmanaged(u8)` pending buffer and a
+fixed 64 KiB read buffer. It scans for LF, processes complete borrowed slices,
+then compacts the unconsumed suffix once per read. This avoids allocating a new
+buffer for each frame and avoids repeatedly shifting bytes for each line.
+
+The 1 MiB limit bounds retained incomplete payload. A complete 64 KiB read is
+appended before frame validation, so the temporary pending byte length can
+exceed the limit by at most one read chunk before rejection. The allocator's
+capacity-growth policy may reserve more than the current payload length; the
+exact capacity is allocator-dependent. No per-frame heap copy is required.
+
+## Validation
+
+Unit tests cover fragmented input across reads, multiple frames in one read,
+a final frame without LF at EOF, and an oversized incomplete frame. These tests
+exercise the same buffer used by the stdio loop. A subprocess-level test with
+real fragmented stdin remains a separate integration gap.
+
+## Evidence classification
+
+- Observed defect: the previous loop treated each `readStdin` result as if it
+  ended on a line boundary and swallowed read/write failures.
+- Implemented behavior: persistent buffering, bounded frames, and propagated
+  transport errors.
+- Tested: buffer helper regression cases; full CI required for platform build
+  and integration validation.
+- Not claimed: end-to-end stdio integration validation, performance gain, or
+  formal protocol proof.
