@@ -264,10 +264,8 @@ verify_rev tcc "TCC" "$TCC_COMMIT"
 if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
     echo "[FORGE] WASM desactive (HEAVEN_NO_WASM=1)."
 else
-    echo "[FORGE] Building wasm (nécessaire pour @embedFile)..."
+    echo "[FORGE] Building standalone wasm32-freestanding artifact..."
     zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
-    mkdir -p site/repl
-    cp zig-out/bin/heaven-freestanding.wasm site/repl/heaven.wasm
 fi
 
 echo "[FORGE] Compilation native..."
