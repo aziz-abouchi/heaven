@@ -65,7 +65,7 @@ Pour chaque variante, suivre séparément les colonnes : représentation MIR, co
 | `cmp_lt`, `cmp_eq` | Oui | Non démontrée exhaustivement |
 | `load`, `store`, `alloc`, `load_at`, `store_at` | Oui | Non démontrée exhaustivement |
 | `call_user`, `extern_call` | Oui | Non démontrée exhaustivement ; ABI externe partiel |
-| `fn_ref`, `call_indirect` | Oui | Non démontrée ; dépend de fonctions effectivement émises |
+| `fn_ref`, `call_indirect` | Oui ; garde QBE de borne + arité ajoutée (`82f07d75`) | Test de génération ajouté ; parse QBE, link/run et parité native non démontrés |
 | `phi`, terminators et TCO | Oui | Non démontrée sur CFG adversariaux |
 
 
