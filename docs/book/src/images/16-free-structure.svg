@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="illustration-title illustration-desc" viewBox="0 0 500 320" font-family="Georgia, serif">
+  <title id="illustration-title">Structure en chaîne d'un programme Free</title>
+  <desc id="illustration-desc">Le diagramme enchaîne Push 10, Push 20, Add et Pure 0, puis montre leur représentation imbriquée comme données interprétées séparément.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Un programme Free comme chaine d'instructions
