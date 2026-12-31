@@ -55,7 +55,7 @@ pub const Scope = struct {
     }
 
     pub fn define(self: *Scope, name: []const u8, info: TypeInfo) !void {
-        if (self.frames.items.len == 0) return;
+        if (self.frames.items.len == 0) return error.UninitializedScope;
         var frame = &self.frames.items[self.frames.items.len - 1];
         try frame.symbols.put(self.allocator, name, info);
     }
@@ -155,4 +155,5 @@ test "Scope.init reports failure to allocate its global frame" {
 
     try std.testing.expect(scope.allocation_failed);
     try std.testing.expectEqual(@as(usize, 0), scope.frames.items.len);
+    try std.testing.expectError(error.UninitializedScope, scope.define("x", .{ .type_name = "?" }));
 }
