@@ -52,22 +52,22 @@ Branche : `chore/dismantle-vessel-phase3-2026-12-31`.
 ### Extension du corpus partagé C02
 
 Le corpus `tests/backend/mir_qbe_common.tsv` est désormais commun aux deux
-chemins et couvre une séquence arithmétique avec constantes, division,
-soustraction et retour :
+chemins et couvre une séquence arithmétique avec constantes, division, multiplication, soustraction et retour :
 
 ```text
 const_int|x|100
 const_int|y|2
 div|tmp|x|y
-sub|result|tmp|y
+mul|tmp2|tmp|y
+sub|result|tmp2|y
 ret|result
-expected|48
+expected|98
 ```
 
 Le test Zig construit le MIR, l'exécute avec l'interpréteur, émet QBE, puis
 compare l'exécution native au résultat attendu. Le test Thin Bridge lit le
 même fichier, construit les instructions Heaven et vérifie la sortie QBE
-émise par Heaven. Les parseurs du corpus ont été étendus pour `div` et
+émise par Heaven. Les parseurs du corpus ont été étendus pour `div`, `mul` et
 `sub`. Cette extension augmente la couverture de génération, mais ne prouve
 pas encore l'équivalence native du binaire Heaven : le test Thin Bridge valide
 le QBE avec le parseur QBE réel et compare les instructions attendues ; la
