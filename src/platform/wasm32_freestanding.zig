@@ -180,6 +180,9 @@ pub fn hasEnvVar(_: []const u8) bool {
 pub fn getenvEquals(_: []const u8, _: []const u8) bool {
     return false;
 }
+pub fn getenvFlagEnabled(_: []const u8) bool {
+    return false;
+}
 
 // ═══════════════════════════════════════════════════════════
 // THREAD ABSTRACTION (WASM Web - synchrone)
