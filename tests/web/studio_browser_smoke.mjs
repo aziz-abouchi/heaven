@@ -54,7 +54,7 @@ try {
   assert.equal(await page.title(), 'Heaven Studio');
   assert.equal(await page.locator('#source').isVisible(), true);
 
-  const localSource = 'fn imported = 42\\n';
+  const localSource = 'fn imported = 42\n-- UTF-8: café\n';
   await page.locator('#local-file').setInputFiles({
     name: 'imported.hvn',
     mimeType: 'text/plain',
@@ -87,6 +87,8 @@ try {
   assert.ok(downloadPath);
   assert.equal(await readFile(downloadPath, 'utf8'), localSource, 'export must preserve the exact scratch contents');
   assert.match(await page.locator('#editor-state').innerText(), /Exported locally/, 'successful export must clear the modified status');
+  await editor.fill(localSource + '-- edited after export\n');
+  assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'editing after export must mark the new baseline as modified');
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
     const button = page.getByRole('button', { name: action });
