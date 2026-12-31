@@ -1,8 +1,7 @@
 # GREEN & FAST : smoke CI du 31 décembre 2026
 
 > **Statut : diagnostic exploratoire, pas baseline de performance.**
-> HEAD main observé : `da666712e31bb89c3db7a2c7c51379f087c9d281`.
-> Workflow CI : `52968334155`. Les résultats ci-dessous proviennent de trois
+> Snapshot historique : HEAD `da666712e31bb89c3db7a2c7c51379f087c9d281` (workflow CI `52968334155`), et non du main actuel. Les résultats ci-dessous proviennent de trois
 > exécutions après trois échauffements par fixture.
 
 ## Mesures observées

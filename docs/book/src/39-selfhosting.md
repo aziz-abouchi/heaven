@@ -130,9 +130,9 @@ Les détails et les limites sont documentés dans [l'annexe G](G-pieges.md).
 
 ---
 
-## État B0 — 2026-12-24 (snapshot courant)
+## État B0 — relevé historique du 2026-12-24
 
-La commande `heaven dump-sexpr <file>` est rétablie dans `src/commands/dump_sexpr.zig` sur la branche de restauration.
+La commande a été restaurée dans `src/commands/dump_sexpr.zig` par le commit `4aac44e` (#9).
 
 Périmètre du patch :
 - lecture de statements avec le splitter existant ;
@@ -142,6 +142,6 @@ Périmètre du patch :
 - rejet explicite des déclarations et des nœuds Core non pris en charge, avec fichier et numéro de statement ;
 - `--diag` refusé explicitement jusqu'à ce qu'un format diagnostic séparé soit implémenté.
 
-Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. La CI doit encore confirmer ce lot.
+Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. Le smoke CLI complet a passé la CI sur ce commit (run `51558260326`, succès, 2026-12-24). Le main actuel a également repassé l'étape « Canonical dump-sexpr CLI » dans la CI `52993566624`. Ces validations couvrent le sous-ensemble décrit, pas la complétude d'un sérialiseur de modules.
 
 **Ce snapshot ne ferme pas B0 à lui seul.** B0.2 (complétude sémantique) et B0.3 (diagnostic) restent distincts. Le dump actuel est un contrat d'interchange pour le sous-ensemble d'expressions Core représentables, pas un sérialiseur complet de modules Heaven.

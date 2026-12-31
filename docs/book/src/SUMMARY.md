@@ -67,7 +67,6 @@
 - [Compilation Target-Native First et intégrations bidirectionnelles](44-compilation-cibles.md) — politique d'architecture ; backends JVM/BEAM prospectifs
 - [Developer Experience : de l'intention au changement vérifié](46-developer-experience.md) — boucle de travail, provenance, recipes et mesures
 - [Premières preuves formelles du noyau Heaven](45-premieres-preuves-formelles.md) — substitution, préservation et progression sur un fragment STLC, avec limites explicites
-- [Guide pédagogique et lignées](LEARNING_GUIDE.md) — parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda
 
 ---
 
