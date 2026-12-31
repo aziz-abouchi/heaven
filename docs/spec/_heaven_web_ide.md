@@ -38,7 +38,7 @@ Avant chaque jalon, relever les chemins de code et tests sur le commit concerné
 
 ## 4. Incrément effectivement présent — Studio scratch (PR #1053)
 
-Cette section distingue le premier écran Studio utilisable du jalon H1 complet. Elle décrit le contenu de la branche `feat/studio-editor-browser-ux-2026-12-31` au commit `535f4497`; la validation CI de ce commit doit être consultée avant de considérer cet incrément comme livré.
+Cette section distingue le premier écran Studio utilisable du jalon H1 complet. Elle décrit le contenu de la branche `feat/studio-editor-browser-ux-2026-12-31` au commit `929603e3`; la validation CI de ce commit doit être consultée avant de considérer cet incrément comme livré.
 
 - La route native `/hab/ide` sert une page Studio sans iframe de l'ancien shell.
 - L'éditeur est un `textarea` natif superposé à un calque de coloration lexicale. La coloration reconnaît un ensemble explicite de mots-clés, builtins, chaînes, nombres et commentaires ; elle n'est **ni un parseur Heaven, ni une analyse sémantique, ni du LSP**.
