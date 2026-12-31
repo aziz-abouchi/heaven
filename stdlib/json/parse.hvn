@@ -232,6 +232,16 @@ json_parse_false_match s i true =
   if (json_literal_boundary s (+ i 5)) then (JOk (JBool 0) (+ i 5)) else JErr
 json_parse_false_match _ _ false = JErr
 
+-- Complete-document entry point. json_parse remains available for
+-- callers that intentionally parse a value inside a larger input buffer.
+json_parse_complete s = (json_parse_complete_finish s (json_parse s 0))
+json_parse_complete_finish s (JOk v p) =
+  (json_parse_complete_end s v (json_skip s p))
+json_parse_complete_finish _ JErr = JErr
+json_parse_complete_end s v p =
+  if (>= p (string_length s)) then (JOk v p)
+  else JErr
+
 json_parse s i = (json_parse2 s (json_skip s i))
 json_parse2 s i =
   if (>= i (string_length s)) then JErr
