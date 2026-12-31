@@ -1948,15 +1948,15 @@ pub fn compileWhile(self: *MirFunction, store: *Store, cond_id: Reg, body_id: Re
     var b_cond = cond_block;
     const cond_val = try self.compileExpr(store, cond_id, &b_cond, locals);
 
-    // Valeur de sortie normale (condition fausse). Doit figurer
-    // comme incoming du phi de sortie si des breaks existent : le
-    // CFG a un arc cond_block -> exit_block (else du branch), et
-    // QBE exige que TOUS les predecesseurs reels d'un bloc
-    // apparaissent dans ses phis ("predecessors not matched").
+    // La condition peut elle-même créer des blocs (par exemple un if).
+    // Le branchement de boucle doit partir du bloc final réellement produit
+    // par compileExpr, pas systématiquement de cond_block. Le corps reboucle
+    // sur cond_block afin de réévaluer toute l'expression de condition.
+    // La sortie normale est donc issue de b_cond.
     const normal_exit_reg = self.newReg();
-    try self.blocks.items[cond_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = normal_exit_reg, .value = 0 } });
+    try self.blocks.items[b_cond].instrs.append(self.allocator, .{ .const_int = .{ .dest = normal_exit_reg, .value = 0 } });
 
-    self.blocks.items[cond_block].terminator = .{ .branch = .{ .cond = cond_val, .then_block = body_block, .else_block = exit_block } };
+    self.blocks.items[b_cond].terminator = .{ .branch = .{ .cond = cond_val, .then_block = body_block, .else_block = exit_block } };
 
     var b_body = body_block;
     _ = try self.compileExpr(store, body_id, &b_body, locals);
@@ -1975,7 +1975,7 @@ pub fn compileWhile(self: *MirFunction, store: *Store, cond_id: Reg, body_id: Re
         var incoming = std.ArrayList(PhiEntry).empty;
         defer incoming.deinit(self.allocator);
         try incoming.appendSlice(self.allocator, break_entries);
-        try incoming.append(self.allocator, .{ .value = normal_exit_reg, .block = cond_block });
+        try incoming.append(self.allocator, .{ .value = normal_exit_reg, .block = b_cond });
 
         const incoming_copy = try self.allocator.dupe(PhiEntry, incoming.items);
         errdefer self.allocator.free(incoming_copy);
