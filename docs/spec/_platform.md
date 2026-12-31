@@ -233,7 +233,7 @@ pas la même **disponibilité**.
 | mem.peak | Measured | Estimated | Estimated |
 | cpu.cores | Measured | Standard | Standard |
 | cpu.user_ns | Measured | Unavailable | Unavailable |
-| energy.total | Measured (si RAPL/SMC) | Unavailable | Unavailable |
+| energy.total | Measured seulement si un compteur matériel est réellement disponible (RAPL sous Linux) | Unavailable | Unavailable |
 | fs.* | FileCap | FileCap (sandbox WASI) | Unavailable |
 | net.http | NetCap | NetCap | NetCap (fetch) |
 | crypto.* | ✓ | ✓ (impl interne) | ✓ (WebCrypto) |
@@ -247,6 +247,12 @@ Règles :
 3. Le code **portable** est celui qui n'utilise que les opérations
    `Rigorous` / `Measured` **disponibles sur toutes les cibles
    visées**. Le reste est optimisé par plateforme.
+
+
+
+### Disponibilité énergétique implémentée
+
+Les façades historiques `readEnergyUJ` des cibles Windows et macOS retournent désormais `error.Unsupported`. Le backend Darwin expose également l'indisponibilité via son ancien point d'entrée de profilage. Un compteur absent ne doit jamais être converti en `0`, qui représente une mesure physique valide. Le collecteur de profilage moderne conserve `null` lorsque la lecture d'énergie est indisponible. Aucun compteur matériel Windows/macOS n'est revendiqué tant qu'un backend fiable (par exemple IOKit/SMC ou une API Windows adaptée) n'est pas implémenté et validé.
 
 ## Réorganisation cible de src/platform/
 

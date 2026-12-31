@@ -193,8 +193,10 @@ pub const profiler = struct {
 };
 
 // ─── RAPL energy : Linux-only ───
-pub fn readEnergyUJ() !u64 {
-    return 0;
+/// Energy counters are not implemented on Windows.
+/// Do not encode unavailability as a physically meaningful zero.
+pub fn readEnergyUJ() error{Unsupported}!u64 {
+    return error.Unsupported;
 }
 
 // 2026-10-27 (E4 Windows) : stdin TTY detection via std.fs cross-platform.

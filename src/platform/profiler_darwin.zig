@@ -44,10 +44,10 @@ pub fn getMemoryUsage() u64 {
     return 0;
 }
 
-pub fn readEnergyUJ() u64 {
-    // RAPL sysfs n'est pas accessible directement sur macOS.
-    // Retourner 0 ou stupper la mesure d'énergie sur Darwin.
-    return 0;
+/// RAPL is not available through this Darwin backend.
+/// Callers must treat the measurement as unavailable, not zero.
+pub fn readEnergyUJ() error{Unsupported}!u64 {
+    return error.Unsupported;
 }
 
 // ─────────────────────────────────────────────────────────────
