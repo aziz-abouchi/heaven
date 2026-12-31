@@ -101,15 +101,28 @@ pub const net = struct {
         }
     }
 
+    /// Write the complete payload. A successful TCP send may consume only
+    /// a prefix of the supplied slice; callers must never mistake that for
+    /// a complete HTTP response or protocol frame.
     pub fn write(fd_i: i64, data: []const u8) !usize {
         const fd = handleFromI64(fd_i);
-        if (comptime target.is_windows) {
-            const r = std.os.windows.ws2_32.send(fd, data.ptr, @intCast(data.len), 0);
-            if (r == std.os.windows.ws2_32.SOCKET_ERROR) return error.InvalidInput;
-            return @intCast(r);
-        } else {
-            return std.posix.write(fd, data) catch return error.InvalidInput;
+        var total: usize = 0;
+        while (total < data.len) {
+            const remaining = data[total..];
+            const written = if (comptime target.is_windows) blk: {
+                const chunk_len = @min(remaining.len, std.math.maxInt(c_int));
+                const r = std.os.windows.ws2_32.send(fd, remaining.ptr, @intCast(chunk_len), 0);
+                if (r == std.os.windows.ws2_32.SOCKET_ERROR or r == 0)
+                    return error.InvalidInput;
+                break :blk @as(usize, @intCast(r));
+            } else blk: {
+                const n = std.posix.write(fd, remaining) catch return error.InvalidInput;
+                if (n == 0) return error.InvalidInput;
+                break :blk n;
+            };
+            total += written;
         }
+        return total;
     }
 
     pub fn close(fd_i: i64) void {
