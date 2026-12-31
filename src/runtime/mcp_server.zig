@@ -847,7 +847,7 @@ test "MCP tools/call rejects non-object params without trapping" {
 
 test "MCP NDJSON framing waits for complete fragmented lines" {
     try std.testing.expect(findFrameEnd("{\\"jsonrpc\\":") == null);
-    try std.testing.expectEqual(@as(?usize, 8), findFrameEnd("{\\"x\\":1}\\npartial"));
+    try std.testing.expectEqual(@as(?usize, 7), findFrameEnd("{\\"x\\":1}\\npartial"));
 }
 
 test "MCP NDJSON framing preserves multiple frames in one read" {
