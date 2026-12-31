@@ -32,6 +32,9 @@
   function makeVfsImports(getMemory) {
     return {
       js_vfs_read_file: (ptr, len) => {
+        // A new read invalidates any copy left pending by an interrupted
+        // read/copy pair. This also releases the previous cached-file ref.
+        pending = null;
         const path = readWasmString(getMemory(), ptr, len);
         const data = VFS.get(path);
         // HEAVEN:VFS_DEBUG (active via window.HEAVEN_VFS_DEBUG)
