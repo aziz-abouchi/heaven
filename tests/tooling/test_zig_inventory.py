@@ -91,6 +91,23 @@ const options = @import("build_options");
         self.assertEqual(("build_injected_module", "src/parse.zig"), (by_name["parser"]["kind"], by_name["parser"]["target"]))
         self.assertEqual("build_generated_options", by_name["build_options"]["kind"])
 
+    def test_scans_multiline_imports_and_absolute_zig_commands(self):
+        files = {
+            "src/multiline.zig": 'const parser = @import(\n    "../parse.zig"\n);\\n',
+            "src/parse.zig": "",
+            "scripts/build.sh": "/opt/zig/zig build-exe src/main.zig\\n",
+        }
+        data = INVENTORY.build_inventory(files)
+        self.assertIn(
+            {"source": "src/multiline.zig", "line": 1, "module": "../parse.zig",
+             "kind": "tracked_source", "target": "src/parse.zig"},
+            data["imports"],
+        )
+        self.assertIn(
+            ("scripts/build.sh", "zig_command", 1),
+            {(item["path"], item["kind"], item["line"]) for item in data["references"]},
+        )
+
     def test_output_is_deterministic_for_different_mapping_orders(self):
         first = {"z.zig": "", "a.zig": ""}
         second = {"a.zig": "", "z.zig": ""}
