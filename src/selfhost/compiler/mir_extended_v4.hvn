@@ -43,6 +43,16 @@ data InstrList = INil | ICons Instr InstrList
 # Union complète
 data Instr = MkConst ConstInstr | MkBinop BinopInstr | MkJump JumpInstr | MkRet RetInstr | MkCall CallInstr | MkIf IfInstr | MkLabel LabelDef | MkAlloc AllocInstr | MkStore StoreInstr | MkLoad LoadInstr | MkMakeClosure MakeClosureInstr | MkCallClosure CallClosureInstr | MkCmp CmpInstr
 
+data BlockId = BlockId Int
+data PhiIncoming = PhiIncoming BlockId Reg
+data PhiIncomingList = PNil | PCons PhiIncoming PhiIncomingList
+data PhiInstr = PhiInstr Reg PhiIncomingList
+data CfgInstr = CfgOp Instr | CfgPhi PhiInstr
+data CfgInstrList = CNil | CCons CfgInstr CfgInstrList
+data Terminator = TermJump BlockId | TermBranch Reg BlockId BlockId | TermRet Reg
+data CfgBlock = CfgBlock BlockId CfgInstrList Terminator
+data CfgBlockList = BNil | BCons CfgBlock CfgBlockList
+data CfgMirFn = CfgMirFn String StrList RegList CfgBlockList
 data MirFn = MirFn String StrList InstrList
 
 # ============================================================
@@ -86,6 +96,26 @@ get_call_closure_arg (CallClosureInstr _ _ arg) = arg
 get_fn_name (MirFn name _ _) = name
 get_fn_params (MirFn _ params _) = params
 get_fn_body (MirFn _ _ body) = body
+get_block_id (BlockId id) = id
+get_phi_incoming (PhiIncoming block value) = c2 (c2 (c2 " @b" (int_to_string (get_block_id block))) (c2 " %" (get_reg_name value))) ""
+fmt_phi_incomings PNil = ""
+fmt_phi_incomings (PCons incoming PNil) = get_phi_incoming incoming
+fmt_phi_incomings (PCons incoming rest) = c2 (get_phi_incoming incoming) (c2 "," (fmt_phi_incomings rest))
+emit_phi (PhiInstr (Reg dst) incoming) = c2 (c2 (c2 "  %" dst) " =l phi") (fmt_phi_incomings incoming)
+emit_cfg_instr (CfgOp instr) = emit_instr instr
+emit_cfg_instr (CfgPhi phi) = emit_phi phi
+emit_cfg_instrs CNil = ""
+emit_cfg_instrs (CCons instr CNil) = emit_cfg_instr instr
+emit_cfg_instrs (CCons instr rest) = c2 (c2 (emit_cfg_instr instr) newline) (emit_cfg_instrs rest)
+emit_terminator (TermJump (BlockId target)) = c2 "  jmp @b" (int_to_string target)
+emit_terminator (TermBranch (Reg cond) (BlockId yes) (BlockId no)) = c2 (c2 (c2 (c2 "  jnz %" cond) (c2 ", @b" (int_to_string yes))) (c2 ", @b" (int_to_string no))) ""
+emit_terminator (TermRet (Reg value)) = emit_ret (RetInstr (Reg value))
+emit_cfg_block (CfgBlock (BlockId id) instrs term) = c2 (c2 (c2 "@b" (int_to_string id)) (c2 ":" newline)) (c2 (c2 (emit_cfg_instrs instrs) newline) (c2 (emit_terminator term) newline))
+emit_cfg_blocks BNil = ""
+emit_cfg_blocks (BCons block BNil) = emit_cfg_block block
+emit_cfg_blocks (BCons block rest) = c2 (emit_cfg_block block) (c2 newline (emit_cfg_blocks rest))
+emit_cfg_fn_sig name params = emit_fn_sig name params
+emit_cfg_fn (CfgMirFn name _ params blocks) = c2 (c2 (emit_cfg_fn_sig name params) (c2 lbrace newline)) (c2 (emit_cfg_blocks blocks) (c2 rbrace newline))
 
 # ============================================================
 # FORMATEURS (inchangés)
@@ -216,3 +246,11 @@ test "common QBE cmp_eq i64": (emit_instr (MkCmp (CmpInstr Eq (Reg "r") (Reg "a"
 test "common QBE cmp_lt signed i64 false": (emit_instr (MkCmp (CmpInstr Lt (Reg "lt") (Reg "max") (Reg "min")))) == "  %t_cmp_lt =w csltl %max, %min\n  %lt =l extsw %t_cmp_lt"
 test "common QBE cmp_eq i64 false": (emit_instr (MkCmp (CmpInstr Eq (Reg "neq") (Reg "min") (Reg "max")))) == "  %t_cmp_neq =w ceql %min, %max\n  %neq =l extsw %t_cmp_neq"
 test "common QBE cmp_lt i64 limits": (emit_instr (MkCmp (CmpInstr Lt (Reg "lt_min_max") (Reg "min") (Reg "max")))) == "  %t_cmp_lt_min_max =w csltl %min, %max\n  %lt_min_max =l extsw %t_cmp_lt_min_max"
+
+
+# CFG/SSA lowering snapshots: block identities and phi predecessor identities are preserved.
+test "CFG emits explicit block identifiers and branch targets": (emit_terminator (TermBranch (Reg "cond") (BlockId 1) (BlockId 2))) == "  jnz %cond, @b1, @b2"
+test "CFG emits jump target": (emit_terminator (TermJump (BlockId 7))) == "  jmp @b7"
+test "CFG emits return terminator": (emit_terminator (TermRet (Reg "result"))) == "  ret %result"
+test "CFG emits phi with exact predecessor identities": (emit_phi (PhiInstr (Reg "merged") (PCons (PhiIncoming (BlockId 1) (Reg "left")) (PCons (PhiIncoming (BlockId 2) (Reg "right")) PNil)))) == "  %merged =l phi @b1 %left, @b2 %right"
+test "CFG emits branch merge and phi as distinct structures": (emit_cfg_block (CfgBlock (BlockId 3) (CCons (CfgPhi (PhiInstr (Reg "merged") (PCons (PhiIncoming (BlockId 1) (Reg "left")) (PCons (PhiIncoming (BlockId 2) (Reg "right")) PNil)))) CNil) (TermRet (Reg "merged")))) == "@b3:\n  %merged =l phi @b1 %left, @b2 %right\n  ret %merged\n"
