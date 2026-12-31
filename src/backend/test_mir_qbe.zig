@@ -554,16 +554,17 @@ test "qbe — MIR allocations use the bounded data region, not malloc" {
 fn commonCorpusReg(name: []const u8) !Reg {
     if (std.mem.eql(u8, name, "x")) return 0;
     if (std.mem.eql(u8, name, "y")) return 1;
-    if (std.mem.eql(u8, name, "result")) return 2;
+    if (std.mem.eql(u8, name, "tmp")) return 2;
+    if (std.mem.eql(u8, name, "result")) return 3;
     return error.UnknownCorpusRegister;
 }
 
-test "qbe common corpus C01: Zig MIR interpreter and native QBE agree" {
+test "qbe common corpus C02: Zig MIR interpreter and native QBE agree" {
     const alloc = std.testing.allocator;
     var mf = MirFunction.init(alloc);
     defer mf.deinit();
     const entry = try mf.newBlock();
-    mf.next_value = 3;
+    mf.next_value = 4;
 
     const corpus = @embedFile("../../tests/backend/mir_qbe_common.tsv");
     var expected: ?i64 = null;
@@ -582,6 +583,15 @@ test "qbe common corpus C01: Zig MIR interpreter and native QBE agree" {
             const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             try mf.blocks.items[entry].instrs.append(alloc, .{ .add = .{ .dest = dst, .lhs = lhs, .rhs = rhs } });
+        } else if (std.mem.eql(u8, op, "div") or std.mem.eql(u8, op, "sub")) {
+            const dst = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const instr: Instr = if (std.mem.eql(u8, op, "div"))
+                .{ .div = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
+            else
+                .{ .sub = .{ .dest = dst, .lhs = lhs, .rhs = rhs } };
+            try mf.blocks.items[entry].instrs.append(alloc, instr);
         } else if (std.mem.eql(u8, op, "ret")) {
             const value = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             mf.blocks.items[entry].terminator = .{ .ret = value };
