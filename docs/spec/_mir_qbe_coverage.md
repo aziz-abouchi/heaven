@@ -221,3 +221,22 @@ La lecture de la définition effective de `Instr` dans `src/core/mir/types.zig` 
 **Conséquence :** le MIR actuel ne peut pas représenter sans perte une signature ABI externe ou indirecte complète. Le correctif ne doit pas consister à enrichir seulement `emitInstr` ni à réutiliser `FnDef.signature` comme si elle couvrait les externes. Il faut introduire des types de contrat explicites au niveau MIR, puis rendre leur propagation exhaustive dans chaque constructeur, copie et transformation. Jusqu'à cette migration, le backend strict doit refuser les appels dont le contrat machine ne peut pas être établi.
 
 Cette vérification est une inspection statique des sources. Elle n'ajoute pas encore le nouveau contrat au code et ne constitue pas une validation de compilation, parse QBE, linkage ou exécution native.
+
+
+## Audit de divergence avec main (HEAD de la branche 778d701f)
+
+La comparaison GitHub entre `main` et la branche de cette PR montre une divergence réelle : 71 commits propres à la branche et 23 commits propres à `main`, depuis la base commune `88b85db00cc57ff7756e5ef2ce07ce356c590c70`. La PR est signalée `mergeable=false`, état `dirty`.
+
+Les changements de `main` ne sont pas tous documentaires. Ils touchent notamment :
+- `src/backend/mir_qbe.zig` : la version de `main` conserve un état `threadlocal qbe_ftab` et les anciens callsites `emitBody/emitInstr`, tandis que la branche porte la table de fonctions explicite, la validation CFG et des pools, ainsi que les gardes d'appels indirects.
+- `src/core/mir/compile.zig` : différences de portabilité de lecture des variables d'environnement.
+- `src/core/mir_lower.zig` : différences de lecture des flags et de validation SSA optionnelle.
+- `src/core/engine_expr.zig` et `src/core/expr_parser.zig` : différences de portabilité et de diagnostics.
+
+Les commits propres à `main` incluent aussi des corrections WASM/VFS, JSON, WASI, build Z0, métriques plateforme et CI SVG. Ils ne doivent pas être perdus lors de la réconciliation.
+
+### Décision de réconciliation
+
+Ne pas déplacer le pointeur de la branche, ne pas forcer une mise à jour et ne pas fusionner automatiquement `main` dans cette branche avec les seuls outils de modification de fichiers : les fichiers critiques se recouvrent et un remplacement par le contenu d'un côté écraserait les changements de l'autre. La réconciliation doit être un merge/rebase Git réel avec résolution des conflits, suivi des tests complets.
+
+La branche reste volontairement non fusionnée. L'audit comparatif est statique ; aucun résultat de build ou de CI n'est déduit de cette comparaison.
