@@ -12,29 +12,70 @@ from pathlib import Path
 BOOK_ROOTS = ("docs/book/src/images/", "docs/book/src-v2/images/")
 
 def inspect_svg(path: str, content: str) -> dict:
-    item = {"path": path, "bytes": len(content.encode("utf-8")), "status": "needs_review",
-            "role": None, "aria_labelledby": [], "title": None, "description": None,
-            "missing_label_ids": [], "xml_error": None}
+    item = {
+        "path": path,
+        "bytes": len(content.encode("utf-8")),
+        "status": "needs_review",
+        "role": None,
+        "aria_labelledby": [],
+        "aria_describedby": [],
+        "title": None,
+        "title_id": None,
+        "description": None,
+        "description_id": None,
+        "title_count": 0,
+        "description_count": 0,
+        "duplicate_ids": [],
+        "missing_label_ids": [],
+        "missing_description_ids": [],
+        "xml_error": None,
+    }
     try:
         root = ET.fromstring(content)
     except ET.ParseError as error:
         item.update(status="invalid_xml", xml_error=str(error))
         return item
+
     item["role"] = root.attrib.get("role")
     item["aria_labelledby"] = root.attrib.get("aria-labelledby", "").split()
-    ids = {node.attrib["id"] for node in root.iter() if "id" in node.attrib}
-    item["missing_label_ids"] = [ref for ref in item["aria_labelledby"] if ref not in ids]
-    title = next((node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "title"), None)
-    desc = next((node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "desc"), None)
+    item["aria_describedby"] = root.attrib.get("aria-describedby", "").split()
+
+    id_values = [node.attrib["id"] for node in root.iter() if "id" in node.attrib]
+    id_counts = Counter(id_values)
+    ids = set(id_values)
+    item["duplicate_ids"] = sorted(identifier for identifier, count in id_counts.items() if count > 1)
+    item["missing_label_ids"] = sorted(set(ref for ref in item["aria_labelledby"] if ref not in ids))
+    item["missing_description_ids"] = sorted(set(ref for ref in item["aria_describedby"] if ref not in ids))
+
+    title_nodes = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "title"]
+    desc_nodes = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "desc"]
+    item["title_count"] = len(title_nodes)
+    item["description_count"] = len(desc_nodes)
+    title = title_nodes[0] if title_nodes else None
+    desc = desc_nodes[0] if desc_nodes else None
     item["title"] = " ".join("".join(title.itertext()).split()) if title is not None else None
     item["description"] = " ".join("".join(desc.itertext()).split()) if desc is not None else None
+    item["title_id"] = title.attrib.get("id") if title is not None else None
+    item["description_id"] = desc.attrib.get("id") if desc is not None else None
+
+    labelled = set(item["aria_labelledby"])
+    described = set(item["aria_describedby"])
+    missing = set(item["missing_label_ids"]) | set(item["missing_description_ids"])
+    has_aria_label = bool(root.attrib.get("aria-label", "").strip())
+    title_referenced = bool(item["title_id"] and item["title_id"] in labelled)
+    description_referenced = bool(item["description_id"] and item["description_id"] in (labelled | described))
+
     if root.attrib.get("aria-hidden", "").lower() == "true" or item["role"] in ("presentation", "none"):
         item["status"] = "decorative_explicit"
-    elif item["missing_label_ids"]:
+    elif item["duplicate_ids"] or item["title_count"] > 1 or item["description_count"] > 1:
+        item["status"] = "duplicate_id_or_metadata"
+    elif missing:
         item["status"] = "broken_label_reference"
-    elif item["role"] == "img" and item["aria_labelledby"] and item["title"]:
-        item["status"] = "named_image"
-    elif item["role"] == "img" and root.attrib.get("aria-label", "").strip():
+    elif item["title"] and not title_referenced and not has_aria_label:
+        item["status"] = "unreferenced_title"
+    elif item["description"] and not description_referenced:
+        item["status"] = "unreferenced_description"
+    elif item["role"] == "img" and (title_referenced or has_aria_label):
         item["status"] = "named_image"
     return item
 
@@ -60,7 +101,8 @@ def build_report(root: Path) -> dict:
             "limitations": [
                 "An accessible name does not prove that the diagram is semantically correct.",
                 "A human must decide whether an SVG is informative or intentionally decorative.",
-                "This first inventory is observational and does not yet fail CI for unlabeled SVGs."]}
+                "A named image is not proof that its description is sufficient or that the diagram is semantically correct.",
+                "This inventory is observational and does not yet fail CI for unlabeled SVGs."]}
 
 def render_markdown(report: dict) -> str:
     lines = ["# Book SVG accessibility inventory", "",
