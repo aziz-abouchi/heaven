@@ -1762,8 +1762,15 @@ test "HM inference rejects an application with an invalid callee ID" {
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    // Store.apply records the callee ID; Infer must validate it before get().
-    const malformed = try store.apply(999, &.{});
+    // Store.apply deliberately sanitizes invalid IDs in debug builds.
+    // Construct malformed Core directly to exercise Infer's defensive boundary.
+    const malformed = try store.push(.{
+        .tag = .apply,
+        .payload = 999,
+        .aux = 0,
+        .span_a = .EMPTY,
+        .span_b = .EMPTY,
+    });
     try std.testing.expectError(error.InvalidExprId, infer.typeOf(malformed));
 }
 
