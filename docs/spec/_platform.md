@@ -400,11 +400,12 @@ sandbox fs.
 
 ## Variables d'environnement : présence et lecture de valeur
 
-Deux opérations doivent être distinguées :
+Trois opérations doivent être distinguées :
 
-- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle utilise `std.process.hasEnvVar` avec libération interne de son tampon temporaire. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
-- `platform.getenv(key) -> ?[]const u8` lit la valeur. Son contrat d'ownership historique n'est pas encore uniforme : POSIX retourne une vue empruntée, tandis que le chemin Windows utilise actuellement une allocation dont la durée de vie est celle du processus.
+- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle utilise `std.process.hasEnvVar` et ne matérialise pas la valeur. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
+- `platform.getenvOwned(allocator, key) -> !?[]u8` lit la valeur et en transfère explicitement la propriété à l'appelant. Le résultat doit être libéré avec le même allocator. Sur Windows, il utilise `std.process.getEnvVarOwned`; sur POSIX, il copie la vue empruntée retournée par `std.posix.getenv`. Les cibles WASI/freestanding retournent `null`.
+- `platform.getenv(key) -> ?[]const u8` reste une API historique à ownership asymétrique : POSIX retourne une vue empruntée, tandis que Windows retourne une allocation process-lifetime. Aucun nouveau consommateur ne doit l'utiliser.
 
-Toute condition qui ne teste que la présence doit utiliser `hasEnvVar`, jamais `getenv(key) != null`. Les chemins de diagnostic, de trace et de sélection de backend ont été migrés vers cette API afin d'éviter les allocations répétées lors des évaluations et compilations.
+Toute condition qui ne teste que la présence doit utiliser `hasEnvVar`, jamais `getenv(key) != null`. Les lectures de configuration qui consomment la valeur doivent utiliser `getenvOwned` et libérer le résultat. Les chemins principaux, le lowering MIR, la résolution de `HEAVEN_PATH` et le mode d'égalité MIR ont été migrés. Les tests de présence restent sans allocation de valeur ; les lectures possédées copient aussi les valeurs POSIX, ce qui représente un coût ponctuel assumé pour garantir un contrat uniforme.
 
-**Dette explicite :** les lectures qui consomment réellement la valeur (par exemple `HEAVEN_PATH` ou les options dont `0` et la chaîne vide ont une sémantique distincte) conservent `getenv`. Leur migration vers une API possédant explicitement le résultat et sa libération reste nécessaire avant de déclarer le contrat d'environnement entièrement frugal. Aucun gain de latence ou d'énergie n'est revendiqué ici.
+Aucun gain de latence ou d'énergie n'est revendiqué. La réduction des allocations Windows non libérables est structurelle ; son impact quantitatif n'a pas encore été mesuré.
