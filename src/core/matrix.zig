@@ -121,10 +121,6 @@ pub const BobNode = union(enum) {
         align_val: usize,
     },
 
-    Vessel: struct {
-        blob_id: u32, // Index vers le binaire WASM brut
-        export_name: []u8, // La fonction à appeler dans le module
-    },
     Blob: []u8, // Stockage binaire (Wasm, images, etc.),
     HFunc: struct {
         name: BobId,
