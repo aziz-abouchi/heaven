@@ -188,10 +188,11 @@ status_feature_valid (J.JObj fields) cols =
 status_feature_valid _ _ = false
 
 status_feature_limit_valid 3 _ = true
-status_feature_limit_valid 4 (J.JStr value) = true
+status_feature_limit_valid 4 value = (status_nonempty_str value)
 status_feature_limit_valid _ _ = false
 
-status_level_valid (J.JNum level) = (> level 0)
+status_level_valid (J.JNum 2) = true
+status_level_valid (J.JNum 3) = true
 status_level_valid _ = false
 
 status_nonempty_str (J.JStr value) = (> (string_length value) 0)
