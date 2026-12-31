@@ -78,6 +78,20 @@ jobs:
         run: python3 -m unittest discover -s tests/tooling -p 'test_*.py' -v
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+      - name: Inventory book SVG accessibility
+        run: |
+          python3 scripts/svg_accessibility_audit.py --json "$RUNNER_TEMP/book-svg-a11y.json" --markdown "$RUNNER_TEMP/book-svg-a11y.md"
+
+      - name: Preserve book SVG accessibility inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: book-svg-accessibility-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/book-svg-a11y.json
+            ${{ runner.temp }}/book-svg-a11y.md
+          if-no-files-found: warn
+          retention-days: 30
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
