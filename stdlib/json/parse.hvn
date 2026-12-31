@@ -188,6 +188,69 @@ json_str_decode_surrogate_value s i end buf out high low =
       (+ 65536 (+ (* (- high 55296) 1024) (- low 56320))))
   else (- 0 1)
 
+
+-- UTF-8 validation for unescaped JSON string bytes. Return the complete
+-- scalar width, or zero for malformed/truncated encodings.
+json_utf8_cont c = (and (>= c 128) (<= c 191))
+json_utf8_at s i end = (if (< i end) (string_char_at s i) 0)
+json_utf8_raw_width s i end lead =
+  if (< lead 128) then 1
+  else if (and (>= lead 194) (<= lead 223)) then
+    (if (and (< (+ i 1) end) (json_utf8_cont (json_utf8_at s (+ i 1) end))) then 2 else 0)
+  else if (and (>= lead 224) (<= lead 239)) then
+    (json_utf8_width3 s i end lead (json_utf8_at s (+ i 1) end) (json_utf8_at s (+ i 2) end))
+  else if (and (>= lead 240) (<= lead 244)) then
+    (json_utf8_width4 s i end lead (json_utf8_at s (+ i 1) end)
+      (json_utf8_at s (+ i 2) end) (json_utf8_at s (+ i 3) end))
+  else 0
+json_utf8_width3 s i end lead b c =
+  if (>= (+ i 3) end) then 0
+  else if (not (json_utf8_cont c)) then 0
+  else if (and (= lead 224) (or (< b 160) (> b 191))) then 0
+  else if (and (= lead 237) (or (< b 128) (> b 159))) then 0
+  else if (and (!= lead 224) (!= lead 237) (not (json_utf8_cont b))) then 0
+  else 3
+json_utf8_width4 s i end lead b c d =
+  if (>= (+ i 4) end) then 0
+  else if (or (not (json_utf8_cont c)) (not (json_utf8_cont d))) then 0
+  else if (and (= lead 240) (or (< b 144) (> b 191))) then 0
+  else if (and (= lead 244) (or (< b 128) (> b 143))) then 0
+  else if (and (!= lead 240) (!= lead 244) (not (json_utf8_cont b))) then 0
+  else 4
+
+-- Compatibility helpers retained for callers/tests of the original decoder.
+json_utf8_bmp cp =
+  if (< cp 128) then (@char_string cp)
+  else if (< cp 2048) then
+    (string_concat (@char_string (+ 192 (/ cp 64))) (@char_string (+ 128 (% cp 64))))
+  else
+    (string_concat (string_concat (@char_string (+ 224 (/ cp 4096)))
+      (@char_string (+ 128 (% (/ cp 64) 64)))) (@char_string (+ 128 (% cp 64))))
+json_utf8_scalar cp =
+  if (< cp 65536) then (json_utf8_bmp cp)
+  else (string_concat (string_concat (@char_string (+ 240 (/ cp 262144)))
+    (@char_string (+ 128 (% (/ cp 4096) 64))))
+    (string_concat (@char_string (+ 128 (% (/ cp 64) 64))) (@char_string (+ 128 (% cp 64)))))
+
+json_str_decode_char s i end acc ch =
+  (json_str_decode_char_alloc s i end acc ch
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
+json_str_decode_char_alloc s i end acc ch capacity =
+  (let buf = (raw_alloc capacity) in
+    (let prefix_len = (string_length acc) in
+      (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
+        (let out = (json_str_decode_char_into s i end buf prefix_end ch) in
+          (json_str_decode_finish buf capacity out (+ end 1))))))
+json_str_decode_escape_char s i end acc ch =
+  (json_str_decode_escape_char_alloc s i end acc ch
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
+json_str_decode_escape_char_alloc s i end acc ch capacity =
+  (let buf = (raw_alloc capacity) in
+    (let prefix_len = (string_length acc) in
+      (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
+        (let out = (json_str_decode_escape_char_into s i end buf prefix_end ch) in
+          (json_str_decode_finish buf capacity out (+ end 1))))))
+
 json_str_end s i =
   if (>= i (string_length s)) then i
   else if (= (string_char_at s i) 34) then i
