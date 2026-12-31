@@ -235,11 +235,11 @@ fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(vo
                 if (name.len > 0) try defined.put(name, {});
             }
             for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined, depth + 1);
-            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined, depth + 1);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined);
-            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined, depth + 1);
         },
     }
 }
@@ -279,11 +279,11 @@ fn walkRefsV2(
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
             for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
-            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
         },
     }
 }
