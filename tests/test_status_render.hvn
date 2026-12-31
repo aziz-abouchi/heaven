@@ -15,3 +15,11 @@ test "status renderer emits empty status table" :
   (SR.status_render (J.JObj (J.JPCons (J.JPair "updated" (J.JStr "2026-12-31")) (J.JPCons (J.JPair "sections" (J.JArr J.JVNil)) J.JPNil))))
   == "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : 2026-12-31\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n"
 
+test "empty feature table suppresses optional surrounding text like Python reference" :
+  (SR.render_table_section
+    (J.JObj
+      (J.JPCons (J.JPair "features" (J.JArr J.JVNil))
+        (J.JPCons (J.JPair "leading_text" (J.JStr "leading"))
+          (J.JPCons (J.JPair "trailing_text" (J.JStr "trailing")) J.JPNil)))))
+  == "(pas de tableau)\\n"
+
