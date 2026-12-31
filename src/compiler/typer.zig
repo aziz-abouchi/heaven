@@ -112,6 +112,7 @@ pub const Typer = struct {
                     if (self.allocation_failed or self.diags.allocation_failed) break;
                     _ = self.infer(arg);
                 }
+                if (self.allocation_failed or self.diags.allocation_failed) return 0;
                 // Vérif arité : si le func est un .sym connu dans fn_arity,
                 // comparer args.len à l'arité attendue.
                 if (node.payload < self.store.len()) {
@@ -165,12 +166,14 @@ pub const Typer = struct {
             .bind => {
                 const name = self.store.interner.resolve(node.payload);
                 var val_type: Type = self.infer(node.aux);
+                if (self.allocation_failed or self.diags.allocation_failed) return 0;
                 // bind stocke val en span_a[0] (cf. Store.bind l. 926-932)
                 const bind_span = self.store.spanSliceConst(node.span_a);
                 if (bind_span.len > 0) {
                     const val_id = bind_span[0];
                     if (val_id != expr.NULL and val_id < self.store.len()) {
                         val_type = self.infer(val_id);
+                        if (self.allocation_failed or self.diags.allocation_failed) return 0;
                         const vnode = self.store.get(val_id);
                         if (vnode.tag == .lambda) {
                             const arity = self.countLambdaParams(val_id);
