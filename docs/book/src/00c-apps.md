@@ -6,13 +6,26 @@ directement dans votre navigateur. Aucune installation requise.
 | Application | Description |
 |---|---|
 | **[REPL](/heaven/repl/)** | Évaluez du code Heaven |
-| **[IDE](/heaven/ide/)** | Éditeur complet |
+| **[IDE](/heaven/ide/)** | Éditeur historique avec REPL WebAssembly |
+| **[Studio](/heaven/studio/)** | Éditeur scratch navigateur avec import/export local |
 | **[Dashboard](/heaven/dashboard/)** | Métriques, swarm, E-Graph |
 | **[Tests](/heaven/test/)** | Suite de tests navigateur |
 | **E-Graph** | Visualiseur de graphes, non publié dans cette édition |
 | **[Process](/heaven/process/)** | Manager d'acteurs |
 | **[Debugger](/heaven/debugger/)** | Débogueur de session |
 | **[Docs API](/heaven/docs/)** | Documentation technique |
+
+## Studio statique et Studio natif
+
+Le Studio publié sur GitHub Pages est un éditeur scratch local : il sait importer
+un fichier UTF-8 (1 Mio maximum) et exporter le buffer. Il ne dispose pas d'un
+backend natif, et ne prétend donc pas ouvrir des fichiers serveur, compiler,
+tester, exécuter ou prouver du code.
+
+Pour les services natifs Hab (workspace, compilation, tests, exécution,
+diagnostics et preuves), démarrez le serveur Heaven dans votre environnement
+et utilisez sa route `/hab/ide`. Cette route est distincte de l'éditeur statique
+GitHub Pages.
 
 ## REPL inline
 

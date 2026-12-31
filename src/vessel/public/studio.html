@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heaven Studio - Scratch</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui,sans-serif;background:#0b1017;color:#dce6ef}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header,footer{padding:12px 18px;background:#121b26;border-bottom:1px solid #293849}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header strong{color:#7ee787;letter-spacing:.08em}
+header a{color:#a9bdd0;text-decoration:none}header .notice{margin-left:auto;color:#e3b341;font-size:12px}
+.toolbar{display:flex;gap:8px;align-items:center;padding:10px 18px;background:#0e151e;border-bottom:1px solid #293849;flex-wrap:wrap}
+button{background:#1b2a38;color:#dce6ef;border:1px solid #35495d;border-radius:4px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:#7ee787}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid #7ee787;outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:1px;background:#293849}
+.editor{min-width:0;min-height:60vh;display:flex;flex-direction:column;padding:14px;background:#0b1017}
+.shell{position:relative;flex:1;min-height:55vh;background:#080c12;border:1px solid #293849;overflow:hidden}
+#highlight,#source{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:16px;border:0;font:13px/1.65 ui-monospace,monospace;tab-size:2;white-space:pre;overflow:auto}
+#highlight{pointer-events:none;color:#dce6ef}#highlight code{font:inherit}
+#source{resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:#f4f8ff;outline:none}
+#source::selection{background:rgba(95,150,220,.38)}
+.kw{color:#ff9e64}.str{color:#a5d6a7}.num{color:#79c0ff}.comment{color:#718096;font-style:italic}
+aside{padding:16px;background:#0b1017;line-height:1.55}aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#9bb0c5}
+.notice-box{padding:12px;border:1px solid #6b5425;background:#211b10;color:#e7d29b;border-radius:4px}
+.muted{color:#8193a6}footer{border-top:1px solid #293849;border-bottom:0;color:#8193a6;font-size:12px;display:flex;gap:18px;flex-wrap:wrap}
+@media(max-width:850px){main{grid-template-columns:1fr}aside{border-top:1px solid #293849}.editor{min-height:60vh}.shell{min-height:55vh}header .notice{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header><strong>HEAVEN STUDIO</strong><a href="../">Livre</a><a href="../v2/">Livre v2</a><span class="notice">MODE NAVIGATEUR STATIQUE · BACKEND NATIF NON CONNECTÉ</span></header>
+<div class="toolbar">
+<button id="import" type="button">Importer un fichier</button><input id="file" type="file" accept=".hvn,.txt,text/plain" hidden>
+<button id="export" type="button">Exporter scratch.hvn</button>
+<button id="reset" type="button">Nouveau buffer</button>
+</div>
+<main>
+<section class="editor">
+<h1>Éditeur Heaven · scratch local</h1>
+<div class="shell"><pre id="highlight" aria-hidden="true"><code></code></pre><textarea id="source" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Éditeur de code Heaven" placeholder="-- Écrivez ou importez du code Heaven ici."></textarea></div>
+<p class="muted" id="status" role="status" aria-live="polite">Aucun fichier serveur ouvert. Les modifications restent dans ce navigateur jusqu'à export.</p>
+</section>
+<aside>
+<h2>Ce qui fonctionne ici</h2>
+<ul><li>Édition locale et coloration syntaxique légère.</li><li>Import UTF-8 strict, limité à 1 Mio.</li><li>Export du buffer sous scratch.hvn.</li><li>Raccourcis Ctrl/Cmd+O et Ctrl/Cmd+S.</li></ul>
+<h2>Services natifs</h2>
+<div class="notice-box">Workspace, compilation, tests, exécution, diagnostics, preuves, REPL intégré et débogueur nécessitent le serveur Hab natif. Ils ne sont pas simulés ni exposés par cette page GitHub Pages.</div>
+<p class="muted">Pour ces fonctions, lancez Heaven avec le serveur Hab dans votre environnement local et ouvrez <code>/hab/ide</code>.</p>
+</aside>
+</main>
+<footer><span id="count">0 caractères</span><span id="cursor">Ln 1, Col 1</span><span>Buffer local uniquement</span></footer>
+<script>
+(()=>{'use strict';
+const source=document.getElementById('source'),highlight=document.querySelector('#highlight code'),status=document.getElementById('status'),count=document.getElementById('count'),cursor=document.getElementById('cursor'),file=document.getElementById('file');
+const keywords=new Set(['let','in','if','then','else','match','with','type','fn','fun','data','where','import','module','true','false','unit','case','of','do','effect','handle','return']);
+const escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function colorize(s){let out='',i=0;while(i<s.length){if(s.startsWith('--',i)){let j=s.indexOf('\n',i);if(j<0)j=s.length;out+='<span class="comment">'+escapeHtml(s.slice(i,j))+'</span>';i=j;continue}
+const ch=s[i];if(ch==="'"||ch==='"'){let j=i+1;while(j<s.length){if(s[j]==='\\'){j+=2;continue}if(s[j]===ch){j++;break}j++}out+='<span class="str">'+escapeHtml(s.slice(i,j))+'</span>';i=j;continue}
+if(/[0-9]/.test(ch)){let j=i+1;while(j<s.length&&/[0-9.]/.test(s[j]))j++;out+='<span class="num">'+escapeHtml(s.slice(i,j))+'</span>';i=j;continue}
+if(/[A-Za-z_@]/.test(ch)){let j=i+1;while(j<s.length&&/[A-Za-z0-9_@]/.test(s[j]))j++;const w=s.slice(i,j);out+=keywords.has(w)?'<span class="kw">'+escapeHtml(w)+'</span>':escapeHtml(w);i=j;continue}
+out+=escapeHtml(ch);i++}return out+'\n'}
+function update(){highlight.innerHTML=colorize(source.value);count.textContent=source.value.length+' caractères';const before=source.value.slice(0,source.selectionStart),line=before.split('\n').length,col=before.length-before.lastIndexOf('\n');cursor.textContent='Ln '+line+', Col '+col;status.textContent='Buffer local · '+(source.value.length?'modifications conservées uniquement dans cette page':'vide')+'. Exportez pour télécharger le fichier.'}
+function sync(){highlight.parentElement.scrollTop=source.scrollTop;highlight.parentElement.scrollLeft=source.scrollLeft}
+source.addEventListener('input',update);source.addEventListener('keyup',update);source.addEventListener('click',update);source.addEventListener('scroll',sync);
+document.getElementById('import').addEventListener('click',()=>file.click());
+file.addEventListener('change',async()=>{const f=file.files&&file.files[0];if(!f)return;if(f.size>1048576){status.textContent='Import refusé : taille maximale 1 Mio.';file.value='';return}try{const bytes=await f.arrayBuffer();if(bytes.byteLength>1048576)throw Error('size');source.value=new TextDecoder('utf-8',{fatal:true}).decode(bytes);status.textContent='Import local réussi : '+f.name+'.';update()}catch(_){status.textContent='Import refusé : fichier UTF-8 invalide ou trop volumineux.'}finally{file.value=''}});
+document.getElementById('export').addEventListener('click',()=>{const blob=new Blob([source.value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='scratch.hvn';a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Export local déclenché : scratch.hvn.'});
+document.getElementById('reset').addEventListener('click',()=>{if(source.value&&!confirm('Effacer le buffer local courant ?'))return;source.value='';update();source.focus()});
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(k==='s'){e.preventDefault();document.getElementById('export').click()}if(k==='o'){e.preventDefault();document.getElementById('import').click()}});
+update();document.documentElement.dataset.studioReady='true';
+})();
+</script>
+</body></html>

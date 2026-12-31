@@ -30,7 +30,7 @@ for book in BOOKS:
             checked += 1
             if path_text.startswith('/heaven/'):
                 route = path_text[len('/heaven/'):].strip('/').split('/', 1)[0]
-                routes = {'repl': 'repl.html', 'ide': 'ide.html', 'dashboard': 'dashboard.html', 'test': 'test.html', 'process': 'process-frame.html', 'debugger': 'debugger-frame.html', 'docs': 'docs.html'}
+                routes = {'repl': 'repl.html', 'ide': 'ide.html', 'studio': 'studio.html', 'dashboard': 'dashboard.html', 'test': 'test.html', 'process': 'process-frame.html', 'debugger': 'debugger-frame.html', 'docs': 'docs.html'}
                 target_file = routes.get(route)
                 if target_file is None or not (ROOT / 'src/vessel/public' / target_file).is_file():
                     errors.append(f'{source.relative_to(ROOT)}: missing published app route {path_text!r}')
