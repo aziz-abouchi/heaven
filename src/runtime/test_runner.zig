@@ -79,8 +79,8 @@ pub fn splitStatements(
     // Une ligne non-indentee (colonne 0) commence un nouveau statement,
     // SAUF si on est dans un bloc `{ ... }` non ferme -- dans ce cas
     // meme une ligne en colonne 0 (comme `}`) est une continuation.
-    // (Le comptage d'accolades est naif : pas de filtrage des strings
-    //  ou commentaires en milieu de ligne. Suffisant pour les tactiques.)
+    // (Le comptage d'accolades ignore désormais les strings, mais reste
+    //  naïf sur les commentaires en milieu de ligne. Suffisant pour les tactiques.)
     var buffer = std.ArrayListUnmanaged(u8){};
     defer buffer.deinit(allocator);
     var brace_depth: i32 = 0;
@@ -117,9 +117,14 @@ pub fn splitStatements(
         }
         try buffer.appendSlice(allocator, trimmed);
 
+        var in_str = false;
         for (trimmed) |c| {
-            if (c == '{') brace_depth += 1;
-            if (c == '}') brace_depth -= 1;
+            if (c == '"') {
+                in_str = !in_str;
+            } else if (!in_str) {
+                if (c == '{') brace_depth += 1;
+                if (c == '}') brace_depth -= 1;
+            }
         }
     }
     if (buffer.items.len > 0) {
