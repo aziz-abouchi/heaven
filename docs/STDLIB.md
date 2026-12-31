@@ -135,7 +135,7 @@ DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors r
 | Fonction | Sémantique |
 |---|---|
 | `dns_id/flags/qdcount/ancount s` | header (big-endian) |
-| `dns_qname_end ptr off` | scan label (récursif) |
+| `dns_question_end s` | fin de question, `-1` si QNAME invalide/tronqué |
 | `dns_question_end s` | fin question |
 | `dns_answer_rdata_off s` | offset RDATA |
 | `dns_first_a_ip s` | IP int de la 1re answer A, `-1` si réponse invalide/tronquée |
