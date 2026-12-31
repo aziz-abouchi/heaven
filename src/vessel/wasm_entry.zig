@@ -81,7 +81,7 @@ const handlers = @import("handlers");
 var global_store: expr_mod.Store = undefined;
 var global_egraph: egraph_mod.EGraph = undefined;
 
-// 1. Déclarer la fonction que ton runtime JS (Vessel) fournira pour afficher du texte
+// 1. Déclarer la fonction que ton embedding JavaScript host fournira pour afficher du texte
 const js_env = platform.js_env;
 // 2. Surcharger la fonction racine de log de Zig pour WASM
 pub fn log(
@@ -96,7 +96,7 @@ pub fn log(
     var buf: [1024]u8 = undefined;
     const msg = std.fmt.bufPrint(&buf, prefix ++ format, args) catch return;
 
-    js_env.vesselLogWrite(msg.ptr, msg.len);
+    js_env.hostLogWrite(msg.ptr, msg.len);
 }
 
 const allocator = platform.allocator;
@@ -675,8 +675,8 @@ export fn heavenProof(len: u32) u32 {
     return output_len;
 }
 
-// DEAD CODE: no caller in vessel/, site/, or src/vessel/public/ as of
-// 2026-11-23. Kept for a future vessel theorem-list panel. Uses
+// DEAD CODE: no active caller in the browser or native host paths as of
+// 2026-11-23. Retained only until the theorem-list API is redesigned. Uses
 // proof_status.displayLabel (status enum, Phase E). If you wire this,
 // also harmonize axioms below with the same label style.
 export fn heavenTheorems(_: u32) u32 {
