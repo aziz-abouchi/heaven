@@ -2934,6 +2934,25 @@ test "HM generalization orders quantified variables deterministically" {
 }
 
 
+test "HM occurs-check and generalization reject cyclic Core type graphs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const tuple = try store.sym("Tuple");
+    const integer = try store.sym("Int");
+    const malformed = try store.apply(tuple, &.{integer});
+    const node = store.get(malformed);
+    const start: usize = node.span_a.start;
+    const length: usize = node.span_a.len;
+    store.pool.items[start + length - 1] = malformed;
+
+    try std.testing.expectError(error.CyclicType, infer.occurs("_t0", malformed));
+    try std.testing.expectError(error.CyclicType, infer.generalize(malformed));
+}
+
 test "HM generalization rejects non-type Core terms" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
