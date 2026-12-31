@@ -1,0 +1,60 @@
+-- lib/module_interchange.hvn
+-- Versioned Core-module envelope reader, implemented in Heaven.
+-- This first slice validates the outer contract and declaration-kind
+-- boundaries. It does not yet reconstruct Engine/TypeRegistry state.
+import "lib/heaven_parse.hvn" as HP
+
+data ExprList = XNil | XCons HP.Expr ExprList
+data ModuleResult = ModuleOk Str ExprList ExprList | ModuleErr Str
+
+expr_args (HP.EApply f a) acc = (expr_args f (XCons a acc))
+expr_args head acc = (XCons head acc)
+
+is_symbol (HP.ESym actual) expected = (str_eq actual expected)
+is_symbol _ expected = false
+
+form_head_is e expected = (form_head_is_args (expr_args e XNil) expected)
+form_head_is_args (XCons head _) expected = (is_symbol head expected)
+form_head_is_args XNil expected = false
+
+section_parts e expected = (section_parts_args (expr_args e XNil) expected)
+section_parts_args (XCons head rest) expected = (if (is_symbol head expected) (XCons head rest) XNil)
+section_parts_args XNil expected = XNil
+
+section_valid e section_name declaration_name = (section_valid_parts (section_parts e section_name) declaration_name)
+section_valid_parts XNil declaration_name = false
+section_valid_parts (XCons _ declarations) declaration_name = (valid_declarations declarations declaration_name)
+
+valid_declarations XNil declaration_name = true
+valid_declarations (XCons declaration rest) declaration_name =
+  (if (form_head_is declaration declaration_name)
+    (valid_declarations rest declaration_name)
+    false)
+
+section_declarations e section_name = (section_declarations_parts (section_parts e section_name))
+section_declarations_parts XNil = XNil
+section_declarations_parts (XCons _ declarations) = declarations
+
+expr_count XNil = 0
+expr_count (XCons _ rest) = (1 + (expr_count rest))
+
+parse_module_dump source = (parse_module_result (HP.parse source))
+parse_module_result (HP.PErr message) = (ModuleErr message)
+parse_module_result (HP.POk expression HP.TNil) = (parse_module_expression expression)
+parse_module_result (HP.POk expression _) = (ModuleErr "module envelope has trailing tokens")
+
+parse_module_expression expression = (parse_module_arguments (expr_args expression XNil))
+parse_module_arguments (XCons head (XCons (HP.ELitS name) (XCons (HP.ELitI version) (XCons types_section (XCons functions_section XNil))))) =
+  (if (is_symbol head "module")
+    (if (version == 1)
+      (parse_module_sections name types_section functions_section)
+      (ModuleErr "unsupported module format version"))
+    (ModuleErr "expected module envelope"))
+parse_module_arguments _ = (ModuleErr "invalid module envelope shape")
+
+parse_module_sections name types_section functions_section =
+  (if (section_valid types_section "types" "type")
+    (if (section_valid functions_section "functions" "function")
+      (ModuleOk name (section_declarations types_section "types") (section_declarations functions_section "functions"))
+      (ModuleErr "invalid functions section"))
+    (ModuleErr "invalid types section"))
