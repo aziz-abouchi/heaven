@@ -72,6 +72,9 @@ pub const Typer = struct {
     }
 
     pub fn infer(self: *Typer, id: Id) Type {
+        // An earlier allocation failure invalidates the typing result. Do not
+        // continue traversing the Store or emit diagnostics from partial state.
+        if (self.allocation_failed or self.diags.allocation_failed) return 0;
         if (id == expr.NULL) return 0;
         if (id >= self.store.len()) return 0;
         // Inference depends on the mutable type_env and fn_arity maps.
@@ -106,6 +109,7 @@ pub const Typer = struct {
                 // la récursion ci-dessous ne peut donc pas invalider cette vue.
                 const args = self.store.applyArgs(node);
                 for (args) |arg| {
+                    if (self.allocation_failed or self.diags.allocation_failed) break;
                     _ = self.infer(arg);
                 }
                 // Vérif arité : si le func est un .sym connu dans fn_arity,
@@ -386,4 +390,25 @@ test "typer reports allocation failure instead of silently dropping bindings" {
     defer typer.deinit();
 
     try std.testing.expect(typer.allocation_failed);
+}
+
+test "typer stops inference after an allocation failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    const symbol = try store.sym("must_not_be_inferred");
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    typer.allocation_failed = true;
+    try std.testing.expectEqual(@as(Type, 0), typer.infer(symbol));
+    try std.testing.expectEqual(@as(u32, 0), typer.next_var);
+
+    typer.allocation_failed = false;
+    diags.allocation_failed = true;
+    try std.testing.expectEqual(@as(Type, 0), typer.infer(symbol));
+    try std.testing.expectEqual(@as(u32, 0), typer.next_var);
 }
