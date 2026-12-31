@@ -1097,6 +1097,45 @@ test "QBE secondary functions use the root string pool after compiler migration"
     try std.testing.expect(std.mem.indexOf(u8, qbe, "$str_f1235_0") == null);
 }
 
+test "QBE indirect calls guard table bounds and target arity" {
+    const allocator = std.testing.allocator;
+    var root = MirFunction.init(allocator);
+    defer root.deinit();
+
+    const entry = try root.newBlock();
+    const callee = root.newReg();
+    const result = root.newReg();
+    try root.blocks.items[entry].instrs.append(allocator, .{
+        .fn_ref = .{ .dest = callee, .name = 77 },
+    });
+    const args = try allocator.alloc(Reg, 1);
+    args[0] = callee;
+    try root.blocks.items[entry].instrs.append(allocator, .{
+        .call_indirect = .{ .dest = result, .callee = callee, .args = args },
+    });
+    root.blocks.items[entry].terminator = .{ .ret = result };
+
+    var target = MirFunction.init(allocator);
+    const target_entry = try target.newBlock();
+    const parameter = target.newReg();
+    target.blocks.items[target_entry].terminator = .{ .ret = parameter };
+    const parameter_regs = try allocator.alloc(Reg, 1);
+    parameter_regs[0] = parameter;
+    try root.fn_defs.put(77, .{
+        .fn_mir = target,
+        .param_names = try allocator.alloc(u32, 1),
+        .param_regs = parameter_regs,
+    });
+
+    const qbe = try emitQbe(allocator, &root);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "data $__fmeta = { l 1 }") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r0, 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r0, 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "ceql %t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "hlt") != null);
+}
+
 test "QBE backend rejects unresolved fallthrough" {
     const allocator = std.testing.allocator;
     var mf = MirFunction.init(allocator);
