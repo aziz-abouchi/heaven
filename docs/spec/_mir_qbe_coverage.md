@@ -368,13 +368,13 @@ complète. Aucun type ABI ne doit être deviné dans l'émetteur QBE.
 ## Corpus partagé C02 et audit des callsites (2026-12-31)
 
 Le corpus commun `tests/backend/mir_qbe_common.tsv` couvre maintenant une
-séquence `const_int`, `div`, `mul`, `sub`, `ret` avec résultat attendu `98`.
+séquence `const_int`, `div`, `mul`, `rem`, `sub`, `ret` avec résultat attendu `99`.
 Le test Zig construit le MIR, exécute l'interpréteur, émet QBE et exécute le
 résultat natif. Le test Thin Bridge consomme le même corpus, construit les
 ADT Heaven, appelle l'émetteur Heaven et vérifie le QBE avec le parseur QBE
 réel ainsi que les opérations attendues. Il ne lance pas encore le binaire
 natif produit par le QBE Heaven : la comparaison d'exécution croisée reste
-incomplète. Les tests ajoutés n'ont pas encore été exécutés/confirmés par CI.
+incomplète. Le parseur Heaven et le test Zig traitent maintenant `rem` en plus de `div`, `mul` et `sub`. Les tests ajoutés n'ont pas encore été exécutés/confirmés par CI.
 
 L'audit des producteurs de `extern_call` dans `src/core/mir/compile.zig`
 confirme deux chemins : `emitExternCall` (helpers internes tels que `strlen`
