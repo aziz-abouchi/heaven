@@ -117,6 +117,7 @@ pub const EvalError = error{
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
+    InvalidFree,
 };
 
 /// Shared bound for source-pattern arity across clauses and REPL call buffers.
@@ -2768,6 +2769,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (nn.tag != .lit) return error.TypeError;
         const nl = store.lits.items[nn.aux];
         if (nl != .int) return error.TypeError;
+        if (nl.int < 0) return error.InvalidInput;
         const sz: usize = @intCast(nl.int);
         const buf = engine.allocator.alloc(u8, sz) catch return error.OutOfMemory;
         errdefer engine.allocator.free(buf);
@@ -2801,11 +2803,16 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pl = store.lits.items[pn.aux];
         const nl = store.lits.items[nn.aux];
         if (pl != .int or nl != .int) return error.TypeError;
+        if (nl.int < 0) return error.InvalidInput;
         const addr: usize = @truncate(@as(u64, @bitCast(pl.int)));
         const sz: usize = @intCast(nl.int);
+        // Only free allocations owned by this Engine, and require the exact
+        // original size. Validate before mutating the registry or allocator.
+        const tracked_size = engine.raw_buffers.get(addr) orelse return error.InvalidFree;
+        if (tracked_size != sz) return error.InvalidFree;
         _ = engine.raw_buffers.remove(addr);
         const buf: [*]u8 = @ptrFromInt(addr);
-        engine.allocator.free(buf[0..sz]);
+        engine.allocator.free(buf[0..tracked_size]);
         return try store.unitLit();
     }
     // ═══ HTTP primitives (D16) ═══
@@ -6430,6 +6437,67 @@ test "pattern — litteral" {
     const v43 = try fx.store.int(43);
     const r2 = fx.engine.evalFunction(fx.env, "is42", &.{v43});
     try std.testing.expectError(error.ArityMismatch, r2);
+}
+
+
+test "raw_free rejects unknown, mismatched and repeated frees without corrupting buffers" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const raw_alloc = try store.sym("raw_alloc");
+    const raw_free = try store.sym("raw_free");
+    const ptr = try engine.eval(try store.apply(raw_alloc, &.{try store.int(8)}));
+    const eight = try store.int(8);
+    const seven = try store.int(7);
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{ptr, seven})),
+    );
+    try std.testing.expectEqual(@as(usize, 1), engine.raw_buffers.count());
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{try store.int(123456), eight})),
+    );
+    try std.testing.expectEqual(@as(usize, 1), engine.raw_buffers.count());
+
+    _ = try engine.eval(try store.apply(raw_free, &.{ptr, eight}));
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{ptr, eight})),
+    );
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
+}
+
+test "raw_alloc and raw_free reject negative sizes without allocation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const raw_alloc = try store.sym("raw_alloc");
+    const raw_free = try store.sym("raw_free");
+    try std.testing.expectError(
+        error.InvalidInput,
+        engine.eval(try store.apply(raw_alloc, &.{try store.int(-1)})),
+    );
+    const ptr = try store.int(0);
+    try std.testing.expectError(
+        error.InvalidInput,
+        engine.eval(try store.apply(raw_free, &.{ptr, try store.int(-1)})),
+    );
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
 }
 
 // --- AddClause capacity tests (2026-11-13) ---
