@@ -39,7 +39,7 @@ class ZigInventoryTests(unittest.TestCase):
             "build.sh": "zig build\n",
             ".github/workflows/ci.yml": "ZIG_VERSION: 0.15.2\nuses: mlugg/setup-zig@abc\n",
             "build-local.sh": "ZIG=/opt/zig/zig\n$ZIG build-exe src/main.zig\n",
-            "build.sh": "zig build\ntree-sitter-zig parser setup\n",
+            "vendor/tree-sitter-zig/README.md": "tree-sitter-zig grammar\n",
             "docs/guide.md": "Run zig test file.zig after editing build.zig.\n",
         }
         data = INVENTORY.build_inventory(files)
