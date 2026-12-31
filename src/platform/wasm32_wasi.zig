@@ -256,7 +256,7 @@ pub const profiler = struct {
 pub fn readEnergyUJ() !u64 { return error.Unsupported; }
 
 // ─── process / thread / misc ───────────────────────────────────
-pub const ProcessResult = struct { exit_code: u8 };
+pub const ProcessResult = struct { exit_code: u32 };
 pub fn spawnProcess(_: std.mem.Allocator, _: []const []const u8) !ProcessResult {
     return error.Unsupported;
 }
