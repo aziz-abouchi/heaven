@@ -147,3 +147,38 @@ dns_response_question_equal_bounds response query response_end query_end =
   else (str_eq
     (string_substring response 12 (response_end - 12))
     (string_substring query 12 (query_end - 12))
+
+
+-- Accept an A answer only when its owner name is the queried QNAME.
+-- Compression is intentionally narrow: only a pointer to the validated
+-- question name at offset 12 is accepted.
+dns_answer_owner_matches_query response query =
+  dns_answer_owner_matches_query_bounds response query
+    (dns_question_end_checked response)
+    (dns_question_end_checked query)
+    (dns_answer_name_end response (dns_question_end_checked response))
+
+dns_answer_owner_matches_query_bounds response query response_end query_end answer_end =
+  if response_end < 0 then false
+  else if query_end < 0 then false
+  else if answer_end < response_end then false
+  else if (band (peek_byte (string_ptr response) response_end) 192) == 192 then
+    if (answer_end - response_end) != 2 then false
+    else dns_answer_pointer_target response response_end == 12
+  else if (answer_end - response_end) != (query_end - 16) then false
+  else (str_eq
+    (string_substring response response_end (answer_end - response_end))
+    (string_substring query 12 (query_end - 16)))
+
+dns_first_a_ip_for_query response query =
+  dns_first_a_ip_for_query_checked response query
+    (dns_response_matches_query response query)
+
+dns_first_a_ip_for_query_checked response query true =
+  dns_first_a_ip_for_query_owner response query
+    (dns_answer_owner_matches_query response query)
+dns_first_a_ip_for_query_checked _ _ false = 0 - 1
+
+dns_first_a_ip_for_query_owner response query true =
+  dns_first_a_ip response
+dns_first_a_ip_for_query_owner _ _ false = 0 - 1
