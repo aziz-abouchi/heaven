@@ -190,7 +190,7 @@ test "Thin Bridge: lower complete function" {
 // ============================================================
 const heaven_expr = @import("heaven_expr");
 
-test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
+test "Thin Bridge E2E C03: MIR arithmetic and bit corpus to QBE via Heaven emitter" {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
@@ -285,7 +285,7 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
             return error.UnsupportedCorpusOpcode;
         }
     }
-    try std.testing.expectEqual(@as(?i64, 99), expected);
+    try std.testing.expectEqual(@as(?i64, 3), expected);
     const body_list = try mkInstrList(heaven.store, corpus_instrs.items);
     const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{}, body_list);
 
@@ -311,5 +311,9 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l mul %tmp, %y") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l rem %x, %z") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sub %tmp2, %tmp3") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l and %result, %z") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l or %tmp3, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp =l shl %tmp2, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sar %tmp, %y") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
 }
