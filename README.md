@@ -94,6 +94,7 @@ compilable, pas qu'elle a été compilée avec succès.
 Heaven fournit un parcours d'intégration pour les assistants et agents de
 programmation :
 
+- [AGENTS.md](AGENTS.md) : instructions du dépôt pour les agents de programmation ;
 - [llms.txt](llms.txt) : index compact des ressources destinées aux modèles ;
 - [guide pour agents IA](docs/AI_AGENT_GUIDE.md) : apprentissage, génération,
   diagnostic et validation ;
