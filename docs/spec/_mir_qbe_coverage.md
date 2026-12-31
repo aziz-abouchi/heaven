@@ -1,6 +1,6 @@
 # MIR → QBE : matrice de couverture exhaustive
 
-> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, HEAD observé `23ef7b03abaf898a103124255cdc9f2bd658cf58`.
+> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, Code inspecté au commit `4f0a605d13a708bc7c0022a8cb54fa4842603f44`.
 > Cette matrice décrit les variantes de `src/core/mir/types.zig` et les responsabilités de `src/backend/mir_qbe.zig`. Une capacité n'est « couverte » que si le pont la transporte sans perte, Heaven l'émet, QBE la valide et un test différentiel vérifie son comportement.
 
 ## Inventaire MIR
@@ -34,7 +34,7 @@
 
 - **Zig** : le backend de production traite les variantes ci-dessus dans `emitInstr` / `emitTerm`, avec prétraitements CFG, phi, TCO, collecte globals/fonctions et runtime.
 - **Heaven** : `mir_extended_v4.hvn` ne représente actuellement qu'un sous-ensemble expérimental (constante, binop Add/Sub/Mul/Div, jump, ret, call à deux arguments, if, alloc/store/load et closures expérimentales). Il ne représente pas encore le MIR complet, ses blocs structurés, ses listes d'arguments de longueur arbitraire, ses entrées phi, ses fonctions multiples, ses pools de chaînes, ses profils ni le runtime complet.
-- Le Thin Bridge E2E construit maintenant le même petit programme de référence (constantes i64 40 et 2, addition, retour 42) et vérifie les formes QBE émises par Heaven. Il ne valide pas encore le parseur QBE, le lien, l'exécution ni une comparaison native croisée Zig/Heaven. Les tests Zig `test_mir_qbe.zig` valident séparément l'exécution native contre `MirFunction.execute` ; le corpus n'est pas encore consommé par les deux émetteurs.
+- Le Thin Bridge E2E construit maintenant le même petit programme de référence (constantes i64 40 et 2, addition, retour 42) et vérifie les formes QBE émises par Heaven. Il valide désormais le parseur QBE réel, mais pas encore l'édition de liens, l'exécution ni une comparaison native croisée Zig/Heaven. Les tests Zig `test_mir_qbe.zig` valident séparément l'exécution native contre `MirFunction.execute` ; le corpus n'est pas encore consommé par les deux émetteurs.
 - Les expansions de closure actuelles ne sont pas équivalentes au contrat de `fn_ref`/`call_indirect` du MIR : elles ne doivent pas être considérées comme une implémentation valide.
 
 
