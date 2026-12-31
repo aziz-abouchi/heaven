@@ -8,13 +8,13 @@ file_present path = (catch (string_length (readFile path)) 0) > 0
 
 json_check label path =
   (seq
-    (puts "{\\"name\\":\\"")
+    (puts "{\"name\":\"")
     (puts label)
-    (puts "\\",\\"status\\":\\"")
+    (puts "\",\"status\":\"")
     (if (file_present path) (puts "ok") (puts "error"))
-    (puts "\\",\\"path\\":\\"")
+    (puts "\",\"path\":\"")
     (puts path)
-    (puts "\\"}"))
+    (puts "\"}"))
 
 doctor_json_core_checks =
   (seq
@@ -55,7 +55,7 @@ doctor_json_security_checks =
 
 doctor_json =
   (seq
-    (puts "{\\"checks\\":[")
+    (puts "{\"checks\":[")
     doctor_json_core_checks
     doctor_json_cli_check
     doctor_json_contract_checks
