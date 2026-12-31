@@ -17,6 +17,24 @@ pub fn getenv(key: []const u8) ?[]const u8 {
     }
 }
 
+/// Read an environment value with explicit ownership.
+///
+/// Unlike getenv(), the returned bytes always belong to the caller and must
+/// be released with the allocator passed here. This keeps Windows UTF-16 to
+/// WTF-8 conversion bounded by the caller's lifetime and avoids the legacy
+/// page-allocator leak; POSIX values are copied to provide the same contract.
+pub fn getenvOwned(allocator: std.mem.Allocator, key: []const u8) !?[]u8 {
+    if (comptime target.is_windows) {
+        return std.process.getEnvVarOwned(allocator, key) catch |err| switch (err) {
+            error.EnvironmentVariableNotFound => null,
+            else => return err,
+        };
+    } else {
+        const value = std.posix.getenv(key) orelse return null;
+        return try allocator.dupe(u8, value);
+    }
+}
+
 /// Presence-only environment query. Unlike getenv(), this never returns an
 /// owned value to the caller, so the Windows implementation can release its
 /// temporary storage inside std.process.hasEnvVar.
