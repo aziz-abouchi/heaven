@@ -454,3 +454,10 @@ Le backend Zig refuse désormais aussi un `phi` qui omet un prédécesseur réel
 La revue de `compileWhile` a confirmé un défaut : la condition était compilée avec un curseur `b_cond`, mais le terminator et la valeur de sortie normale étaient attachés à `cond_block`. Une condition qui crée son propre CFG (par exemple un `if`) pouvait donc faire perdre le bloc final, écraser son flux et référencer une valeur hors de son chemin de dominance. Le correctif attache désormais le branchement et le registre de sortie normale à `b_cond`, et utilise ce même bloc comme prédécesseur du phi de sortie ; le corps reboucle toujours sur `cond_block` pour réévaluer la condition.
 
 Un test de régression compile un `while` dont la condition est un `if`, vérifie que le bloc contenant le phi porte aussi le branchement de boucle, puis appelle le validateur SSA. Correctif et test sont poussés dans les commits `f22167e` et `a42b9f5`. **Ils ne sont pas exécutés à ce stade** : la CI sur le HEAD exact reste absente. L'audit de `compileIf`, des breaks imbriqués, de `compilePow` et des fonctions précompilées reste ouvert ; ce correctif ne certifie pas tous les producteurs.
+
+
+### Audit complémentaire — `compilePow` avec opérande à CFG (2027-01-01)
+
+La revue de `compilePow` a trouvé le même défaut de curseur de bloc que dans l'ancien `compileWhile` : les opérandes sont compilés en faisant avancer `b_entry`, mais l'initialisation de l'accumulateur, le saut vers l'en-tête et les deux entrées initiales des phi utilisaient encore `entry_block`. Si la base ou l'exposant produit un CFG (par exemple un `if`), le bloc final n'était pas correctement relié à l'en-tête et les phi nommaient un mauvais prédécesseur.
+
+Le correctif utilise maintenant `b_entry` pour l'initialisation, le terminator et les deux incoming initiaux. Un test compile une puissance dont la base est un `if`, puis appelle le validateur SSA. Commits : `d352662` (correctif), `88d303f` (test), `16278c5` (nettoyage du test). **Aucune exécution/build/CI n'est revendiquée** ; le test et la compatibilité des autres cas de puissance restent à vérifier.
