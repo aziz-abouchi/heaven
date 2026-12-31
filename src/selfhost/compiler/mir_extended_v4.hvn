@@ -110,7 +110,7 @@ fmt_params (SCons name rest) = c2 (c2 (c2 "l %" name) ", ") (fmt_params rest)
 # ============================================================
 emit_const (ConstInstr (Reg dst) n) = c2 "  " (c2 (c2 (c2 "%" dst) " =l copy ") (int_to_string n))
 emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l ") (fmt_binop op)) (c2 " %" a)) (c2 ", %" b))
-emit_cmp (CmpInstr op (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 (c2 "  %t_cmp =w " (fmt_cmp op)) (c2 " %" a)) (c2 ", %" b)) (c2 newline (c2 "  %" dst))) " =l extsw %t_cmp")
+emit_cmp (CmpInstr op (Reg dst) (Reg a) (Reg b)) = let tmp = c2 "t_cmp_" dst in c2 (c2 (c2 (c2 (c2 (c2 "  %" tmp) (c2 " =w " (fmt_cmp op))) (c2 " %" a)) (c2 ", %" b)) (c2 newline (c2 (c2 "  %" dst) " =l extsw %")) tmp)
 emit_jump (JmpInstr (Label lbl)) = c2 "  " (c2 "jmp @" lbl)
 emit_ret (RetInstr (Reg r)) = c2 "  " (c2 "ret %" r)
 emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l call $") fn) lparen) (c2 (c2 (c2 "l %" a) ", l %") (c2 b rparen)))
@@ -209,5 +209,5 @@ test "common QBE or i64": (emit_instr (MkBinop (BinopInstr Or (Reg "r") (Reg "a"
 test "common QBE shl i64": (emit_instr (MkBinop (BinopInstr Shl (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l shl %a, %b"
 test "common QBE arithmetic shr i64": (emit_instr (MkBinop (BinopInstr Shr (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l sar %a, %b"
 
-test "common QBE cmp_lt signed i64": (emit_instr (MkCmp (CmpInstr Lt (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp =w csltl %a, %b\n  %r =l extsw %t_cmp"
-test "common QBE cmp_eq i64": (emit_instr (MkCmp (CmpInstr Eq (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp =w ceql %a, %b\n  %r =l extsw %t_cmp"
+test "common QBE cmp_lt signed i64": (emit_instr (MkCmp (CmpInstr Lt (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp_r =w csltl %a, %b\n  %r =l extsw %t_cmp_r"
+test "common QBE cmp_eq i64": (emit_instr (MkCmp (CmpInstr Eq (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp_r =w ceql %a, %b\n  %r =l extsw %t_cmp_r"
