@@ -45,6 +45,13 @@ try {
   const scrollState = await page.evaluate(() => ({ source: document.querySelector('#source').scrollTop, highlightTransform: document.querySelector('#highlight').style.transform }));
   assert.ok(scrollState.source > 0, 'long source must reach a non-zero scroll position');
   assert.equal(scrollState.highlightTransform, 'translate(0px, -' + scrollState.source + 'px)', 'highlight layer must stay visually synchronized without an independent scroll container');
+  const longLine = 'let horizontal = ' + 'x'.repeat(240);
+  await editor.fill(longLine);
+  await editor.evaluate(el => { el.scrollLeft = el.scrollWidth; el.dispatchEvent(new Event('scroll')); });
+  const horizontalState = await page.evaluate(() => ({ source: document.querySelector('#source').scrollLeft, highlightTransform: document.querySelector('#highlight').style.transform }));
+  assert.ok(horizontalState.source > 0, 'long lines must reach a non-zero horizontal scroll position');
+  assert.equal(horizontalState.highlightTransform, 'translate(-' + horizontalState.source + 'px, 0px)', 'highlight layer must stay synchronized during horizontal scrolling');
+
   await editor.fill('fn main = 42');
   await editor.press('Tab');
   assert.equal(await editor.inputValue(), 'fn main = 42  ');
