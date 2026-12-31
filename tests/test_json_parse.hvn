@@ -93,3 +93,8 @@ test "json complete rejects trailing token": (json_error (JP.json_parse_complete
 test "json complete rejects trailing punctuation": (json_error (JP.json_parse_complete "42,")) == true
 test "json complete accepts empty array": (json_error (JP.json_parse_complete "[]")) == false
 test "json complete accepts empty object": (json_error (JP.json_parse_complete "{}")) == false
+
+test "json complete rejects trailing comma in array": (json_error (JP.json_parse_complete "[1,]")) == true
+test "json complete rejects trailing comma in object": (json_error (JP.json_parse_complete "{\"a\":1,}")) == true
+test "json complete accepts multi-value array": (json_error (JP.json_parse_complete "[1,2,3]")) == false
+test "json complete accepts multi-field object": (json_error (JP.json_parse_complete "{\"a\":1,\"b\":2}")) == false
