@@ -9,7 +9,7 @@ Implemented behavior:
 - decodes the JSON escapes for quote, reverse solidus, solidus, backspace,
   form feed, newline, carriage return and tab;
 - decodes a four-hex-digit Unicode escape when it denotes a non-surrogate
-  code point;
+  BMP scalar and encodes that scalar as UTF-8 (not as a truncated byte);
 - rejects unknown escapes, malformed hexadecimal escapes, raw control
   characters and unterminated strings.
 
@@ -22,7 +22,9 @@ JSON-string implementation and must not be described as such.
 
 ## Validation
 
-Regression cases are added to `tests/test_json_parse.hvn`. CI and compiler
+Regression cases cover two-byte and three-byte UTF-8 output, ASCII preservation,
+invalid hexadecimal digits and surrogate rejection in `tests/test_json_parse.hvn`.
+CI and compiler
 execution are still required before treating the behavior as validated.
 The status renderer remains separate; no claim of byte-for-byte parity or
 performance improvement is made.
