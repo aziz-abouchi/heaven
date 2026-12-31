@@ -36,7 +36,13 @@ test "json string decodes carriage return": (parse_string (q + bs + "r" + q)) ==
 test "json string decodes solidus": (parse_string (q + bs + "/" + q)) == slash
 test "json string decodes escaped quote": (parse_string (q + bs + quote + q)) == quote
 test "json string decodes escaped backslash": (parse_string (q + bs + bs + q)) == backslash
-test "json string decodes BMP unicode": (parse_string (q + bs + "u00E9" + q)) == (@char_string 233)
+utf8_e_acute = (string_concat (@char_string 195) (@char_string 169))
+utf8_euro = (string_concat (string_concat (@char_string 226) (@char_string 130)) (@char_string 172))
+test "json string decodes BMP unicode to UTF-8": (parse_string (q + bs + "u00E9" + q)) == utf8_e_acute
+test "json string decodes three-byte BMP unicode to UTF-8": (parse_string (q + bs + "u20AC" + q)) == utf8_euro
+test "json hex decoder rejects non-hex digit": JP.json_hex4_valid "00G0" 0 == false
+test "json hex decoder accepts uppercase digits": JP.json_hex4_valid "00E9" 0 == true
+test "json BMP encoder preserves ASCII": JP.json_utf8_bmp 65 == "A"
 test "json string rejects unknown escape": (json_error (JP.json_parse (q + bs + "x" + q) 0)) == true
 test "json string rejects malformed unicode": (json_error (JP.json_parse (q + bs + "u00G0" + q) 0)) == true
 test "json string rejects surrogate code point": (json_error (JP.json_parse (q + bs + "uD800" + q) 0)) == true
