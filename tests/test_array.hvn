@@ -22,3 +22,7 @@ test "5 push : sum = 150": (let a0 (array_new 2) (let a1 (array_push a0 10) (let
 
 test "zero capacity : first push allocates one slot": (let a (array_new 0) (let b (array_push a 42) (array_get b 0))) == 42
 test "zero capacity : first push sets length and capacity": (let a (array_new 0) (let b (array_push a 42) (+ (array_length b) (array_capacity b)))) == 2
+
+test "resize smaller truncates length and preserves prefix": (let a0 (array_new 3) (let a1 (array_push a0 10) (let a2 (array_push a1 20) (let a3 (array_push a2 30) (let b (array_resize a3 2) (+ (array_length b) (+ (array_get b 0) (array_get b 1))))))) == 32
+test "resize zero truncates to empty": (let a0 (array_new 1) (let a1 (array_push a0 42) (let b (array_resize a1 0) (+ (array_length b) (array_capacity b)))) == 0
+test "negative resize preserves original array": (let a0 (array_new 1) (let a1 (array_push a0 42) (let b (array_resize a1 (- 0 1)) (+ (array_length b) (+ (array_capacity b) (array_get b 0))))) == 43
