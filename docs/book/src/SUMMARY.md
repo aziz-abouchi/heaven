@@ -59,7 +59,7 @@
 - [Hab Render — HTML par catamorphisme](36-hab-render.md)
 - [Hab Router — Optique + foncteur + HKT](37-hab-router.md)
 - [Tooling — Introspection runtime](38-tooling.md)
-- [Self-hosting — de Zig à Heaven](39-selfhosting.md)
+- [Bootstrap Heaven-native — une preuve de concept, pas le compilateur](39-selfhosting.md)
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties

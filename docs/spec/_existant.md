@@ -3,6 +3,22 @@
 > **But** : arrêter de perdre du temps à "faire" ce qui est déjà fait.
 > Chaque entrée = un test empirique daté. À consulter **avant** un chantier.
 
+**Dernière revue éditoriale** : 2026-12-31.  
+**Avertissement** : les tableaux ci-dessous sont une photographie historique du 2026-11-06, conservée pour retracer les investigations. Ils ne constituent plus un inventaire courant ; leurs nombres de tests, lignes, états et commandes doivent être revalidés avant toute décision.
+
+### État courant vérifié — 2026-12-31
+
+- `bin/heaven.hvn` : 15 lignes physiques.
+- `lib/heaven_parse.hvn` : 223 lignes physiques au HEAD contrôlé.
+- `lib/heaven_eval.hvn` : 96 lignes physiques.
+- Ces briques ne forment pas un compilateur Heaven complet : le compilateur principal, le build et les tests utilisent toujours Zig.
+- La CI installe Zig et l'utilise pour les builds natif/WASM ; aucune CI sans Zig ni bootstrap Stage 0 → Stage 1 → Stage 2 reproductible n'est démontré.
+- `heaven run` conserve le chemin AST ; `run-mir` et `--mir-interp` utilisent MIR. MIR unique par défaut reste ouvert (#1013).
+
+Sources de vérité : [statut généré](../STATUS.md), [affirmations vs réalité](./_claims_vs_reality.md), [indépendance Zig](./_zig_independence_roadmap.md) et [contrat self-hosted](./_self_hosted_toolchain.md). Le journal historique ci-dessous n'annule pas ces constats.
+
+---
+
 **Dernière mise à jour** : 2026-11-06 (session 12)
 
 ## Runtime / évaluation — testés avec `--run-test`

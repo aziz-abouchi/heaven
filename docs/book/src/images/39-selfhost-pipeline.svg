@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 260" font-family="monospace" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 260" font-family="monospace" font-size="12" role="img" aria-labelledby="title desc">
+<title id="title">Pipeline du bootstrap Heaven-native vers un binaire CLI minimal</title>
+<desc id="desc">Le source bin/heaven.hvn est analysé par parseSExpr en Zig, abaissé en MIR, émis en QBE SSA, assemblé et lié pour produire un binaire natif. Ce binaire minimal s’exécute sans Zig au runtime, mais sa compilation et la toolchain principale restent dépendantes de Zig.</desc>
 <defs><marker id="a39" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/></marker></defs>
 <rect x="20" y="30" width="130" height="60" rx="6" fill="#fce8e6" stroke="#d93025" stroke-width="2"/>
 <text x="85" y="55" text-anchor="middle" font-weight="bold">bin/heaven.hvn</text>
@@ -36,4 +38,5 @@
 <line x1="85" y1="190" x2="85" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#a39)"/>
 <line x1="120" y1="225" x2="230" y2="235" stroke="#333" stroke-width="1.5" marker-end="url(#a39)"/>
 <text x="310" y="20" text-anchor="middle" font-size="11" font-style="italic">heaven compile-qbe bin/heaven.hvn -o bin/heaven-natif</text>
+<text x="310" y="255" text-anchor="middle" font-size="10" fill="#8b3a3a">CLI sans Zig au runtime ≠ toolchain indépendante de Zig</text>
 </svg>
