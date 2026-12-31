@@ -11,10 +11,13 @@ const std = @import("std");
 const platform = @import("platform");
 const builtin = @import("builtin");
 
-/// getenv portable : en freestanding (wasm), retourne null.
-fn getenvSafe(key: []const u8) ?[]const u8 {
-    if (comptime builtin.os.tag == .freestanding) return null;
-    return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
+/// Presence-only probe: borrow the POSIX environment without allocation;
+/// on Windows, use the allocator-aware API which releases its temporary buffer.
+fn hasEnvVarSafe(allocator: std.mem.Allocator, key: []const u8) bool {
+    if (comptime builtin.os.tag == .freestanding) return false;
+    if (comptime builtin.os.tag == .windows)
+        return std.process.hasEnvVar(allocator, key) catch false;
+    return std.posix.getenv(key) != null;
 }
 const expr = @import("expr");
 const parse = @import("parse");
@@ -362,7 +365,7 @@ pub fn runCompileQbe(
     }
 
     // 7. cc -> prog (natif seulement)
-    if (getenvSafe("HEAVEN_NO_LIBC") != null) {
+    if (hasEnvVarSafe(alloc, "HEAVEN_NO_LIBC")) {
         // Mode freestanding : stubs asm + pas de libc.
         const root = try std.fs.cwd().realpathAlloc(alloc, ".");
         defer alloc.free(root);
