@@ -69,6 +69,14 @@ try {
   assert.match(await page.locator('#editor-state').innerText(), /valid UTF-8/, 'invalid UTF-8 must be rejected');
   assert.equal(await editor.inputValue(), localSource, 'failed import must not destroy the current scratch buffer');
 
+  await page.locator('#local-file').setInputFiles({
+    name: 'oversized.hvn',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(1048577, 0x61),
+  });
+  assert.match(await page.locator('#editor-state').innerText(), /maximum local file size is 1 MiB/, 'oversized local files must be rejected');
+  assert.equal(await editor.inputValue(), localSource, 'oversized import must not destroy the current scratch buffer');
+
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export scratch' }).click();
   const download = await downloadPromise;
