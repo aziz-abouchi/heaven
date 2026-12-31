@@ -43,9 +43,11 @@ sa projection via `tools/list`. Le script ne prétend pas décrire toute la
 grammaire, le typage, les backends ou les primitives du langage : il décrit
 uniquement les outils accessibles par le registre MCP.
 
-Le format est indépendant du fournisseur de modèle. Un agent qui ne parle pas
-MCP peut exécuter le script et consommer le JSON. Les agents MCP natifs peuvent
-interroger directement le serveur et n'ont pas besoin du script.
+Le format est indépendant du fournisseur de modèle. Son schéma JSON versionné
+est [`agent-capability-manifest.schema.json`](agent-capability-manifest.schema.json).
+Un agent qui ne parle pas MCP peut exécuter le script et consommer le JSON. Les
+agents MCP natifs peuvent interroger directement le serveur et n'ont pas besoin
+du script.
 
 ## Tests
 
