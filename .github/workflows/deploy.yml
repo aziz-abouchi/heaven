@@ -67,7 +67,7 @@ jobs:
           mkdir -p site/v2
           cp -r docs/book-v2/book/* site/v2/
           WASM=zig-out/bin/heaven-freestanding.wasm
-          for pair in repl:repl.html ide:ide.html dashboard:dashboard.html docs:docs.html test:test.html process:process-frame.html debugger:debugger-frame.html; do
+          for pair in repl:repl.html ide:ide.html studio:studio.html dashboard:dashboard.html docs:docs.html test:test.html process:process-frame.html debugger:debugger-frame.html; do
             app="${pair%:*}"
             html="${pair#*:}"
             mkdir -p "site/$app"
@@ -78,7 +78,7 @@ jobs:
           # test_suite.hvn attendu par test.html
           cp core/test_suite.hvn site/test/test_suite.hvn
           # VFS : copier les .hvn dans chaque app pour read_file
-          for app in repl ide test dashboard docs process debugger; do
+          for app in repl ide studio test dashboard docs process debugger; do
             # Preserve la structure (core/std/list.hvn -> site/$app/core/std/list.hvn)
             find core lib stdlib tests -name '*.hvn' | while read -r f; do
               dst="site/$app/$f"
