@@ -49,6 +49,7 @@ class DoctorTests(unittest.TestCase):
             normal = self.run_doctor('--root', directory, '--json', env=env)
             strict = self.run_doctor('--root', directory, '--json', '--strict', env=env)
             self.assertEqual(json.loads(normal.stdout)['errors'], 0)
+            self.assertEqual(next(item for item in json.loads(normal.stdout)['checks'] if item['name'] == 'repository:build.zig')['status'], 'present')
             self.assertGreater(json.loads(normal.stdout)['warnings'], 0)
             self.assertEqual(normal.returncode, 0)
             self.assertEqual(strict.returncode, 1)
