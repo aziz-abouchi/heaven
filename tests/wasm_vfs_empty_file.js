@@ -50,7 +50,17 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   const onePath = pathBytes.encode("one.hvn");
   bytes.set(onePath, 0);
   assert.equal(imports.js_vfs_read_file(0, onePath.length), 2);
-  imports.js_vfs_copy_buffer(128, 1);
+  // Copying into WASM memory should use a view, not allocate an intermediate
+  // Uint8Array via slice(). The destination write is the required copy.
+  const originalSlice = Uint8Array.prototype.slice;
+  Uint8Array.prototype.slice = function() {
+    throw new Error("VFS copy must not allocate a slice");
+  };
+  try {
+    imports.js_vfs_copy_buffer(128, 1);
+  } finally {
+    Uint8Array.prototype.slice = originalSlice;
+  }
   assert.equal(bytes[128], 0x41);
 
   // If a successful read is interrupted before copy_buffer, a subsequent
