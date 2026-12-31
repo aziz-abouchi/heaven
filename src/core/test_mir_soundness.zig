@@ -1024,7 +1024,6 @@ test "MIR compilePow preserves the final block of an if operand" {
                 const initial_predecessor = instruction.phi.incoming[0].block;
                 try std.testing.expect(initial_predecessor < mf.blocks.items.len);
                 try std.testing.expect(mf.blocks.items[initial_predecessor].terminator == .jump);
-                try std.testing.expectEqual(@as(usize, block.id), @as(usize, block.id));
                 checked_header = true;
             }
         }
