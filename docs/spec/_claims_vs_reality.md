@@ -8,7 +8,7 @@
 
 Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
 
-- **Main contrôlé** : `4898d8c8c6c0cceea9bde473478149bd2b06a379` (fusion de #1057). Intégrité des liens (`53006894398`) réussie ; CI principale (`53006894366`) et déploiement Book/WASM REPL (`53006894375`) encore en cours au relevé.
+- **Main contrôlé** : `6f7573e44159b490b5338f13e63e229b64ae759d` (fusion de #1059). Déploiement Book/WASM REPL (`53009422738`) et intégrité des liens (`53009422761`) réussis ; CI principale (`53009422732`) encore en cours au relevé.
 - **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos. Le scanner Z0 intégré par #1054 (run `53001732963`, HEAD `f721b3c`) compte 286 sources, 1 232 imports, 120 alias de modules de build et 19 imports non résolus. Catégories heuristiques : 215 sémantiques/compiler/runtime, 29 adaptateurs hôtes, 5 VESSEL, 30 tests, 3 vendor, 3 benchmarks, 1 build. 19 imports restent non résolus ; le suivi est dans #1062. L'artefact doit encore être revu manuellement ; ces catégories ne sont pas des décisions de migration.
 - **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
 - **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
