@@ -174,6 +174,9 @@ pub fn getenv(_: []const u8) ?[]const u8 {
     return null;
 }
 
+/// Environment variables are unavailable on this target.
+pub fn hasEnvVar(_: []const u8) bool { return false; }
+
 // ═══════════════════════════════════════════════════════════
 // THREAD ABSTRACTION (WASM Web - synchrone)
 // ═══════════════════════════════════════════════════════════
