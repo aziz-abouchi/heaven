@@ -12,25 +12,42 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from pathlib import Path
 from typing import Any
 
 
-def manifest_from_response(response: dict[str, Any]) -> dict[str, Any]:
-    if response.get("jsonrpc") != "2.0":
-        raise ValueError("MCP response is not JSON-RPC 2.0")
+def _response_result(response: Any, request_id: int, method: str) -> dict[str, Any]:
+    if not isinstance(response, dict) or response.get("jsonrpc") != "2.0":
+        raise ValueError(f"{method}: response is not JSON-RPC 2.0")
+    if response.get("id") != request_id:
+        raise ValueError(f"{method}: response id does not match request")
+    if "error" in response:
+        raise ValueError(f"{method}: server returned {response['error']!r}")
     result = response.get("result")
     if not isinstance(result, dict):
-        raise ValueError("MCP tools/list response has no result object")
+        raise ValueError(f"{method}: response has no result object")
+    return result
+
+
+def manifest_from_responses(initialize: Any, listing: Any) -> dict[str, Any]:
+    init_result = _response_result(initialize, 1, "initialize")
+    protocol_version = init_result.get("protocolVersion")
+    server_info = init_result.get("serverInfo")
+    if not isinstance(protocol_version, str) or not protocol_version:
+        raise ValueError("initialize: protocolVersion is missing")
+    if not isinstance(server_info, dict):
+        raise ValueError("initialize: serverInfo is missing")
+    server_name = server_info.get("name")
+    server_version = server_info.get("version")
+    if not isinstance(server_name, str) or not isinstance(server_version, str):
+        raise ValueError("initialize: serverInfo name/version are required")
+
+    result = _response_result(listing, 2, "tools/list")
     tools = result.get("tools")
     if not isinstance(tools, list):
-        raise ValueError("MCP tools/list response has no tools array")
+        raise ValueError("tools/list: tools is not an array")
 
     seen: set[str] = set()
     lifecycle_counts: Counter[str] = Counter()
-    normalized: list[dict[str, Any]] = []
-    lifecycle_key = "io.heaven/tool-lifecycle"
-
     for index, tool in enumerate(tools):
         if not isinstance(tool, dict):
             raise ValueError(f"tool at index {index} is not an object")
@@ -50,7 +67,7 @@ def manifest_from_response(response: dict[str, Any]) -> dict[str, Any]:
         meta_root = tool.get("_meta", {})
         if not isinstance(meta_root, dict):
             raise ValueError(f"{name}: _meta is not an object")
-        lifecycle_meta = meta_root.get(lifecycle_key, {})
+        lifecycle_meta = meta_root.get("io.heaven/tool-lifecycle", {})
         if not isinstance(lifecycle_meta, dict):
             raise ValueError(f"{name}: lifecycle metadata is not an object")
         lifecycle = lifecycle_meta.get("lifecycle", "unspecified")
@@ -66,13 +83,16 @@ def manifest_from_response(response: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{name}: disabled tool must not appear in tools/list")
         if dispatchable is False:
             raise ValueError(f"{name}: non-dispatchable tool must not appear in tools/list")
-
         lifecycle_counts[lifecycle] += 1
-        normalized.append(tool)
 
     return {
         "schemaVersion": "1.0",
         "kind": "heaven-agent-capabilities",
+        "server": {
+            "name": server_name,
+            "version": server_version,
+            "protocolVersion": protocol_version,
+        },
         "source": {
             "protocol": "MCP",
             "method": "tools/list",
@@ -80,19 +100,27 @@ def manifest_from_response(response: dict[str, Any]) -> dict[str, Any]:
             "authority": "live compiler response",
         },
         "summary": {
-            "toolCount": len(normalized),
+            "toolCount": len(tools),
             "lifecycleCounts": dict(sorted(lifecycle_counts.items())),
         },
-        "tools": normalized,
+        "tools": tools,
     }
 
 
 def collect_manifest(binary: str, timeout: float = 30.0) -> dict[str, Any]:
-    request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                    "clientInfo": {"name": "heaven-agent-capabilities", "version": "1.0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+    ]
+    payload = "".join(json.dumps(request, separators=(",", ":")) + "\n"
+                      for request in requests)
     try:
         process = subprocess.run(
             [binary, "mcp"],
-            input=json.dumps(request, separators=(",", ":")) + "\n",
+            input=payload,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -108,14 +136,14 @@ def collect_manifest(binary: str, timeout: float = 30.0) -> dict[str, Any]:
         )
 
     frames = [line for line in process.stdout.splitlines() if line.strip()]
-    if len(frames) != 1:
-        raise RuntimeError(f"expected one MCP response frame, received {len(frames)}")
+    if len(frames) != 2:
+        raise RuntimeError(f"expected initialize and tools/list responses, received {len(frames)}")
     try:
-        response = json.loads(frames[0])
+        initialize, listing = (json.loads(frame) for frame in frames)
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"Heaven MCP returned invalid JSON: {exc}") from exc
     try:
-        return manifest_from_response(response)
+        return manifest_from_responses(initialize, listing)
     except ValueError as exc:
         raise RuntimeError(f"invalid Heaven capability registry: {exc}") from exc
 
