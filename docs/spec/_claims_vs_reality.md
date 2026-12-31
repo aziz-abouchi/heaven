@@ -8,7 +8,7 @@
 
 Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
 
-- **Main contrôlé** : `ac087f4982577b95623211820b6cd948de086989`. Déploiement Book/WASM REPL (`52993566541`) réussi. CI principale (`52993566624`) terminée avec succès : `static-contracts`, `vfs-manifest` et `build-and-test` verts.
+- **Main contrôlé** : `c500116c7f8590290a870616e5b5cbc2f58ef05f`. Déploiement Book/WASM REPL (`52998042173`) réussi. CI principale (`52998042163`) terminée avec succès : `static-contracts`, `vfs-manifest` et `build-and-test` verts.
 - **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos. L'arbre contient 286 fichiers `.zig` suivis ; ce nombre brut inclut sources, tests, outils et backups et n'est pas l'inventaire Z0.
 - **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
 - **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
