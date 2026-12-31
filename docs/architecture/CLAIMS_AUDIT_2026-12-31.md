@@ -40,9 +40,9 @@ The optimizer tracked by #1011 remains a target until transformations carry prov
 
 ## Documentation freshness defect
 
-At the audited main SHA, `docs/status.json` still declares `updated: 2026-12-25`, while the four changes above are present in main on 2026-12-31. This is a concrete status-source freshness defect. The generated `docs/STATUS.md` and the feature tables must be reconciled from the source of truth; changing only the date would be misleading.
+At the audited main SHA, `docs/status.json` declared `updated: 2026-12-25` despite four changes present on 2026-12-31. PR #1021 corrects the canonical JSON source with dated evidence and regenerates `docs/STATUS.md`; the generated Markdown was reproduced and compared byte-for-byte with `scripts/status_gen.py`. This correction is present on this PR branch, not yet on `main`, and its CI freshness check must pass on the exact head before integration. It does not certify every feature row in the status register.
 
-Issue #1020 tracks a feature-by-feature reconciliation and CI anti-drift checks. This file records verified deltas and their limits; it does not replace that full reconciliation.
+Issue #1020 tracks the remaining feature-by-feature reconciliation and CI anti-drift checks. This file records verified deltas and their limits; it does not replace that full reconciliation.
 
 ## Illustrations and books
 
