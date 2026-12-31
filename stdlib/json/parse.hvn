@@ -69,17 +69,25 @@ json_str_decode_escape s i end acc =
   if (>= i end) then JErr
   else (json_str_decode_escape_char s i end acc (string_char_at s i))
 
-json_str_decode_escape_char s i end acc ch =
-  if (= ch 34) then (json_str_decode s (+ i 1) end (string_concat acc (string_substring s i 1)))
-  else if (= ch 92) then (json_str_decode s (+ i 1) end (string_concat acc (string_substring s i 1)))
-  else if (= ch 47) then (json_str_decode s (+ i 1) end (string_concat acc (string_substring s i 1)))
-  else if (= ch 98) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 8)))
-  else if (= ch 102) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 12)))
-  else if (= ch 110) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 10)))
-  else if (= ch 114) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 13)))
-  else if (= ch 116) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 9)))
-  else if (= ch 117) then (json_str_decode_unicode s (+ i 1) end acc)
-  else JErr
+json_str_decode_escape_char s i end acc 34 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 34)))
+json_str_decode_escape_char s i end acc 92 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 92)))
+json_str_decode_escape_char s i end acc 47 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 47)))
+json_str_decode_escape_char s i end acc 98 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 8)))
+json_str_decode_escape_char s i end acc 102 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 12)))
+json_str_decode_escape_char s i end acc 110 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 10)))
+json_str_decode_escape_char s i end acc 114 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 13)))
+json_str_decode_escape_char s i end acc 116 =
+  (json_str_decode s (+ i 1) end (string_concat acc (@char_string 9)))
+json_str_decode_escape_char s i end acc 117 =
+  (json_str_decode_unicode s (+ i 1) end acc)
+json_str_decode_escape_char _ _ _ _ _ = JErr
 
 json_str_decode_unicode s i end acc =
   if (> (+ i 4) end) then JErr
