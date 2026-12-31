@@ -199,6 +199,21 @@ class PairedComparisonTests(unittest.TestCase):
         self.assertEqual(result["pair_count"], 0)
         self.assertIsNone(result["left_over_right_wall_ratio_median"])
 
+    def test_duplicate_round_ids_are_discarded_not_overwritten(self):
+        left = [self.sample(0, 2.0), self.sample(0, 3.0), self.sample(1, 4.0)]
+        right = [self.sample(0, 1.0), self.sample(1, 2.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 29)
+        self.assertEqual(result["pair_count"], 1)
+        self.assertEqual(result["paired_round_indices"], [1])
+        self.assertEqual(result["left_over_right_wall_ratio_samples"], [2.0])
+
+    def test_boolean_duration_is_not_a_numeric_measurement(self):
+        left = [self.sample(0, True), self.sample(1, 2.0)]
+        right = [self.sample(0, 1.0), self.sample(1, 1.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 31)
+        self.assertEqual(result["pair_count"], 1)
+        self.assertEqual(result["paired_round_indices"], [1])
+
 
 if __name__ == "__main__":
     unittest.main()
