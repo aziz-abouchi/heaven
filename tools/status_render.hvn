@@ -120,8 +120,86 @@ status_document_valid_updated updated sections =
 status_updated_valid (J.JStr value) = (> (string_length value) 0)
 status_updated_valid _ = false
 
-status_sections_valid (J.JArr _) = true
+status_sections_valid (J.JArr sections) =
+  status_section_items_valid sections
 status_sections_valid _ = false
+
+status_section_items_valid J.JVNil = true
+status_section_items_valid (J.JVCons section rest) =
+  if (status_section_valid section) then
+    (status_section_items_valid rest)
+  else false
+
+status_section_valid (J.JObj fields) =
+  status_section_valid_kind fields (J.json_obj_get fields "kind")
+status_section_valid _ = false
+
+status_section_valid_kind fields (J.JStr kind) =
+  if (status_nonempty_str (J.json_obj_get fields "title")) then
+    if (status_level_valid (J.json_obj_get fields "level")) then
+      (status_section_body_valid fields kind)
+    else false
+  else false
+status_section_valid_kind _ _ = false
+
+status_section_body_valid fields kind =
+  if (= kind "raw") then
+    (status_nonempty_str (J.json_obj_get fields "content"))
+  else if (= kind "table") then
+    (status_table_valid fields)
+  else false
+
+status_table_valid fields =
+  status_table_valid_columns fields
+    (J.json_obj_get fields "n_cols")
+
+status_table_valid_columns fields (J.JNum cols) =
+  if (status_columns_valid cols) then
+    if (status_optional_text_valid (J.json_obj_get fields "leading_text")) then
+      if (status_optional_text_valid (J.json_obj_get fields "trailing_text")) then
+        (status_features_valid (J.json_obj_get fields "features") cols)
+      else false
+    else false
+  else false
+status_table_valid_columns _ _ = false
+
+status_columns_valid 3 = true
+status_columns_valid 4 = true
+status_columns_valid _ = false
+
+status_features_valid (J.JArr features) cols =
+  status_feature_items_valid_for_cols features cols
+status_features_valid _ _ = false
+
+status_feature_items_valid_for_cols J.JVNil cols = true
+status_feature_items_valid_for_cols (J.JVCons feature rest) cols =
+  if (status_feature_valid feature cols) then
+    (status_feature_items_valid_for_cols rest cols)
+  else false
+
+status_feature_valid (J.JObj fields) cols =
+  if (status_nonempty_str (J.json_obj_get fields "name")) then
+    if (status_nonempty_str (J.json_obj_get fields "tier")) then
+      if (status_nonempty_str (J.json_obj_get fields "proof")) then
+        (status_feature_limit_valid cols (J.json_obj_get fields "limit"))
+      else false
+    else false
+  else false
+status_feature_valid _ _ = false
+
+status_feature_limit_valid 3 _ = true
+status_feature_limit_valid 4 (J.JStr value) = true
+status_feature_limit_valid _ _ = false
+
+status_level_valid (J.JNum level) = (> level 0)
+status_level_valid _ = false
+
+status_nonempty_str (J.JStr value) = (> (string_length value) 0)
+status_nonempty_str _ = false
+
+status_optional_text_valid J.JNull = true
+status_optional_text_valid (J.JStr value) = true
+status_optional_text_valid _ = false
 
 status_json_complete source (J.JOk _ pos) =
   (= (J.json_skip source pos) (string_length source))
