@@ -11,7 +11,7 @@
 
 ## 1. Le problème du bootstrap
 
-> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 intégré par #1054 compte 286 fichiers Zig suivis, 1 232 imports et 19 imports non résolus dans son artefact de référence (run `53001732963`, HEAD `f721b3c`). Ces 19 imports sont suivis dans #1062 ; leur résolution est en cours et l'inventaire reste heuristique, à revoir humainement. Voir le registre des claims pour les limites.
+> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 intégré par #1054/#1062/#1067 compte 286 fichiers Zig suivis, 1 227 imports, 121 alias, 256 sources atteignables, 29 non atteignables et 10 imports non résolus (tous dans les sources non atteignables). Les 29 ne sont pas du code mort ; les 10 imports sont à classer/résoudre (#1010). Cinq fichiers `src/vessel/` sont recensés ; `wasi_main.zig` et `wasm_entry.zig` sont encore des racines WASI/wasm32. Zig reste requis, Stage 0/1/2 n'est pas démontré.
 
 Un compilateur écrit dans son propre langage, c'est un cercle vicieux : qui
 compile le premier compilateur ? La réponse classique :
