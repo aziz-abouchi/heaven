@@ -34,9 +34,6 @@ dns_qname_scan_byte ptr off size steps b =
   else if off + 1 + b >= size then 0 - 1
   else dns_qname_scan ptr (off + 1 + b) size (steps + 1)
 
-dns_qname_end ptr off =
-  dns_qname_scan ptr off 65535 0
-
 dns_question_end_checked s =
   if (string_length s) < 12 then 0 - 1
   else dns_question_end_after_name s (dns_qname_scan (string_ptr s) 12 (string_length s) 0)
