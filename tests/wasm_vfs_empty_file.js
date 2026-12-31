@@ -53,7 +53,15 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   imports.js_vfs_copy_buffer(128, 1);
   assert.equal(bytes[128], 0x41);
 
+  // If a successful read is interrupted before copy_buffer, a subsequent
+  // missing-path read must invalidate its pending source rather than copying
+  // stale bytes into the next caller's buffer.
+  bytes.set(onePath, 0);
+  assert.equal(imports.js_vfs_read_file(0, onePath.length), 2);
   const missingPath = pathBytes.encode("missing.hvn");
   bytes.set(missingPath, 0);
   assert.equal(imports.js_vfs_read_file(0, missingPath.length), 0);
+  bytes[128] = 0x7f;
+  imports.js_vfs_copy_buffer(128, 1);
+  assert.equal(bytes[128], 0x7f);
 });
