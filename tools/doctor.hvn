@@ -4,13 +4,12 @@
 -- dans le doctor bootstrap jusqu'a portage des primitives processus/env.
 import io
 import stdio
-
-file_present path = (catch (string_length (readFile path)) 0) > 0
+import "tools/doctor_common.hvn" as Common
 
 doctor_file label path =
   (seq
     (puts label)
-    (if (file_present path)
+    (if (Common.file_present path)
       (putsln " : ok")
       (putsln " : absent")))
 
