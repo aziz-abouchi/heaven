@@ -148,3 +148,12 @@ Au commit `5fa04db9`, la validation et l'émission distinguent désormais les de
 Un test couvre explicitement une fonction secondaire dont le littéral a déjà été migré dans le pool racine. Le test précédent couvre toujours le pool local autonome.
 
 Cette correction est un correctif de cohérence structurelle ; son exécution reste à confirmer par CI.
+
+
+## Émission QBE réentrante : suppression de l'état thread-local
+
+Les commits `7341a6bd` et `3f2e7f3d` retirent la variable `threadlocal qbe_ftab`. La table des fonctions référencées est désormais passée explicitement de `emitQbeLoop` à `emitBody`, puis à chaque appel de `emitInstr`.
+
+Cela supprime un état implicite partagé entre invocations sur un même thread et évite qu'une émission imbriquée/réentrante remplace la table utilisée par l'émission en cours. Cela améliore aussi l'isolation entre threads, sous réserve que les objets MIR fournis soient eux-mêmes immuables pendant l'émission. La table est triée et dédupliquée par `collectFtab`, puis utilisée pour encoder les indices de `fn_ref`.
+
+Cette modification ne résout pas encore le risque dynamique de `call_indirect` : un registre callee arbitraire ou altéré peut toujours être utilisé comme indice. La provenance `fn_ref → phi/copy/paramètre → call_indirect`, la borne de table et la compatibilité d'arité/signature doivent être validées avant de considérer les appels indirects sûrs.
