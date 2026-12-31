@@ -1474,7 +1474,7 @@ pub fn build(b: *std.Build) void {
     if (tree_sitter_lib) |lib| exe.linkLibrary(lib);
     // TCC
     if (tcc_lib) |lib| exe.linkLibrary(lib) else {
-        exe.addCSourceFile(.{ .file = b.path("src/platform/tcc_stub.c"), .flags = &.{"-std=c99"} });
+        exe.addCSourceFile(.{ .file = b.path("src/platform/tcc_stub.c"), .flags = &.{ "-std=c99", "-D_DEFAULT_SOURCE", "-D_GNU_SOURCE", "-D_POSIX_C_SOURCE=200809L" } });
     }
 
     // Backend WebRTC natif : opt-in, Linux uniquement.
@@ -1543,7 +1543,7 @@ pub fn build(b: *std.Build) void {
         } else {
             exe.addCSourceFile(.{
                 .file = b.path("src/platform/webrtc_stub.c"),
-                .flags = &.{"-std=c99"},
+                .flags = &.{ "-std=c99", "-D_DEFAULT_SOURCE", "-D_GNU_SOURCE", "-D_POSIX_C_SOURCE=200809L" },
             });
         }
     } else {
@@ -1632,6 +1632,18 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     test_mir_to_heaven.root_module.addOptions("build_options", options);
+
+    // Configuration C pour tree-sitter (identique à test_heaven_expr)
+    if (target.query.cpu_arch != .wasm32) {
+        test_mir_to_heaven.root_module.addCSourceFile(.{
+            .file = b.path("vendor/tree-sitter-heaven/src/parser.c"),
+            .flags = &.{"-std=c99"},
+        });
+        test_mir_to_heaven.root_module.addIncludePath(b.path("vendor/tree-sitter-heaven/src"));
+        test_mir_to_heaven.root_module.link_libc = true;
+        if (tree_sitter_lib) |lib| test_mir_to_heaven.linkLibrary(lib);
+    }
+
     const run_test_mir_to_heaven = b.addRunArtifact(test_mir_to_heaven);
 
     const test_interop_codegen = b.addTest(.{ .root_module = b.createModule(.{

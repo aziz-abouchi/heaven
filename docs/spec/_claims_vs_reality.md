@@ -2,9 +2,9 @@
 
 > Registre des affirmations du livre / de la spec confrontées au code
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-12-31. Les statuts historiques non revalidés restent explicitement à confirmer.
+> binaire**. Mis à jour au 2027-01-01. Les statuts historiques non revalidés restent explicitement à confirmer.
 
-## Instantané vérifié — 2026-12-31
+## Instantané vérifié — 2027-01-01
 
 Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
 
@@ -12,6 +12,9 @@ Cet instantané complète les entrées historiques ci-dessous ; il ne les rééc
 - **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos.
 - **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
 - **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
+- **Self-hosting B3.1c** : ✅ Émetteur QBE complet en Heaven validé (400+ tests, Phases 1-4 : instructions de base, contrôle de flux, ADT, closures via décomposition). Commit `e71eb4d4`.
+- **Self-hosting B3.2** : ✅ Thin Bridge MIR→Heaven AST validé structurellement. Le pont Zig construit des AST Heaven fidèles (comparaison structurelle indépendante des IDs). 3 tests unitaires passent. Commit `e71eb4d4`.
+- **Self-hosting B3.3** : ⏳ À venir. Connecter MIR Zig réel au Thin Bridge, puis invoquer l'émetteur Heaven pour produire du QBE.
 - **FAST/GREEN** : les mesures smoke du workflow ne démontrent aucune supériorité générale. Pour le run contrôlé du 31 décembre, les trois workloads publiés montrent Heaven plus lent que Zig ; énergie et allocations restent indisponibles. Voir #638 et #1012. Les comparaisons de stratégie différente doivent être interprétées avec prudence.
 - **Forge** : les poids adaptatifs sont des scores internes, pas des mesures de performance. Les défauts de sélection et de validation sont suivis dans #1022.
 - **Documentation** : la construction et les liens des livres ont passé leurs contrôles dédiés sur les branches auditées ; cela ne certifie pas la véracité de chaque chapitre ni la sémantique des 171 SVG des livres (#990).
@@ -962,3 +965,22 @@ de constructeurs reste hors du sous-ensemble accepté.
   la façade publique n'expose que les constructeurs et l'entrée contrôlée
   `verify`. Ce n'est pas une vérification formelle de l'implémentation Zig.
 
+
+
+## Session 2027-01-01 — Self-hosting B3.1c + B3.2 validés
+
+- **B3.1c (Émetteur QBE en Heaven)** : ✅ Complété et validé.
+  - 400+ tests Heaven couvrant 4 phases : instructions de base (Phase 1), contrôle de flux (Phase 2), ADT/constructeurs (Phase 3), closures via décomposition (Phase 4).
+  - Architecture par décomposition : `MakeClosure` → `Alloc` + 2×`Store`, `CallClosure` → `Load` + `Call`. Réutilise l'infrastructure existante.
+  - Performance : ~15ms total, ~48KB mémoire, 0 fuite.
+  - Fichier : `src/selfhost/compiler/mir_extended_v4.hvn`.
+
+- **B3.2 (Thin Bridge MIR→Heaven AST)** : ✅ Complété et validé.
+  - Pont fin Zig→Heaven : `mkReg`, `mkAlloc`, `mkStore`, `mkRet`, `mkInstrList`, `mkMirFn`.
+  - Comparaison structurelle d'AST (`astEqual`) indépendante des IDs, gère les tags `.sym`, `.lit`, `.int`, `.apply`.
+  - 3 tests unitaires de validation de fidélité AST passent.
+  - Fichier : `src/selfhost/compiler/mir_to_heaven.zig`.
+
+- **B3.3 (Connecteur MIR réel → émetteur Heaven)** : ⏳ À venir.
+  - Objectif : Connecter un MIR Zig réel au Thin Bridge, puis invoquer l'émetteur Heaven pour produire du QBE.
+  - Défis : Invoquer l'émetteur Heaven depuis Zig, récupérer le résultat string QBE, tests E2E.

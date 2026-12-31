@@ -177,3 +177,86 @@ test "Thin Bridge: lower complete function" {
 
     try std.testing.expect(astEqual(&store, expected_fn, generated_fn));
 }
+
+// ============================================================
+// TEST E2E : Thin Bridge + Émetteur Heaven (B3.3)
+// ============================================================
+const heaven_expr = @import("heaven_expr");
+
+test "Thin Bridge E2E: MIR to QBE via Heaven emitter" {
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    defer _ = gpa.deinit();
+    const allocator = gpa.allocator();
+
+    // 1. Initialiser Heaven
+    var heaven = try heaven_expr.Heaven.init(allocator);
+    defer heaven.deinit();
+
+    // 2. Charger le code de l'émetteur (mir_extended_v4.hvn)
+    const emitter_code = @embedFile("mir_extended_v4.hvn");
+    var buffer = std.ArrayListUnmanaged(u8){};
+    defer buffer.deinit(allocator);
+
+    var lines = std.mem.splitScalar(u8, emitter_code, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        if (trimmed.len == 0) continue;
+        if (trimmed[0] == '#' or
+            std.mem.startsWith(u8, trimmed, "--") or
+            std.mem.startsWith(u8, trimmed, "//") or
+            std.mem.startsWith(u8, trimmed, ";;")) continue;
+
+        const indented = line.len > 0 and
+            (line[0] == ' ' or line[0] == '\t');
+
+        if (buffer.items.len > 0 and !indented) {
+            const result = try heaven.eval(buffer.items);
+            defer allocator.free(result);
+            if (std.mem.startsWith(u8, result, "✗")) {
+                std.debug.print("[B3.3] {s}\n", .{result});
+                return error.EmitterLoadFailed;
+            }
+            buffer.clearRetainingCapacity();
+        }
+
+        // Les tests du fichier embarque ne font pas partie du chargement.
+        if (std.mem.startsWith(u8, trimmed, "test ")) continue;
+
+        if (buffer.items.len > 0)
+            try buffer.append(allocator, ' ');
+        try buffer.appendSlice(allocator, trimmed);
+    }
+
+    if (buffer.items.len > 0) {
+        const result = try heaven.eval(buffer.items);
+        defer allocator.free(result);
+        if (std.mem.startsWith(u8, result, "✗")) {
+            std.debug.print("[B3.3] {s}\n", .{result});
+            return error.EmitterLoadFailed;
+        }
+    }
+
+
+    // 3. Construire un AST MirFn simple via le Thin Bridge
+    // fn test_fn(x, y) { res = alloc4 4; ret res }
+    const instr1 = try mkAlloc(heaven.store, "res", 4);
+    const instr2 = try mkRet(heaven.store, "res");
+    const body_list = try mkInstrList(heaven.store, &.{ instr1, instr2 });
+    const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{ "x", "y" }, body_list);
+
+    // 4. Construire l'application : (emit_fn <mir_fn>)
+    const emit_fn_sym = try heaven.store.sym("emit_fn");
+    const app_id = try heaven.store.apply(emit_fn_sym, &.{mir_fn});
+
+    // 5. Évaluer l'application
+    const result_id = try heaven.evaluateExpr(app_id);
+
+    // 6. Convertir le résultat en chaîne de caractères
+    const qbe_output = try heaven.store.toString(result_id, allocator);
+    defer allocator.free(qbe_output);
+
+    // 7. Vérifier que la sortie QBE contient les éléments attendus
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "export function w $test_fn") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%res = alloc4 4") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret w %res") != null);
+}
