@@ -2649,11 +2649,11 @@ pub const Heaven = struct {
                 }
             }
             const parsed = try self.parseExpression(tok);
-            if (platform.getenv("HEAVEN_DEBUG") != null) {
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                 const pn = self.store.get(parsed);
                 platform.dbg("[PATTERN] {s} -> {s}\\n", .{tok, @tagName(pn.tag)});
             }
-            if (platform.getenv("HEAVEN_DEBUG") != null) {
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                 const pn = self.store.get(parsed);
                 platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\\n",
                     .{ tok, parsed, @tagName(pn.tag) });
@@ -2669,7 +2669,7 @@ pub const Heaven = struct {
                 }
             }
             
-if (platform.getenv("HEAVEN_DEBUG") != null) {
+if (platform.hasEnvVar("HEAVEN_DEBUG")) {
     const pn = self.store.get(parsed);
     platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\n",
         .{ tok, parsed, @tagName(pn.tag) });
