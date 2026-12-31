@@ -59,3 +59,4 @@ test "offset separator scan enforces relative header budget": F.find_sep_from_at
 optional_content_type_frame _ = "Content-Length: 2" + crlf + "Content-Type: application/vscode-jsonrpc; charset=utf-8" + crlf + crlf + "HI"
 test "frame parser accepts optional Content-Type header": F.frame_valid (optional_content_type_frame 0) == true
 test "frame parser extracts body after optional Content-Type": F.parse_body_checked (optional_content_type_frame 0) == "HI"
+test "offset parser accepts optional Content-Type header": F.parse_frame_from_checked (optional_content_type_frame 0) 0 == (pair true (pair "HI" (string_length (optional_content_type_frame 0))))
