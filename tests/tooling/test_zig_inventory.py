@@ -139,6 +139,48 @@ const options = @import("build_options");
         second = {"a.zig": "", "z.zig": ""}
         self.assertEqual(INVENTORY.build_inventory(first), INVENTORY.build_inventory(second))
 
+    def test_dependency_graph_reports_edges_degrees_and_import_cycles(self):
+        files = {
+            "src/a.zig": 'const b = @import("b.zig");\\n',
+            "src/b.zig": 'const c = @import("c.zig");\\n',
+            "src/c.zig": 'const a = @import("a.zig");\\n',
+            "src/leaf.zig": 'const std = @import("std");\\n',
+        }
+        data = INVENTORY.build_inventory(files)
+        graph = data["dependency_graph"]
+        self.assertEqual(4, graph["node_count"])
+        self.assertEqual(3, graph["edge_count"])
+        self.assertEqual(
+            [["src/a.zig", "src/b.zig", "src/c.zig"]],
+            graph["strongly_connected_components"],
+        )
+        by_path = {node["path"]: node for node in graph["nodes"]}
+        self.assertEqual((1, 1), (by_path["src/a.zig"]["in_degree"], by_path["src/a.zig"]["out_degree"]))
+        self.assertEqual((0, 0), (by_path["src/leaf.zig"]["in_degree"], by_path["src/leaf.zig"]["out_degree"]))
+
+    def test_dependency_graph_excludes_dynamic_and_unresolved_imports(self):
+        files = {
+            "build.zig": 'const platform_path = b.fmt("src/platform/{s}.zig", .{arch});\\n'
+                         'const platform_mod = b.createModule(.{ .root_source_file = b.path(platform_path), });',
+            "src/main.zig": 'const platform = @import("platform");\\n'
+                            'const missing = @import("missing");\\n',
+        }
+        graph = INVENTORY.build_inventory(files)["dependency_graph"]
+        self.assertEqual(2, graph["node_count"])
+        self.assertEqual(0, graph["edge_count"])
+        self.assertEqual([], graph["strongly_connected_components"])
+
+    def test_dependency_graph_output_is_deterministic(self):
+        files_a = {
+            "src/z.zig": 'const a = @import("a.zig");\\n',
+            "src/a.zig": "",
+        }
+        files_b = dict(reversed(list(files_a.items())))
+        self.assertEqual(
+            INVENTORY.build_inventory(files_a)["dependency_graph"],
+            INVENTORY.build_inventory(files_b)["dependency_graph"],
+        )
+
     def test_markdown_report_states_that_inventory_is_not_independence(self):
         data = INVENTORY.build_inventory({"build.zig": 'const std = @import("std");'})
         report = INVENTORY.render_markdown(data)

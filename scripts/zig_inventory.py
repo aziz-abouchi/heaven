@@ -127,6 +127,124 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
             return "tracked_source", candidate
     return "build_injected_or_unresolved_module", None
 
+RESPONSIBILITY_HINTS = {
+    "bootstrap_build": "bootstrap/build",
+    "benchmark_fixture": "benchmark",
+    "legacy_vessel_subsystem": "legacy subsystem",
+    "vendored_dependency": "third-party dependency",
+    "test": "test infrastructure",
+    "build_tooling": "build tooling",
+    "host_adapter": "platform/host adapter",
+    "semantic_compiler_runtime": "compiler/runtime",
+    "other_zig": "unclassified Zig ownership",
+    "historical_backup": "historical archive",
+}
+
+def build_dependency_graph(sources: list[dict], imports: list[dict]) -> dict:
+    """Build a deterministic graph from imports resolved to tracked Zig files.
+
+    Edges to std, generated options, external modules and dynamic templates are
+    intentionally excluded: they are not concrete tracked-source dependencies.
+    """
+    source_by_path = {item["path"]: item for item in sources}
+    paths = sorted(source_by_path)
+    adjacency = {path: set() for path in paths}
+    edges = []
+    for item in imports:
+        target = item["target"]
+        if item["source"] not in source_by_path or target not in source_by_path:
+            continue
+        if item["kind"] not in ("tracked_source", "build_injected_module"):
+            continue
+        adjacency[item["source"]].add(target)
+        edges.append({
+            "source": item["source"],
+            "target": target,
+            "line": item["line"],
+            "module": item["module"],
+            "kind": item["kind"],
+        })
+    edges.sort(key=lambda item: (item["source"], item["target"], item["line"], item["module"], item["kind"]))
+
+    index = 0
+    indices: dict[str, int] = {}
+    lowlinks: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    components: list[list[str]] = []
+
+    def visit(node: str) -> None:
+        nonlocal index
+        indices[node] = index
+        lowlinks[node] = index
+        index += 1
+        stack.append(node)
+        on_stack.add(node)
+        for target in sorted(adjacency[node]):
+            if target not in indices:
+                visit(target)
+                lowlinks[node] = min(lowlinks[node], lowlinks[target])
+            elif target in on_stack:
+                lowlinks[node] = min(lowlinks[node], indices[target])
+        if lowlinks[node] == indices[node]:
+            component = []
+            while True:
+                member = stack.pop()
+                on_stack.remove(member)
+                component.append(member)
+                if member == node:
+                    break
+            component.sort()
+            if len(component) > 1 or node in adjacency[node]:
+                components.append(component)
+
+    for path in paths:
+        if path not in indices:
+            visit(path)
+    components.sort(key=lambda component: component[0])
+
+    incoming = Counter(edge["target"] for edge in edges)
+    outgoing = Counter(edge["source"] for edge in edges)
+    nodes = []
+    for path in paths:
+        source = source_by_path[path]
+        category = source["category"]
+        nodes.append({
+            "path": path,
+            "category": category,
+            "review_required": source["review_required"],
+            "responsibility_hint": RESPONSIBILITY_HINTS.get(category, "manual classification"),
+            "in_degree": incoming[path],
+            "out_degree": outgoing[path],
+        })
+    review_queue = sorted(
+        (node for node in nodes if node["review_required"]),
+        key=lambda node: (
+            -(node["in_degree"] + node["out_degree"]),
+            node["category"],
+            node["path"],
+        ),
+    )
+    hubs = sorted(
+        (node for node in nodes if node["in_degree"] + node["out_degree"] > 0),
+        key=lambda node: (-(node["in_degree"] + node["out_degree"]), node["path"]),
+    )
+    return {
+        "node_count": len(nodes),
+        "edge_count": len(edges),
+        "nodes": nodes,
+        "edges": edges,
+        "strongly_connected_components": components,
+        "review_queue": review_queue,
+        "highest_degree_first": hubs,
+        "limits": [
+            "The graph includes only import edges resolved to tracked Zig source files.",
+            "Dynamic build paths, generated options, standard-library imports and external modules are excluded from concrete edges.",
+            "A strongly connected component is a source-level import cycle candidate, not proof of a runtime cycle.",
+            "Responsibility hints are heuristic routing suggestions, not assigned owners or migration decisions.",
+        ],
+    }
+
 def build_inventory(files: dict[str, str]) -> dict:
     tracked = set(files)
     module_aliases, option_modules = build_module_aliases(files)
@@ -171,6 +289,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         "sources": sources,
         "imports": imports,
         "references": references,
+        "dependency_graph": build_dependency_graph(sources, imports),
         "limitations": [
             "Path-based categories are heuristic and require human review.",
             "Import extraction uses a lexical pattern, not a Zig parser; comments and string examples may create false positives.",
@@ -201,6 +320,38 @@ def render_markdown(data: dict) -> str:
     lines += ["", "## Import kinds", "", "| Kind | Edges |", "|---|---:|"]
     for category, count in data["import_kinds"].items():
         lines.append(f"| {category} | {count} |")
+    graph = data["dependency_graph"]
+    lines += [
+        "",
+        "## Resolved source dependency graph",
+        "",
+        f"- Tracked source nodes: **{graph['node_count']}**",
+        f"- Resolved source edges: **{graph['edge_count']}**",
+        f"- Import-cycle candidates (strongly connected components): **{len(graph['strongly_connected_components'])}**",
+        "",
+        "### Highest-degree files",
+        "",
+    ]
+    for item in graph["highest_degree_first"][:20]:
+        lines.append(
+            f"- {item['path']} — in: {item['in_degree']}, out: {item['out_degree']}, "
+            f"review hint: {item['responsibility_hint']}"
+        )
+    lines += ["", "### Import-cycle candidates", ""]
+    if graph["strongly_connected_components"]:
+        for component in graph["strongly_connected_components"]:
+            lines.append("- " + " ↔ ".join(component))
+    else:
+        lines.append("- None detected among resolved tracked-source edges.")
+    lines += ["", "### Prioritized manual review queue", ""]
+    for item in graph["review_queue"][:40]:
+        degree = item["in_degree"] + item["out_degree"]
+        lines.append(
+            f"- {item['path']} — {item['category']}; degree {degree}; "
+            f"review hint: {item['responsibility_hint']}"
+        )
+    lines += ["", "Graph limits:", ""]
+    lines.extend(f"- {item}" for item in graph["limits"])
     lines += ["", "## Files requiring manual ownership review", ""]
     for item in data["sources"]:
         if item["review_required"]:
