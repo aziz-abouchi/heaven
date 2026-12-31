@@ -892,3 +892,5 @@ LinearChecker.check parcourait les ressources déclarées, mais ne parcourait pa
 ### Portée et limites
 
 Cette correction ferme l'oubli des noms non déclarés dans ce checker. Elle ne définit pas encore les portées lexicales, les branches conditionnelles, les captures de continuation, ni la sémantique complète de QTT. Aucune propriété globale de linéarité n'est revendiquée.
+
+Le diagnostic des usages non déclarés se termine par un véritable saut de ligne, et le test vérifie l'absence de séquence d'échappement littérale. Cette vérification évite qu'un message destiné à être multiligne affiche les deux caractères « \\ » et « n ».
