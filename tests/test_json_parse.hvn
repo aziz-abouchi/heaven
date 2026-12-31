@@ -113,3 +113,8 @@ raw_utf8_cent = (raw_bytes2 194 162)
 raw_utf8_euro = (raw_bytes3 226 130 172)
 test "json string preserves valid raw two-byte UTF-8": parse_string (q + raw_utf8_cent + q) == raw_utf8_cent
 test "json string preserves valid raw three-byte UTF-8": parse_string (q + raw_utf8_euro + q) == raw_utf8_euro
+
+test "json string decodes empty payload": parse_string (q + q) == ""
+test "json string decodes mixed raw and escaped bytes": parse_string (q + "ab" + bs + "n" + "cd" + bs + "u20AC" + q) == ("ab" + newline + "cd" + utf8_euro)
+test "json string decodes consecutive escapes": parse_string (q + bs + "n" + bs + "t" + bs + "r" + bs + "b" + bs + "f" + q) == (newline + tab + carriage + backspace + formfeed)
+test "json string decodes long ASCII payload": parse_string (q + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + q) == "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
