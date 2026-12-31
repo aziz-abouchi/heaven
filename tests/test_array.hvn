@@ -32,3 +32,5 @@ test "array capacity above byte limit is rejected": (array_capacity (array_new 1
 test "next capacity saturates before integer overflow": (array_next_capacity 576460752303423488) == 1152921504606846975
 test "next capacity remains bounded at maximum": (array_next_capacity 1152921504606846975) == 1152921504606846975
 test "oversized resize preserves original array": (let a (array_new 1) (let b (array_push a 42) (let c (array_resize b 1152921504606846976) (+ (array_capacity c) (array_get c 0))))) == 43
+
+test "resize to same capacity preserves allocation": (let a (array_new 2) (let b (array_push a 42) (let c (array_resize b 2) (- (array_ptr c) (array_ptr b)))) == 0
