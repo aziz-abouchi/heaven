@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check agent capability manifest adapter
+        run: python3 -m unittest tests/mcp/test_agent_capabilities.py
       - name: Check Hab browser runtime mirrors and prelude error detection
         run: node tests/hab_runtime_error_detection.js
       - name: Check native Heaven HTTP entrypoint
@@ -335,6 +337,20 @@ jobs:
 
       - name: MCP registry lifecycle (blocking)
         run: bash tests/mcp/registry_lifecycle.sh
+
+      - name: Export live agent capability manifest (blocking)
+        run: |
+          python3 scripts/agent_capabilities.py ./zig-out/bin/heaven > "$RUNNER_TEMP/heaven-agent-capabilities.json"
+          python3 - "$RUNNER_TEMP/heaven-agent-capabilities.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              manifest = json.load(stream)
+          assert manifest["kind"] == "heaven-agent-capabilities"
+          assert manifest["source"]["registry"] == "lib/tool_registry.hvn"
+          assert manifest["summary"]["toolCount"] == len(manifest["tools"])
+          assert manifest["summary"]["toolCount"] > 0
+          print("OK: live agent capability manifest exported")
+          PY
 
       - name: Check STATUS.md freshness (status_gen --check)
         run: python3 scripts/status_gen.py --check
