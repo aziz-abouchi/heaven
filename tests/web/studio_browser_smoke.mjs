@@ -81,6 +81,7 @@ try {
   await editor.press('Control+o');
   const chooser = await keyboardOpen;
   await chooser.setFiles({ name: 'shortcut.hvn', mimeType: 'text/plain', buffer: Buffer.from('fn shortcut = 7', 'utf8') });
+  await page.waitForFunction(() => document.querySelector('#source').value === 'fn shortcut = 7', null, { timeout: 5000 });
   assert.equal(await editor.inputValue(), 'fn shortcut = 7', 'Ctrl+O must import through the explicit local file picker');
 
   await page.setViewportSize({ width: 390, height: 844 });
