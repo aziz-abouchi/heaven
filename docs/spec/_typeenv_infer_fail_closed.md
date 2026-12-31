@@ -926,3 +926,14 @@ Ce test est un contrôle de propriété mémoire sous échec injecté. Il ne
 constitue pas une preuve exhaustive pour toutes les séquences d'allocation,
 ni pour les autres opérations du moteur HM. La CI du HEAD exact doit
 confirmer la compilation et l'exécution du test.
+
+
+## Correction de compilation WASM dans le test de typeSize
+
+La CI du commit `e14ae33f` a révélé une erreur Zig dans le test de
+compatibilité `typeSize` : une variable locale déclarée `var` n'était
+jamais mutée. Le test modifie directement le pool du Store, pas la copie
+locale du nœud ; la liaison locale est donc désormais déclarée `const`.
+La correction est strictement limitée au test et ne change ni l'algorithme
+ni le comportement de production. La validation doit être refaite sur le
+nouveau HEAD, y compris la compilation `wasm32-freestanding`.
