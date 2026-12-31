@@ -11,12 +11,14 @@ const DiagnosticList = @import("diagnostics.zig").DiagnosticList;
 const Position = @import("diagnostics.zig").Position;
 
 pub const Typer = struct {
+    const ArityReport = struct { expected: u32, got: u32 };
     store: *const Store,
     subst: TypeSubst,
     next_var: u32 = 0,
     diags: *DiagnosticList,
     type_env: std.StringHashMapUnmanaged(Type) = .{},
     fn_arity: std.StringHashMapUnmanaged(u32) = .{},
+    reported_arity: std.AutoHashMapUnmanaged(Id, ArityReport) = .{},
     msg_pool: std.ArrayListUnmanaged([]const u8) = .{},
     node_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     node_end_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
@@ -40,6 +42,7 @@ pub const Typer = struct {
         self.subst.deinit(self.allocator);
         self.type_env.deinit(self.allocator);
         self.fn_arity.deinit(self.allocator);
+        self.reported_arity.deinit(self.allocator);
         for (self.msg_pool.items) |m| self.allocator.free(m);
         self.msg_pool.deinit(self.allocator);
     }
@@ -122,6 +125,14 @@ pub const Typer = struct {
                         if (self.fn_arity.get(fname)) |expected| {
                             const got: u32 = @intCast(args.len);
                             if (got != expected) {
+                                const previous = self.reported_arity.get(id);
+                                if (previous) |report| {
+                                    if (report.expected == expected and report.got == got) return self.freshVar();
+                                }
+                                self.reported_arity.put(self.allocator, id, .{ .expected = expected, .got = got }) catch {
+                                    self.allocation_failed = true;
+                                    return 0;
+                                };
                                 const pos: Position = if (self.node_positions) |map|
                                     map.get(id) orelse .{ .line = 0, .col = 0 }
                                 else
