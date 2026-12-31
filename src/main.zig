@@ -195,7 +195,8 @@ pub fn main() !void {
 
     // Values are explicitly owned and released at function exit. Presence-only
     // checks use platform.hasEnvVar and never allocate a returned value.
-    const env_allocator = std.heap.page_allocator;
+    var env_stack_fallback = std.heap.stackFallback(2048, std.heap.page_allocator);
+    const env_allocator = env_stack_fallback.get();
     const debug_env = try platform.getenvOwned(env_allocator, "HEAVEN_DEBUG");
     defer if (debug_env) |value| env_allocator.free(value);
     const no_leak_check_env = try platform.getenvOwned(env_allocator, "HEAVEN_NO_LEAK_CHECK");
