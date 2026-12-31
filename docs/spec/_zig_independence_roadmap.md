@@ -2,6 +2,18 @@
 
 **Status:** long-term architectural target, not an implemented capability.
 
+## Current evidence — 2026-12-31
+
+The independence gate is not met. The CI run attached to documentation PR HEAD `536e551261ed348f804cd11ca4a3b6ceb15564ca` (run `52968073603`) still contains these required build-and-test steps:
+
+- Cache Zig build artifacts.
+- Cache the checksum-verified Zig toolchain archive.
+- Install checksum-verified Zig.
+- Prepare vendor and build native + WASM artifacts.
+
+At the last inspection, the job was still in progress; this records the configured pipeline dependencies, not a successful build result. It is direct evidence that the current CI path still depends on Zig and that Z4 is not achieved. The automated exhaustive Z0 inventory is also still open in issue #1010.
+
+
 ## 1. Decision
 
 Zig is Heaven's current implementation and bootstrap language. It is not part of Heaven's language definition, Core semantics, IR contracts, proof kernel, or long-term ABI.
