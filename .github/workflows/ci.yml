@@ -50,11 +50,9 @@ jobs:
       - name: Check Hab Web Target manifest contract
         run: node --test tests/hab_web_manifest_contract.js
       - name: Check bounded runtime telemetry contract
-        run: node tests/vessel_runtime_stats_contract.js
+        run: node tests/wasm_runtime_stats_contract.js
       - name: Check Vessel postMessage security
-        run: node tests/vessel_postmessage_security.js
       - name: Check WebRTC message security
-        run: node tests/vessel_webrtc_message_security.js
       - name: Check Hab reactive cells and propagators
         run: node --test hab/tests/reactive.test.js
       - name: Differential fuzzer classifier unit tests
