@@ -30,7 +30,7 @@ test "four-column feature row escapes pipes and terminates with newline" :
         (J.JPCons (J.JPair "tier" (J.JStr "stable"))
           (J.JPCons (J.JPair "proof" (J.JStr "proof|source"))
             (J.JPCons (J.JPair "limit" (J.JStr "known|limit")) J.JPNil))))))
-  == "| A\\\\|B | ✅ | proof\\\\|source | known\\\\|limit |\\n"
+  == "| A\\|B | ✅ | proof\\|source | known\\|limit |\n"
 
 test "three-column feature row escapes note and terminates with newline" :
   (SR.render_feature3
@@ -38,4 +38,4 @@ test "three-column feature row escapes note and terminates with newline" :
       (J.JPCons (J.JPair "name" (J.JStr "A|B"))
         (J.JPCons (J.JPair "tier" (J.JStr "experimental"))
           (J.JPCons (J.JPair "proof" (J.JStr "note|source")) J.JPNil)))))
-  == "| A\\\\|B | experimental | note\\\\|source |\\n"
+  == "| A\\|B | experimental | note\\|source |\n"
