@@ -1,4 +1,5 @@
--- lib/mcp/tools.hvn -- MCP tool implementations (2026-10-21)
+-- lib/mcp/tools.hvn -- MCP tool implementations
+-- Dispatch is deliberately lazy: only the selected handler may execute.
 import "stdlib/string.hvn"
 import "lib/time.hvn" as T
 import "lib/mcp/handlers.hvn" as M
@@ -42,32 +43,23 @@ run_time_ms _ = int_to_string (T.now_ms 0)
 run_fs_read body = let path = extract_path body in @fs_read (cap_acquire (string_concat "fs:read:" path)) path
 run_count body = int_to_string (string_length (extract_text body))
 
--- Wrappers locaux (evite le bug qualifie-direct dans if)
+-- Local wrappers avoid the known qualified-call-in-if evaluator defect.
 w_echo body = run_echo body
 w_time_sec body = run_time_sec 0
 w_time_ms body = run_time_ms 0
 w_fs body = run_fs_read body
 w_count body = run_count body
 
--- Dispatch "precalcul + pick" (contourne le bug dispatch)
-precalc body =
-  let n = extract_name body in
-  let e = w_echo body in
-  let t = w_time_sec body in
-  let m = w_time_ms body in
-  let f = w_fs body in
-  let c = w_count body in
-  pick n e t m f c
-
-pick n e t m f c =
-  if n == "echo" then e
-  else if n == "time_now" then t
-  else if n == "time_ms" then m
-  else if n == "fs_read" then f
-  else if n == "count_chars" then c
+-- Lazy name dispatch: unlike the former precalc + pick implementation,
+-- no handler is evaluated until its name has been selected.
+dispatch name body =
+  if name == "echo" then w_echo body
+  else if name == "time_now" then w_time_sec body
+  else if name == "time_ms" then w_time_ms body
+  else if name == "fs_read" then w_fs body
+  else if name == "count_chars" then w_count body
   else "unknown tool"
 
-run_tool body = precalc body
+run_tool body = dispatch (extract_name body) body
 
 handle_tools_call i body = M.tool_call_body i (run_tool body)
-
