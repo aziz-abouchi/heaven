@@ -5,14 +5,14 @@
 
 ## Profils et état actuel
 
-- **WASI Preview 1** : profil réellement implémenté par `src/platform/wasm32_wasi.zig` et `src/vessel/wasi_main.zig` ; imports `wasi_snapshot_preview1`.
+- **WASI Preview 1** : profil réellement implémenté par `src/platform/wasm32_wasi.zig` et `src/wasm/wasi_main.zig` ; imports `wasi_snapshot_preview1`.
 - **WASI 0.3.2** : baseline stable du Component Model retenue pour l'intégration, mais **non implémentée**. Aucun composant WIT/Canonical ABI n'est actuellement produit par le backend Heaven.
 - **WASI 0.3.3** : profil suivant en préparation ; le threading coopératif est enregistré comme fonctionnalité adoptée pour cette version, mais sa publication stable et son support effectif doivent être vérifiés avant activation.
 - Le build `wasm32-wasi` de Zig 0.15.2 ne doit pas être présenté comme un build WASI 0.3.3.
 
 
 - `src/platform/wasm32_wasi.zig` : appels WASI preview1 actifs ; `zig build -Dtarget=wasm32-wasi` compile proprement.
-- `src/vessel/wasi_main.zig` : supporte l'expression directe, `--fuel <n>` et `--eval-file <path>` avec liberation propre de `Heaven` via `Heaven.deinit()`.
+- `src/wasm/wasi_main.zig` : supporte l'expression directe, `--fuel <n>` et `--eval-file <path>` avec liberation propre de `Heaven` via `Heaven.deinit()`.
 - `src/backend/mir_wat.zig` : tas lineaire + croissance `memory.grow` en place ; `call_user` hors `fn_defs` rejette explicitement (`error.UnsupportedCall`) et `.extern_call` emet `unreachable`.
 
 ## Frontière BCE
