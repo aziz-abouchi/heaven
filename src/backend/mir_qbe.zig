@@ -6,19 +6,8 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
+const platform = @import("platform");
 
-/// Presence-only environment query. Never allocates a process-lifetime
-/// copy: QBE emission may be invoked repeatedly by benchmarks and tools.
-fn hasEnvVar(key: []const u8) bool {
-    if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) {
-        return false;
-    } else if (comptime builtin.os.tag == .windows) {
-        var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
-        return std.process.hasEnvVar(fallback.get(), key) catch false;
-    } else {
-        return std.posix.getenv(key) != null;
-    }
-}
 const mir = @import("mir");
 
 const MirFunction = mir.MirFunction;
@@ -77,7 +66,7 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
-    const no_libc = hasEnvVar("HEAVEN_NO_LIBC");
+    const no_libc = platform.hasEnvVar("HEAVEN_NO_LIBC");
     try validateLoopCount(loop_count, no_libc);
     try validateCfgBlockReferencesModule(root);
 
@@ -123,7 +112,7 @@ pub fn emitQbeLoop(
         try fn_names.append(allocator, k.*);
     }
 
-    if (hasEnvVar("HEAVEN_SCC_DUMP")) {
+    if (platform.hasEnvVar("HEAVEN_SCC_DUMP")) {
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
