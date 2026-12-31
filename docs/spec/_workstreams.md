@@ -139,8 +139,8 @@ Instantané de contrôle, à remplacer au prochain changement de HEAD. Les résu
 
 | PR | Axe | HEAD contrôlé | CI observée | Décision |
 |---|---|---|---|---|
-| #962 | Documentation, livres et illustrations | `381af8d442a2766839887c2a969730baf1c4591a` | CI et Book link integrity réussies | 2 commits derrière main ; resynchroniser puis relancer les deux workflows ; ne pas fusionner avant validation du HEAD resynchronisé. |
-| #967 | Exécution MIR canonique | `72d0e46dcf7886e3ea8c1bce18de0001c55ae5a9` | CI échouée | Diff-fuzz : classification d'une sortie MIR symbolique incorrecte ; smoke native : `file_present` rejeté par MIR (`UnsupportedOp`), puis `UndefinedFunction`. |
+| #962 | Documentation, livres et illustrations | `1abeecae4b2e78d6244e25ce77f39e03fb2ae5ba` | CI pending ; Book link integrity en cours | 4 commits derrière main au dernier compare ; nouveau HEAD déclenché, validations non terminées ; resynchroniser puis relancer les deux workflows avant toute fusion. |
+| #967 | Exécution MIR canonique | `eb1978fe270712d846e55a4b59928c92b5ded430` | CI échouée | Le classement diff-fuzz a été corrigé sur ce HEAD ; smoke native toujours bloqué : `file_present` rejeté par MIR (`UnsupportedOp`), puis `UndefinedFunction`. |
 | #959 | Admission/lifecycle acteurs | `fa259f6d1f98b1dabe2b065e648e17858b897a38` | CI réussie | Tranche partielle ; ne vaut pas OTP complet ni mailbox MPMC/scheduler multiworker. |
 | #956 | Éditeur Studio | `64df01214479f38120fd4931c2b8fd4e87a4a694` | CI échouée | Browser smoke : couche de surbrillance désynchronisée du scroll (0 attendu 870). |
 | #960 | Version CLI | `a193325aa20c8def9554c4fdc952dc679c322dff` | CI réussie | Fonctionnalité ciblée validée ; version encore à centraliser si ce n'est pas déjà fait. |
