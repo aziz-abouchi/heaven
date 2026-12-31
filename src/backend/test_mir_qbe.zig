@@ -645,3 +645,43 @@ test "qbe common corpus C04: Zig MIR interpreter and native QBE agree" {
     defer alloc.free(ssa);
     try std.testing.expectEqual(want, try runNative(alloc, ssa));
 }
+
+
+test "QBE signed comparisons cover i64 limits and false results" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+    const entry = try mf.newBlock();
+
+    const min_r = mf.newReg();
+    const max_r = mf.newReg();
+    const one_r = mf.newReg();
+    const lt_true_r = mf.newReg();
+    const lt_false_r = mf.newReg();
+    const eq_true_r = mf.newReg();
+    const eq_false_r = mf.newReg();
+    const lt_check_r = mf.newReg();
+    const eq_check_r = mf.newReg();
+    const both_r = mf.newReg();
+
+    const instrs = &mf.blocks.items[entry].instrs;
+    try instrs.append(alloc, .{ .const_int = .{ .dest = min_r, .value = std.math.minInt(i64) } });
+    try instrs.append(alloc, .{ .const_int = .{ .dest = max_r, .value = std.math.maxInt(i64) } });
+    try instrs.append(alloc, .{ .const_int = .{ .dest = one_r, .value = 1 } });
+    try instrs.append(alloc, .{ .cmp_lt = .{ .dest = lt_true_r, .lhs = min_r, .rhs = max_r } });
+    try instrs.append(alloc, .{ .cmp_lt = .{ .dest = lt_false_r, .lhs = max_r, .rhs = min_r } });
+    try instrs.append(alloc, .{ .cmp_eq = .{ .dest = eq_true_r, .lhs = min_r, .rhs = min_r } });
+    try instrs.append(alloc, .{ .cmp_eq = .{ .dest = eq_false_r, .lhs = min_r, .rhs = max_r } });
+    try instrs.append(alloc, .{ .sub = .{ .dest = lt_check_r, .lhs = lt_true_r, .rhs = lt_false_r } });
+    try instrs.append(alloc, .{ .sub = .{ .dest = eq_check_r, .lhs = one_r, .rhs = eq_false_r } });
+    try instrs.append(alloc, .{ .band = .{ .dest = both_r, .lhs = lt_check_r, .rhs = eq_check_r } });
+    mf.blocks.items[entry].terminator = .{ .ret = both_r };
+
+    var globals = std.AutoHashMap(u32, i64).init(alloc);
+    defer globals.deinit();
+    try std.testing.expectEqual(@as(i64, 1), try mf.execute(&globals));
+
+    const ssa = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(ssa);
+    try std.testing.expectEqual(@as(i64, 1), try runNative(alloc, ssa));
+}
