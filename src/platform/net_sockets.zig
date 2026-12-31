@@ -112,7 +112,7 @@ fn writeAllWith(context: anytype, data: []const u8, write_fn: anytype) !usize {
     return total;
 }
 
-fn socketWrite(_: void, fd_i: i64, data: []const u8) !usize {
+fn socketWrite(fd_i: i64, data: []const u8) !usize {
     const fd = handleFromI64(fd_i);
     if (comptime target.is_windows) {
         const chunk_len = @min(data.len, std.math.maxInt(c_int));
@@ -150,11 +150,7 @@ test "TCP write rejects a zero-length progress result" {
 
 pub const net = struct {
     pub fn write(fd_i: i64, data: []const u8) !usize {
-        return writeAllWith({}, data, struct {
-            fn call(_: void, bytes: []const u8) !usize {
-                return socketWrite({}, fd_i, bytes);
-            }
-        }.call);
+        return writeAllWith(fd_i, data, socketWrite);
     }
 
     pub fn close(fd_i: i64) void {
