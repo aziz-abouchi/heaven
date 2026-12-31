@@ -8,10 +8,11 @@ Variables : HEAVEN_BIN (defaut zig-out/bin/heaven), FUZZ_WORKERS, FUZZ_WASM=1 (e
 Classes (par programme) :
   OK          les moteurs qui produisent une valeur donnent la meme
   DIVERGE     deux moteurs donnent des valeurs entieres differentes   -> bug
+  MIR_SYM     MIR termine sans valeur entiere alors que QBE en produit une -> bug
   CRASH       signal / panic / timeout d'un moteur                    -> bug
   REJECT      MIR ou QBE refuse le programme (compile-qbe echoue)     -> couverture, pas un bug
   GEN_BAD     aucun moteur ne produit d'entier : defaut du generateur
-Chaque ecart (DIVERGE, CRASH) est reduit (arbre) et range dans <dossier>/<classe>-<graine>.hvn.
+Chaque ecart (DIVERGE, MIR_SYM, CRASH) est reduit (arbre) et range dans <dossier>/<classe>-<graine>.hvn.
 """
 import os, re, subprocess, sys, tempfile, shutil
 import threading
@@ -90,6 +91,10 @@ def classify(res):
     vals = {k: t for k, (s, t) in res.items() if s == "val" and INT.match(t)}
     if len(set(vals.values())) > 1:
         return "DIVERGE"
+    mir_status, mir_text = res.get("mir", (None, ""))
+    other_integer = any(k != "mir" for k in vals)
+    if mir_status == "val" and not INT.fullmatch(mir_text) and other_integer:
+        return "MIR_SYM"
     if not vals:
         return "REJECT" if any(s == "rej" for s, _ in res.values()) else "GEN_BAD"
     if any(s == "rej" for s, _ in res.values()):
