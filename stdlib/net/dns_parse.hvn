@@ -48,8 +48,19 @@ dns_question_end s = dns_question_end_checked s
 dns_answer_name_end s qend =
   if qend < 0 then 0 - 1
   else if qend + 1 >= (string_length s) then 0 - 1
-  else if (band (peek_byte (string_ptr s) qend) 192) == 192 then qend + 2
+  else if (band (peek_byte (string_ptr s) qend) 192) == 192 then
+    dns_answer_pointer_end s qend (dns_answer_pointer_target s qend)
   else dns_qname_scan (string_ptr s) qend (string_length s) 0
+
+-- This narrow V1 parser accepts answer-name compression only when the
+-- pointer targets the sole validated question name at offset 12.
+dns_answer_pointer_target s off =
+  (+ (* (band (peek_byte (string_ptr s) off) 63) 256)
+    (peek_byte (string_ptr s) (+ off 1)))
+
+dns_answer_pointer_end s off target =
+  if target == 12 then off + 2
+  else 0 - 1
 
 dns_answer_fields_off s name_end =
   if name_end < 0 then 0 - 1
