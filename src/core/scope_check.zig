@@ -31,6 +31,7 @@ pub const Diagnostic = struct {
 pub const Diags = struct {
     items: std.ArrayListUnmanaged(Diagnostic) = .{},
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     pub fn init(allocator: std.mem.Allocator) Diags {
         return .{ .allocator = allocator };
@@ -39,7 +40,9 @@ pub const Diags = struct {
         self.items.deinit(self.allocator);
     }
     pub fn add(self: *Diags, d: Diagnostic) void {
-        self.items.append(self.allocator, d) catch {};
+        self.items.append(self.allocator, d) catch {
+            self.allocation_failed = true;
+        };
     }
     pub fn count(self: *const Diags) usize {
         return self.items.items.len;
@@ -342,4 +345,22 @@ test "unbound walker propagates allocation failure while collecting import alias
             &diagnostics,
         ),
     );
+}
+
+
+test "scope checker diagnostics expose allocation failure" {
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var diagnostics = Diags.init(fixed.allocator());
+    defer diagnostics.deinit();
+
+    diagnostics.add(.{
+        .kind = .arity,
+        .name = "f",
+        .expected = 2,
+        .found = 1,
+    });
+
+    try std.testing.expect(diagnostics.allocation_failed);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.count());
 }
