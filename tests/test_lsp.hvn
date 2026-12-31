@@ -34,3 +34,10 @@ test "frame validity rejects malformed length": F.frame_valid (string_concat ("C
 test "checked body extraction accepts complete frame": F.parse_body_checked (F.frame "HELLO") == "HELLO"
 test "checked body extraction rejects truncated body": F.parse_body_checked (raw_frame 5 "HI") == ""
 test "checked body extraction stops at declared length": F.parse_body_checked (raw_frame 2 "HIthere") == "HI"
+two_frames _ = F.frame "A" + F.frame "BC"
+second_frame_offset _ = string_length (F.frame "A")
+test "offset parser reads first frame length": F.parse_len_from (two_frames 0) 0 == 1
+test "offset parser reads second frame length": F.parse_len_from (two_frames 0) (second_frame_offset 0) == 2
+test "offset parser validates second frame": F.frame_valid_from (two_frames 0) (second_frame_offset 0) == true
+test "offset parser extracts second frame body": F.parse_body_from_checked (two_frames 0) (second_frame_offset 0) == "BC"
+test "offset parser computes next frame boundary": F.frame_next_offset (two_frames 0) 0 == (second_frame_offset 0)
