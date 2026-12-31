@@ -106,3 +106,12 @@ La couverture n'est complète que lorsque toutes les variantes et capacités tra
 Au commit `3a812335`, `emitQbeLoop` valide désormais les références de blocs de la fonction racine et de chaque `fn_def` avant la collecte des fonctions, l'analyse TCO ou l'émission. Les cibles de `jump`, les deux cibles de `branch` et les prédécesseurs de `phi` sont contrôlés contre le nombre de blocs ; une référence hors plage renvoie `error.InvalidBlockReference` au lieu de permettre un index hors limites.
 
 Deux tests négatifs couvrent les cibles de terminator et les prédécesseurs phi invalides. **Ils sont ajoutés au code mais leur exécution n'est pas encore confirmée** : aucun workflow/check CI n'est publié sur le HEAD audité. Cette validation ne prouve pas encore la cohérence complète des prédécesseurs phi (appartenance réelle au CFG), ni la validité des registres.
+
+
+## Correctif des fonctions secondaires et de leurs pools de chaînes
+
+Au commit `a386ee15`, le backend n'exclut plus les `fn_defs` qui possèdent un pool de chaînes : leurs globals sont collectés et leurs corps sont émis. Les chaînes de la racine conservent les symboles `$str_N`; celles des fonctions secondaires utilisent un espace qualifié `$str_f{function_symbol}_{index}`, ce qui évite les collisions entre pools locaux. L'émission de `const_str` choisit le namespace du corps courant.
+
+Au commit `dde26c76`, l'émetteur rejette aussi explicitement tout index `const_str` hors du pool de sa fonction avec `error.InvalidStringPoolReference`. Un test négatif couvre cette validation. Le commit `88c6438a` ajoute un test de forme vérifiant qu'une fonction secondaire avec une chaîne est émise et référence bien son pool qualifié.
+
+**Limite de validation :** ces tests sont présents dans le dépôt, mais leur compilation/exécution n'a pas encore été confirmée par un runner CI sur ce HEAD. Le correctif ne prouve pas encore la parité native de ces fonctions avec Heaven.
