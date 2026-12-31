@@ -1676,7 +1676,7 @@ test "HM unification handles deeply nested application terms iteratively" {
     defer infer.deinit();
 
     const int_type = try infer.int();
-    const bool_type = try infer.bool();
+    const bool_type = try infer.boolType();
     var left = int_type;
     var right = bool_type;
     for (0..4096) |_| {
@@ -1834,7 +1834,7 @@ test "HM failed inference rolls back partial substitutions" {
     defer infer.deinit();
 
     const variable = try store.sym("_t0");
-    const bool_type = try infer.bool();
+    const bool_type = try infer.boolType();
     const int_type = try infer.int();
     const second_parameter = try infer.func(bool_type, int_type);
     const signature = try infer.func(variable, second_parameter);
@@ -1886,7 +1886,7 @@ test "HM resolveDeep rebuilds an application after substitution" {
     defer infer.deinit();
 
     const variable = try infer.freshTypeVar();
-    const boolean = try infer.bool();
+    const boolean = try infer.boolType();
     const function_type = try infer.func(variable, boolean);
     const integer = try infer.int();
     try infer.bindTypeVariable(store.interner.resolve(store.get(variable).payload), integer);
@@ -1906,7 +1906,7 @@ test "HM instantiation of a monomorphic arrow does not grow the Store" {
     defer infer.deinit();
 
     const integer = try infer.int();
-    const boolean = try infer.bool();
+    const boolean = try infer.boolType();
     const function_type = try infer.func(integer, boolean);
     const scheme = TypeScheme{
         .ty = function_type,
@@ -1927,7 +1927,7 @@ test "HM resolveDeep preserves an already-resolved application" {
     defer infer.deinit();
 
     const integer = try infer.int();
-    const boolean = try infer.bool();
+    const boolean = try infer.boolType();
     const function_type = try infer.func(integer, boolean);
     const store_len_before = store.len();
 
