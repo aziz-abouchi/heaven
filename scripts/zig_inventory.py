@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Deterministic, network-independent inventory of tracked Zig dependencies."""
+from __future__ import annotations
+import argparse
+import json
+import posixpath
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)')
+REFERENCE_PATTERNS = (
+    ("zig_command", re.compile(r"(?<![\w./-])(?:zig|zig\.exe)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
+    ("zig_setup", re.compile(r"(?:setup-zig|ZIG_VERSION|ZIG_SHA256|ziglang/zig)")),
+    ("zig_build_file", re.compile(r"(?<![\w.-])build\.zig(?:\.zon)?")),
+    ("zig_cache_or_output", re.compile(r"(?:\.zig-cache|zig-out|zig-cache)")),
+    ("zig_source_path", re.compile(r"(?<![\w./-])[\w./-]+\.zig\b")),
+)
+
+def classify_source(path: str) -> str:
+    name = posixpath.basename(path)
+    if ".pre-" in name or ".bak" in name or "backup" in path.lower():
+        return "historical_backup"
+    if path in ("build.zig", "build.zig.zon"):
+        return "bootstrap_build"
+    if path.startswith("bench/"):
+        return "benchmark_fixture"
+    if path.startswith("tests/") or name.startswith("test_") or name.endswith("_test.zig"):
+        return "test"
+    if path.startswith("scripts/"):
+        return "build_tooling"
+    if path.startswith("src/platform/"):
+        return "host_adapter"
+    if path.startswith("src/"):
+        return "semantic_compiler_runtime"
+    return "other_zig"
+
+def classify_reference(path: str) -> str:
+    if path.startswith("docs/") or path.lower().endswith((".md", ".rst", ".txt")):
+        return "historical_or_normative_documentation"
+    if path.startswith(".github/workflows/"):
+        return "ci_bootstrap"
+    if path.startswith("scripts/") or path in ("build.sh", "Makefile"):
+        return "build_tooling"
+    if path.startswith("src/"):
+        return "runtime_or_compiler_reference"
+    return "other_reference"
+
+def resolve_import(source: str, module: str, tracked: set[str]) -> tuple[str, str | None]:
+    if module in ("std", "builtin"):
+        return "zig_standard_library", None
+    if module.startswith("@"):
+        return "external_module", None
+    relative = posixpath.normpath(posixpath.join(posixpath.dirname(source), module))
+    candidates = [relative if relative.endswith(".zig") else relative + ".zig"]
+    root_candidate = module if module.endswith(".zig") else module + ".zig"
+    candidates.append(root_candidate)
+    for candidate in candidates:
+        if candidate in tracked:
+            return "tracked_source", candidate
+    return "build_injected_or_unresolved_module", None
+
+def build_inventory(files: dict[str, str]) -> dict:
+    tracked = set(files)
+    sources, imports, references = [], [], []
+    for path in sorted(files):
+        content = files[path]
+        if path.endswith(".zig"):
+            category = classify_source(path)
+            sources.append({"path": path, "category": category,
+                            "review_required": category in ("semantic_compiler_runtime", "host_adapter", "other_zig")})
+            for line_number, line in enumerate(content.splitlines(), 1):
+                for match in IMPORT_RE.finditer(line):
+                    module = match.group(1)
+                    kind, target = resolve_import(path, module, tracked)
+                    imports.append({"source": path, "line": line_number, "module": module,
+                                    "kind": kind, "target": target})
+        for line_number, line in enumerate(content.splitlines(), 1):
+            found = sorted({kind for kind, pattern in REFERENCE_PATTERNS if pattern.search(line)})
+            for kind in found:
+                references.append({"path": path, "line": line_number, "kind": kind,
+                                   "category": classify_reference(path), "excerpt": line.strip()[:240]})
+    categories = Counter(item["category"] for item in sources)
+    reference_categories = Counter(item["category"] for item in references)
+    return {
+        "schema_version": 1,
+        "generator": "scripts/zig_inventory.py",
+        "deterministic": True,
+        "network_independent": True,
+        "scope": "git-tracked UTF-8 files only",
+        "zig_source_count": len(sources),
+        "zig_source_categories": dict(sorted(categories.items())),
+        "import_count": len(imports),
+        "import_kinds": dict(sorted(Counter(item["kind"] for item in imports).items())),
+        "reference_count": len(references),
+        "reference_categories": dict(sorted(reference_categories.items())),
+        "sources": sources,
+        "imports": imports,
+        "references": references,
+        "limitations": [
+            "Path-based categories are heuristic and require human review.",
+            "Dynamic shell indirection and generated commands may require manual discovery.",
+            "A source/import inventory does not prove runtime linkage or Zig independence.",
+            "Tree-sitter Zig grammar is syntax tooling, not the Zig compiler.",
+        ],
+    }
+
+def render_markdown(data: dict) -> str:
+    lines = [
+        "# Z0 — Zig dependency inventory", "",
+        "> Generated by scripts/zig_inventory.py. Heuristic categories are not",
+        "> migration decisions. This report does not certify Zig independence.", "",
+        f"- Tracked Zig source files: **{data['zig_source_count']}**",
+        f"- Zig import edges: **{data['import_count']}**",
+        f"- Non-source Zig references: **{data['reference_count']}**", "",
+        "## Source categories", "", "| Category | Files |", "|---|---:|",
+    ]
+    for category, count in data["zig_source_categories"].items():
+        lines.append(f"| {category} | {count} |")
+    lines += ["", "## Import kinds", "", "| Kind | Edges |", "|---|---:|"]
+    for category, count in data["import_kinds"].items():
+        lines.append(f"| {category} | {count} |")
+    lines += ["", "## Files requiring manual ownership review", ""]
+    for item in data["sources"]:
+        if item["review_required"]:
+            lines.append(f"- {item['path']} — {item['category']}")
+    lines += ["", "## Unresolved or build-injected imports", ""]
+    unresolved = [item for item in data["imports"]
+                  if item["target"] is None and item["kind"] == "build_injected_or_unresolved_module"]
+    if unresolved:
+        for item in unresolved:
+            lines.append(f"- {item['source']}:{item['line']} imports {item['module']}")
+    else:
+        lines.append("- None detected.")
+    lines += ["", "## Limits", ""]
+    lines.extend(f"- {item}" for item in data["limitations"])
+    lines += ["", "Z0 remains open until every discovered dependency has an owner, a",
+              "replacement target, parity evidence, and a removal gate. Do not delete",
+              "Zig sources during inventory-only work.", ""]
+    return "\n".join(lines)
+
+def tracked_text_files(root: Path) -> dict[str, str]:
+    result = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    files = {}
+    for raw_path in result.stdout.split(b"\0"):
+        if not raw_path:
+            continue
+        path = raw_path.decode("utf-8")
+        try:
+            files[path] = (root / path).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+    return files
+
+def write_output(path: str | None, content: str) -> None:
+    if not path:
+        return
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8", newline="\n")
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", dest="json_path", help="write JSON inventory to this path")
+    parser.add_argument("--markdown", dest="markdown_path", help="write Markdown report to this path")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    try:
+        data = build_inventory(tracked_text_files(root))
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"zig inventory: {error}", file=sys.stderr)
+        return 2
+    json_text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    markdown_text = render_markdown(data)
+    if args.json_path or args.markdown_path:
+        write_output(args.json_path, json_text)
+        write_output(args.markdown_path, markdown_text)
+    else:
+        sys.stdout.write(json_text)
+    print(f"Z0 inventory: {data['zig_source_count']} Zig files, {data['import_count']} imports, {data['reference_count']} references", file=sys.stderr)
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
