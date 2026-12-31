@@ -204,7 +204,7 @@ pub fn main() !void {
     // Startup flags are predicates, not owned configuration values.
     // POSIX compares borrowed environment views directly; Windows uses a
     // bounded stack fallback and releases any overflow before returning.
-    platform.io_console.debug_enabled = platform.getenvFlagEnabled("HEAVEN_DEBUG");
+    platform.io_console.debug_enabled = try platform.getenvFlagEnabled("HEAVEN_DEBUG");
 
     // Allocator selection :
     // - Par defaut en Debug : GeneralPurposeAllocator (leak check complet).
@@ -227,7 +227,7 @@ pub fn main() !void {
         .never_unmap = true,
         .retain_metadata = false,
     }){};
-    const no_leak_check = platform.getenvFlagEnabled("HEAVEN_NO_LEAK_CHECK");
+    const no_leak_check = try platform.getenvFlagEnabled("HEAVEN_NO_LEAK_CHECK");
     defer {
         if (!no_leak_check) {
             const leaked = gpa.deinit();
@@ -835,7 +835,7 @@ pub fn main() !void {
     // (used by scripts/doctest.py to pipe commands). =1 or any other
     // non-empty value forces server mode. Absent = auto (TTY check).
     const force_repl = platform.getenvEquals("HEAVEN_NO_REPL", "0");
-    const force_server = platform.getenvFlagEnabled("HEAVEN_NO_REPL");
+    const force_server = try platform.getenvFlagEnabled("HEAVEN_NO_REPL");
     const is_interactive = force_repl or (if (force_server) false else is_tty);
 
     if (is_interactive) {
