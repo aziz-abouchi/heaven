@@ -24,11 +24,14 @@ appartenir à Heaven. Les arités ADT et la fidélité structurelle sont des
 invariants stricts ; une valeur incorrecte doit être rejetée avec un diagnostic
 précis, jamais réparée silencieusement.
 
-**État de la PR au 2026-12-31 :** le test E2E échoue encore sur
-`error.ArityMismatch`. Le run CI observé sur `1661eca` échoue avant les tests
-pendant la compilation WASM freestanding. Un correctif de compilation
-conditionnelle des diagnostics (`b12d77d`) a été poussé après ce run, sans
-validation CI confirmée à cette date. Le pont n'est donc pas déclaré
+**État de la PR au 2026-12-31 :** le test E2E a révélé
+`error.ArityMismatch`. L'inspection a identifié `mkMirFn), qui construisait
+l'ADT `MirFn` avec un seul argument au lieu de ses trois champs et encodait
+certains champs `String` comme symboles. Le commit `eb817da3` corrige ces
+constructions et utilise l'égalité structurelle ; son résultat reste à vérifier.
+Le run CI observé sur `1661eca` échoue avant les tests pendant la compilation
+WASM freestanding. Les correctifs `b12d77d` et `eb817da3` n'ont pas encore
+de validation CI sur le HEAD actuel. Le pont n'est donc pas déclaré
 fonctionnel ou fusionnable.
 
 Contrat détaillé : [Thin Bridge MIR → Heaven → QBE](../../spec/_thin_bridge_mir_qbe.md).
