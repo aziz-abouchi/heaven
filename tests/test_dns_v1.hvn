@@ -131,3 +131,17 @@ test "dns response rcode mask": (band (D.dns_flags (dns_fake 0)) 15) == 0
 test "dns query count validation": D.dns_qdcount (dns_fake 0) == 1
 test "dns answer count validation": D.dns_ancount (dns_fake 0) >= 1
 test "dns answer pointer follows validated question": (peek_u16_be (string_ptr (dns_fake 0)) (D.dns_question_end (dns_fake 0))) == 49164
+
+dns_bad_answer_pointer _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 24 0) in
+  s
+
+dns_wrong_answer_pointer _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 24 13) in
+  s
+
+test "dns accepts pointer to validated question name": D.dns_answer_name_end (dns_fake 0) 23 == 25
+test "dns rejects compression pointer into DNS header": D.dns_answer_name_end (dns_bad_answer_pointer 0) 23 == (0 - 1)
+test "dns rejects compression pointer into label payload": D.dns_first_a_ip (dns_wrong_answer_pointer 0) == (0 - 1)
