@@ -296,8 +296,8 @@ doivent jamais y apparaître :
   Heaven, pas par le navigateur.
 - **`null`** — voir P4.
 - **DOM**, **`ui.panel`**, **`ui.editor`**, **GTK**, **Qt**,
-  **WinUI**, **SwiftUI** — appartiennent à `vessel/` ou à une
-  bibliothèque UI séparée.
+  **WinUI**, **SwiftUI** — appartiennent à des applications Hab ou à une
+  bibliothèque UI séparée, jamais au cœur du langage.
 - **GPU** (`gpu.compile`, WebGPU, Metal, Vulkan) — chantier dédié,
   pas primitive cœur. Renvoi : futur `_gpu.md`.
 - **WebRTC** comme primitive. Le transport est un détail
