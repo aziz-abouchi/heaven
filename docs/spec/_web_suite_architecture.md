@@ -154,7 +154,7 @@ Cette architecture décrit les invariants et les contrats à atteindre. Les issu
 | Domaine | État vérifié au 2026-12-31 sur la branche de retrait | Suivi |
 |---|---|---|
 | Hab / Web IDE | Framework et prototype navigateur partiels ; renderer et imports WASM limités | #660, #704 |
-| Service natif | `src/main.zig` ne démarre plus l'ancien bridge ; `src/vessel/` est retiré sur `refactor/remove-vessel-runtime`. `--http-serve` charge `core/http_server.hvn`. CI et intégration main en attente. | #654, #663, #664 |
+| Service natif | `src/main.zig` ne démarre plus l'ancien bridge ; `src/vessel/` et ses assets sont retirés sur `refactor/remove-vessel-runtime`. `--http-serve` charge `core/http_server.hvn`. CI du HEAD courant et intégration à main en attente. | #654, #663, #664 |
 | API/événements HDE | Contrats en cours, snapshots/deltas pas encore complets de bout en bout | #657, #691 |
 | Sessions/workspaces | Durcissement requis | #692 |
 | Jobs/processus/métriques | Supervision et mesures à compléter | #695, #699 |
