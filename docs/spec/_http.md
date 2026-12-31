@@ -31,6 +31,13 @@ Ce serveur est lui-même en cours de durcissement. La lecture TCP actuelle
 est limitée à un seul bloc de 4096 octets ; le framing Content-Length,
 les lectures incrémentales, les délais de requête et l'authentification
 des sessions Studio ne sont pas encore considérés comme terminés.
+
+Le parseur de ligne de requête rejette désormais les lignes sans CR,
+sans séparateur méthode/cible, sans séparateur cible/version ou sans cible.
+Le serveur transforme le sentinelle invalide en réponse `400 Bad Request`
+avant le routage et tout accès au filesystem. Cette validation ne constitue
+pas un parseur HTTP complet : les en-têtes, le framing du corps, les méthodes
+supportées et les limites de taille restent à traiter.
 Voir #654, #692, #855 et #874.
 
 ## Helpers historiques conservés
