@@ -422,4 +422,4 @@ Le corpus C04 ajoute `cmp_lt` et `cmp_eq` a C03. Le backend Zig emet `csltl` et 
 | `cmp_lt` | `csltl` | `extsw` | C04 |
 | `cmp_eq` | `ceql` | `extsw` | C04 |
 
-Le scenario compare `-3 < 2` (vrai), puis `2 == 2` (vrai), et retourne `1`. Les cas signes negatifs, limites i64, comparaisons dans CFG/phi, et execution native du QBE Heaven restent a valider. L'ajout C04 n'a pas ete execute dans cette session et ne constitue pas une certification.
+Le scenario compare `-3 < 2` et `2 == 2`, puis combine explicitement les deux résultats avec `band` avant le retour. Le résultat attendu `1` dépend donc des deux comparaisons ; aucune des deux ne peut être supprimée sans changer le résultat. Les cas signes negatifs, limites i64, comparaisons dans CFG/phi, et execution native du QBE Heaven restent a valider. L'ajout C04 n'a pas ete execute dans cette session et ne constitue pas une certification.
