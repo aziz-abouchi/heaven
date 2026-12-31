@@ -355,7 +355,8 @@ pub fn main() !void {
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
             \\  compile-wasm <src.hvn> -o <out.wat>                 WebAssembly
-            \\  run-mir <src.hvn>                         Run the MIR in the MIR interpreter (no QBE)
+            \\  run       <src.hvn>                         Execute through the canonical MIR interpreter
+            \\  run-mir   <src.hvn>                         Deprecated alias for run
             \\  cost-run <src.hvn>                        Run in the MIR interpreter and report abstract cost (T, A, D)
             \\
             \\Benchmarks:
@@ -434,8 +435,9 @@ pub fn main() !void {
     }
 
     if (std.mem.eql(u8, args[1], "run-mir") and args.len >= 3) {
-        const qbe_cmd = @import("commands/qbe_cmd.zig");
-        try qbe_cmd.runRunMir(allocator, args[2]);
+        // Compatibility alias: same canonical MIR path as "run".
+        const run_cmd = @import("commands/run.zig");
+        try run_cmd.runRun(allocator, &.{args[2]});
         return;
     }
 
@@ -569,17 +571,14 @@ pub fn main() !void {
     }
     if (std.mem.eql(u8, args[1], "run") and args.len >= 3) {
         const run_cmd = @import("commands/run.zig");
-        var mir_interp = false;
         var target_file: ?[]const u8 = null;
         for (args[2..]) |arg| {
-            if (std.mem.eql(u8, arg, "--mir-interp")) {
-                mir_interp = true;
-            } else if (target_file == null) {
-                target_file = arg;
-            }
+            // Accepted as a deprecated no-op: MIR is the only run engine.
+            if (std.mem.eql(u8, arg, "--mir-interp")) continue;
+            if (target_file == null) target_file = arg;
         }
         const file_path = target_file orelse return error.ExecutionFailed;
-        try run_cmd.runRunMirOpt(allocator, file_path, mir_interp);
+        try run_cmd.runRun(allocator, &.{file_path});
         return;
     }
     // Évaluateur de script pour les tests de non-régression
@@ -614,8 +613,9 @@ pub fn main() !void {
         return;
     }
     if (std.mem.eql(u8, args[1], "--eval-file") and args.len >= 3) {
-        const test_runner = @import("runtime/test_runner.zig");
-        try test_runner.runEvalFile(allocator, args[2]);
+        // Compatibility alias: native file execution is MIR-only.
+        const run_cmd = @import("commands/run.zig");
+        try run_cmd.runRun(allocator, &.{args[2]});
         return;
     }
     // 3.2a-1 : serveur HTTP Heaven natif (test isolation avant

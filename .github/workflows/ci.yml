@@ -288,6 +288,7 @@ jobs:
         run: |
           zig build -Dnetwork=false
           bash tests/diff/run.sh
+          bash tests/diff/fib25-smoke.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
           bash tests/leak_guard.sh

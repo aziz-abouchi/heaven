@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testeur differentiel AST / MIR / QBE (/ WASM) sur des programmes generes.
+"""Testeur differentiel MIR / QBE (/ WASM) sur des programmes generes.
 
 Usage : python3 tests/fuzz/difffuzz.py [N=200] [graine0=1] [profondeur=5] [dossier=/tmp/difffuzz]
 Doit etre lance depuis la racine du depot (core/std est relatif au repertoire courant).
@@ -8,12 +8,11 @@ Variables : HEAVEN_BIN (defaut zig-out/bin/heaven), FUZZ_WORKERS, FUZZ_WASM=1 (e
 Classes (par programme) :
   OK          les moteurs qui produisent une valeur donnent la meme
   DIVERGE     deux moteurs donnent des valeurs entieres differentes   -> bug
-  AST_SYM     l'AST ne rend pas un entier (expression non evaluee) alors que
-              MIR et QBE s'accordent                                  -> bug de l'AST
+  MIR_SYM     MIR termine sans valeur entiere alors que QBE en produit une -> bug
   CRASH       signal / panic / timeout d'un moteur                    -> bug
   REJECT      MIR ou QBE refuse le programme (compile-qbe echoue)     -> couverture, pas un bug
   GEN_BAD     aucun moteur ne produit d'entier : defaut du generateur
-Chaque ecart (DIVERGE, AST_SYM, CRASH) est reduit (arbre) et range dans <dossier>/<classe>-<graine>.hvn.
+Chaque ecart (DIVERGE, MIR_SYM, CRASH) est reduit (arbre) et range dans <dossier>/<classe>-<graine>.hvn.
 """
 import os, re, subprocess, sys, tempfile, shutil
 import threading
@@ -51,25 +50,15 @@ def run_engines(src, tmp, only=None):
     open(f, "w").write(src)
     want = lambda m: only is None or m in only
     res = {}
-    # Le chemin AST historique peut écrire la valeur sur stderr selon le backend
-    # d'affichage. Conserver la capture combinée (stdout + stderr) évite de
-    # transformer une valeur valide en AST_SYM simplement parce que le flux diffère.
-    rc, out, err = sh([H, "run", f], 30)
-    ast_output = clean(out + "\n" + err)
+    # Unique oracle d'execution : heaven run passe par MIR.
+    rc, out, err = sh([H, "run", f], 60)
+    mir_output = clean(out + "\n" + err)
     if rc >= 124 or rc < 0:
-        res["ast"] = ("crash", "rc=%d" % rc)
+        res["mir"] = ("crash", "rc=%d" % rc)
     elif rc != 0:
-        res["ast"] = ("rej", ast_output)
+        res["mir"] = ("rej", mir_output)
     else:
-        res["ast"] = ("val", ast_output)
-    if want("mir"):
-        rc, out, err = sh([H, "run-mir", f], 60)
-        if rc >= 124 or rc < 0:
-            res["mir"] = ("crash", "rc=%d" % rc)
-        elif rc != 0:
-            res["mir"] = ("rej", clean(err or out))
-        else:
-            res["mir"] = ("val", clean(out))
+        res["mir"] = ("val", mir_output)
     if want("qbe"):
         b = os.path.join(tmp, "p.bin")
         with QBE_LOCK:
@@ -100,21 +89,17 @@ def classify(res):
     if any(s == "crash" for s, _ in res.values()):
         return "CRASH"
     vals = {k: t for k, (s, t) in res.items() if s == "val" and INT.match(t)}
-    ast_int = "ast" in vals
-    ast_nonvalue = res.get("ast", (None,))[0] == "val" and not ast_int
-    others = {k: v for k, v in vals.items() if k != "ast"}
     if len(set(vals.values())) > 1:
-        if ast_nonvalue and len(set(others.values())) == 1:
-            return "AST_SYM"
         return "DIVERGE"
-    if ast_nonvalue and others:
-        return "AST_SYM"
+    mir_status, mir_text = res.get("mir", (None, ""))
+    other_integer = any(k != "mir" for k in vals)
+    if mir_status == "val" and not INT.fullmatch(mir_text) and other_integer:
+        return "MIR_SYM"
     if not vals:
         return "REJECT" if any(s == "rej" for s, _ in res.values()) else "GEN_BAD"
     if any(s == "rej" for s, _ in res.values()):
         return "REJECT"
     return "OK"
-
 
 ROOT = os.environ.get("FUZZ_ROOT") == "1"
 
@@ -124,10 +109,8 @@ def prog(tree):
 
 
 def interesting(tree, want):
-    # AST_SYM se reconnait avec l'AST et le MIR seuls : reduction ~3 fois plus rapide.
-    only = ("ast", "mir") if want == "AST_SYM" else None
     with tempfile.TemporaryDirectory() as tmp:
-        return classify(run_engines(prog(tree), tmp, only)) == want
+        return classify(run_engines(prog(tree), tmp)) == want
 
 
 def children(n):
@@ -205,7 +188,7 @@ def main():
     with ThreadPoolExecutor(workers) as ex:
         for seed, tree, cls, res in ex.map(lambda s: one(s, depth), range(s0, s0 + N)):
             counts[cls] = counts.get(cls, 0) + 1
-            if cls in ("DIVERGE", "AST_SYM", "CRASH", "GEN_BAD"):
+            if cls in ("DIVERGE", "MIR_SYM", "CRASH", "GEN_BAD"):
                 bad.append((seed, tree, cls, res))
     print("== %d programmes, profondeur %d : %s" % (N, depth, ", ".join("%s=%d" % kv for kv in sorted(counts.items()))), flush=True)
     # La reduction coute des centaines d'executions : seuls les K premiers ecarts de
@@ -223,7 +206,7 @@ def main():
             + prog(small))
         print("%-8s graine %-5d %s  %s" % (cls, seed, " ".join("%s=%s" % (k, (t or s)[:24]) for k, (s, t) in r2.items()), G.render(small)[:100]), flush=True)
     print("== ecarts reduits dans %s" % outd)
-    sys.exit(1 if any(c in counts for c in ("DIVERGE", "AST_SYM", "CRASH", "GEN_BAD")) else 0)
+    sys.exit(1 if any(c in counts for c in ("DIVERGE", "MIR_SYM", "CRASH", "GEN_BAD")) else 0)
 
 
 if __name__ == "__main__":
