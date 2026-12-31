@@ -67,3 +67,8 @@ test "registry_prove_in_json": contains json_str "heaven_prove" == true
 test "mcp_extract_path_compact": TT.extract_path "\"path\":\"src/core/test_data/age_check_python.json\"" == "src/core/test_data/age_check_python.json"
 test "mcp_extract_path_nested_args": TT.extract_path "\"name\":\"fs_read\",\"arguments\":{\"path\":\"src/core/test_data/age_check_python.json\"}" == "src/core/test_data/age_check_python.json"
 test "mcp_fs_read_fixture": contains (TT.run_fs_read "\"path\":\"src/core/test_data/age_check_python.json\"") "\"language\": \"python\"" == true
+
+-- The selected handler is the only one evaluated by run_tool.
+test "mcp_run_tool_echo_dispatch": TT.run_tool "\"name\":\"echo\",\"arguments\":{\"text\":\"hello\"}" == "hello"
+test "mcp_run_tool_count_dispatch": TT.run_tool "\"name\":\"count_chars\",\"arguments\":{\"text\":\"abcd\"}" == "4"
+test "mcp_run_tool_unknown_rejected": TT.run_tool "\"name\":\"not_a_tool\",\"arguments\":{}" == "unknown tool"
