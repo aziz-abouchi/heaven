@@ -26,6 +26,23 @@ class SvgAccessibilityAuditTests(unittest.TestCase):
         svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'
         self.assertEqual("needs_review", AUDIT.inspect_svg("diagram.svg", svg)["status"])
 
+    def test_policy_can_fail_on_invalid_xml_without_failing_unlabelled_review_items(self):
+        report = {"entries": [
+            {"path": "broken.svg", "status": "invalid_xml"},
+            {"path": "plain.svg", "status": "needs_review"},
+        ]}
+        self.assertEqual(["broken.svg: invalid_xml"], AUDIT.policy_violations(report, True, True))
+        self.assertEqual([], AUDIT.policy_violations(
+            {"entries": [{"path": "plain.svg", "status": "needs_review"}]}, True, True
+        ))
+
+    def test_policy_can_fail_on_broken_label_references(self):
+        report = {"entries": [{"path": "broken-label.svg", "status": "broken_label_reference"}]}
+        self.assertEqual(
+            ["broken-label.svg: broken_label_reference"],
+            AUDIT.policy_violations(report, False, True),
+        )
+
     def test_malformed_xml_is_reported_without_crashing(self):
         result = AUDIT.inspect_svg("broken.svg", "<svg><title>")
         self.assertEqual("invalid_xml", result["status"])

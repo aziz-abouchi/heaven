@@ -80,7 +80,7 @@ jobs:
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       - name: Inventory book SVG accessibility
         run: |
-          python3 scripts/svg_accessibility_audit.py --json "$RUNNER_TEMP/book-svg-a11y.json" --markdown "$RUNNER_TEMP/book-svg-a11y.md"
+          python3 scripts/svg_accessibility_audit.py --fail-on-invalid-xml --fail-on-broken-label-references --json "$RUNNER_TEMP/book-svg-a11y.json" --markdown "$RUNNER_TEMP/book-svg-a11y.md"
 
       - name: Preserve book SVG accessibility inventory
         if: always()
