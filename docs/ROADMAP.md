@@ -2,6 +2,18 @@
 
 > La feuille de route produit (versions, utilisateurs, promesses et critères de sortie) est désormais séparée dans [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Le parcours pédagogique et les lignées de référence sont décrits dans [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md). Ce document conserve les chantiers techniques détaillés et leur historique ; ses entrées datées ne constituent pas automatiquement l'état courant.
 
+## Priorités transversales vérifiées — 2026-12-31
+
+Ces priorités gouvernent les axes et les plans historiques ci-dessous. Elles ne signifient pas que les objectifs sont livrés.
+
+1. **P0 — Désengagement complet de Zig** : Zig reste requis par le compilateur/build/tests. Suivre Z0–Z5 dans [la feuille de route d'indépendance](spec/_zig_independence_roadmap.md), [l'inventaire automatisé #1010](https://github.com/aziz-abouchi/heaven/issues/1010) et le parent [#992](https://github.com/aziz-abouchi/heaven/issues/992). Aucun retrait du bootstrap avant un Stage0→1→2 reproductible et une CI propre sans Zig.
+2. **FAST & GREEN** : optimiser à partir de profils et campagnes comparatives contrôlées. FAST mesure durée/débit/latence ; GREEN mesure CPU, mémoire, énergie et I/O. Les valeurs indisponibles restent indisponibles. Métrologie [#1012](https://github.com/aziz-abouchi/heaven/issues/1012), campagnes appariées [#926](https://github.com/aziz-abouchi/heaven/issues/926), optimisation mesurée [#638](https://github.com/aziz-abouchi/heaven/issues/638).
+3. **Auto-optimisation récursive** : analyse, proposition, preuve/tests, mesure, adoption ou rejet, traçabilité et rollback pour le compilateur, runtime, outils et code utilisateur ([#1011](https://github.com/aziz-abouchi/heaven/issues/1011)). Ce chantier ne doit ni affaiblir la sécurité ni ajouter de dépendance Zig.
+4. **Style de contrôle** : préférer les patterns aux cascades conditionnelles lorsqu'elles expriment un dispatch structurel ; garder `if` pour les prédicats booléens, gardes, early returns et boucles ([#991](https://github.com/aziz-abouchi/heaven/issues/991)).
+5. **Vérité documentaire** : distinguer état vérifié, spécification cible, photographie datée et journal historique. Les livres v1/v2, le registre d'affirmations et les illustrations doivent suivre les contrats réellement livrés ; revue SVG [#984](https://github.com/aziz-abouchi/heaven/issues/984) / [#990](https://github.com/aziz-abouchi/heaven/issues/990), contrôles de dérive [#986](https://github.com/aziz-abouchi/heaven/issues/986).
+
+**Règle de priorité :** les axes parallèles avancent en continu, mais aucune tâche de confort ne repousse le P0 Zig, la correction sémantique ou la sécurité. Les jalons datés ci-dessous restent historiques tant qu'ils ne sont pas revalidés sur le HEAD courant.
+
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
 - [x] Serveur HTTP 1-shot
