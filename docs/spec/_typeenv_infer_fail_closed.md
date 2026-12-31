@@ -906,3 +906,8 @@ Le diagnostic des usages non déclarés se termine par un véritable saut de lig
 Les diagnostics de `LinearChecker.formatErrors` sont maintenant émis dans l'ordre lexicographique des noms, indépendamment de l'ordre d'insertion dans les tables de hachage. Le formatter rassemble les noms déclarés et les usages hors contexte, trie cette liste, puis produit les diagnostics. Un test construit deux contextes équivalents avec des ordres d'insertion différents et compare les sorties octet par octet.
 
 Le tri ajoute un coût O(n log n) et un tampon temporaire O(n) au formatage des erreurs. Ce chemin n'est exécuté que pour produire des diagnostics ; aucun gain de performance n'est revendiqué. Chaque ligne formatée est libérée à la sortie de son bloc, immédiatement après sa copie dans le buffer final, y compris si l'ajout au buffer échoue. Le test de redéclaration de ressource vérifie également que `declare` remplace la quantité existante sans créer de seconde clé possédée ; le contrôle de fuite de l'allocateur de test couvre le cycle de vie des clés.
+
+
+### Atomicité de l'ajout des variables quantifiées
+
+Lors de la duplication d'un nom quantifié, l'allocation est maintenant protégée dans le bloc qui l'ajoute au tableau : si `append` échoue, le nom nouvellement dupliqué est libéré immédiatement ; si l'ajout réussit, la responsabilité passe au nettoyage global du tableau lors d'une erreur ultérieure. Cela ferme le chemin OOM entre duplication et insertion sans modifier le schéma produit.
