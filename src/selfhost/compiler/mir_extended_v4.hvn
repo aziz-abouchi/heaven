@@ -172,14 +172,14 @@ test "emit store": (emit_instr (MkStore (StoreInstr (Reg "v") (Reg "p") 0))) == 
 # ============================================================
 test "expand make_closure": (emit_instr (MkMakeClosure (MakeClosureInstr (Reg "c") "my_func" (Reg "env")))) == "  %c =l alloc4 8\n  storew %my_func, %c, 0\n  storew %env, %c, 4"
 
-test "expand call_closure": (emit_instr (MkCallClosure (CallClosureInstr (Reg "res") (Reg "c") (Reg "arg")))) == "  %fn_tmp = loadw %c, 0\n  %res = call $fn_tmp(w %c, w %arg)"
+test "expand call_closure": (emit_instr (MkCallClosure (CallClosureInstr (Reg "res") (Reg "c") (Reg "arg")))) == "  %fn_tmp = loadw %c, 0\n  %res =l call $fn_tmp(l %c, l %arg)"
 
 # Test d'une fonction complète
 closure_body = ICons (MkMakeClosure (MakeClosureInstr (Reg "clos") "inner_func" (Reg "env"))) (ICons (MkCallClosure (CallClosureInstr (Reg "res") (Reg "clos") (Reg "x"))) (ICons (MkRet (RetInstr (Reg "res"))) INil))
 closure_params = SCons "env" (SCons "x" SNil)
 closure_fn = MirFn "apply_closure" closure_params closure_body
 
-test "emit_fn with closure": (emit_fn closure_fn) == "export function l $apply_closure(l %env, l %x) {\n@start\n  %clos = alloc4 8\n  storew %inner_func, %clos, 0\n  storew %env, %clos, 4\n  %fn_tmp = loadw %clos, 0\n  %res = call $fn_tmp(w %clos, w %x)\n  ret %res\n}\n"
+test "emit_fn with closure": (emit_fn closure_fn) == "export function l $apply_closure(l %env, l %x) {\n@start\n  %clos =l alloc4 8\n  storew %inner_func, %clos, 0\n  storew %env, %clos, 4\n  %fn_tmp = loadw %clos, 0\n  %res =l call $fn_tmp(l %clos, l %x)\n  ret %res\n}\n"
 
 
 # PARITE ZIG/HEAVEN : sous-ensemble commun i64
