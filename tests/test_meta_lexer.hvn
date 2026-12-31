@@ -1,5 +1,8 @@
 -- Regression tests for the Heaven-written surface lexer/parser.
 import "lib/heaven_parse.hvn" as P
 
-test "unterminated string literal is rejected" : (P.parse "\"unterminated") == (P.PErr "chaine non terminee")
-test "closed string literal is preserved" : (P.parse "\"closed\"") == (P.POk (P.ELitS "closed") P.TNil)
+-- Build quote characters dynamically: the source file parser must not
+-- consume the intentionally unterminated input as its own string literal.
+quote = @char_string 34
+test "unterminated string literal is rejected" : (P.parse (quote + "unterminated")) == (P.PErr "chaine non terminee")
+test "closed string literal is preserved" : (P.parse (quote + "closed" + quote)) == (P.POk (P.ELitS "closed") P.TNil)
