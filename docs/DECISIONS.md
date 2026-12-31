@@ -4,7 +4,9 @@ Document de référence pour les choix structurants.
 Chaque décision est ancrée sur un constat de code (chiffres,
 chemins, lignes). Une décision non appliquée reste **proposée**.
 
-Dernière mise à jour : 2026-12-30 (entrée GREEN & FAST ajoutée en fin de document).
+Dernière mise à jour : 2026-12-31.
+
+> **Attention — snapshot historique.** Les sections D1/D9 ci-dessous décrivent l'état du 2026-10-02 et ne sont plus des décisions opérationnelles. Le bridge web historique a été retiré de la branche `refactor/remove-vessel-runtime` : `src/main.zig` ne l'importe plus, `src/vessel/` n'existe plus et le serveur natif `core/http_server.hvn` est le seul chemin Web cible. Validation CI et intégration sur `main` restent requises.
 
 ## Contexte chiffré
 
@@ -70,7 +72,7 @@ Tant que Vessel dépend de matrix, ce doublon reste.
 `./zig-out/bin/heaven repl` fonctionne, Vessel démarre
 (`http://localhost:port/`) et affiche la matrix peuplée.
 
-## D9 — Découpler Vessel du noyau Astra (NOUVELLE 2026-10-02)
+## D9 — Découpler Vessel du noyau Astra (ARCHIVE HISTORIQUE, SUPERSEDEE 2026-12-31)
 
 **Constat** : Vessel (`vessel/bridge.zig`) lit directement
 `matrix` (getStats, nodes.iterator, syncMatrixWithFile). C'est
