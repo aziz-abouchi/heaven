@@ -1,5 +1,7 @@
 <!-- SESSION 2026-10-30 (soir) : 9 tags selfhost poussés -->
 
+> **Statut documentaire (2026-12-31) :** ce fichier est un carnet de progression et un plan historique, pas la source de vérité de l'état courant. Les tableaux « Existant », les décisions D-SH et les estimations datés d'octobre doivent être revalidés avant usage. La clarification récente en tête de fichier prévaut : le CLI minimal/QBE ne constitue pas le compilateur complet, et aucune indépendance Zig ni bootstrap Stage 0→1→2 n'est démontré. Pour les critères normatifs, voir [_zig_independence_roadmap.md](./_zig_independence_roadmap.md) et [_claims_vs_reality.md](./_claims_vs_reality.md).
+
 > **Clarification au 2026-12-31 :** ce plan conserve des jalons et résultats
 > historiques. Le binaire CLI minimal produit via QBE n'est pas le compilateur
 > Heaven. Le compilateur principal, le build et les tests dépendent toujours
