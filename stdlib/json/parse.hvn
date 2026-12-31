@@ -150,15 +150,50 @@ json_parse_str_checked s i end =
 json_parse_str s i =
   (json_parse_str_checked s i (json_str_end s i))
 
+-- Literal tokens must match completely and end at a JSON value boundary.
+json_literal_boundary s end =
+  if (>= end (string_length s)) then true
+  else (json_literal_boundary_char (string_char_at s end))
+
+json_literal_boundary_char 32 = true
+json_literal_boundary_char 9 = true
+json_literal_boundary_char 10 = true
+json_literal_boundary_char 13 = true
+json_literal_boundary_char 44 = true
+json_literal_boundary_char 93 = true
+json_literal_boundary_char 125 = true
+json_literal_boundary_char _ = false
+
+json_parse_null s i =
+  if (> (+ i 4) (string_length s)) then JErr
+  else (json_parse_null_match s i (= (string_substring s i 4) "null"))
+json_parse_null_match s i true =
+  if (json_literal_boundary s (+ i 4)) then (JOk JNull (+ i 4)) else JErr
+json_parse_null_match _ _ false = JErr
+
+json_parse_true s i =
+  if (> (+ i 4) (string_length s)) then JErr
+  else (json_parse_true_match s i (= (string_substring s i 4) "true"))
+json_parse_true_match s i true =
+  if (json_literal_boundary s (+ i 4)) then (JOk (JBool 1) (+ i 4)) else JErr
+json_parse_true_match _ _ false = JErr
+
+json_parse_false s i =
+  if (> (+ i 5) (string_length s)) then JErr
+  else (json_parse_false_match s i (= (string_substring s i 5) "false"))
+json_parse_false_match s i true =
+  if (json_literal_boundary s (+ i 5)) then (JOk (JBool 0) (+ i 5)) else JErr
+json_parse_false_match _ _ false = JErr
+
 json_parse s i = (json_parse2 s (json_skip s i))
 json_parse2 s i =
   if (>= i (string_length s)) then JErr
   else if (= (string_char_at s i) 91) then (json_parse_arr s (+ i 1))
   else if (= (string_char_at s i) 123) then (json_parse_obj s (+ i 1))
   else if (= (string_char_at s i) 34) then (json_parse_str s (+ i 1))
-  else if (= (string_char_at s i) 110) then (JOk JNull (+ i 4))
-  else if (= (string_char_at s i) 116) then (JOk (JBool 1) (+ i 4))
-  else if (= (string_char_at s i) 102) then (JOk (JBool 0) (+ i 5))
+  else if (= (string_char_at s i) 110) then (json_parse_null s i)
+  else if (= (string_char_at s i) 116) then (json_parse_true s i)
+  else if (= (string_char_at s i) 102) then (json_parse_false s i)
   else (json_parse_num s i)
 
 -- Arrays
