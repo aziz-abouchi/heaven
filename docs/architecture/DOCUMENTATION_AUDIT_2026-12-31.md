@@ -55,7 +55,7 @@ Cet audit est un triage documentaire basé sur l'arborescence, les sommaires, le
 
 ## Contradictions détectées après le premier triage
 
-La lecture ciblée du registre `_claims_vs_reality.md` confirme qu'une date globale récente ne suffit pas à garantir l'exactitude de chaque ligne. En particulier, la ligne TCO ne récapitule pas encore le contrat WAT `return_call` validé dans la PR #979 ; la ligne sur `run` / `run-mir` conserve une description historique de deux chemins distincts qui doit être confrontée à la décision ultérieure de chemin MIR unique. D'autres lignes reposent sur des commits et comptages anciens sans preuve active clairement rattachée.
+La lecture ciblée du registre `_claims_vs_reality.md` confirme qu'une date globale récente ne suffit pas à garantir l'exactitude de chaque ligne. En particulier, la ligne TCO ne récapitule pas encore le contrat WAT `return_call` validé dans la PR #979 ; la ligne sur `run` / `run-mir` a été confrontée au code de `main` (`4fe87c9`) : `run` reste sur AST, `--mir-interp` et `run-mir` exécutent MIR ; le chemin MIR par défaut n'est pas livré. La migration est suivie dans [#1013](https://github.com/aziz-abouchi/heaven/issues/1013). D'autres lignes reposent sur des commits et comptages anciens sans preuve active clairement rattachée.
 
 Ces points ne sont pas corrigés par simple réécriture éditoriale : ils exigent une vérification source/tests/backend par affirmation. Le chantier dédié est suivi dans [issue #988](https://github.com/aziz-abouchi/heaven/issues/988). Jusqu'à cette revue, le tableau historique ne doit pas être interprété comme un inventaire exhaustif et courant du binaire. Les addenda datés et les statuts vérifiés doivent rester séparés.
 
@@ -71,3 +71,15 @@ Les documents `_zig_independence_roadmap.md`, `_zig_bootstrap_boundary.md` et `_
 ## Préférence de conception : pattern matching
 
 La règle demandée de préférer le pattern matching aux cascades conditionnelles structurelles est suivie dans [issue #991](https://github.com/aziz-abouchi/heaven/issues/991). Les chapitres historiques peuvent conserver leurs exemples `if` pour expliquer l'état ancien, mais doivent les identifier comme tels et présenter le pattern matching comme idiome cible lorsque les branches représentent des constructeurs, variantes ou états. Les conditions booléennes simples, gardes, early exits et boucles ne doivent pas être convertis artificiellement. Les performances des lowerings doivent être mesurées, pas présumées.
+
+
+## Compléments vérifiés sur la branche d'audit — 2026-12-31
+
+- Le README affiche la date éditoriale du 2026-12-31 et présente explicitement Zig comme bootstrap transitoire ; l'indépendance reste non atteinte.
+- La roadmap technique et le document des six axes exposent l'ordre des priorités transversales : Zig P0, chemin MIR unique, FAST/GREEN, auto-optimisation vérifiable, style de pattern matching et vérité documentaire.
+- Le statut JSON référence les chantiers #1010 (inventaire Z0), #1011 (optimiseur récursif), #1012 (métrologie GREEN) et #1013 (chemin MIR unique) ; le Markdown généré a été comparé exactement au résultat du générateur.
+- Le chapitre 4 v2, la spec de style et le contrat de pattern dispatch distinguent désormais motifs structurels et prédicats booléens. Le journal `HEAVEN_DESIGN_PATTERNS.md` est explicitement historique, non normatif.
+- Trois SVG du chapitre 4 v2 (`03-shapes.svg`, `03-duck-rabbit.svg`, `03-guards.svg`) possèdent maintenant `title`, `desc`, `role="img"` et `aria-labelledby`. Cette première tranche n'est pas une validation complète des 171 SVG des livres.
+- Le chapitre 39 v1 et le chapitre 27 v2 distinguent le prototype sans runtime Zig de l'indépendance du compilateur/build/tests. La feuille de route Z0–Z5 reste le contrat d'acceptation.
+
+Ces modifications sont portées par la PR #983 ; les contrôles de construction des deux livres et les liens ont réussi sur son HEAD courant au moment de la photographie, tandis que le job principal build-and-test était encore en cours. Aucun merge n'est revendiqué.
