@@ -42,9 +42,13 @@ parse_request_target method rest space2 =
     (string_substring rest 0 space2)
     (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1)))
 
+-- Accept only origin-form targets and explicitly supported HTTP versions.
+-- The native V0 server supports GET/POST and closes every connection.
 parse_request_version method path version =
-  if (string_length path) == 0 then (_invalid_request unit)
-  else if (string_length version) == 0 then (_invalid_request unit)
+  if (method != "GET") && (method != "POST") then (_invalid_request unit)
+  else if (string_length path) == 0 then (_invalid_request unit)
+  else if !(string_starts_with path "/") then (_invalid_request unit)
+  else if (version != "HTTP/1.0") && (version != "HTTP/1.1") then (_invalid_request unit)
   else (pair method (pair path nil))
 
 req_method  (pair m _) = m
