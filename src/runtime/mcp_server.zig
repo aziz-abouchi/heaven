@@ -197,12 +197,21 @@ pub const McpServer = struct {
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
-        if (id) |i| {
-            if (i == .integer) {
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, i.integer });
-            }
+        // JSON-RPC response identifiers must match the request identifier.
+        // String IDs are valid and are used by clients correlating concurrent
+        // requests; coercing them to null silently breaks that correlation.
+        var id_buf = std.ArrayListUnmanaged(u8){};
+        defer id_buf.deinit(self.allocator);
+        if (id) |value| {
+            try writeJsonValue(id_buf.writer(self.allocator), value);
+        } else {
+            try id_buf.appendSlice(self.allocator, "null");
         }
-        return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":null}}", .{result_json});
+        return std.fmt.allocPrint(
+            self.allocator,
+            "{{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{s},\\"id\\":{s}}}",
+            .{ result_json, id_buf.items },
+        );
     }
 
     /// Dispatch un tool Heaven (kind=0) via `TT.run_tool`. Construit le
@@ -815,4 +824,31 @@ test "MCP tools/call rejects non-object params without trapping" {
     for (invalid_messages) |message| {
         try std.testing.expectError(error.InvalidJson, server.handleMessage(message));
     }
+}
+
+
+test "MCP JSON-RPC response preserves string request id" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    defer server.deinit();
+
+    const response = try server.formatResponse(.{ .string = "req-7" }, "{}");
+    defer allocator.free(response);
+    try std.testing.expectEqualStrings(
+        "{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{},\\"id\\":\\"req-7\\"}",
+        response,
+    );
+}
+
+test "MCP JSON-RPC response preserves numeric request id" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    defer server.deinit();
+
+    const response = try server.formatResponse(.{ .integer = 42 }, "{}");
+    defer allocator.free(response);
+    try std.testing.expectEqualStrings(
+        "{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{},\\"id\\":42}",
+        response,
+    );
 }
