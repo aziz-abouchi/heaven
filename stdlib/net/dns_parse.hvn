@@ -121,3 +121,23 @@ dns_response_matches_id s expected_id =
   else if (band (dns_flags s) 512) != 0 then false
   else if (band (dns_flags s) 15) != 0 then false
   else true
+
+-- Match the echoed question as well as the transaction identifier.
+-- This prevents accepting an unrelated response with a coincidentally
+-- matching 16-bit ID.
+dns_response_matches_query response query =
+  if (dns_response_matches_id response (dns_id query)) == false then false
+  else if (dns_qdcount query) != 1 then false
+  else dns_response_question_equal response query
+     
+dns_response_question_equal response query =
+  dns_response_question_equal_bounds response query
+    (dns_question_end_checked response)
+    (dns_question_end_checked query)
+
+dns_response_question_equal_bounds response query response_end query_end =
+  if response_end < 0 then false
+  else if query_end < 0 then false
+  else if (response_end - 12) != (query_end - 12) then false
+  else (string_substring response 12 (response_end - 12))
+    == (string_substring query 12 (query_end - 12))
