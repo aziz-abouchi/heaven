@@ -7,6 +7,7 @@
 (function() {
   const VFS = new Map();       // path -> Uint8Array
   let pending = null;          // fichier en cours de copie
+  const utf8Decoder = new TextDecoder();
 
   async function vfsInit(basePath) {
     try {
@@ -26,7 +27,7 @@
   }
 
   function readWasmString(memory, ptr, len) {
-    return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
+    return utf8Decoder.decode(new Uint8Array(memory.buffer, ptr, len));
   }
 
   function makeVfsImports(getMemory) {
@@ -47,7 +48,7 @@
       js_vfs_copy_buffer: (outPtr, len) => {
         if (!pending) return;
         const n = Math.min(pending.length, len);
-        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.slice(0, n));
+        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.subarray(0, n));
         pending = null;
       },
     };

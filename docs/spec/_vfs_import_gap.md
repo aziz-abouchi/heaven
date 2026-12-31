@@ -82,3 +82,19 @@ Effort : 30 min.
 Alternative minimale : documenter que l'import se fait par
 fichier .hvn, pas dans le REPL web. Le REPL reste utile pour
 evaluer des expressions.
+
+
+## Contrat du VFS WASM (2026-12-31)
+
+Le pont hôte `src/vessel/public/vfs.js` expose deux opérations corrélées :
+
+- `js_vfs_read_file(ptr, len)` retourne `0` si le chemin n'existe pas dans le manifeste chargé ;
+- pour un fichier présent, il retourne `taille_en_octets + 1`. Le décalage permet de distinguer un fichier vide (`1`) d'un fichier absent (`0`) ;
+- une lecture réussie place une vue sur les octets du fichier dans l'état `pending` ;
+- une nouvelle lecture invalide toujours l'état précédent, y compris si le nouveau chemin est absent ;
+- `js_vfs_copy_buffer(out_ptr, len)` copie au plus `min(taille, len)` octets dans la mémoire WASM, puis consomme l'état `pending` ;
+- appeler la copie sans lecture réussie préalable ne modifie pas la mémoire WASM.
+
+Le décodeur UTF-8 des chemins est réutilisé. Le chemin de copie passe une vue `subarray` à `TypedArray.set` : la copie vers la mémoire linéaire reste nécessaire, mais aucun tampon intermédiaire n'est créé par cette étape.
+
+Ces propriétés sont des contrats fonctionnels et structurels. Elles ne constituent pas une mesure de latence, de mémoire de pointe ou d'énergie. La validation est assurée par `tests/wasm_vfs_empty_file.js`, notamment les cas fichier vide, fichier absent, lecture interrompue, copie bornée et absence de création répétée du décodeur.
