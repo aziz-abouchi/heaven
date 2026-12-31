@@ -5,7 +5,8 @@
 import io
 import stdio
 
-file_present path = (catch (string_length (readFile path)) 0) > 0
+-- A successful read proves presence even when the file contains zero bytes.
+file_present path = catch (seq (readFile path) true) false
 
 doctor_file label path =
   (seq
