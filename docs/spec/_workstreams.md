@@ -11,7 +11,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 ## État Studio et service Web — 2026-12-31
 
-- [PR #1014](https://github.com/aziz-abouchi/heaven/pull/1014), branche `refactor/remove-vessel-runtime` : retrait du démarrage `startVesselServer`, suppression de `src/vessel/`, déplacement des entrées WASI/WASM vers `src/wasm/`, suppression des anciens iframes et assets ; le serveur natif `core/http_server.hvn` reste le seul chemin Web cible. Une première CI a révélé un ancien test qui lisait un asset supprimé ; le fixture est maintenant sous `tests/web/fixtures/` et doit être revalidé.
+- [PR #1014](https://github.com/aziz-abouchi/heaven/pull/1014), branche `refactor/remove-vessel-runtime` : retrait du démarrage `startVesselServer`, suppression de `src/vessel/`, déplacement des entrées WASI/WASM vers `src/wasm/`, suppression des anciens iframes et assets ; le serveur natif `core/http_server.hvn` reste le seul chemin Web cible. Les tests HTTP et navigateur couvrent désormais les routes, les assets allowlistés et les tentatives de traversal ; CI du HEAD courant encore en cours.
 - Studio : éditeur scratch avec coloration Heaven et synchronisation du scroll ; aucun workspace persistant ni service build/test/run n'est encore connecté. Open/Save/Build/Test/Run/Proof restent désactivés.
 - REPL et Dashboard : pages d'attente natives, sans iframes, WASM legacy ou données synthétiques.
 - Prochaines tranches : workspace capability-scoped et confinement filesystem ; jobs natifs corrélés ; diagnostics structurés ; REPL sur la même session ; snapshots runtime/processus et debugger réels.
