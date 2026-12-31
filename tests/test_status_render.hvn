@@ -1,0 +1,17 @@
+-- tests/test_status_render.hvn
+import "tools/status_render.hvn" as SR
+import "stdlib/json/parse.hvn" as J
+
+test "status renderer escapes markdown table separators" :
+  (SR.escape_pipe "a|b") == "a\\\\|b"
+
+test "status renderer maps known maturity tiers" :
+  (SR.tier_mark "stable") == "✅"
+
+test "status renderer preserves unknown maturity labels" :
+  (SR.tier_mark "experimental") == "experimental"
+
+test "status renderer emits empty status table" :
+  (SR.status_render (J.JObj (J.JPCons (J.JPair "updated" (J.JStr "2026-12-31")) (J.JPCons (J.JPair "sections" (J.JArr J.JVNil)) J.JPNil))))
+  == "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : 2026-12-31\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n"
+
