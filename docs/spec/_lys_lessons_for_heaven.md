@@ -86,12 +86,23 @@ Une taille fixe dans une déclaration de type ne suffit pas à définir l'owners
 | Sécurité | Pas de pointeur entier implicite ni d'intrinsic non contrôlée | vérification de provenance, capacités, bornes et fuzzing |
 | Autonomie | Abstractions et outillage réécrits progressivement en Heaven | différentiel ancien/nouveau, parité des sorties et suppression graduelle des doublons |
 
+## Toolchain observée et comparabilité
+
+Le dépôt consulté expose une distribution npm `lys` en version déclarée `0.1.11-beta.0`, avec un point d'entrée CLI `dist/bin.js`. Son `tsconfig.json` cible ES2022 avec `module` et `moduleResolution` en `NodeNext`, et inclut `src/**/*`. Le `package.json` déclare notamment TypeScript, ts-node, wabt, Binaryen et les bibliothèques `@webassemblyjs`.
+
+Conséquences pour un benchmark :
+- Lys ne doit pas être comparé à Heaven comme si les deux compilateurs avaient le même coût de bootstrap : il faut séparer installation/build du compilateur, compilation du programme, démarrage du runtime et exécution WASM.
+- Le runtime de référence est l'environnement Node.js qui lance la CLI et les outils de build ; la version exacte de Node doit être fixée et enregistrée.
+- Il faut figer le commit Lys, le lockfile, la version npm, Node, les versions des outils WebAssembly et les flags de compilation.
+- Il faut comparer les binaires WASM et leur hôte d'exécution dans un profil distinct du natif QBE de Heaven, puis comparer les résultats utiles avec des workloads et contrats sémantiquement alignés.
+- Tant que ces conditions ne sont pas satisfaites, Lys reste dans la matrice de recherche, mais aucun ratio de performance n'est publiable.
+
 ## État épistémique
 
-- **Observé dans les sources** : Lys est présenté comme un langage vers WebAssembly ; son README montre `impl`, opérateurs définis dans le langage, ADT, `%wasm` et `%stack`. Son article présente la simplicité du compilateur et le bootstrap comme objectifs.
+- **Observé dans les sources** : le dépôt consulté déclare Lys 0.1.11-beta.0, une CLI npm, une configuration TypeScript ES2022/NodeNext et une chaîne d'outils WebAssembly ; Lys est présenté comme un langage vers WebAssembly ; son README montre `impl`, opérateurs définis dans le langage, ADT, `%wasm` et `%stack`. Son article présente la simplicité du compilateur et le bootstrap comme objectifs.
 - **Décision d'architecture Heaven** : reprendre la réduction du noyau et la visibilité des représentations, mais conserver un Core indépendant des backends.
 - **Non établi** : aucun benchmark comparable Heaven/Lys, aucune mesure d'énergie, d'allocations ou de mémoire, aucune preuve formelle de sûreté ou d'équivalence tirée de cette lecture.
-- **À faire** : identifier et figer une version/toolchain Lys reproductible avant de l'inclure dans les campagnes comparatives. Comparer les mêmes workloads et documenter les différences de modèle d'exécution.
+- **À faire** : figer le commit et les versions Node/npm/WABT/Binaryen, puis construire une fixture de benchmark WASM dédiée avant toute comparaison. Comparer les mêmes workloads et documenter les différences de modèle d'exécution.
 
 ## Références
 
