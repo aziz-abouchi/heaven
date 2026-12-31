@@ -32,7 +32,7 @@ Accès fichier avec handles de capabilities. ⚠️ Protection de scope V0 uniqu
 |---|---|
 | `fs_read cap path` | lit un fichier (via magic `@fs_read`) |
 | `fs_write cap path content` | écrit (via `@fs_write`) |
-| `fs_read_public path` | wrapper `fs_read` sur `src/vessel/public/` |
+| `fs_read_public path` | wrapper `fs_read` sur `hab/public/` |
 
 ---
 
@@ -190,7 +190,7 @@ Serveur HTTP multi-client en `.hvn` pur, avec routing (v1, 2026-10-20).
 
 - `@net_listen` + loop récursive + `@net_accept` + `@net_read` + `@net_write` + `@net_close`.
 - v1 : routing `"/"` -> index.html, `/foo.css` -> text/css, etc.
-  Statiques lus dans `src/vessel/public/` via `FS.fs_read_public`.
+  Statiques lus dans `hab/public/` via `FS.fs_read_public`.
 - Lancement : `./zig-out/bin/heaven run http_server.hvn`
 - Test : `curl http://127.0.0.1:8080/` → `hi`
 

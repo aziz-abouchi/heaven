@@ -578,7 +578,7 @@ Heaven est un projet jeune. Il reste :
 - **Des cycles SCC** de 3+ fonctions pour la TCO mutuelle (QBE).
 - **L'unification d'indexes** dépendants au-delà de v2f
   (`Vec (n + m)` modulo arithmétique complète).
-- **Absorber Vessel** : migrer REPL, IDE, monitoring, E-Graph
+- **Studio natif Hab** : intégrer workspace, REPL, monitoring et E-Graph dans les services Heaven natifs
   viewer vers la stack HTTP Heaven-native
   (`core/http_server.hvn`).
 

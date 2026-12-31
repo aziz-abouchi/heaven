@@ -16,7 +16,6 @@ const MessageQueue = network_queue.MessageQueue;
 
 // ─── Ancien système (chemins relatifs) ───
 const matrix_lib = @import("matrix_lib");
-const vessel_lib = @import("vessel/bridge.zig");
 const heaven_expr = @import("heaven_expr");
 const heaven_lib = @import("runtime/heaven.zig");
 const universal_lib = @import("inference/forge/universal.zig");
@@ -760,13 +759,7 @@ pub fn main() !void {
         .allocator = allocator,
     };
 
-    var vessel_heaven = try heaven_expr.Heaven.init(allocator);
-    defer {
-        vessel_heaven.deinit();
-    }
-
     // Threads : tous les handles restent possédés par main.
-    var v_thread: ?platform.Thread = null;
     var net_thread: ?platform.Thread = null;
     var signal_thread: ?platform.Thread = null;
     var loop_thread: ?platform.Thread = null;
@@ -782,23 +775,12 @@ pub fn main() !void {
         if (net_thread) |t| t.join();
         if (signal_thread) |t| t.join();
         if (loop_thread) |t| t.join();
-        if (v_thread) |t| t.join();
 
         // Tous les producteurs sont arrêtés : libérer les commandes restantes.
         dispatch.command_queue.discardAll(matrix.allocator);
 
         platform.io.print("[CORE] Tous les threads sont arrêtés.\n", .{});
     }
-
-    v_thread = try platform.Thread.spawn(.{}, struct {
-        fn wrapper(
-            hv: *heaven_expr.Heaven,
-            p: u16,
-            ex: *const std.atomic.Value(bool),
-        ) void {
-            vessel_lib.startVesselServer(hv, p, ex);
-        }
-    }.wrapper, .{ vessel_heaven, port, exiting });
 
     var last_processed_id: matrix_lib.BobId = 0;
 

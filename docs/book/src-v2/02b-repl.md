@@ -12,7 +12,7 @@ possibilités ne sont cependant pas identiques.
 
 ## 1. Le REPL web : essayer Heaven sans installation
 
-Ouvre le [REPL Heaven dans ton navigateur](https://aziz-abouchi.github.io/heaven/repl/).
+Le REPL navigateur n'est pas encore connecté au service natif. Lance le REPL local avec `heaven repl`.
 
 Le moteur est compilé en WebAssembly. Le navigateur charge le module,
 initialise son environnement, puis affiche une invite :
@@ -99,7 +99,7 @@ Heaven, dans des environnements d'exécution différents.
 
 - [Retour au démarrage](02-demarrer.md) pour écrire et exécuter ton
   premier fichier `.hvn`.
-- [Essayer le REPL web](https://aziz-abouchi.github.io/heaven/repl/)
+- Le REPL web reste une page d'attente ; utiliser `heaven repl` pour l'exécution native.
   pour explorer Heaven immédiatement.
 - [Les types](03-types.md) pour comprendre les contraintes appliquées
   aux expressions.

@@ -84,7 +84,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 ### Ce qui n'est pas prioritaire avant Phase A+B
 
-- **D9 Vessel** — produit, pas langage.
+- **D9 ancien serveur Web / VESSEL** — retrait structurel effectué sur `refactor/remove-vessel-runtime` : runtime, bridge et pages historiques supprimés ; le serveur HTTP natif Hab est désormais l'unique point d'entrée Web. Validation CI et intégration à `main` encore requises.
 - ~~**`heaven_integrate` / `heaven_solve`** — EXPERIMENTAL, resultats faux.~~
   **Resolu** (commit `b615f69`, 2026-11-26) : `integrate(x^2)` -> `x^3/3`,
   `solve(x^2-4)` -> racines `2` et `-2`. Voir `_integrate_bug.md`.
@@ -99,7 +99,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 - **D8 one-shot** : ✅ livre `2026-10-12` (53 tests verts).
 - **D8 multi-shot** : ouvert, 1 session.
-- **D9** : ouvert, 1-2 sessions, produit.
+- **D9 / VESSEL** : code historique retiré de la branche `refactor/remove-vessel-runtime` ; serveur HTTP natif Hab conservé comme unique serveur Web. Validation CI et intégration à `main` encore requises.
 - **QTT paramètres** : syntaxe/HIR livrés (`c61cc4b`), sémantique
   Core/type-checker/runtime encore à implémenter.
 - **QTT bindings** : 3 bugs identifies (`_qtt_bindings_bugs.md`).
@@ -137,7 +137,7 @@ auto-hebergement avant interface et produit.
 5. **D8 multi-shot continuations** — clonage env + store (1 session).
 6. **C3 preemptif** — infrastructure en place, tests a completer.
 7. **`test_selfparse.hvn`** (4/5) — bug parser Heaven-en-Heaven.
-8. **D9 Vessel** — decouplage et absorption stack HTTP (produit).
+8. **Consolidation du serveur Web natif / retrait VESSEL** — code historique retiré sur `refactor/remove-vessel-runtime` ; CI et intégration à `main` encore requises.
 9. **~~`heaven_integrate` / `heaven_solve`~~** — **Resolu** (commit
    `b615f69`, 2026-11-26). Voir `_integrate_bug.md` et `_magics.md`.
 10. **UTCP v1** — apres Phase A stable.
@@ -689,7 +689,7 @@ des e-classes, des nœuds, des relations.
 
 ### État Heaven
 
-Heaven a `vessel/public/` (REPL web WASM) sans visualisation. Le
+Le prototype WASM Hab n'est pas connecté au serveur natif ; l'ancien REPL web a été retiré. Le
 REPL natif affiche du texte.
 
 ### Intérêt
@@ -727,10 +727,10 @@ Le bug d'affichage `-> -> _t0` a été corrigé en gérant correctement le cas `
 
 ---
 
-## #sync-tests — Sync auto `test_suite.hvn`
+## #sync-tests — staging public retiré
 
 `build.zig` doit copier `core/test_suite.hvn` vers
-`src/vessel/public/test_suite.hvn` automatiquement à chaque build WASM.
+Ce staging a été supprimé avec l'ancien shell Web ; le binaire WASM reste un artefact autonome dans `zig-out/bin/`.
 
 Effort : 30 min.
 
@@ -1125,7 +1125,7 @@ des exemples qui utilisent les type classes directement.
   que `raw_alloc` pointe dedans.
 - `drop-reuse` (FBIP) : réutilisation in-place sur structures
   linéaires (map, filter).
-- Un `Arena` par requête HTTP (Vessel premier consommateur).
+- Un `Arena` par requête HTTP (serveur natif Hab).
 
 ### v2 — vision bootstrap
 
@@ -1136,9 +1136,9 @@ des exemples qui utilisent les type classes directement.
 - Bare-metal : bump pointer ou buddy allocator noyau.
 
 <!-- HEAVEN:ROADMAP:C3:BEGIN -->
-### Pistes actives (mise à jour 2026-10-14)
+### Pistes historiques (snapshot 2026-10-14, non courant)
 
-1. **D9 Vessel** — découplage + absorption stack HTTP.
+1. **Migration du serveur Web natif** — historique ; retrait du bridge en cours de validation.
 2. **QTT** — documentation dans `_memory.md` §4.
 3. **Multi-shot continuations** — clonage env + store (1 session).
 4. **C3 préemptif** — infrastructure en place, tests 6/6 ✗.
@@ -1169,20 +1169,16 @@ des exemples qui utilisent les type classes directement.
 
 ---
 
-## D9 Vessel — statut 2026-10-19
+## D9 — ancien serveur Web (archive, retiré 2026-12-31)
 
-Objectif : découplage Vessel et absorption par la stack HTTP Heaven.
+Objectif historique : découplage du serveur Web historique et absorption par la stack HTTP Heaven. Le retrait du bridge est réalisé sur la branche `refactor/remove-vessel-runtime` ; validation CI et intégration sur `main` restent requises. Le serveur natif Hab est le seul chemin Web cible.
 
 - **E1** ✅ `telemetry_store.zig` (JSON depuis `expr.Store`), CI-câblé. `e65dc66`.
 - **E2** ✅ (implicite) — pattern `heavenIngestSource` inline dans E3b.
 - **E3a** ✅ `serveTelemetry → telemetry_store.render`. `0bdc6e9`.
 - **E3b** ✅ `didSave → Heaven.eval` (read + split + eval loop). `00e1475`.
 - **E3c** ✅ dedup `heaven_expr`, retire `main_mod`. `584e5e2`.
-- **E4** 🚧 À faire — 1-2 sessions de conception. `core/http_server.hvn`
-  nécessite : (a) `http_serve` en `.hvn` (0 match `serve|listen|accept`
-  aujourd'hui), (b) `encode_jsonrpc`/`decode_jsonrpc` en `.hvn`,
-  (c) décision statiques Zig vs `.hvn` (`@embedFile` n'existe pas).
-  Voir `_http_fullstack_plan.md` section « État 2026-10-19 ».
+- **E4** : serveur HTTP natif présent dans `core/http_server.hvn`, lancé par `heaven --http-serve`. Le retrait du bridge historique est en cours de validation. Limites actuelles : V0 séquentiel, parser HTTP limité, workspace/jobs/REPL natif non connectés.
 - **E5** ⚠️ Partiel (`0ece80f`, `301e602`). `bridge.zig` propre,
   `bob_loop` extrait en `src/runtime/bob_loop.zig`. **E5-ter
   n'est PAS mécanique** : `matrix`/`fab` sont threadés dans 10+

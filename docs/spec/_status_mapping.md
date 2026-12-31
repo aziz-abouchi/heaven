@@ -98,7 +98,7 @@ a9ee9c9/f1c0b33->cf38591.
 
 ### D.2 -- WASM heavenTheorems NOT WIRED, do not patch
 
-grep heavenTheorems in site/, vessel/, src/vessel/public/ returns
+Historical search on 2026-10-xx: grep heavenTheorems in site/ and the then-existing web asset tree returned
 zero callers. site/repl/repl-frame.html uses `prove NAME by METHOD`
 (l.138) and displays proof results via data.result (l.157), which
 comes from proofResult (heaven_expr.zig), not from heavenTheorems.

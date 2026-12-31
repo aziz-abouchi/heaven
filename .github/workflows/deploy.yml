@@ -1,4 +1,4 @@
-name: Deploy Book & WASM REPL
+name: Deploy Heaven Books
 
 on:
   push:
@@ -17,28 +17,11 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Install Zig
-        run: |
-          cd /tmp
-          curl -fsSL "https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz" -o zig.tar.xz
-          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  zig.tar.xz" | sha256sum --check -
-          tar -xf zig.tar.xz
-          sudo mv "zig-x86_64-linux-0.15.2" /opt/zig
-          sudo ln -sf /opt/zig/zig /usr/local/bin/zig
-          zig version
-
-      - name: Install system deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libtree-sitter-dev tcc
 
       - name: Install mdBook
         run: |
@@ -50,48 +33,19 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           mdbook --version
 
-      - name: Build WASM
-        run: |
-          zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
-          ls -la zig-out/bin/
-
-      - name: Build mdBook
+      - name: Build both books
         run: |
           mdbook build docs/book
           mdbook build docs/book-v2
 
-      - name: Assemble site
+      - name: Assemble book site
         run: |
-          mkdir -p site
-          cp -r docs/book/book/* site/
           mkdir -p site/v2
+          cp -r docs/book/book/* site/
           cp -r docs/book-v2/book/* site/v2/
-          WASM=zig-out/bin/heaven-freestanding.wasm
-          for pair in repl:repl.html ide:ide.html dashboard:dashboard.html docs:docs.html test:test.html process:process-frame.html debugger:debugger-frame.html; do
-            app="${pair%:*}"
-            html="${pair#*:}"
-            mkdir -p "site/$app"
-            cp -r src/vessel/public/* "site/$app/"
-            cp "src/vessel/public/$html" "site/$app/index.html"
-            cp "$WASM" "site/$app/heaven.wasm"
-          done
-          # test_suite.hvn attendu par test.html
-          cp core/test_suite.hvn site/test/test_suite.hvn
-          # VFS : copier les .hvn dans chaque app pour read_file
-          for app in repl ide test dashboard docs process debugger; do
-            # Preserve la structure (core/std/list.hvn -> site/$app/core/std/list.hvn)
-            find core lib stdlib tests -name '*.hvn' | while read -r f; do
-              dst="site/$app/$f"
-              mkdir -p "$(dirname "$dst")"
-              cp "$f" "$dst"
-            done
-            cp src/vessel/public/vfs.js "site/$app/vfs.js"
-            cp src/vessel/public/vfs_manifest.json "site/$app/vfs_manifest.json"
-          done
-          echo "=== Apps disponibles ==="
-          ls -la site/
-          echo "=== test_suite.hvn ==="
-          ls -la site/test/test_suite.hvn
+          test -f site/index.html
+          test -f site/v2/index.html
+          echo "Built Heaven books v1 and v2; no legacy browser apps or WASM shell are deployed."
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -56,7 +56,7 @@ Sélection **explicite** : flag compile-time + profil runtime.
    contenu computationnel des termes CIC **après effacement des
    preuves/quotients** (`class x` → `local.get`, `lift f p` émet `f`
    et jette la preuve). Ébauche (157 l.), fichier gelé.
-3. **MIR → WAT / WASM** (`src/backend/mir_wat.zig`, `src/platform/wasm32_wasi.zig`, `src/vessel/wasi_main.zig`, mis à jour 2026-11-20) : émission WAT avec tas linéaire 8 octets (`memory.grow`, `i64.load`/`i64.store`) et compilation croisée `-Dtarget=wasm32-wasi` vérifiée.
+3. **MIR → WAT / WASM** (`src/backend/mir_wat.zig`, `src/platform/wasm32_wasi.zig`, `src/wasm/wasi_main.zig`, mis à jour 2026-11-20) : émission WAT avec tas linéaire 8 octets (`memory.grow`, `i64.load`/`i64.store`) et compilation croisée `-Dtarget=wasm32-wasi` vérifiée.
 
 ## 5. État réel (mis à jour 2026-12-03)
 
@@ -69,7 +69,7 @@ Sélection **explicite** : flag compile-time + profil runtime.
 | TCC | `vendor/tcc` + build.zig | compilé/linké ; usage runtime à auditer |
 | x86-64 | `src/core/x86_64.zig` (37 l.) | stub `emitFromFunction(MirFunction)` |
 | emitC minimal | `src/backend/codegen.zig` (70 l.) | doublon potentiel d'expr_c, vestige ? |
-| LLVM | `src/legacy/vessel/llvm_gen.zig` (60 l.) | simulation, pas un backend |
+| LLVM | `src/legacy/llvm_gen.zig` (60 l.) | simulation, pas un backend |
 
 **État du chantier MIR** : le lowering racine partagé est livré dans
 `src/commands/mir_lower.zig` et sert à `compile-qbe`, `compile-wasm`

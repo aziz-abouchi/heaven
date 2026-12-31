@@ -8,6 +8,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
+- [`_studio_native_roadmap.md`](./_studio_native_roadmap.md) — architecture native du Studio, état réel et étapes sécurisées workspace/jobs/REPL/LSP/HDE.
 
 - [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
 
@@ -273,7 +274,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 ## Documents récents (2026-12-28)
 
 - [River continuation leases v1](./_river_continuation_leases_v1.md)
-- [Sécurité Vessel et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
+- [Sécurité réseau et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
 - [`_qtt_usage_analysis.md`](./_qtt_usage_analysis.md): conservative, path-sensitive usage intervals and the current QTT soundness boundary.
 
 

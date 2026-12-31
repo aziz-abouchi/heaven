@@ -2981,9 +2981,8 @@ const id = try self.qualifyCtorPattern(parsed);
 
     /// Charge core/http_server.hvn puis evalue (http_serve port).
     /// Bloque jusqu'a ce que @exiting soit true (via server_loop).
-    /// Appele depuis un thread dedie en remplacement de
-    /// startVesselServer (transition Lustre-Heaven, suppression de
-    /// Vessel). 2026-10-27 (E4, bloc 3.2a).
+    /// Appele directement par le mode CLI --http-serve. Le serveur
+    /// HTTP natif est independant du demarrage normal et du runtime WASM.
     pub fn runHttpServer(self: *Heaven, port: u16) HeavenError!void {
         const alloc = self.allocator;
         debugPrint("[runHttp] step=1 before readFileAlloc\n", .{});

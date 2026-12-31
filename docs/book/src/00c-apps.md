@@ -1,18 +1,14 @@
-# Applications en ligne
+# Applications Hab
 
-Toutes ces applications sont compilées en WebAssembly et tournent
-directement dans votre navigateur. Aucune installation requise.
+Les routes Hab sont servies localement par le serveur HTTP natif de Heaven ; elles ne sont pas publiées comme applications GitHub Pages. Le Studio actuel est un éditeur scratch ; les services workspace, REPL et observabilité restent en cours de réalisation. Le runtime WASM Hab est un prototype distinct, non connecté à ces routes.
 
 | Application | Description |
 |---|---|
-| **[REPL](/heaven/repl/)** | Évaluez du code Heaven |
-| **[IDE](/heaven/ide/)** | Éditeur complet |
-| **[Dashboard](/heaven/dashboard/)** | Métriques, swarm, E-Graph |
-| **[Tests](/heaven/test/)** | Suite de tests navigateur |
-| **E-Graph** | Visualiseur de graphes, non publié dans cette édition |
-| **[Process](/heaven/process/)** | Manager d'acteurs |
-| **[Debugger](/heaven/debugger/)** | Débogueur de session |
-| **[Docs API](/heaven/docs/)** | Documentation technique |
+| **`/hab` — Accueil Hab** | Entrée de la suite native |
+| **`/hab/ide` — Studio** | Éditeur scratch ; workspace natif non connecté |
+| **`/hab/repl` — REPL** | Page d'attente ; service de session à réaliser |
+| **`/hab/dashboard` — Dashboard** | Page d'attente ; snapshots runtime à connecter |
+| **`/hab/docs` — Docs** | Documentation et navigation |
 
 ## REPL inline
 

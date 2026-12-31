@@ -204,7 +204,7 @@ dédiée (micro-test avec un `let` puis `(== x "")` séparés).
 
 Conséquence pratique : `handle_static ""` (si path vide) appelle
 `fs_read_public ""` → tentative d'ouverture du répertoire
-`src/vessel/public/`, qui retourne une erreur EISDIR. Le serveur ne
+`hab/public/`, qui retourne une erreur EISDIR. Le serveur ne
 crashe PAS sur ce cas (v6 pur tient 500 req séquentielles), donc
 pas de guard nécessaire en V0.
 

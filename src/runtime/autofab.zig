@@ -89,7 +89,7 @@ pub const ForgeMetrics = struct {
 
 pub const TargetPlatform = enum {
     NativeJit,
-    WasmVessel,
+    WasmHost,
     TranspiledC,
 };
 
@@ -171,7 +171,7 @@ pub const AutoFab = struct {
                 try self.executeNativeJIT(source, entry_name, node_id);
                 bin_size = source.len;
             },
-            .WasmVessel => {
+            .WasmHost => {
                 bin_size = try self.generateWasm(source);
             },
             .TranspiledC => {
@@ -186,7 +186,7 @@ pub const AutoFab = struct {
             .binary_size_bytes = bin_size,
             .target = switch (directive.platform) {
                 .NativeJit => .Native,
-                .WasmVessel => .Wasm,
+                .WasmHost => .Wasm,
                 .TranspiledC => .Transpiled,
             },
         };
@@ -297,8 +297,8 @@ pub const AutoFab = struct {
     }
 
     fn generateWasm(self: *AutoFab, source: []const u8) !usize {
-        const tmp_file = "vessel_gen.c";
-        const out_wasm = "vessel_gen.wasm";
+        const tmp_file = "heaven_gen.c";
+        const out_wasm = "heaven_gen.wasm";
 
         try platform.fs.cwd().writeFile(.{ .sub_path = tmp_file, .data = source });
 
@@ -312,7 +312,7 @@ pub const AutoFab = struct {
             "-O",
             "ReleaseSmall",
             "--name",
-            "vessel_gen",
+            "heaven_gen",
         }, self.allocator);
 
         const term = try child.spawnAndWait();

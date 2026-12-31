@@ -65,10 +65,9 @@ Runtime : vérifier la prise en charge du profil exact avant exécution. La docu
 
 1. Spec (ce document).
 2. wasm32-freestanding : remplacer les no-op par de vraies
-   declarations extern, creer `src/vessel/public/heaven_host.js`.
+   declarations extern, creer `adaptateur hôte externe`.
 3. wasm32-wasi : completer le stub avec les vraies appels WASI.
-4. Tests d'integration : REPL web, evaluation d'un `.hvn` simple
-   dans le navigateur.
+4. Tests d'intégration : instanciation WASM avec registre d'imports hôte strict ; aucun REPL web n'est livré par cette ABI.
 
 ## Hors scope
 

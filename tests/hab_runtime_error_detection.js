@@ -4,26 +4,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const sourcePath = "hab/runtime/hab_runtime.js";
-const servedPath = "src/vessel/public/hab/runtime/hab_runtime.js";
 const source = fs.readFileSync(sourcePath, "utf8");
-const served = fs.readFileSync(servedPath, "utf8");
-const componentSourcePath = "hab/runtime/web_components.js";
-const componentServedPath = "src/vessel/public/hab/runtime/web_components.js";
-const componentSource = fs.readFileSync(componentSourcePath, "utf8");
-const componentServed = fs.readFileSync(componentServedPath, "utf8");
+const componentSource = fs.readFileSync("hab/runtime/web_components.js", "utf8");
 const debugSource = fs.readFileSync("hab/runtime/debug.html", "utf8");
-const debugServed = fs.readFileSync("src/vessel/public/hab/runtime/debug.html", "utf8");
 const reactiveSource = fs.readFileSync("hab/runtime/reactive.js", "utf8");
-const reactiveServed = fs.readFileSync("src/vessel/public/hab/runtime/reactive.js", "utf8");
 const indexSource = fs.readFileSync("hab/runtime/index.html", "utf8");
-const indexServed = fs.readFileSync("src/vessel/public/hab/runtime/index.html", "utf8");
 
-// Browser-served runtime assets must not drift from maintained sources.
-assert.equal(served, source, "Hab runtime copies must remain byte-for-byte identical");
-assert.equal(componentServed, componentSource, "Hab Web Components copies must remain byte-for-byte identical");
-assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
-assert.equal(reactiveServed, reactiveSource, "Hab reactive runtime copies must remain byte-for-byte identical");
-assert.equal(indexServed, indexSource, "Hab browser entrypoint copies must remain byte-for-byte identical");
+// The old mirrored browser assets have been retired. Keep one maintained
+// source tree and prevent the removed duplicate from silently returning.
+assert.equal(fs.existsSync("src/vessel/public/hab/runtime"), false,
+  "retired browser runtime mirror must not return");
 assert.ok(indexSource.indexOf("reactive.js") < indexSource.indexOf("web_components.js"),
   "Hab reactive runtime must load before Web Components");
 assert.equal((indexSource.split('<script src="/hab/runtime/reactive.js"></script>').length - 1), 1,
@@ -44,7 +34,7 @@ assert.equal(isErrorResult.test("ERROR: definition failed"), true);
 assert.equal(isErrorResult.test("errorish: not an error prefix"), false);
 assert.equal(isErrorResult.test("ok"), false);
 
-process.stdout.write("Hab runtime mirror and prelude error detection: OK\n");
+process.stdout.write("Hab runtime source and prelude error detection: OK\n");
 
 assert.ok(source.includes("function renderTree("), "Hab runtime must render trees recursively");
 assert.ok(source.includes("root.replaceChildren(tree)"), "Hab renderer must replace nodes without HTML parsing");

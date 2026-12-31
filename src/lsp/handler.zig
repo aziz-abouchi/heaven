@@ -168,7 +168,6 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
         \\     {"label":"evolve","kind":14,"detail":"evolution declaration"},
         \\     {"label":"transpile","kind":14,"detail":"transpile block"},
         \\     {"label":"extern","kind":14,"detail":"FFI extern block"},
-        \\     {"label":"vessel","kind":14,"detail":"WASM vessel"},
         \\     {"label":"rewrite","kind":14,"detail":"rewrite rule","insertText":"rewrite ${1:lhs} => ${0:rhs}","insertTextFormat":2},
         \\     {"label":"print","kind":3,"detail":"print value"},
         \\     {"label":"assert","kind":3,"detail":"assert condition"}

@@ -186,10 +186,7 @@ attendu.
 
 ## V
 
-**Vessel** — Serveur HTTP **en Zig** embarque dans le binaire Heaven.
-Sert le REPL web (WebAssembly + JS + endpoints API) sur le port
-10999. Voir aussi : **serveur HTTP statique natif** (`core/http.hvn`,
-100% Heaven, port 8080, fichiers statiques).
+**Vessel** — Ancien serveur HTTP web en Zig, retiré du dépôt le 2026-12-31. Il ne fait plus partie de l'architecture Heaven. Le serveur Web actuel est natif Heaven : `core/http_server.hvn`, lancé par `heaven --http-serve PORT`.
 
 
 ---

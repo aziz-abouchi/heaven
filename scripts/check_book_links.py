@@ -13,6 +13,7 @@ BACKTICK = chr(96)
 INLINE_CODE = re.compile(BACKTICK + r'+[^' + BACKTICK + r']*' + BACKTICK + r'+')
 errors = []
 checked = 0
+NATIVE_SERVER = (ROOT / 'core/http_server.hvn').read_text(encoding='utf-8')
 for book in BOOKS:
     if not book.is_dir():
         errors.append(str(book.relative_to(ROOT)) + ': book source directory missing')
@@ -28,12 +29,10 @@ for book in BOOKS:
                 continue
             path_text = unquote(parsed.path)
             checked += 1
-            if path_text.startswith('/heaven/'):
-                route = path_text[len('/heaven/'):].strip('/').split('/', 1)[0]
-                routes = {'repl': 'repl.html', 'ide': 'ide.html', 'dashboard': 'dashboard.html', 'test': 'test.html', 'process': 'process-frame.html', 'debugger': 'debugger-frame.html', 'docs': 'docs.html'}
-                target_file = routes.get(route)
-                if target_file is None or not (ROOT / 'src/vessel/public' / target_file).is_file():
-                    errors.append(f'{source.relative_to(ROOT)}: missing published app route {path_text!r}')
+            if path_text == '/hab' or path_text.startswith('/hab/'):
+                route = path_text.rstrip('/') or '/hab'
+                if route not in NATIVE_SERVER:
+                    errors.append(f'{source.relative_to(ROOT)}: missing native Hab route {path_text!r}')
                 continue
             candidate = (source.parent / path_text).resolve()
             if not candidate.exists():

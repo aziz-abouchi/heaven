@@ -12,7 +12,7 @@
       ],
       "result": "void",
       "capability": "console.write",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "host-io"
     },
     {
@@ -24,7 +24,7 @@
       ],
       "result": "void",
       "capability": "console.error",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "host-io"
     },
     {
@@ -36,7 +36,7 @@
       ],
       "result": "void",
       "capability": "network.websocket.connect",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -48,7 +48,7 @@
       ],
       "result": "void",
       "capability": "network.websocket.send",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -60,7 +60,7 @@
       ],
       "result": "void",
       "capability": "network.webrtc.connect",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -74,7 +74,7 @@
       ],
       "result": "void",
       "capability": "network.webrtc.send",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -83,7 +83,7 @@
       "params": [],
       "result": "u32",
       "capability": "network.queue.drain",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -95,7 +95,7 @@
       ],
       "result": "void",
       "capability": "network.queue.peer_id",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -106,7 +106,7 @@
       ],
       "result": "u8",
       "capability": "network.queue.message_type",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -117,7 +117,7 @@
       ],
       "result": "u64",
       "capability": "network.queue.timestamp",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "clock.read"
     },
     {
@@ -128,7 +128,7 @@
       ],
       "result": "u32",
       "capability": "network.queue.payload_ptr",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -139,7 +139,7 @@
       ],
       "result": "u32",
       "capability": "network.queue.payload_len",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -150,7 +150,7 @@
       ],
       "result": "void",
       "capability": "network.queue.release",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -162,7 +162,7 @@
       ],
       "result": "void",
       "capability": "console.log.legacy",
-      "adapter": "unresolved-in-audited-adapters",
+      "adapter": "external-host-required",
       "effect": "host-io"
     },
     {
@@ -174,7 +174,7 @@
       ],
       "result": "void",
       "capability": "console.stdout",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "host-io"
     },
     {
@@ -186,7 +186,7 @@
       ],
       "result": "void",
       "capability": "console.stderr",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "host-io"
     },
     {
@@ -198,7 +198,7 @@
       ],
       "result": "usize32",
       "capability": "vfs.read",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "filesystem.read"
     },
     {
@@ -210,7 +210,7 @@
       ],
       "result": "void",
       "capability": "vfs.copy",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "filesystem.read"
     },
     {
@@ -219,7 +219,7 @@
       "params": [],
       "result": "f64",
       "capability": "clock.monotonic",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "clock.read"
     },
     {
@@ -231,7 +231,7 @@
       ],
       "result": "void",
       "capability": "network.send.legacy",
-      "adapter": "unresolved-in-audited-adapters",
+      "adapter": "external-host-required",
       "effect": "network"
     },
     {
@@ -256,7 +256,7 @@
       ],
       "result": "void",
       "capability": "metrics.emit",
-      "adapter": "no-op-in-repl",
+      "adapter": "external-host-required",
       "effect": "metrics.write"
     },
     {
@@ -270,10 +270,10 @@
       ],
       "result": "usize32",
       "capability": "network.local_llm.query",
-      "adapter": "explicit-in-repl",
+      "adapter": "external-host-required",
       "effect": "network.sync",
       "authorization": "explicit-host-opt-in",
-      "notes": "Legacy synchronous XHR to localhost:11434; disabled unless the embedding host sets globalThis.heavenHostCapabilities.localLlmQuery = true."
+      "notes": "This import requires an explicit opt-in enforced by the embedding host. No browser host adapter is shipped with Heaven."
     },
     {
       "name": "send_proof_response",
@@ -286,13 +286,9 @@
       ],
       "result": "void",
       "capability": "network.proof.response",
-      "adapter": "partial",
-      "hostAdapters": {
-        "repl.html": "explicit",
-        "repl-frame.html": "stub"
-      },
+      "adapter": "external-host-required",
       "effect": "network",
-      "notes": "REPL stores response and peer id; REPL-frame adapter is currently a no-op."
+      "notes": "No browser adapter is shipped. An embedding host must implement and authorize this network capability."
     },
     {
       "name": "send_work_steal_response",
@@ -305,13 +301,9 @@
       ],
       "result": "void",
       "capability": "network.work_steal.response",
-      "adapter": "unresolved",
-      "hostAdapters": {
-        "repl.html": "missing",
-        "repl-frame.html": "missing"
-      },
+      "adapter": "external-host-required",
       "effect": "network",
-      "notes": "Extern declared by network handlers; no adapter found in the audited REPL hosts."
+      "notes": "No browser adapter is shipped. An embedding host must implement and authorize this network capability."
     }
   ],
   "artifactPath": "zig-out/bin/heaven-freestanding.wasm",

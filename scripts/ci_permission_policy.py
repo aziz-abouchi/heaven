@@ -114,3 +114,8 @@ def action_reference_errors(path, source, approved_actions):
                 f"{path}:{line_number}: unapproved action revision: {reference}"
             )
     return errors
+
+
+def requires_zig_toolchain_verification(workflow_source):
+    """Only workflows that compile Zig/WASM must pin and verify the Zig archive."""
+    return "zig build" in workflow_source or "Build WASM" in workflow_source

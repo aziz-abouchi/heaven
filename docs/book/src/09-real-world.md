@@ -164,25 +164,31 @@ médiateur — il traduit `Int` Heaven en `int` C, et réciproquement.
 pour les cas simples, pas pour les structures complexes (records,
 callbacks). C'est une limite documentée.
 
-## 6. Vessel et le REPL web
+## 6. Le serveur Web natif Hab
 
-Heaven embarque aussi un serveur web plus riche, appelé **Vessel**,
-écrit en Zig. Il sert :
+Le service Web cible est désormais le serveur HTTP natif de Heaven,
+chargé depuis `core/http_server.hvn` par `heaven --http-serve PORT`.
+Il sert les routes Hab sans serveur Zig historique, sans VFS navigateur historique
+et sans bridge JavaScript privilégié.
 
-- Le **REPL web** : `https://aziz-abouchi.github.io/heaven`
-- Le module **WASM** compilé
-- Les **tests navigateur**
-- Quelques **endpoints API**
+Les routes disponibles comprennent :
 
-L'intérêt : on peut essayer Heaven **sans rien installer**. Un
-navigateur, une URL, et l'environnement complet est disponible.
+- `/hab` : accueil de la suite Hab ;
+- `/hab/ide` : éditeur scratch local, sans workspace persistant ;
+- `/hab/repl` : page d'attente, le service de session natif reste à réaliser ;
+- `/hab/dashboard` : page d'attente, les snapshots runtime ne sont pas encore raccordés ;
+- `/hab/docs` : documentation de la suite.
 
-C'est une décision philosophique autant que technique. Le logiciel
-libre a souvent un **seuil** : télécharger, installer, configurer.
-Vessel abaisse ce seuil à zéro. Le scientifique et philosophe des
-sciences Bruno Latour parlait de « **centres de calcul** » : les
-lieux où l'on peut essayer les choses sans engagement. Vessel est un
-tel centre — on peut essayer Heaven avant de décider de l'adopter.
+Les assets publics sont lus depuis `hab/public/` par une capability
+de lecture dédiée. Le serveur actuel est une première version
+séquentielle : il ne constitue pas encore le control plane complet
+d'un environnement de développement.
+
+L'objectif produit reste de permettre l'expérimentation sans
+installation lourde. Cette expérience doit toutefois reposer sur des
+services natifs sûrs, des sessions explicites et des capacités
+minimales ; une page Web qui ressemble à un outil ne prouve pas que
+son backend existe.
 
 ## 7. Ce qui reste fragile
 
@@ -190,7 +196,7 @@ Il faut être **honnête** sur l'état de V0. Ce qui marche :
 
 - `readFile`, `writeFile`, `print`, `readLine` (via effets).
 - Le serveur HTTP statique (`core/http.hvn`).
-- Vessel et le REPL web.
+- Le serveur HTTP natif Hab et l'éditeur scratch ; le workspace, le REPL web et les jobs natifs restent à construire.
 - Les acteurs en mode séquentiel.
 - L'ABI C pour les cas simples.
 
@@ -199,8 +205,7 @@ Ce qui reste en chantier :
 - **ABI C complète** — structures, callbacks, gestion mémoire
   partagée.
 - **Acteurs préemptifs** — D8 vraies continuations (2-3 sessions).
-- **Endpoints HTTP dynamiques** — `/api/egraph` pour la viz, non
-  servis actuellement.
+- **Services Studio** — workspace sécurisé, sauvegarde, jobs build/test/run, REPL natif et diagnostics structurés restent à intégrer. `/api/test` est un stub ; `/api/egraph` expose un snapshot limité.
 - **DebugAllocator** — fuite intermittente, contournée par
   `HEAVEN_NO_LEAK_CHECK=1`.
 - **TCO complète** — la récursion terminale simple marche, la TCO
@@ -231,12 +236,12 @@ stable, les extensions sont progressives.
   verrous par construction. Trois primitives : `spawn`, `tell`,
   `recv`.
 - L'**ABI C** permet d'appeler du code C existant. En V0, partiel.
-- **Vessel** sert le REPL web et abaisse le seuil d'entrée à zéro.
+- **Le serveur HTTP natif Hab** sert l'interface sans runtime web historique ; les services de développement restent progressifs.
 - V0 est stable mais **incomplet** : voir la section 7 pour les
   frontières exactes.
 
 Le philosophe Bruno Latour aurait vu dans ces ponts (effets, ABI,
-Vessel) des **médiateurs** entre mondes : le pur et l'impur, le
+le serveur Web natif Hab) des **médiateurs** entre mondes : le pur et l'impur, le
 calculable et l'exécutable, l'abstrait et le concret. Heaven est
 fait de tels ponts — petits, explicites, contrôlés.
 
@@ -245,6 +250,5 @@ Au chapitre suivant, on continue dans le monde réel : les
 les importer, comment les nommer.
 
 *Vérifiable : les exemples `readFile`, `writeFile`, `extern fn`,
-et l'accès à Vessel fonctionnent tels quels dans le REPL ou dans le
-navigateur (selon le cas).*
+et le serveur Hab natif fonctionne via `heaven --http-serve`; le REPL navigateur n'est pas encore connecté.*
 

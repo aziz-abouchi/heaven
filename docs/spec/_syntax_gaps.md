@@ -266,7 +266,7 @@ mais etait byte-identique a `x86_64_linux.zig` (`posix.fork`,
 - TCC ne compile que sur x86_64-linux/macos. Sur les autres cibles,
   `tcc_stub.c` retourne NULL -> `error.TccInitFailed`.
 - Autofab est utilise par : `main.zig`, `runtime/heaven.zig`
-  (5 sites), `shell/init.zig`, `vessel/bridge.zig`.
+  (5 sites), `shell/init.zig`. Le bridge web historique a été retiré.
 - **Impact** : sur aarch64-macos, wasm32-*, x86_64-windows, les
   commandes qui passent par autofab (forge/JIT) echouent
   proprement. Le reste du langage fonctionne.
@@ -285,7 +285,7 @@ kanren (`src/logic/kanren_expr.zig`).
 
 **Caracteristiques :**
 - Backend : `Matrix` (pas `Store`) — depend de l'archi en cours
-  de depreciation (voir `_vessel_decouple.md`, D9).
+  de transition historique ; l'ancien serveur web a été retiré sur la branche `refactor/remove-vessel-runtime`.
 - Aucun mot-cle REPL : pas de `?-`. Pas exposable au shell.
 - Aucun test : ni unitaire Zig, ni `.hvn`.
 - Usage reel : seul `:explain` (`cmdExplain`) interroge le KB Prolog.

@@ -108,7 +108,7 @@ clauses) côté JS, puis charge le wasm et appelle `heavenEvalRaw` :
       return readOutput();
     }
 
-`heavenEvalRaw` (dans `src/vessel/wasm_entry.zig`) fait `h.eval(line)`
+`heavenEvalRaw` (dans `src/wasm/browser_entry.zig`) fait `h.eval(line)`
 directement, comme `--eval-file`. À l'inverse `heavenEval` route via
 `cmds.eval`, qui refuse les patterns user-defined
 (`counter_view state = ...` → ArityMismatch).

@@ -1395,9 +1395,9 @@ pub fn build(b: *std.Build) void {
             .{
                 .root_source_file = b.path(
                     if (target.result.os.tag == .wasi)
-                        "src/vessel/wasi_main.zig"
+                        "src/wasm/wasi_main.zig"
                     else if (target.query.cpu_arch == .wasm32)
-                        "src/vessel/wasm_entry.zig"
+                        "src/wasm/browser_entry.zig"
                     else
                         "src/main.zig",
                 ),
@@ -1559,15 +1559,6 @@ pub fn build(b: *std.Build) void {
             .flags = &.{"-std=c99"},
         });
     }
-
-    // Step: sync-tests — copie test_suite.hvn vers vessel/public/ pour WASM
-    const sync_tests = b.addSystemCommand(&.{"cp"});
-    sync_tests.addArgs(&.{ "core/test_suite.hvn", "src/vessel/public/test_suite.hvn" });
-    const sync_step = b.step("sync-tests", "Copy test_suite.hvn to vessel/public/ for WASM");
-    sync_step.dependOn(&sync_tests.step);
-
-    // Rendre la synchronisation automatique lors de l'installation (y compris WASM)
-    b.getInstallStep().dependOn(sync_step);
 
     // Steps : docgen — regenere les valeurs factuelles dans README.
     // Attention : 'doc' est deja pris (generate doc d'un .hvn), donc
@@ -1786,7 +1777,7 @@ pub fn build(b: *std.Build) void {
     }) });
 
     const test_telemetry_store = b.addTest(.{ .root_module = b.createModule(.{
-        .root_source_file = b.path("src/vessel/telemetry_store.zig"),
+        .root_source_file = b.path("src/core/telemetry_store.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{

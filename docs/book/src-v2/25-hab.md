@@ -216,10 +216,7 @@ et le rendu DOM réel.
 ## 7. État du runtime navigateur au 25 décembre 2026
 
 Le runtime navigateur n'est plus seulement une cible décrite : un prototype
-WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
-`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
-identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
-et monte le composant compteur.
+WASM exécutable existe dans `hab/runtime/`, sans copie servie par le serveur natif. Le prototype charge `heaven.wasm`, installe un prelude Hab et monte le composant compteur lorsqu'il est hébergé par un environnement WASM adapté. Il n'est pas branché sur les routes Studio.
 
 Le pont vérifie les exports WASM attendus et les plages mémoire avant
 lecture/écriture. Il refuse les noms d'applications invalides, les tags
@@ -230,8 +227,7 @@ Le prelude échoue explicitement si une définition ne peut pas être installée
 l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
 la gestion générale des attributs/événements, le diff ciblé, ni les tests
 DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
-du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
-déléguées à des iframes et des ponts JavaScript.
+du code Heaven. Les anciennes pages iframe et leurs bridges ont été retirés. `/hab/ide` est encore un éditeur scratch ; `/hab/repl` et `/hab/dashboard` sont des pages d'attente jusqu'à l'arrivée de services natifs.
 
 Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
 critères d'acceptation. Le runtime doit être décrit selon ce qui est
@@ -322,14 +318,11 @@ Ouvrir ensuite les routes locales :
 |---|---|---|
 | `/hab` | Entrée de la suite | Page d'accueil, pas un control plane complet |
 | `/hab/ide` | Prototype d'éditeur | Ne garantit pas un workspace natif avec sauvegarde, LSP et build intégrés |
-| `/hab/repl` | REPL navigateur | Le moteur WASM et ses imports déterminent les capacités disponibles |
-| `/hab/dashboard` | Télémétrie navigateur/runtime | Ne pas confondre compteurs WASM et métriques OS attribuées |
+| `/hab/repl` | Page d'attente | Le service de session natif n'est pas encore connecté |
+| `/hab/dashboard` | Page d'attente | Les snapshots natifs et leur provenance ne sont pas encore connectés |
 | `/hab/docs` | Documentation | Selon le serveur, certains contenus peuvent rester statiques |
 
-Ces chemins sont ceux de l'interface historique actuellement documentée.
-Leur présence ne prouve pas que toutes les routes utilisent le routeur Hab
-ni que le service natif a remplacé VESSEL. Vérifier le point d'entrée HTTP
-et les tests d'intégration avant de conclure qu'une page est raccordée.
+Ces routes sont servies par le serveur HTTP natif Heaven. Leur présence ne prouve pas que les services workspace, REPL, jobs ou observabilité sont implémentés ; les pages d'attente le signalent explicitement.
 
 ### 8.2 Choisir le bon moteur
 
