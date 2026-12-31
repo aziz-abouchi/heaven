@@ -5,7 +5,6 @@
 //! (exit code = 8 bits, insuffisant pour un i64).
 
 const std = @import("std");
-const builtin = @import("builtin");
 const platform = @import("platform");
 
 const mir = @import("mir");
