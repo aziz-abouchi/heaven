@@ -169,7 +169,10 @@ const egraph_mod = b.createModule(.{
 
     def test_ignores_imports_inside_line_comments(self):
         data = INVENTORY.build_inventory({
-            "src/kernel/kernel.zig": '// const strategy = @import("strategy.zig");\\nconst std = @import("std");\\n'
+            "src/kernel/kernel.zig": """// const strategy = @import("strategy.zig");
+const url = "https://example.invalid/path";
+const std = @import("std");
+"""
         })
         self.assertEqual(["std"], [item["module"] for item in data["imports"]])
         self.assertEqual(0, data["unresolved_import_count"])

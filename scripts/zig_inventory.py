@@ -171,7 +171,7 @@ def strip_line_comments(content: str) -> str:
 
 def build_reachability(files: dict[str, str], sources: list[dict], imports: list[dict]) -> tuple[list[str], list[str], list[str]]:
     """Approximate reachability from statically declared build.zig roots."""
-    tracked = {item["path"] for item in sources}
+    tracked = {item["path"] for item in sources if item["path"] not in ("build.zig", "build.zig.zon")}
     roots = set()
     for path, content in files.items():
         if posixpath.basename(path) == "build.zig":
