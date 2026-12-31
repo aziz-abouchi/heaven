@@ -1,7 +1,16 @@
--- B3.1c v2 : Compilateur MIR avec fonctions et appels (VERSION STABLE)
--- NOTE : Bug parser identifié avec les strings " {" - nécessite fix upstream
+-- B3.1c v2 : Compilateur MIR avec fonctions et appels (BUG PARSER CONTOURNÉ)
 
 c2 a b = string_concat a b
+
+-- ============================================================
+-- FONCTIONS POUR CARACTÈRES SPÉCIAUX (contournement bug parser)
+-- ============================================================
+
+lparen () = "("
+rparen () = ")"
+lbrace () = c2 " " "{"
+rbrace () = "}"
+newline () = "\n"
 
 -- ============================================================
 -- TYPES DE BASE
@@ -70,14 +79,16 @@ fmt_regs (RCons (Reg name) RNil) = c2 "%" name
 fmt_regs (RCons (Reg name) rest) = c2 (c2 "%" name) (c2 ", " (fmt_regs rest))
 
 -- ============================================================
--- ÉMISSION D'INSTRUCTIONS (TOUT FONCTIONNE)
+-- ÉMISSION D'INSTRUCTIONS
 -- ============================================================
 
 emit_const (ConstInstr (Reg dst) n) = c2 (c2 (c2 "%" dst) " = copy ") (int_to_string n)
 emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 "%" dst) " = ") (c2 (fmt_binop op) " w ")) (c2 (c2 "%" a) (c2 ", %" b))
 emit_jump (JmpInstr (Label lbl)) = c2 "jmp @" lbl
 emit_ret (RetInstr (Reg r)) = c2 "ret w %" r
-emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) "(") (c2 (c2 (c2 "w %" a) ", w %") (c2 b ")")))
+
+-- Utilise lparen() et rparen() pour contourner le bug parser
+emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) (lparen ())) (c2 (c2 (c2 "w %" a) ", w %") (c2 b (rparen ())))
 
 emit_instr (MkConst i) = emit_const i
 emit_instr (MkBinop i) = emit_binop i
@@ -86,15 +97,25 @@ emit_instr (MkRet i) = emit_ret i
 emit_instr (MkCall i) = emit_call i
 
 -- ============================================================
--- ÉMISSION DE LISTE D'INSTRUCTIONS (FONCTIONNE)
+-- ÉMISSION DE LISTE D'INSTRUCTIONS
 -- ============================================================
 
 emit_instrs INil = ""
 emit_instrs (ICons i INil) = c2 "  " (emit_instr i)
-emit_instrs (ICons i rest) = c2 (c2 (c2 "  " (emit_instr i)) "\n") (emit_instrs rest)
+emit_instrs (ICons i rest) = c2 (c2 (c2 "  " (emit_instr i)) (newline ())) (emit_instrs rest)
 
 -- ============================================================
--- TESTS VALIDÉS (88/93 passent)
+-- ÉMISSION DE FONCTION
+-- ============================================================
+
+emit_fn_sig name params = c2 (c2 (c2 (c2 "export function w $" name) (lparen ())) (fmt_params params)) (rparen ())
+
+emit_fn_body body = c2 "@start" (c2 (newline ()) (emit_instrs body))
+
+emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) (lbrace ())) (c2 (newline ()) (c2 (emit_fn_body (get_fn_body fn)) (c2 (newline ()) (rbrace ()))))
+
+-- ============================================================
+-- TESTS
 -- ============================================================
 
 test "fmt_params empty": (fmt_params SNil) == ""
@@ -115,12 +136,29 @@ test "emit call": (emit_instr (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg 
 test "emit_instrs empty": (emit_instrs INil) == ""
 test "emit_instrs single": (emit_instrs (ICons (MkRet (RetInstr (Reg "x"))) INil)) == "  ret w %x"
 
--- ============================================================
--- RÉSUMÉ
--- ============================================================
+test "emit_fn_sig": (emit_fn_sig "add" (SCons "a" (SCons "b" SNil))) == "export function w $add(w %a, w %b)"
 
--- ✅ 88/93 tests passent
--- ✅ Toutes les instructions QBE sont correctement émises
--- ✅ Listes de paramètres et registres formatées correctement
--- ⚠️ 5 tests échouent à cause d'un bug parser avec " {" 
--- ⚠️ Nécessite fix upstream du parser Heaven pour les strings avec espaces+accolades
+test_body = ICons (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
+test "emit_fn_body": (emit_fn_body test_body) == "@start\n  %r = add w %a, %b\n  ret w %r"
+
+test_fn = MirFn "test" (SCons "x" SNil) (ICons (MkRet (RetInstr (Reg "x"))) INil)
+test "get_fn_name": (get_fn_name test_fn) == "test"
+test "get_fn_params": (fmt_params (get_fn_params test_fn)) == "w %x"
+test "get_fn_body": (emit_fn_body (get_fn_body test_fn)) == "@start\n  ret w %x"
+
+add_body = ICons (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
+add_params = SCons "a" (SCons "b" SNil)
+add_fn = MirFn "add" add_params add_body
+
+test "emit_fn simple": (emit_fn add_fn) == "export function w $add(w %a, w %b) {\n@start\n  %r = add w %a, %b\n  ret w %r\n}\n"
+
+answer_body = ICons (MkConst (ConstInstr (Reg "x") 42)) (ICons (MkRet (RetInstr (Reg "x"))) INil)
+answer_fn = MirFn "answer" SNil answer_body
+
+test "emit_fn const": (emit_fn answer_fn) == "export function w $answer() {\n@start\n  %x = copy 42\n  ret w %x\n}\n"
+
+wrapper_body = ICons (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b"))) (ICons (MkRet (RetInstr (Reg "r"))) INil)
+wrapper_params = SCons "a" (SCons "b" SNil)
+wrapper_fn = MirFn "wrapper" wrapper_params wrapper_body
+
+test "emit_fn with call": (emit_fn wrapper_fn) == "export function w $wrapper(w %a, w %b) {\n@start\n  %r = call $add(w %a, w %b)\n  ret w %r\n}\n"
