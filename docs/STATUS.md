@@ -315,13 +315,13 @@ Résultats de référence (`docs/spec/_bench.md`) :
 
 ## Top priorités
 
-- **HTTP fullstack E4** (1-2 sessions de conception). `core/http_server.hvn` : inventaire sockets `.hvn`, JSON-RPC encode/decode en `.hvn`, decision statiques Zig vs `.hvn`. Voir `_http_fullstack_plan.md`.
-- **E5** : matrix/autofab -> `src/legacy/`. Apres E4.
-- **effects-consolidation** (1-2 sessions). `perform`/`handle`/`yield`/`resume` coherents. Pre-requis MPST-V2 et A-3b-3.
-- **hkt-v1b** (2 sessions, decision A vs B). Dispatch typeclass.
-- **mpst-v2a** (2 sessions). Multipartite + projection.
-- **metacircularite-patterns** (2-3 sessions). Manque #2 de `_metacircularite_chantier.md`.
-- **quotients-expose** (2-3 sessions). Kernel pret, exposition `.hvn` reste.
+- **Studio — Workspace API natif** : ouvrir/lister/lire/sauvegarder avec sessions, capabilities, confinement de chemins, atomicité et tests symlink/TOCTOU.
+- **Studio — Job service natif** : build/test/run corrélés, sorties bornées, séquences monotones, reprise et annulation seulement si supportée.
+- **HTTP natif** : durcir framing HTTP, limites, timeouts, backpressure, concurrence et shutdown ; le serveur actuel reste V0 séquentiel.
+- **WASM host ABI** : fournir un registre strict et des adapters hôtes explicitement autorisés ; aucun hôte navigateur complet n'est livré.
+- **MIR / run unique** : migration du chemin d'exécution et parité différentielle.
+- **OTP / MPST** : mailbox multi-producteur et garanties de progression à démontrer.
+- **GREEN & FAST** : mesures reproductibles et optimisation sémantiquement préservée.
 
 
 ### 2026-10-08 : Pipeline de Lowering (D21)
