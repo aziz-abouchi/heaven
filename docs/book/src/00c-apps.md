@@ -4,11 +4,11 @@ Les routes Hab sont servies par le serveur HTTP natif de Heaven. Le Studio actue
 
 | Application | Description |
 |---|---|
-| **[Accueil Hab](/hab)** | Entrée de la suite native |
-| **[Studio](/hab/ide)** | Éditeur scratch ; workspace natif non connecté |
-| **[REPL](/hab/repl)** | Page d'attente ; service de session à réaliser |
-| **[Dashboard](/hab/dashboard)** | Page d'attente ; snapshots runtime à connecter |
-| **[Docs](/hab/docs)** | Documentation et navigation |
+| **`/hab` — Accueil Hab** | Entrée de la suite native |
+| **`/hab/ide` — Studio** | Éditeur scratch ; workspace natif non connecté |
+| **`/hab/repl` — REPL** | Page d'attente ; service de session à réaliser |
+| **`/hab/dashboard` — Dashboard** | Page d'attente ; snapshots runtime à connecter |
+| **`/hab/docs` — Docs** | Documentation et navigation |
 
 ## REPL inline
 
