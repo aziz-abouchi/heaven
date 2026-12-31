@@ -285,6 +285,12 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [`_qtt_usage_analysis.md`](./_qtt_usage_analysis.md): conservative, path-sensitive usage intervals and the current QTT soundness boundary.
 
 
+## Optimisation autonome et métrologie
+
+- [Optimiseur récursif avec preuves et rollback](https://github.com/aziz-abouchi/heaven/issues/1011) — chantier d'analyse, transformation, validation, mesure FAST/GREEN et réversibilité pour Heaven et le code utilisateur.
+- [Métrologie GREEN énergie/ressources](https://github.com/aziz-abouchi/heaven/issues/1012) — mesures reproductibles d'énergie, CPU, mémoire et I/O, avec limites explicites.
+- [Campagnes A/B appariées](https://github.com/aziz-abouchi/heaven/issues/926) — protocole comparatif contrôlé ; ne pas revendiquer de gain sans preuves.
+
 ## Pédagogie et mesure
 
 - [Parcours d'apprentissage](./_learning_experience.md) : progression, exemples, exercices, illustrations et vérification éditoriale.
