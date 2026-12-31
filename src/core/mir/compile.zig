@@ -14,7 +14,7 @@ inline fn debugPrint(comptime fmt: []const u8, args: anytype) void {
 
 inline fn tracePrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime is_freestanding) return;
-    if (platform.getenv("HEAVEN_DEBUG") == null) return;
+    if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
     platform.debug.print(fmt, args);
 }
 
@@ -1139,7 +1139,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
             const apply_func_node = store.get(node.payload);
-            if (platform.getenv("HEAVEN_DEBUG") != null) {
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                 const raw = node.span_a.slice(store.pool.items);
                 const fn_name = if (apply_func_node.tag == .sym)
                     store.interner.resolve(apply_func_node.payload)
@@ -1264,7 +1264,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // Support des lambdas inline parsées comme symboles "λ" ou "lambda"
             // Format typique : (λ param_names body) ou (λ param type body)
             if (std.mem.eql(u8, op_name, "λ") or std.mem.eql(u8, op_name, "lambda")) {
-                if (platform.getenv("HEAVEN_DEBUG") != null) {
+                if (platform.hasEnvVar("HEAVEN_DEBUG")) {
                     tracePrint("[MIR] Lambda inline detected, argc={d}\n", .{args.len});
                     for (args, 0..) |arg_id, i| {
                         const arg_node = store.get(arg_id);
@@ -1865,7 +1865,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, op);
                 return dest;
             }
-            if (platform.getenv("HEAVEN_DEBUG") != null) tracePrint("[MIR] UnsupportedExpr call op={s} argc={d}\n", .{ op_name, args.len });
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) tracePrint("[MIR] UnsupportedExpr call op={s} argc={d}\n", .{ op_name, args.len });
             return error.UnsupportedExpr;
         },
         .lambda => {
@@ -1878,7 +1878,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             return error.UnsupportedExpr;
         },
         else => {
-            if (platform.getenv("HEAVEN_DEBUG") != null) tracePrint("[MIR] UnsupportedExpr other expr tag={d} ({s}), id={d}\n", .{ @intFromEnum(node.tag), @tagName(node.tag), id });
+            if (platform.hasEnvVar("HEAVEN_DEBUG")) tracePrint("[MIR] UnsupportedExpr other expr tag={d} ({s}), id={d}\n", .{ @intFromEnum(node.tag), @tagName(node.tag), id });
             return error.UnsupportedExpr;
         },
     }
