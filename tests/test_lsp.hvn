@@ -49,3 +49,6 @@ test "frame validity rejects junk after carriage return": F.frame_valid (bad_cr_
 test "length parser rejects oversized header span": F.parse_len_checked_start "Content-Length: 1" 8193 == (0 - 1)
 test "offset length parser rejects oversized header span": F.parse_len_from_sep "Content-Length: 1" 0 8193 == (0 - 1)
 test "separator scan rejects offset beyond header budget": F.find_sep "x" 8193 == (0 - 1)
+test "offset parser rejects negative frame offset": F.frame_valid_from (two_frames 0) (0 - 1) == false
+test "offset parser rejects negative length offset": F.parse_len_from (two_frames 0) (0 - 1) == (0 - 1)
+test "length parser rejects separator beyond input": F.parse_len_checked_start "Content-Length: 1" 40 == (0 - 1)
