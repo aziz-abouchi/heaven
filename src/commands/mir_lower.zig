@@ -26,7 +26,7 @@ pub fn compileRoot(
     errdefer mf.deinit();
     mf.engine = engine;
 
-    const skip_std = platform.getenvFlagEnabled("HEAVEN_NO_STD_FNS");
+    const skip_std = try platform.getenvFlagEnabled("HEAVEN_NO_STD_FNS");
 
     // Compiler d'abord la racine : elle determine les fonctions atteignables.
     mf.is_root = true;
@@ -53,7 +53,7 @@ pub fn compileRoot(
     if (!skip_std) try mf.precompileReachableUserFns();
 
     // La fusion SCC intervient apres la construction du graphe atteignable.
-    const scc_infos = if (platform.getenvFlagEnabled("HEAVEN_SCC_FUSION"))
+    const scc_infos = if (try platform.getenvFlagEnabled("HEAVEN_SCC_FUSION"))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
