@@ -166,6 +166,8 @@ La décision de désengagement est suivie par [l'issue #992](https://github.com/
 | Z4 CI sans Zig | Non démontré | Job clean sans Zig, sans fallback, couvrant build/test/compiler |
 | Z5 retrait du bootstrap | Non commencé | Suppression après réussite de Z3/Z4 et procédure de récupération éprouvée |
 
+**Premier relevé statique de Z0 (main `4fe87c9`, 2026-12-31) :** 286 fichiers suivis en `.zig` : 274 sous `src/`, 4 sous `tests/`, 3 sous `bench/`, 3 sous `vendor/`, 1 sous `scripts/` et `build.zig` à la racine. `build.zig.zon` et les manifests vendor sont des dépendances de build supplémentaires, non incluses dans ce nombre de sources. Ce comptage ne couvre pas encore les invocations indirectes, imports, jobs CI, caches, artefacts générés ni références documentaires ; il ne constitue donc pas la clôture de Z0.
+
 **Automatisation de Z0 :** l'inventaire reproductible des sources, invocations, dépendances et jobs CI est suivi dans [#1010](https://github.com/aziz-abouchi/heaven/issues/1010). Cette automatisation ne vaut pas migration : chaque entrée doit encore être classée, possédée et dotée d'un remplaçant et d'un critère de retrait.
 
 **Travaux liés :** [#1011](https://github.com/aziz-abouchi/heaven/issues/1011) porte l'optimiseur récursif vérifiable ; [#1012](https://github.com/aziz-abouchi/heaven/issues/1012) porte la métrologie GREEN. Ils doivent accompagner la migration Heaven-native sans repousser le jalon P0 de désengagement Zig (#992).
