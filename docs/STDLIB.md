@@ -96,7 +96,8 @@ Wrappers UDP sur magics `@net_*_udp`. ✅
 | `udp_socket cap` | `@net_socket_udp` |
 | `udp_set_timeout cap fd secs` | `@net_set_timeout` (capability `net:set_timeout`, distinct from `net:recvfrom`) |
 | `udp_sendto cap fd ip port data` | `@net_sendto` |
-| `udp_recvfrom cap fd` | `@net_recvfrom` |
+| `udp_recvfrom cap fd` | `@net_recvfrom` (returns an empty string on receive failure) |
+| `udp_close cap fd` | `@net_close_udp` (`net:close_udp`) |
 
 Convention : l'appelant acquiert les capabilities.
 
@@ -122,7 +123,7 @@ Type : `Fd = Int`.
 
 ## `stdlib/net/dns.hvn` + `dns_parse.hvn`
 
-DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client vérifie le transaction ID attendu, mais la couverture réseau reproductible et le cycle de vie complet du socket restent à valider.
+DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client vérifie le transaction ID et la question renvoyée, puis ferme explicitement le socket UDP. La couverture réseau reproductible reste à valider.
 
 ### `dns.hvn`
 | Fonction | Sémantique |
