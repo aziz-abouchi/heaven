@@ -209,7 +209,7 @@ pub const McpServer = struct {
         }
         return std.fmt.allocPrint(
             self.allocator,
-            "{{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{s},\\"id\\":{s}}}",
+            "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{s}}}",
             .{ result_json, id_buf.items },
         );
     }
