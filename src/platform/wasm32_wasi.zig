@@ -323,6 +323,9 @@ pub const profiler = struct {
         utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         stime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         maxrss: u64 = 0,
+        // WASI Preview 1 exposes no process RSS counter. Keep the
+        // normalized field present and zero so the profiler reports null.
+        max_rss_bytes: usize = 0,
     };
     pub fn getResourceUsage() ResourceUsage { return .{}; }
 };
