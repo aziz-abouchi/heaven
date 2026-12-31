@@ -52,6 +52,10 @@ pub fn mkBinop(store: *expr.Store, op: []const u8, dst: []const u8, lhs: []const
     return try store.apply(try store.sym("MkBinop"), &.{instr});
 }
 
+pub fn mkCmp(store: *expr.Store, op: []const u8, dst: []const u8, lhs: []const u8, rhs: []const u8) !expr.Id {
+    const instr = try store.apply(try store.sym("CmpInstr"), &.{ try store.sym(op), try mkReg(store, dst), try mkReg(store, lhs), try mkReg(store, rhs) });
+    return try store.apply(try store.sym("MkCmp"), &.{instr});
+}
 pub fn mkInstrList(store: *expr.Store, instrs: []const expr.Id) !expr.Id {
     var list = try store.sym("INil");
     var i: usize = instrs.len;
@@ -276,6 +280,12 @@ test "Thin Bridge E2E C03: MIR arithmetic and bit corpus to QBE via Heaven emitt
             const rhs = fields.next() orelse return error.InvalidCorpus;
             const binop = if (std.mem.eql(u8, op, "band")) "And" else if (std.mem.eql(u8, op, "bor")) "Or" else if (std.mem.eql(u8, op, "shl")) "Shl" else "Shr";
             try corpus_instrs.append(allocator, try mkBinop(heaven.store, binop, dst, lhs, rhs));
+        } else if (std.mem.eql(u8, op, "cmp_lt") or std.mem.eql(u8, op, "cmp_eq")) {
+            const dst = fields.next() orelse return error.InvalidCorpus;
+            const lhs = fields.next() orelse return error.InvalidCorpus;
+            const rhs = fields.next() orelse return error.InvalidCorpus;
+            const cmpop = if (std.mem.eql(u8, op, "cmp_lt")) "Lt" else "Eq";
+            try corpus_instrs.append(allocator, try mkCmp(heaven.store, cmpop, dst, lhs, rhs));
         } else if (std.mem.eql(u8, op, "ret")) {
             const reg = fields.next() orelse return error.InvalidCorpus;
             try corpus_instrs.append(allocator, try mkRet(heaven.store, reg));
@@ -285,7 +295,7 @@ test "Thin Bridge E2E C03: MIR arithmetic and bit corpus to QBE via Heaven emitt
             return error.UnsupportedCorpusOpcode;
         }
     }
-    try std.testing.expectEqual(@as(?i64, 3), expected);
+    try std.testing.expectEqual(@as(?i64, 1), expected);
     const body_list = try mkInstrList(heaven.store, corpus_instrs.items);
     const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{}, body_list);
 
