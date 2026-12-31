@@ -72,3 +72,19 @@ test "status renderer rejects trailing JSON data":
 
 test "status renderer rejects malformed JSON input":
   (SR.status_json_complete "{" (J.json_parse "{" 0)) == false
+
+test "status updated validator accepts nonempty string":
+  SR.status_updated_valid (J.JStr "2026-12-31") == true
+
+test "status sections validator accepts array":
+  SR.status_sections_valid (J.JArr J.JVNil) == true
+
+test "status object lookup returns updated value":
+  J.json_obj_get
+    (J.JPCons (J.JPair "updated" (J.JStr "2026-12-31")) J.JPNil)
+    "updated" == (J.JStr "2026-12-31")
+
+test "status schema helper accepts valid fields":
+  SR.status_document_valid_updated
+    (J.JStr "2026-12-31")
+    (J.JArr J.JVNil) == true
