@@ -397,3 +397,17 @@ une ABI portable. Ne pas élargir les exceptions sans contrat typé explicite.
 Le callsite de trace de `src/core/mir/interp.zig` a également été migré de
 l'ancienne lecture `platform.getenv` à `platform.hasEnvVar` : il s'agit d'une
 sonde de présence, sans besoin de posséder la valeur.
+
+
+## Corpus partage C03 — operations binaires
+
+Le corpus partage `tests/backend/mir_qbe_common.tsv` conserve les operations arithmetiques C02 et ajoute `band`, `bor`, `shl` et `shr` dans une fonction MIR sequentielle. Le cas choisi utilise des valeurs positives : le resultat attendu est `3`. Le backend Zig emet respectivement QBE `and`, `or`, `shl` et `sar`; l'emetteur Heaven expose les memes operations ADT et le meme mapping, avec `Shr` explicitement arithmetique.
+
+| Variante MIR | Zig QBE | Emetteur Heaven | Corpus partage |
+|---|---|---|---|
+| `band` | `and` | `And` -> `and` | C03 |
+| `bor` | `or` | `Or` -> `or` | C03 |
+| `shl` | `shl` | `Shl` -> `shl` | C03 |
+| `shr` | `sar` | `Shr` -> `sar` | C03 |
+
+**Limites de preuve inchangées :** C03 ajoute une couverture de generation commune et un cas positif, mais ne couvre pas les valeurs negatives, les comptes de decalage hors plage, ni les comparaisons `cmp_lt` / `cmp_eq`. Il ne prouve pas l'execution native du QBE emis par Heaven. Le corpus C03 et les modifications de parseurs n'ont pas encore ete executes dans cette session ; aucune ligne de la matrice ne doit donc etre requalifiee comme test passant.
