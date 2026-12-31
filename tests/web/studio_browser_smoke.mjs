@@ -57,6 +57,19 @@ try {
   assert.equal(await editor.inputValue(), 'fn main = 42  ');
   assert.equal(await page.locator('#count').innerText(), '14');
 
+  const keyboardSave = page.waitForEvent('download');
+  await editor.press('Control+s');
+  const keyboardDownload = await keyboardSave;
+  assert.equal(keyboardDownload.suggestedFilename(), 'scratch.hvn', 'Ctrl+S must export the scratch buffer');
+  const keyboardDownloadPath = await keyboardDownload.path();
+  assert.ok(keyboardDownloadPath);
+  assert.equal(await readFile(keyboardDownloadPath, 'utf8'), 'fn main = 42  ');
+  const keyboardOpen = page.waitForEvent('filechooser');
+  await editor.press('Control+o');
+  const chooser = await keyboardOpen;
+  await chooser.setFiles({ name: 'shortcut.hvn', mimeType: 'text/plain', buffer: Buffer.from('fn shortcut = 7', 'utf8') });
+  assert.equal(await editor.inputValue(), 'fn shortcut = 7', 'Ctrl+O must import through the explicit local file picker');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.title(), 'Heaven Studio');
   assert.equal(await page.locator('#source').isVisible(), true);
