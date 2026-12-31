@@ -242,3 +242,18 @@ Ce contrat décrit le MIR actuellement présent dans le dépôt. Il ne constitue
 Le MIR générique doit rester indépendant des détails de chaque cible. Les choix propres à une ABI, aux layouts, aux exceptions, à l'ordonnanceur, à la mémoire ou aux appels natifs appartiennent à des couches MIR-JVM, MIR-BEAM ou MIR-native dérivées du Core/MIR et d'un profil de capacités versionné. Ces couches sont prospectives : aucune n'est déclarée implémentée ici.
 
 Un lowering ciblé doit être justifié par l'une des stratégies Reuse, Adapt, Lower ou Implement, et satisfaire les tests de compatibilité sémantique. Il doit conserver les informations de source nécessaires aux diagnostics et aux vérifications différentielles. Voir `spec/_target_native_compilation.md`.
+
+
+## 13. Thin Bridge MIR → Heaven → QBE (PR #1068, non fusionnée)
+
+Le contrat visé est décrit dans [`docs/spec/_thin_bridge_mir_qbe.md`](spec/_thin_bridge_mir_qbe.md).
+L'adaptateur doit préserver les instructions, l'ordre des arguments, les
+arités des constructeurs et la structure des listes lorsqu'il matérialise
+le MIR sous forme d'ADT Heaven. L'émetteur `.hvn` est responsable de la
+traduction vers QBE IL.
+
+Cette section ne modifie pas les garanties des consommateurs MIR décrits
+ci-dessus : le Thin Bridge reste un chantier de branche tant que son test E2E,
+les contrôles de fidélité et la CI complète ne sont pas verts sur le même SHA.
+Un échec d'arité est une erreur de contrat, pas une invitation à relâcher la
+validation ou à inventer des arguments.
