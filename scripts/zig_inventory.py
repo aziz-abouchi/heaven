@@ -157,7 +157,10 @@ def build_inventory(files: dict[str, str]) -> dict:
         "references": references,
         "limitations": [
             "Path-based categories are heuristic and require human review.",
+            "Import extraction uses a lexical pattern, not a Zig parser; comments and string examples may create false positives.",
+            "Build module alias extraction is heuristic and may miss unusual build.zig construction patterns.",
             "Dynamic shell indirection and generated commands may require manual discovery.",
+            "Non-UTF-8 and binary tracked files are skipped by the text scanner.",
             "A source/import inventory does not prove runtime linkage or Zig independence.",
             "Tree-sitter Zig grammar is syntax tooling, not the Zig compiler.",
         ],
