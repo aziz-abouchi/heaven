@@ -45,8 +45,9 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
     defer store.deinit();
 
     var scope = Scope.init(allocator);
-    try scope.addBuiltins();
     defer scope.deinit();
+    if (scope.allocation_failed) return error.OutOfMemory;
+    try scope.addBuiltins();
 
     var diags = DiagnosticList.init(allocator);
     defer diags.deinit();
