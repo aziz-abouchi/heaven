@@ -66,6 +66,10 @@ try {
   const modifiedSource = localSource + '-- unsaved edit\n';
   await editor.fill(modifiedSource);
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/);
+  await editor.fill(localSource);
+  assert.doesNotMatch(await page.locator('#editor-state').innerText(), /Modified locally/, 'reverting to the imported baseline must clear the modified status');
+  assert.match(await page.locator('#editor-state').innerText(), /Imported locally: imported.hvn/);
+  await editor.fill(modifiedSource);
 
   await page.locator('#local-file').setInputFiles({
     name: 'invalid.hvn',
@@ -95,6 +99,9 @@ try {
   assert.match(await page.locator('#editor-state').innerText(), /Exported locally/, 'successful export must clear the modified status');
   await editor.fill(modifiedSource + '-- edited after export\n');
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'editing after export must mark the new baseline as modified');
+  await editor.fill(modifiedSource);
+  assert.doesNotMatch(await page.locator('#editor-state').innerText(), /Modified locally/, 'reverting to the exported baseline must clear the modified status');
+  assert.match(await page.locator('#editor-state').innerText(), /Exported locally: scratch.hvn/);
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
     const button = page.getByRole('button', { name: action });
