@@ -21,6 +21,7 @@ pub const Typer = struct {
     node_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     node_end_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     pub fn init(allocator: std.mem.Allocator, store: *const Store, diags: *DiagnosticList) Typer {
         var self = Typer{
@@ -29,9 +30,9 @@ pub const Typer = struct {
             .diags = diags,
             .allocator = allocator,
         };
-        self.type_env.put(allocator, "+", 0) catch {};
-        self.type_env.put(allocator, "-", 0) catch {};
-        self.type_env.put(allocator, "print", 0) catch {};
+        self.type_env.put(allocator, "+", 0) catch { self.allocation_failed = true; };
+        self.type_env.put(allocator, "-", 0) catch { self.allocation_failed = true; };
+        self.type_env.put(allocator, "print", 0) catch { self.allocation_failed = true; };
         return self;
     }
 
@@ -169,11 +170,11 @@ pub const Typer = struct {
                         const vnode = self.store.get(val_id);
                         if (vnode.tag == .lambda) {
                             const arity = self.countLambdaParams(val_id);
-                            self.fn_arity.put(self.allocator, name, arity) catch {};
+                            self.fn_arity.put(self.allocator, name, arity) catch { self.allocation_failed = true; };
                         }
                     }
                 }
-                self.type_env.put(self.allocator, name, val_type) catch {};
+                self.type_env.put(self.allocator, name, val_type) catch { self.allocation_failed = true; };
                 return val_type;
             },
             .relation => return 0,
@@ -367,4 +368,19 @@ test "typer does not reuse a node type across mutable environments" {
     // 41 here, despite the typing environment now assigning 73.
     try typer.type_env.put(allocator, "contextual_value", 73);
     try std.testing.expectEqual(@as(Type, 73), typer.infer(symbol));
+}
+
+test "typer reports allocation failure instead of silently dropping bindings" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var typer = Typer.init(fixed.allocator(), &store, &diags);
+    defer typer.deinit();
+
+    try std.testing.expect(typer.allocation_failed);
 }
