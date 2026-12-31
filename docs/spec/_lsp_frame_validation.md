@@ -14,6 +14,11 @@ bytes belonging to a following frame could be passed to the JSON handler.
 - `frame_valid` verifies that the declared body length is available before
   dispatch.
 - `parse_body_checked` extracts exactly the declared body length.
+- Offset-aware `parse_len_from`, `frame_valid_from`,
+  `parse_body_from_checked` and `frame_next_offset` support strict parsing
+  of coalesced frames in an existing buffer.
+- The obsolete permissive recursive length parser was removed; the checked
+  decimal parser is now the sole implementation.
 - `serve_once_buffer` rejects malformed or truncated frames before invoking
   a method handler.
 
@@ -31,6 +36,7 @@ bytes belonging to a following frame could be passed to the JSON handler.
 ## Validation
 
 The Heaven tests cover complete frames, malformed lengths, truncated bodies,
-and payload extraction bounded by Content-Length. CI results for the exact
+payload extraction bounded by Content-Length, and offset parsing of two
+coalesced frames. CI results for the exact
 branch head remain the acceptance gate. No formal proof or performance gain
 is claimed.
