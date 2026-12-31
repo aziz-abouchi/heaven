@@ -201,14 +201,14 @@ pub const Typer = struct {
         if (a.eql(b)) return true;
         switch (a) {
             .var_t => |v| {
-                self.subst.bind(v, b) catch return false;
+                self.subst.bind(v, b) catch {};
                 return true;
             },
             else => {},
         }
         switch (b) {
             .var_t => |v| {
-                self.subst.bind(v, a) catch return false;
+                self.subst.bind(v, a) catch {};
                 return true;
             },
             else => {},
