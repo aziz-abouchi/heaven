@@ -30,7 +30,7 @@ dns_qname_scan ptr off size steps =
 -- label-length bytes and the terminating root label.
 dns_qname_scan_from ptr off size start steps =
   if off >= size then 0 - 1
-  else if off - start > 255 then 0 - 1
+  else if off - start >= 255 then 0 - 1
   else if steps > 127 then 0 - 1
   else dns_qname_scan_byte_from ptr off size start steps (peek_byte ptr off)
 
