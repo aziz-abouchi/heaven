@@ -48,3 +48,9 @@ lf = @char_string 10
 crlf = string_concat cr lf
 test "HTTP parser rejects CR without LF": (_invalid_method (string_concat "GET / HTTP/1.1" cr)) == ""
 test "HTTP parser rejects empty version": (_invalid_path (string_concat "GET / " (string_concat crlf crlf))) == ""
+
+test "HTTP parser rejects unsupported method" : (_invalid_method "PUT / HTTP/1.1\\r\\n\\r\\n") == ""
+test "HTTP parser rejects absolute-form target" : (_invalid_path "GET http://example.test/ HTTP/1.1\\r\\n\\r\\n") == ""
+test "HTTP parser rejects unsupported version" : (_invalid_path "GET / HTTP/2.0\\r\\n\\r\\n") == ""
+test "HTTP parser accepts HTTP/1.0" : (H.req_path (H.parse_request "GET / HTTP/1.0\\r\\n\\r\\n")) == "/"
+test "HTTP parser accepts POST" : (H.req_method (H.parse_request "POST /api/test HTTP/1.1\\r\\n\\r\\n")) == "POST"
