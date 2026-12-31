@@ -3,10 +3,25 @@
 
 data Array = MkArray Int Int Int
 
-array_new cap =
+-- Int est signe sur 64 bits : borner cap avant cap*8.
+-- La limite garantit que la taille en octets reste representable.
+array_max_capacity = 1152921504606846975
+array_half_max_capacity = 576460752303423487
+
+array_capacity_valid cap =
+  (if (< cap 0) false (<= cap array_max_capacity))
+
+array_empty = (MkArray 0 0 0)
+
+array_new_valid cap =
   let bytes = cap * 8 in
   let ptr = (raw_alloc bytes) in
   (MkArray ptr 0 cap)
+
+array_new cap =
+  (if (array_capacity_valid cap)
+    (array_new_valid cap)
+    array_empty)
 
 array_length (MkArray _ len _) = len
 array_capacity (MkArray _ _ cap) = cap
@@ -41,9 +56,9 @@ array_resize_valid old_ptr len old_cap new_cap =
   (MkArray new_ptr new_len new_cap)
 
 array_resize (MkArray old_ptr len old_cap) new_cap =
-  (if (< new_cap 0)
-    (MkArray old_ptr len old_cap)
-    (array_resize_valid old_ptr len old_cap new_cap))
+  (if (array_capacity_valid new_cap)
+    (array_resize_valid old_ptr len old_cap new_cap)
+    (MkArray old_ptr len old_cap))
 
 -- push_do : ecrit v en position len (assume len < cap).
 array_push_do (MkArray ptr len cap) v =
@@ -53,10 +68,19 @@ array_push_do (MkArray ptr len cap) v =
 -- push_fit : resize puis push_do.
 -- Capacite suivante : un tableau cree avec cap=0 doit pouvoir croitre.
 -- La premiere allocation utile passe a 1, puis la croissance double.
-array_next_capacity cap = (if (< cap 1) 1 (cap * 2))
+array_next_capacity cap =
+  (if (< cap 1)
+    1
+    (if (< cap array_half_max_capacity)
+      (cap * 2)
+      array_max_capacity))
 
-array_push_fit (MkArray ptr len cap) v =
-  (array_push_do (array_resize (MkArray ptr len cap) (array_next_capacity cap)) v)
+array_push_fit arr v =
+  (let cap = (array_capacity arr) in
+   let next_cap = (array_next_capacity cap) in
+   (if (< cap next_cap)
+     (array_push_do (array_resize arr next_cap) v)
+     arr))
 
 -- push : branchement via helpers (eviter if multi-ligne).
 array_push arr v =
