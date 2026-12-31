@@ -62,10 +62,19 @@ dns_resolve_a_com_query query server =
   let cap_send = (cap_acquire "net:sendto") in
   let cap_recv = (cap_acquire "net:recvfrom") in
   let cap_timeout = (cap_acquire "net:set_timeout") in
+  let cap_close = (cap_acquire "net:close_udp") in
   let fd = (udp.udp_socket cap_sock) in
-  let _ = (udp.udp_set_timeout cap_timeout fd 3) in
+  (dns_resolve_a_com_query_fd query server fd cap_send cap_recv cap_timeout cap_close)
+
+dns_resolve_a_com_query_fd query server fd cap_send cap_recv cap_timeout cap_close =
+  if fd < 0 then ""
+  else (dns_resolve_a_com_query_open query server fd cap_send cap_recv cap_timeout cap_close)
+
+dns_resolve_a_com_query_open query server fd cap_send cap_recv cap_timeout cap_close =
+  let _timeout = (udp.udp_set_timeout cap_timeout fd 3) in
   let _sent = (udp.udp_sendto cap_send fd server 53 query) in
   let resp = (udp.udp_recvfrom cap_recv fd) in
+  let _closed = (udp.udp_close cap_close fd) in
   resp
 
 -- ─── Résolution et validation de la réponse ───
