@@ -36,7 +36,7 @@ L'arbre Git à la base auditée contient 2 010 entrées, dont 334 fichiers sous 
 | Acteurs / OTP | `src/runtime/actor/`, tests `tests/otp*.hvn` | Acteurs, cycle de vie, mailboxes et tests OTP sont présents. L'intégration complète avec continuations transférables et exécution multi-worker reste une obligation distincte. |
 | MPST | `src/core/mpst.zig` | Projection de session typée présente. Elle ne démontre pas à elle seule terminaison distribuée, tolérance aux partitions ou reprise après panne. |
 | Self-hosting | `src/selfhost/`, tests `tests/selfhost_*.sh`, `build.zig` | Des composants et parcours Heaven existent, mais le build principal est encore piloté par Zig et `build.zig` impose Zig 0.15.x. |
-| Hab / outils | `src/vessel/`, `hab/`, `src/lsp/`, `src/commands/`, `tools/` | Les frontières entre framework Hab, IDE/Studio, HDE, CLI et outils auxiliaires doivent être rendues explicites. |
+| Hab / outils | `core/http_server.hvn`, `hab/`, `src/lsp/`, `src/commands/`, `tools/` | L'ancien bridge web a été retiré sur `refactor/remove-vessel-runtime` ; les frontières entre framework Hab, Studio, HDE, CLI et outils auxiliaires restent à rendre explicites. |
 | Observabilité / Green & Fast | `src/core/profiler.zig`, `src/platform/profiler_*.zig`, `bench/`, `docs/spec/_green_fast.md` | Le contrat distingue les métriques indisponibles des zéros et exige mesures reproductibles. Les objectifs ne sont pas des garanties globales. |
 
 ## 3. Propriétaires canoniques proposés
