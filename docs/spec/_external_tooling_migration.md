@@ -24,7 +24,7 @@ Heaven tooling.
 | Current path | Responsibility | Heaven destination | Migration priority / boundary |
 |---|---|---|---|
 | `tools/heaven-doctor.py` | Environment and bootstrap diagnosis | `tools/doctor.hvn`, `tools/doctor/*.hvn` | High. Complete structured checks, versions, JSON/text, strict mode; process/environment access through explicit host effects. |
-| `scripts/status_gen.py` | Render `docs/STATUS.md` from JSON | `tools/status_render.hvn` + `tools/status.hvn` | High. Rendering core is the first Heaven slice; replace Python only after byte-identical differential output. |
+| `scripts/status_gen.py` | Render `docs/STATUS.md` from JSON | `tools/status_render.hvn` + `tools/status_gen.hvn` | High. Rendering core is the first Heaven slice; replace Python only after byte-identical differential output. |
 | `scripts/docgen.py` | Execute tests and update factual README markers | `tools/docs/docgen.hvn` | High. Requires process execution, bounded output capture and fail-closed exit status handling. |
 | `scripts/doctest.py` | Extract and run book REPL examples | `tools/docs/doctest.hvn` | High. File scanning, extraction, process supervision and timeouts required. |
 | `scripts/book_check_v2.py` | Extract/classify/run v2 book blocks and MCP checks | `tools/docs/book_check.hvn` | High. Reuse shared Markdown/fence scanner; don't duplicate doctest logic. |
@@ -92,3 +92,19 @@ is the CI/developer entry point and no live reference remains.
 Unknown metrics remain unknown, not zero. RAPL package energy must not be
 reported as per-process energy. C benchmark fixtures are not counted as
 migration debt because they are intentional reference implementations.
+
+
+## First implemented migration slice: status generation
+
+- `tools/status_render.hvn` owns the pure Markdown rendering logic.
+- `tools/status_gen.hvn` owns the initial Heaven-side file orchestration:
+  read `docs/status.json`, validate the top-level object shape, render, then
+  write `docs/STATUS.md`.
+- Invocation: `heaven --eval-file tools/status_gen.hvn`.
+- The Python implementation remains the reference and is not removed.
+- Remaining acceptance work: exact byte-for-byte differential output,
+  fail-closed malformed nested records, a Heaven-native `--check` mode,
+  CI execution through the Heaven entry point, and reproducible performance
+  and resource measurements.
+- The initial Heaven writer must not be used as the sole CI generator until
+  those gates pass.
