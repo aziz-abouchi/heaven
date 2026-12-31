@@ -2973,6 +2973,28 @@ test "HM occurs-check and generalization reject cyclic Core type graphs" {
     try std.testing.expectError(error.CyclicType, infer.substituteSchemeType(malformed, &replacements));
 }
 
+test "HM graph walkers accept shared acyclic type nodes" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const arrow = try store.sym("->");
+    const integer = try store.sym("Int");
+    const shared = try store.apply(arrow, &.{ integer, integer });
+    const root = try store.apply(arrow, &.{ shared, shared });
+
+    try std.testing.expect(!(try infer.occurs("_t0", root)));
+    const resolved = try infer.resolveDeep(root);
+    try std.testing.expectEqual(root, resolved);
+
+    var replacements = std.StringHashMap(Id).init(allocator);
+    defer replacements.deinit();
+    try replacements.put("_t0", integer);
+    try std.testing.expectEqual(root, try infer.substituteSchemeType(root, &replacements));
+}
+
 test "HM generalization rejects non-type Core terms" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
