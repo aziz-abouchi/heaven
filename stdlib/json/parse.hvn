@@ -266,9 +266,16 @@ json_arr_after s acc (JOk v np) = (json_arr_at s acc v (json_skip s np))
 json_arr_after s acc JErr = JErr
 json_arr_at s acc v j =
   if (>= j (string_length s)) then JErr
-  else if (= (string_char_at s j) 44) then (json_arr_loop s (json_skip s (+ j 1)) (JVCons v acc))
+  else if (= (string_char_at s j) 44) then (json_arr_after_comma s (json_skip s (+ j 1)) (JVCons v acc))
   else if (= (string_char_at s j) 93) then (JOk (JArr (jv_rev (JVCons v acc) JVNil)) (+ j 1))
   else JErr
+
+-- A comma requires another value. Do not let the empty-container case
+-- in json_arr_loop accept a closing bracket after a comma.
+json_arr_after_comma s i acc =
+  if (>= i (string_length s)) then JErr
+  else if (= (string_char_at s i) 93) then JErr
+  else (json_arr_after s acc (json_parse s i))
 
 -- Accesseurs
 json_as_int_finish (JOk (JNum n) p) = n
@@ -338,9 +345,16 @@ json_obj_after_val s acc k (JOk v np) = (json_obj_at s acc k v (json_skip s np))
 json_obj_after_val s acc k JErr = JErr
 json_obj_at s acc k v j =
   if (>= j (string_length s)) then JErr
-  else if (= (string_char_at s j) 44) then (json_obj_loop s (json_skip s (+ j 1)) (JPCons (JPair k v) acc))
+  else if (= (string_char_at s j) 44) then (json_obj_after_comma s (json_skip s (+ j 1)) (JPCons (JPair k v) acc))
   else if (= (string_char_at s j) 125) then (JOk (JObj (jv_rev_pair (JPCons (JPair k v) acc) JPNil)) (+ j 1))
   else JErr
+
+-- A comma requires another key/value pair. Reject a closing brace here
+-- instead of re-entering the empty-object branch.
+json_obj_after_comma s i acc =
+  if (>= i (string_length s)) then JErr
+  else if (= (string_char_at s i) 125) then JErr
+  else (json_obj_key s i acc)
 
 -- Accesseurs objects
 json_obj_get JPNil k = JNull
