@@ -1,16 +1,16 @@
--- B3.1c v2 : Compilateur MIR avec fonctions et appels (BUG PARSER CONTOURNÉ)
+-- B3.1c v3 : Compilateur MIR avec fonctions et appels (BUG PARSER CORRIGÉ !)
 
 c2 a b = string_concat a b
 
 -- ============================================================
--- FONCTIONS POUR CARACTÈRES SPÉCIAUX (contournement bug parser)
+-- CONSTANTES
 -- ============================================================
 
-lparen () = "("
-rparen () = ")"
-lbrace () = c2 " " "{"
-rbrace () = "}"
-newline () = "\n"
+lparen = "("
+rparen = ")"
+lbrace = " {"
+rbrace = "}"
+newline = "\n"
 
 -- ============================================================
 -- TYPES DE BASE
@@ -86,9 +86,7 @@ emit_const (ConstInstr (Reg dst) n) = c2 (c2 (c2 "%" dst) " = copy ") (int_to_st
 emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 "%" dst) " = ") (c2 (fmt_binop op) " w ")) (c2 (c2 "%" a) (c2 ", %" b))
 emit_jump (JmpInstr (Label lbl)) = c2 "jmp @" lbl
 emit_ret (RetInstr (Reg r)) = c2 "ret w %" r
-
--- Utilise lparen() et rparen() pour contourner le bug parser
-emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) (lparen ())) (c2 (c2 (c2 "w %" a) ", w %") (c2 b (rparen ())))
+emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) lparen) (c2 (c2 (c2 "w %" a) ", w %") (c2 b rparen))
 
 emit_instr (MkConst i) = emit_const i
 emit_instr (MkBinop i) = emit_binop i
@@ -102,17 +100,17 @@ emit_instr (MkCall i) = emit_call i
 
 emit_instrs INil = ""
 emit_instrs (ICons i INil) = c2 "  " (emit_instr i)
-emit_instrs (ICons i rest) = c2 (c2 (c2 "  " (emit_instr i)) (newline ())) (emit_instrs rest)
+emit_instrs (ICons i rest) = c2 (c2 (c2 "  " (emit_instr i)) newline) (emit_instrs rest)
 
 -- ============================================================
 -- ÉMISSION DE FONCTION
 -- ============================================================
 
-emit_fn_sig name params = c2 (c2 (c2 (c2 "export function w $" name) (lparen ())) (fmt_params params)) (rparen ())
+emit_fn_sig name params = c2 (c2 (c2 (c2 "export function w $" name) lparen) (fmt_params params)) rparen
 
-emit_fn_body body = c2 "@start" (c2 (newline ()) (emit_instrs body))
+emit_fn_body body = c2 "@start" (c2 newline (emit_instrs body))
 
-emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) (lbrace ())) (c2 (newline ()) (c2 (emit_fn_body (get_fn_body fn)) (c2 (newline ()) (rbrace ()))))
+emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) lbrace) (c2 newline (c2 (emit_fn_body (get_fn_body fn)) (c2 newline (c2 rbrace newline))))
 
 -- ============================================================
 -- TESTS
