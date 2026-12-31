@@ -1,6 +1,6 @@
-# Applications en ligne
+# Applications Hab
 
-Les routes Hab sont servies par le serveur HTTP natif de Heaven. Le Studio actuel est un éditeur scratch ; les services workspace, REPL et observabilité restent en cours de réalisation. Le runtime WASM Hab est un prototype distinct, non connecté à ces routes.
+Les routes Hab sont servies localement par le serveur HTTP natif de Heaven ; elles ne sont pas publiées comme applications GitHub Pages. Le Studio actuel est un éditeur scratch ; les services workspace, REPL et observabilité restent en cours de réalisation. Le runtime WASM Hab est un prototype distinct, non connecté à ces routes.
 
 | Application | Description |
 |---|---|
