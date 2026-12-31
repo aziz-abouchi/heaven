@@ -44,8 +44,12 @@ array_push_do (MkArray ptr len cap) v =
   (MkArray ptr (len + 1) cap)
 
 -- push_fit : resize puis push_do.
+-- Capacite suivante : un tableau cree avec cap=0 doit pouvoir croitre.
+-- La premiere allocation utile passe a 1, puis la croissance double.
+array_next_capacity cap = (if (< cap 1) 1 (cap * 2))
+
 array_push_fit (MkArray ptr len cap) v =
-  (array_push_do (array_resize (MkArray ptr len cap) (cap * 2)) v)
+  (array_push_do (array_resize (MkArray ptr len cap) (array_next_capacity cap)) v)
 
 -- push : branchement via helpers (eviter if multi-ligne).
 array_push arr v =
