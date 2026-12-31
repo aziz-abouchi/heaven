@@ -3,7 +3,7 @@
 > **Référence d'architecture :** [docs/ARCHITECTURE.md](../ARCHITECTURE.md) définit désormais les six composants propriétaires et les quatre programmes de convergence. Les axes A–F ci-dessous restent une vue de pilotage et de livraison, pas six architectures concurrentes. Les PR #743–#754 sont des lots rattachés à ces composants, pas douze sous-systèmes.
 
 
-**Synchronisation :** 2026-12-31 (snapshot main `bd9150060eaa3ca2c8e0f66241b9a94592633d8c`).  
+**Synchronisation :** 2026-12-31 (snapshot main `4898d8c8c6c0cceea9bde473478149bd2b06a379`).  
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -14,7 +14,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides) ; CI et déploiement Book/WASM REPL verts sur `c500116c` (le main actuel a avancé avec #1052) (le main actuel a avancé avec #1052).
 
 - **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054) compte 286 fichiers, 1 232 imports, 120 alias et 19 imports non résolus sur son HEAD. Catégorisation heuristique, audit humain restant. Migration vers un bootstrap autonome ouverte ; aucun jalon Z3/Z4 démontré.
-- **FAST/GREEN (#638, #926, #946, #1011, #1012)** : déploiement Book/WASM REPL `53001907316` et intégrité des liens `53001907351` verts ; CI main `53001907328` terminée avec succès (`static-contracts`, `vfs-manifest`, `build-and-test`). La campagne #96 comporte 101 processus par implémentation/workload mais n'est pas appariée et mesure le tree synthétique #950, pas `main`. Ratios Heaven/Zig : 1,758×, 1,365×, 1,663× ; énergie, allocations et copies non mesurées. Aucun gain global n'est revendiqué.
+- **FAST/GREEN (#638, #926, #946, #1011, #1012)** : déploiement Book/WASM REPL `53001907316` et intégrité des liens `53001907351` verts ; CI main `53006894366` et déploiement `53006894375` encore en cours ; intégrité des liens `53006894398` verte. La campagne #96 comporte 101 processus par implémentation/workload mais n'est pas appariée et mesure le tree synthétique #950, pas `main`. Ratios Heaven/Zig : 1,758×, 1,365×, 1,663× ; énergie, allocations et copies non mesurées. Aucun gain global n'est revendiqué.
 - **Forge (#1022)** : les poids internes ne sont pas des scores de performance ; correction Sparsemax et validation des variantes requises.
 - **MIR (#1013)** : `run` n'utilise pas encore MIR par défaut.
 - **VESSEL (#1019)** : migration en cours ; le contrôle CI de sécurité postMessage est encore présent et doit être remplacé avant suppression.
