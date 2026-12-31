@@ -61,7 +61,7 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
     typer.node_positions = &bridge.node_positions;
     typer.node_end_positions = &bridge.node_end_positions;
     typer.checkAll();
-    if (typer.allocation_failed) return error.OutOfMemory;
+    if (typer.allocation_failed or diags.allocation_failed) return error.OutOfMemory;
 
     // v2 : walker unbound. Opt-in via HEAVEN_CHECK_STRICT=1.
     var unbound: usize = 0;
