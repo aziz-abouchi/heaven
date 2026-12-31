@@ -1,6 +1,6 @@
 -- tools/status_render.hvn
 -- Pure Heaven renderer for docs/status.json -> docs/STATUS.md.
--- File/process orchestration remains in the transitional Python wrapper.
+-- File/process orchestration lives in tools/status_gen.hvn; Python remains the reference.
 import "stdlib/json/parse.hvn" as J
 
 cat3 a b c = (string_concat a (string_concat b c))
