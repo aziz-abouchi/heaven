@@ -74,12 +74,47 @@ fn processBenchStmt(
     last_expr.* = try alloc.dupe(u8, trimmed);
 }
 
-fn cpuNsFrom(ru: platform.profiler.ResourceUsage) u64 {
+fn cpuNsFrom(ru: anytype) ?u64 {
+    // Une plateforme qui n'expose pas explicitement la disponibilité
+    // ne doit pas transformer ses valeurs par défaut (souvent zéro)
+    // en mesure CPU.
+    if (comptime @hasField(@TypeOf(ru), "cpu_time_available")) {
+        if (!ru.cpu_time_available) return null;
+    } else {
+        return null;
+    }
+
     const u = @as(u64, @intCast(ru.utime.sec)) * std.time.ns_per_s
         + @as(u64, @intCast(ru.utime.usec)) * std.time.ns_per_us;
     const s = @as(u64, @intCast(ru.stime.sec)) * std.time.ns_per_s
         + @as(u64, @intCast(ru.stime.usec)) * std.time.ns_per_us;
     return u + s;
+}
+
+fn cpuDeltaNs(before: anytype, after: @TypeOf(before)) ?u64 {
+    const start = cpuNsFrom(before) orelse return null;
+    const end = cpuNsFrom(after) orelse return null;
+    if (end < start) return null;
+    return end - start;
+}
+
+test "bench CPU metric remains unavailable when platform has no counter" {
+    const Usage = struct {
+        utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
+        stime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
+        cpu_time_available: bool = false,
+    };
+    try std.testing.expectEqual(@as(?u64, null), cpuNsFrom(Usage{}));
+    try std.testing.expectEqual(@as(?u64, null), cpuDeltaNs(Usage{}, Usage{}));
+}
+
+test "bench CPU metric preserves a measured zero delta" {
+    const Usage = struct {
+        utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
+        stime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
+        cpu_time_available: bool = true,
+    };
+    try std.testing.expectEqual(@as(?u64, 0), cpuDeltaNs(Usage{}, Usage{}));
 }
 
 const BenchStats = struct {
@@ -240,6 +275,7 @@ pub fn runBenchPhase(
 
     var cpu_samples = try alloc.alloc(u64, n);
     defer alloc.free(cpu_samples);
+    var cpu_samples_available = true;
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
@@ -281,9 +317,12 @@ pub fn runBenchPhase(
         const ru1 = platform.profiler.getResourceUsage();
 
         wall_samples[i] = @intCast(t1 - t0);
-        const c0 = cpuNsFrom(ru0);
-        const c1 = cpuNsFrom(ru1);
-        cpu_samples[i] = if (c1 >= c0) c1 - c0 else 0;
+        if (cpuDeltaNs(ru0, ru1)) |cpu_ns| {
+            cpu_samples[i] = cpu_ns;
+        } else {
+            cpu_samples[i] = 0;
+            cpu_samples_available = false;
+        }
     }
 
     const store_after = heaven.store.stats();
@@ -299,7 +338,11 @@ pub fn runBenchPhase(
         .{ phase_name, src_path, n, m, total },
     );
     printStats("wall", operation_name, computeStats(wall_samples));
-    printStats("cpu", operation_name, computeStats(cpu_samples));
+    if (cpu_samples_available) {
+        printStats("cpu", operation_name, computeStats(cpu_samples));
+    } else {
+        platform.debug.print("[BENCH-{s}] cpu : indisponible sur cette plateforme\\n", .{phase_name});
+    }
 
     platform.debug.print(
         "[BENCH-{s}] Engine : fuel {d} ({d:.2}/op), reductions {d} ({d:.2}/op)\n",
@@ -484,6 +527,7 @@ pub fn runBenchInterp(
     defer alloc.free(wall_samples);
     var cpu_samples = try alloc.alloc(u64, n);
     defer alloc.free(cpu_samples);
+    var cpu_samples_available = true;
 
     const energy_before = platform.profiler.readEnergyUj();
     const temp_start = platform.profiler.readTempMc(0);
@@ -502,9 +546,12 @@ pub fn runBenchInterp(
         const t1 = std.time.nanoTimestamp();
         const ru1 = platform.profiler.getResourceUsage();
         wall_samples[i] = @intCast(t1 - t0);
-        const c0 = cpuNsFrom(ru0);
-        const c1 = cpuNsFrom(ru1);
-        cpu_samples[i] = if (c1 >= c0) c1 - c0 else 0;
+        if (cpuDeltaNs(ru0, ru1)) |cpu_ns| {
+            cpu_samples[i] = cpu_ns;
+        } else {
+            cpu_samples[i] = 0;
+            cpu_samples_available = false;
+        }
     }
 
     const temp_end = platform.profiler.readTempMc(0);
@@ -520,7 +567,11 @@ pub fn runBenchInterp(
         .{ src_path, n, m, @as(u64, n) * @as(u64, m) },
     );
     printStats("wall", src_path, computeStats(wall_samples));
-    printStats("cpu", src_path, computeStats(cpu_samples));
+    if (cpu_samples_available) {
+        printStats("cpu", src_path, computeStats(cpu_samples));
+    } else {
+        platform.debug.print("[BENCH-INTERP] cpu : indisponible sur cette plateforme\\n", .{});
+    }
 
     const total_evals = @as(u64, n) * @as(u64, m);
     platform.debug.print(
