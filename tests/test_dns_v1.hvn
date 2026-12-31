@@ -129,7 +129,7 @@ test "dns response opcode mask": (band (D.dns_flags (dns_fake 0)) 30720) == 0
 test "dns response truncation mask": (band (D.dns_flags (dns_fake 0)) 512) == 0
 test "dns response rcode mask": (band (D.dns_flags (dns_fake 0)) 15) == 0
 test "dns query count validation": D.dns_qdcount (dns_fake 0) == 1
-test "dns answer count validation": D.dns_ancount (dns_fake 0) >= 1
+test "dns answer count validation": (D.dns_ancount (dns_fake 0)) == 1
 test "dns answer pointer follows validated question": (peek_u16_be (string_ptr (dns_fake 0)) (D.dns_question_end (dns_fake 0))) == 49164
 
 dns_bad_answer_pointer _ =
