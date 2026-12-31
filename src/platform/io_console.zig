@@ -32,7 +32,8 @@ pub fn getenvOwned(allocator: std.mem.Allocator, key: []const u8) !?[]u8 {
 /// temporary storage inside std.process.hasEnvVar.
 pub fn hasEnvVar(key: []const u8) bool {
     if (comptime target.is_windows) {
-        return std.process.hasEnvVar(std.heap.page_allocator, key) catch false;
+        var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
+        return std.process.hasEnvVar(fallback.get(), key) catch false;
     } else {
         return std.posix.getenv(key) != null;
     }
