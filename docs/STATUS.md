@@ -275,7 +275,7 @@ n'est reliée a `Expr` que par des lowerings explicites.
 | Bench interprète | ✅ | `bench-interp <src> [N] [--loop M]` | in-process, pas de spawn |
 | Bench QBE | ✅ | `bench-qbe` ; wall/cpu/energy/temp/RSS | RAPL root-only par défaut (CVE-2020-8694) |
 | Bench WASM | ✅ | `bench-wasm` ; idem | bootstrap wasmtime ~5 ms amorti via `--loop` |
-| Profiler plateforme | ✅ | `platform/profiler_*.zig` ; `getChildrenUsage`, `readEnergyUj`, `readTempMc` | Linux : RAPL + thermal_zone ; macOS/Windows : stubs |
+| Profiler plateforme | ⚠️ | `src/core/profiler.zig`, `src/platform/profiler_linux.zig`, `profiler_darwin.zig`, `profiler_windows.zig` | Linux : measureCPU/perf_event inachevé ; RAPL sans domaine ni max_energy_range_uj. macOS/Windows : métriques énergie/CPU avancées non implémentées ou stubs. |
 | RAPL sans sudo | ✅ | `scripts/setup-rapl.sh` (Guix / NixOS / generique) | CVE-2020-8694 : lecture restreinte au root par defaut |
 
 Métriques mesurées : wall, cpu (RUSAGE_CHILDREN pour bench,
