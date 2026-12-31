@@ -1,0 +1,97 @@
+-- tools/status_render.hvn
+-- Pure Heaven renderer for docs/status.json -> docs/STATUS.md.
+-- File/process orchestration remains in the transitional Python wrapper.
+import "stdlib/json/parse.hvn" as J
+
+cat3 a b c = (string_concat a (string_concat b c))
+cat4 a b c d = (string_concat a (string_concat b (string_concat c d)))
+cat5 a b c d e = (string_concat a (string_concat b (string_concat c (string_concat d e))))
+
+field obj key = (J.json_obj_get obj key)
+field_str obj key = (J.jv_as_str (field obj key))
+field_int obj key = (J.jv_as_int (field obj key))
+
+escape_pipe s = (escape_pipe_at s 0)
+escape_pipe_at s i =
+  if (>= i (string_length s)) then ""
+  else (escape_pipe_step s i (string_char_at s i))
+escape_pipe_step s i ch =
+  if (= ch 124) then
+    (cat3 "\\\\|" (escape_pipe_at s (+ i 1)) "")
+  else
+    (cat3 (@char_string ch) (escape_pipe_at s (+ i 1)) "")
+
+tier_mark tier =
+  if (= tier "stable") then "✅"
+  else if (= tier "partiel") then "⚠️"
+  else if (= tier "roadmap") then "🚧"
+  else if (= tier "absent") then "❌"
+  else tier
+
+render_feature3 feature =
+  (cat5 "| " (escape_pipe (field_str feature "name")) " | "
+    (cat5 (tier_mark (field_str feature "tier")) " | "
+      (cat3 (escape_pipe (field_str feature "proof")) " |\n" "")))
+
+render_feature4 feature =
+  (cat5 "| " (escape_pipe (field_str feature "name")) " | "
+    (cat5 (tier_mark (field_str feature "tier")) " | "
+      (cat5 (escape_pipe (field_str feature "proof")) " | "
+        (cat3 (escape_pipe (field_str feature "limit")) " |\n" ""))))
+
+render_features3 J.JVNil = ""
+render_features3 (J.JVCons feature rest) =
+  (cat3 (render_feature3 feature) (render_features3 rest) "")
+
+render_features4 J.JVNil = ""
+render_features4 (J.JVCons feature rest) =
+  (cat3 (render_feature4 feature) (render_features4 rest) "")
+
+render_feature_table section =
+  (render_feature_table_width section (field_int section "n_cols"))
+render_feature_table_width section 3 =
+  (cat4 "| Élément | Statut | Note |\n|---|---|---|\n"
+    (render_features3 (J.json_as_arr_finish (J.JOk (field section "features") 0))) "\n" "")
+render_feature_table_width section _ =
+  (cat4 "| Élément | Statut | Preuve | Limitation |\n|---|---|---|---|\n"
+    (render_features4 (J.json_as_arr_finish (J.JOk (field section "features") 0))) "\n" "")
+
+render_raw_section section = (cat3 (field_str section "content") "\n" "")
+
+render_table_section section =
+  (render_table_leading section (field_str section "leading_text"))
+render_table_leading section leading =
+  (cat5
+    (if (= leading "") then "" else (cat3 leading "\n\n" ""))
+    (render_table_body section)
+    (if (= (J.jv_len (J.json_as_arr_finish (J.JOk (field section "features") 0))) 0) then "\n" else "")
+    (field_str section "trailing_text")
+    (if (= (field_str section "trailing_text") "") then "" else "\n\n"))
+
+render_table_body section =
+  (if (= (J.jv_len (J.json_as_arr_finish (J.JOk (field section "features") 0))) 0)
+    "(pas de tableau)\n"
+    (render_feature_table section))
+
+render_section section =
+  (cat4
+    (if (= (field_int section "level") 2) then "## " else "### ")
+    (field_str section "title")
+    "\n"
+    (render_section_body section))
+
+render_section_body section =
+  (if (= (field_str section "kind") "raw")
+    (render_raw_section section)
+    (render_table_section section))
+
+render_sections J.JVNil = ""
+render_sections (J.JVCons section rest) =
+  (cat3 (render_section section) (render_sections rest) "")
+
+status_render data =
+  (cat5
+    "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : "
+    (field_str data "updated")
+    "\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n"
+    (render_sections (J.json_as_arr_finish (J.JOk (field data "sections") 0))))
