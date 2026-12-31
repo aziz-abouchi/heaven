@@ -2,7 +2,7 @@
 
 > Registre des affirmations du livre / de la spec confrontées au code
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
+> binaire**. Mis à jour au 2026-12-30. Les statuts historiques non revalidés restent explicitement à confirmer.
 
 ## Statut du binaire
 
@@ -14,7 +14,7 @@
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
-| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 419 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
+| 1 | HoTT cubique natif (Path, HIT, univalence) | Aucun terme cubique natif (`Path`, `PathP`, intervalle, faces, `transp`, `hcomp`, `Glue`, HIT) dans `src/kernel/`. `lib/hott/path.hvn` reste une façade symbolique à témoins entiers. | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
 | 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
@@ -142,18 +142,40 @@ Claim #3 - two strata, one implemented:
   Workaround: none - runtime checker verifies declarations, no drop-reuse optimizer
   Status: PARTIAL (runtime tracking OK, zero-GC Perceus not implemented).
 
-<!-- CIC-EVIDENCE 2026-11-13 -->
+<!-- CIC-EVIDENCE 2026-12-30 -->
+## Rectification CIC — état vérifié sur main (2026-12-30)
 
-Claim #2 - CIC substantially implemented (PASS B used wrong path):
-  STRATUM 1 (OK): Sort.Prop in typechecker.zig:47, ast.zig:56
-  STRATUM 2 (OK): Proof irrelevance active in conversion.zig:23-26
-    reactivated 2026-10-19, tested by test_proof_irrelevance.zig
-  STRATUM 3 (OK): Quotients primitive in ast.zig:56
-    tested by test_quotient.zig and test_transform.zig
-  STRATUM 4 (OK): Prop impredicative, typechecker.zig:46-47 (codomain Prop returns Prop)
-  Status: FULL (4 of 4 components implemented and tested).
-  Meta: PASS B grep-ed src/core/kernel.zig (does not exist).
-    Real path is src/kernel/kernel.zig. Other claims may be under-reported.
+Les anciennes lignes ci-dessous, qui déclaraient le CIC « FULL », étaient
+incorrectes et contredisaient déjà le tableau principal. Elles sont remplacées
+par le statut vérifié suivant :
+
+- `src/kernel/kernel.zig` expose le vérificateur de confiance Peano
+  (`TermPool`, `initNatAxioms`, `verify`). Aucun chemin complet
+  `.hvn -> terme -> certificat -> vérification` n'est actif.
+- `src/kernel/peano.zig` est un vérificateur spécialisé Nat/Eq avec
+  variables de De Bruijn, lambda, Pi, univers, références, naturels,
+  égalité et réflexivité. Sa signature admet explicitement
+  `Nat`, `zero`, `succ`, `add`, `mul`, `nat_ind` et
+  `eq_rect_nat`. Ce dernier éliminateur reste restreint à Nat.
+- `src/kernel/ast.zig`, `typechecker.zig` et `conversion.zig`
+  forment un prototype CIC distinct. Le typechecker dépendant utilise
+  encore des comparaisons structurelles pour les types d'arguments ;
+  la conversion ne réalise pas la réduction bêta d'une application lambda.
+  Les règles de quotients/lift ne constituent pas une implémentation
+  complète validée de ces constructions.
+- La présence de `Prop`, d'un constructeur `quot` ou d'une façade
+  d'égalité ne suffit pas à établir un CIC complet, l'imprédicativité
+  correcte, la proof irrelevance ni un TCB certifié.
+- Le pont Store/Core -> Peano ne traduit qu'un sous-ensemble et ne relie
+  pas encore de bout en bout chaque théorème source au type contrôlé.
+- Les statuts de preuve sont distincts : `solved`,
+  `canonically_equivalent`, `axiom`, `trusted` et
+  `kernel_certified`. Le dernier n'est pas actuellement produit par
+  un chemin public complet pour un théorème .hvn.
+
+**Statut :** Peano/Nat spécialisé testable ; CIC dépendant expérimental et
+incomplet ; certification source-to-kernel non intégrée. Voir #819, #887,
+#930 et #932. Ne pas annoncer « CIC complet » ni « HoTT implémenté ».
 
 <!-- HOTT-EVIDENCE 2026-11-13 -->
 

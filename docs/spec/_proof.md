@@ -103,3 +103,39 @@ courant. Ce chemin a été fermé par défaut : il ne peut plus attribuer
 kernel_certified ni retourner une réussite certifiée. Voir
 _trust_base.md pour le périmètre, les axiomes admis et les conditions de
 réactivation.
+
+
+## Rectification d'architecture — 2026-12-30
+
+Le tableau historique du 2026-09-28 ci-dessus emploie encore l'expression
+« CIC minimaliste » pour `kernel/peano.zig`. Cette formulation est trop
+large et doit être lue comme une description historique, pas comme l'état
+actuel du noyau.
+
+L'architecture vérifiée sur `main` est la suivante :
+
+- `src/kernel/kernel.zig` expose `TermPool`, `initNatAxioms` et
+  `verify` depuis `peano.zig`. C'est le vérificateur de confiance actuel,
+  spécialisé par sa signature explicite Nat/Eq et par l'éliminateur
+  `eq_rect_nat` limité aux naturels.
+- `src/kernel/ast.zig`, `typechecker.zig` et `conversion.zig` forment
+  une deuxième représentation expérimentale. Elle contient des formes
+  dépendantes, mais ne constitue pas un vérificateur CIC complet :
+  l'application dépendante repose encore sur l'égalité structurelle des
+  types et la conversion n'effectue pas la réduction bêta d'une application.
+- `kernel_bridge.zig` ne relie qu'un sous-ensemble de Core/Store au
+  vérificateur Peano. Aucun chemin complet et actif ne transforme un
+  théorème .hvn arbitraire en certificat lié à son type exact puis revérifié.
+- `lib/hott/path.hvn` reste une façade symbolique ; elle n'ajoute pas de
+  termes Path/PathP ni de règles cubiques au noyau Zig.
+
+Le statut à annoncer est donc : **vérificateur Peano spécialisé testable ;
+prototype CIC dépendant incomplet ; HoTT cubique non implémentée dans le
+noyau ; certification source-to-kernel non intégrée**. Les statuts
+`solved`, `canonically_equivalent`, `axiom`, `trusted` et
+`kernel_certified` restent distincts ; les deux premiers ne sont pas des
+preuves acceptées par le noyau.
+
+Chantiers de mise en œuvre : #819 (liaison des certificats), #887 (programme
+cubique), #930 (noyau dépendant et conversion bêta), #932 (TCB et registre
+d'évidence), #493 (ownership des termes), #469 (propriétés de substitution).
