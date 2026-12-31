@@ -60,7 +60,18 @@ def build_report(root: Path) -> dict:
             "limitations": [
                 "An accessible name does not prove that the diagram is semantically correct.",
                 "A human must decide whether an SVG is informative or intentionally decorative.",
-                "This first inventory is observational and does not yet fail CI for unlabeled SVGs."]}
+                "CI fails on malformed XML and broken aria-labelledby references; missing accessible names remain observational until human review."]}
+
+def policy_violations(report: dict, fail_on_invalid_xml: bool = False,
+                      fail_on_broken_label_references: bool = False) -> list[str]:
+    violations = []
+    for item in report["entries"]:
+        if fail_on_invalid_xml and item["status"] in ("invalid_xml", "unreadable"):
+            violations.append(f"{item['path']}: {item['status']}")
+        if fail_on_broken_label_references and item["status"] == "broken_label_reference":
+            violations.append(f"{item['path']}: broken_label_reference")
+    return violations
+
 
 def render_markdown(report: dict) -> str:
     lines = ["# Book SVG accessibility inventory", "",
@@ -79,6 +90,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", dest="json_path")
     parser.add_argument("--markdown", dest="markdown_path")
+    parser.add_argument("--fail-on-invalid-xml", action="store_true")
+    parser.add_argument("--fail-on-broken-label-references", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     try:
@@ -88,6 +101,10 @@ def main() -> int:
         if args.markdown_path:
             Path(args.markdown_path).write_text(render_markdown(report), encoding="utf-8")
         print("SVG audit: " + ", ".join(f"{k}={v}" for k, v in report["status_counts"].items()), file=sys.stderr)
+        violations = policy_violations(report, args.fail_on_invalid_xml, args.fail_on_broken_label_references)
+        if violations:
+            print("SVG audit policy violations: " + "; ".join(violations), file=sys.stderr)
+            return 1
         return 0
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"SVG audit: {error}", file=sys.stderr)
