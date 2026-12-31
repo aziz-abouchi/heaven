@@ -167,24 +167,56 @@ pub const NetCap = struct {
     /// subdomain separated by a DNS label boundary. IP/CIDR-like values
     /// are exact-match only; this function does not parse network ranges.
     fn destinationWithin(candidate: []const u8, allowed: []const u8) bool {
-        const candidate_name = std.mem.trimEnd(u8, candidate, ".");
-        const allowed_name = std.mem.trimEnd(u8, allowed, ".");
-        if (candidate_name.len == 0 or allowed_name.len == 0) return false;
-        if (std.ascii.eqlIgnoreCase(candidate_name, allowed_name)) return true;
+        // IP and CIDR-like tokens are never interpreted as DNS suffixes.
+        // Their current contract is exact textual equality only.
+        if (isNetworkToken(candidate) or isNetworkToken(allowed))
+            return std.ascii.eqlIgnoreCase(candidate, allowed);
 
-        // A slash denotes a CIDR-like token; a colon denotes IPv6.
-        // IPv4 literals are also exact-match only, not DNS suffixes.
-        if (std.mem.indexOfScalar(u8, candidate_name, '/') != null or
-            std.mem.indexOfScalar(u8, allowed_name, '/') != null or
-            std.mem.indexOfScalar(u8, candidate_name, ':') != null or
-            std.mem.indexOfScalar(u8, allowed_name, ':') != null or
-            isIpv4Like(candidate_name) or isIpv4Like(allowed_name))
-            return false;
+        const candidate_name = withoutSingleTerminalDot(candidate) orelse return false;
+        const allowed_name = withoutSingleTerminalDot(allowed) orelse return false;
+        if (!isDnsName(candidate_name) or !isDnsName(allowed_name)) return false;
+        if (std.ascii.eqlIgnoreCase(candidate_name, allowed_name)) return true;
 
         if (candidate_name.len <= allowed_name.len + 1) return false;
         const suffix_start = candidate_name.len - allowed_name.len;
         if (candidate_name[suffix_start - 1] != '.') return false;
         return std.ascii.eqlIgnoreCase(candidate_name[suffix_start..], allowed_name);
+    }
+
+    fn withoutSingleTerminalDot(value: []const u8) ?[]const u8 {
+        if (!std.mem.endsWith(u8, value, ".")) return value;
+        const name = value[0 .. value.len - 1];
+        if (std.mem.endsWith(u8, name, ".")) return null;
+        return name;
+    }
+
+    /// Validate an ASCII DNS hostname: non-empty labels, 1..63 bytes
+    /// per label, alphanumeric edges, and hyphens only inside labels.
+    /// IDNA conversion is deliberately outside this comparison layer.
+    fn isDnsName(value: []const u8) bool {
+        if (value.len == 0 or value.len > 253) return false;
+        var label_len: usize = 0;
+        var previous: u8 = 0;
+        for (value) |byte| {
+            if (byte == '.') {
+                if (label_len == 0 or previous == '-') return false;
+                label_len = 0;
+                previous = byte;
+                continue;
+            }
+            if (!std.ascii.isAlphanumeric(byte) and byte != '-') return false;
+            if (label_len == 0 and byte == '-') return false;
+            label_len += 1;
+            if (label_len > 63) return false;
+            previous = byte;
+        }
+        return label_len != 0 and previous != '-';
+    }
+
+    fn isNetworkToken(value: []const u8) bool {
+        return std.mem.indexOfScalar(u8, value, '/') != null or
+            std.mem.indexOfScalar(u8, value, ':') != null or
+            isIpv4Like(value);
     }
 
     fn isIpv4Like(value: []const u8) bool {
@@ -431,6 +463,33 @@ test "NetCap : restrict compare les noms DNS sans casse et point final" {
         &child,
         .{ .min = 443, .max = 443 },
     ) != null);
+}
+
+test "NetCap : restrict rejette les noms DNS avec labels vides ou points terminaux multiples" {
+    const allowed = [_][]const u8{"example.com"};
+    const c = NetCap.root_full(&allowed);
+    const invalid = [_][]const u8{ "api..example.com", "api.example.com..", ".example.com" };
+    for (invalid) |name| {
+        const candidate = [_][]const u8{name};
+        try std.testing.expectEqual(
+            @as(?NetCap, null),
+            c.restrict(ProtocolSet.initFull(), &candidate, .{ .min = 443, .max = 443 }),
+        );
+    }
+}
+
+test "NetCap : restrict rejette les labels DNS invalides et trop longs" {
+    const allowed = [_][]const u8{"example.com"};
+    const c = NetCap.root_full(&allowed);
+    const long_label = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.com";
+    const invalid = [_][]const u8{ "-api.example.com", "api-.example.com", "api_name.example.com", long_label };
+    for (invalid) |name| {
+        const candidate = [_][]const u8{name};
+        try std.testing.expectEqual(
+            @as(?NetCap, null),
+            c.restrict(ProtocolSet.initFull(), &candidate, .{ .min = 443, .max = 443 }),
+        );
+    }
 }
 
 test "NetCap : restrict traite IP et CIDR en egalite exacte seulement" {
