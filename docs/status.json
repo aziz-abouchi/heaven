@@ -607,7 +607,7 @@
           "limit": "—"
         },
         {
-          "name": "Parallélisme réel",
+          "name": "Parallélisme multi-cœur",
           "tier": "roadmap",
           "proof": "—",
           "limit": "scheduler coopératif et préemption partielle par budget ; aucun parallélisme multi-cœur démontré"
