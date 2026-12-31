@@ -42,5 +42,9 @@ test "HTTP parser rejects request without version separator": (_invalid_path "GE
 test "HTTP parser keeps valid method": (H.req_method (H.parse_request "GET / HTTP/1.1\r\nHost: x\r\n\r\n")) == "GET"
 test "HTTP parser keeps valid path": (H.req_path (H.parse_request "GET /health HTTP/1.1\r\nHost: x\r\n\r\n")) == "/health"
 
-test "HTTP parser rejects CR without LF": (_invalid_method "GET / HTTP/1.1\\r") == ""
-test "HTTP parser rejects empty version": (_invalid_path "GET / \\r\\n\\r\\n") == ""
+
+cr = @char_string 13
+lf = @char_string 10
+crlf = string_concat cr lf
+test "HTTP parser rejects CR without LF": (_invalid_method (string_concat "GET / HTTP/1.1" cr)) == ""
+test "HTTP parser rejects empty version": (_invalid_path (string_concat "GET / " (string_concat crlf crlf))) == ""
