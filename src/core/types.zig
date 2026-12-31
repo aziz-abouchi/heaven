@@ -221,6 +221,48 @@ fn saturatingSizeAdd(left: u32, right: u32) u32 {
     return if (right > std.math.maxInt(u32) - left) std.math.maxInt(u32) else left + right;
 }
 
+test "typeSize rejects malformed Core and interner references without panicking" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const bad_symbol = try store.sym("Int");
+    var symbol_node = store.get(bad_symbol);
+    symbol_node.payload = @intCast(store.interner.list.items.len);
+    store.set(bad_symbol, symbol_node);
+    try std.testing.expectEqual(@as(u32, 1), typeSize(allocator, &store, bad_symbol));
+    try std.testing.expectEqual(@as(u32, 1), typeSize(allocator, &store, 999));
+}
+
+test "typeSize traverses deeply nested function types iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const arrow = try store.sym("->");
+    const int = try store.sym("Int");
+    var nested = int;
+    for (0..4096) |_| {
+        nested = try store.apply(arrow, &.{ nested, int });
+    }
+    try std.testing.expectEqual(@as(u32, 32776), typeSize(allocator, &store, nested));
+}
+
+test "typeSize terminates on cyclic malformed type graphs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const tuple = try store.sym("Tuple");
+    const int = try store.sym("Int");
+    const malformed = try store.apply(tuple, &.{int});
+    var node = store.get(malformed);
+    const start: usize = node.span_a.start;
+    const length: usize = node.span_a.len;
+    if (length != 0) store.pool.items[start + length - 1] = malformed;
+    try std.testing.expectEqual(@as(u32, 1), typeSize(allocator, &store, malformed));
+}
+
 pub const LinearChecker = struct {
     usage: std.StringHashMapUnmanaged(Quantity) = .{},
     declared: std.StringHashMapUnmanaged(Quantity) = .{},
