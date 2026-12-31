@@ -3,6 +3,14 @@ name: Deploy Book & WASM REPL
 on:
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/deploy.yml"
+      - "src/vessel/public/**"
+      - "docs/book/src/**"
+      - "docs/book/book.toml"
+      - "docs/book-v2/**"
+      - "build.zig"
   workflow_dispatch:
 
 permissions:
@@ -75,11 +83,8 @@ jobs:
             cp "src/vessel/public/$html" "site/$app/index.html"
             cp "$WASM" "site/$app/heaven.wasm"
           done
-          # test_suite.hvn attendu par test.html
           cp core/test_suite.hvn site/test/test_suite.hvn
-          # VFS : copier les .hvn dans chaque app pour read_file
           for app in repl ide studio test dashboard docs process debugger; do
-            # Preserve la structure (core/std/list.hvn -> site/$app/core/std/list.hvn)
             find core lib stdlib tests -name '*.hvn' | while read -r f; do
               dst="site/$app/$f"
               mkdir -p "$(dirname "$dst")"
@@ -88,10 +93,14 @@ jobs:
             cp src/vessel/public/vfs.js "site/$app/vfs.js"
             cp src/vessel/public/vfs_manifest.json "site/$app/vfs_manifest.json"
           done
+          test -s site/studio/index.html
+          grep -q "MODE NAVIGATEUR STATIQUE" site/studio/index.html
+          test -s site/studio/vfs.js
+          test -s site/studio/vfs_manifest.json
           echo "=== Apps disponibles ==="
           ls -la site/
-          echo "=== test_suite.hvn ==="
-          ls -la site/test/test_suite.hvn
+          echo "=== Studio Pages ==="
+          ls -la site/studio/
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -99,6 +108,7 @@ jobs:
           path: site
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
