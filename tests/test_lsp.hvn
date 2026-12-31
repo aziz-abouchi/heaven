@@ -55,3 +55,4 @@ test "length parser rejects separator beyond input": F.parse_len_checked_start "
 test "combined offset parser returns first body and next offset": F.parse_frame_from_checked (two_frames 0) 0 == (pair true (pair "A" (second_frame_offset 0)))
 test "combined offset parser returns second body and end offset": F.parse_frame_from_checked (two_frames 0) (second_frame_offset 0) == (pair true (pair "BC" (string_length (two_frames 0))))
 test "combined offset parser rejects truncated frame": F.parse_frame_from_checked (raw_frame 5 "HI") 0 == (pair false (pair "" (0 - 1)))
+test "offset separator scan enforces relative header budget": F.find_sep_from_at "x" 1025 0 == (0 - 1)
