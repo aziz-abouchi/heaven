@@ -1,0 +1,5 @@
+-- Regression tests for the Heaven-written surface lexer/parser.
+import "lib/heaven_parse.hvn" as P
+
+test "unterminated string literal is rejected" : (P.parse "\"unterminated") == (P.PErr "chaine non terminee")
+test "closed string literal is preserved" : (P.parse "\"closed\"") == (P.POk (P.ELitS "closed") P.TNil)
