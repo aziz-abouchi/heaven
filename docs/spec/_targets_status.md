@@ -1,5 +1,12 @@
 # Cibles de compilation : etat reel
 
+> **Clarification au 2026-12-31 :** la matrice datée du 2026-10-15 ci-dessous
+> est un instantané historique, pas une déclaration de support actuelle.
+> La CI vérifie aujourd'hui des builds natif et WASM avec Zig 0.15.2 ; elle
+> ne prouve pas la disponibilité de toutes les cibles listées. Zig reste
+> requis et l'indépendance de la toolchain n'est pas acquise. Revalider chaque
+> cible sur un runner dédié avant de la déclarer supportée.
+>
 > **Note (2026-11-12, `d47e1d5`)** — Ce fichier couvre les **cibles
 > de build** (plateformes, linkers, stubs plateforme), pas les
 > capacités sémantiques du backend. Pour l'état des capacités
