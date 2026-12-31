@@ -65,3 +65,55 @@ migration du runtime Zig. Elle renforce un composant écrit en Heaven, mais
 ne démontre ni l'auto-compilation du compilateur, ni l'absence de Zig dans
 le chemin d'exécution. Ces propriétés restent soumises aux critères du
 document `_self_hosting_execution_invariant.md`.
+
+
+## Sémantique mémoire selon le backend
+
+L'inspection des implémentations de `raw_free` révèle une différence
+de ressources qui n'est pas visible dans les résultats fonctionnels :
+
+- Dans `src/core/engine_expr.zig`, l'interpréteur retire l'adresse de
+  `engine.raw_buffers` et libère le buffer avec son allocateur.
+- Dans `src/backend/mir_qbe.zig` et `src/backend/mir_wat.zig`,
+  `raw_free` retourne l'unité sans restituer la mémoire. Ces backends
+  utilisent une région bump, dont les allocations restent réservées jusqu'à
+  la fin de vie de l'instance ou du processus.
+
+Conséquence : `array_resize` et `array_free` peuvent rendre
+la mémoire à l'allocateur de l'interpréteur, mais ne garantissent pas sa
+récupération sur QBE/WASM. Ce comportement est une différence de politique
+d'allocation, pas une preuve d'équivalence des profils mémoire.
+
+### Décision
+
+Ne pas modifier `array_resize` pour supprimer son appel à
+`raw_free` : cela ferait perdre la libération effective dans
+l'interpréteur sans améliorer les backends bump. Ne pas non plus annoncer
+`array_free` comme une garantie portable de restitution mémoire.
+
+### Risques et travail restant
+
+- Les tableaux redimensionnés plusieurs fois peuvent consommer davantage de
+  mémoire dans les backends bump, même si les anciennes régions ne sont plus
+  accessibles.
+- Le contrat public de `raw_free` doit distinguer libération effective,
+  libération différée et no-op selon le backend.
+- Une future abstraction de régions/ownership doit rendre la durée de vie
+  explicite et mesurable, sans supposer qu'un appel à `raw_free`
+  implique une baisse immédiate de la mémoire réservée.
+- Aucun chiffre de consommation mémoire n'est avancé ici. Il faut une mesure
+  par backend, avec le même scénario de croissance, la même taille de données
+  et le même nombre de redimensionnements.
+
+### Validation de cette observation
+
+Inspection statique de :
+- `src/core/engine_expr.zig` : le chemin `raw_free` retire
+  l'adresse de `engine.raw_buffers` et appelle l'allocateur ;
+- `src/backend/mir_qbe.zig` : le helper `$__raw_free`
+  retourne `0` ;
+- `src/backend/mir_wat.zig` : le helper `$__raw_free`
+  retourne `i64.const 0`.
+
+Il s'agit d'une observation de code, pas d'une mesure de mémoire en
+exécution ni d'une preuve formelle de l'ensemble des comportements mémoire.
