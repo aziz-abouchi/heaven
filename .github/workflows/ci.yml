@@ -389,8 +389,11 @@ jobs:
           print("OK: live agent capability manifest exported")
           PY
 
-      - name: Check STATUS.md freshness (status_gen --check)
-        run: python3 scripts/status_gen.py --check
+      - name: Check STATUS.md freshness (Heaven-native generator)
+        run: |
+          python3 scripts/status_gen.py --check
+          ./zig-out/bin/heaven run tools/status_gen.hvn
+          git diff --exit-code -- docs/STATUS.md
 
       - name: Install pinned Node.js for Studio browser tests
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

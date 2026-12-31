@@ -18,8 +18,8 @@ def gen(data):
     out = []
     out.append("# Heaven — Statut des fonctionnalités\n")
     out.append(f"Dernière mise à jour : {data['updated']}\n")
-    out.append("Ce document est **genere** depuis `docs/status.json` par")
-    out.append("`scripts/status_gen.py`. Ne pas editer a la main.\n")
+    out.append("Ce document est **genere** depuis docs/status.json par")
+    out.append("tools/status_gen.hvn. Ne pas editer a la main.\n")
     out.append("Légende :")
     out.append("- ✅ **stable** — implémenté, testé, comportement fiable")
     out.append("- ⚠️ **partiel** — implémenté, limitations connues")

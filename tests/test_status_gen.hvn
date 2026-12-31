@@ -1,0 +1,9 @@
+-- Pure regression tests for the Heaven-native status generator.
+import "tools/status_gen_lib.hvn" as Status
+
+test "status tier stable": (Status.status_tier "stable") == "✅"
+test "status tier partial": (Status.status_tier "partiel") == "⚠️"
+test "status tier unknown is preserved": (Status.status_tier "experimental") == "experimental"
+test "status table pipe escaping": (string_length (Status.status_escape "left|right")) == 11
+test "status trailing whitespace is normalized": (string_length (Status.status_trim "value  ")) == 6
+test "status table header variants differ": (not (= (string_length (Status.status_table_header 3)) (string_length (Status.status_table_header 4))))

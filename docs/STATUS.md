@@ -2,8 +2,8 @@
 
 Dernière mise à jour : 2026-12-31
 
-Ce document est **genere** depuis `docs/status.json` par
-`scripts/status_gen.py`. Ne pas editer a la main.
+Ce document est **genere** depuis docs/status.json par
+tools/status_gen.hvn. Ne pas editer a la main.
 
 Légende :
 - ✅ **stable** — implémenté, testé, comportement fiable
