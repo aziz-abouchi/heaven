@@ -62,6 +62,8 @@ Pour les workloads déclarés `algorithmically_controlled`, le JSON expose
 `paired_comparisons`. Chaque paire d'implémentations associe les mesures de
 processus frais portant le même index de round, uniquement si les deux sorties
 ont été validées et si les deux durées sont finies et strictement positives.
+Un index dupliqué dans une implémentation est considéré ambigu et exclu
+entièrement ; une durée booléenne n'est pas acceptée comme mesure numérique.
 Le rapport conserve les indices et les ratios/deltas bruts, la médiane et un
 bootstrap percentile à 95 %.
 
