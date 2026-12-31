@@ -211,3 +211,8 @@ test "common QBE arithmetic shr i64": (emit_instr (MkBinop (BinopInstr Shr (Reg 
 
 test "common QBE cmp_lt signed i64": (emit_instr (MkCmp (CmpInstr Lt (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp_r =w csltl %a, %b\n  %r =l extsw %t_cmp_r"
 test "common QBE cmp_eq i64": (emit_instr (MkCmp (CmpInstr Eq (Reg "r") (Reg "a") (Reg "b")))) == "  %t_cmp_r =w ceql %a, %b\n  %r =l extsw %t_cmp_r"
+
+
+test "common QBE cmp_lt signed i64 false": (emit_instr (MkCmp (CmpInstr Lt (Reg "lt") (Reg "max") (Reg "min")))) == "  %t_cmp_lt =w csltl %max, %min\n  %lt =l extsw %t_cmp_lt"
+test "common QBE cmp_eq i64 false": (emit_instr (MkCmp (CmpInstr Eq (Reg "neq") (Reg "min") (Reg "max")))) == "  %t_cmp_neq =w ceql %min, %max\n  %neq =l extsw %t_cmp_neq"
+test "common QBE cmp_lt i64 limits": (emit_instr (MkCmp (CmpInstr Lt (Reg "lt_min_max") (Reg "min") (Reg "max")))) == "  %t_cmp_lt_min_max =w csltl %min, %max\n  %lt_min_max =l extsw %t_cmp_lt_min_max"
