@@ -956,9 +956,11 @@ branche.
 
 Le test de régression construit volontairement une application Core cyclique
 et vérifie le refus par l'occurs-check, la généralisation, la résolution
-profonde et la substitution de schéma. Ce contrôle reste limité à ces quatre
-parcours ; il ne constitue pas une preuve globale d'absence de cycles dans
-toutes les opérations du compilateur.
+profonde et la substitution de schéma. Un second test vérifie qu'un sous-graphe
+acyclique partagé reste accepté par ces parcours, afin de ne pas confondre
+partage DAG et cycle. Ce contrôle reste limité à ces quatre parcours ; il ne
+constitue pas une preuve globale d'absence de cycles dans toutes les opérations
+du compilateur.
 
 Validation : tests ajoutés ; CI sur le HEAD exact requise. Aucune affirmation
 de performance n'est faite.
