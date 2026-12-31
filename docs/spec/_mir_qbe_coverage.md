@@ -126,9 +126,17 @@ Au commit `e8d6f80f`, le backend QBE vérifie maintenant que chaque entrée non 
 
 Deux tests négatifs couvrent les entrées provenant d'un bloc non prédécesseur et les doublons. Les `phi` sans entrée restent provisoirement acceptés pour préserver le cas historique des blocs de fusion orphelins, que l'émetteur abaisse actuellement en `copy 0`. Cette exception n'est pas une preuve SSA : il reste à établir si ces blocs sont réellement inaccessibles et si cette valeur par défaut préserve la sémantique. La complétude des entrées `phi` pour tous les prédécesseurs n'est donc pas encore certifiée.
 
-### Appels indirects : risque non résolu
+### Appels indirects : garde dynamique ajoutée, provenance mémoire encore à auditer
 
-L'émetteur calcule actuellement l'adresse de `$__ftab[callee]` sans contrôle dynamique de l'indice. Le commentaire suppose que le registre provient toujours d'un `fn_ref`, mais cette provenance n'est pas prouvée par la validation structurelle QBE. Avant certification, il faut établir et vérifier la chaîne de provenance (y compris les valeurs transitant par des `phi` ou paramètres), ou ajouter une représentation de handle typée et une vérification de bornes avant le chargement/appel. La seule existence de la fonction dans `fn_defs` ne suffit pas à prouver que l'indice runtime est valide.
+Le registre callee n'est pas nécessairement un `fn_ref` direct : `compileIndirectCall` charge l'index depuis le champ 0 de l'objet closure (`load_at`). Une preuve de provenance statique limitée à `fn_ref` serait donc incorrecte.
+
+Au commit `82f07d75`, l'émetteur QBE ajoute deux contrôles avant tout chargement de pointeur :
+- indice signé non négatif et strictement inférieur à `ftab.len` ;
+- arité déclarée de la cible (`FnDef.param_regs.len`) égale au nombre d'arguments de `call_indirect`.
+
+Une table parallèle `$__fmeta`, alignée sur l'ordre déterministe de `$__ftab`, porte les arités. Tout échec déclenche `hlt` avant le chargement du pointeur de fonction. Le cas d'une table vide est également rejeté par la garde de borne. Un test de génération vérifie la présence des gardes et de la métadonnée.
+
+**Limites restantes :** ce test de forme n'est pas une validation par le parseur QBE ni une exécution native. Il faut confirmer que le QBE utilisé accepte exactement les labels, comparaisons, chargements et traps émis, puis tester indices négatifs, indice égal à la taille, arités divergentes et appels valides. Cette garde ne valide pas l'adresse de l'objet closure avant le `load_at` qui extrait l'index ; la sûreté de cette référence mémoire reste un chantier distinct. Le contrat de signature QBE reste également limité au modèle actuel où les paramètres MIR sont émis en `long`.
 
 ### Appels externes : ABI partiellement spécifiée
 
@@ -156,4 +164,4 @@ Les commits `7341a6bd` et `3f2e7f3d` retirent la variable `threadlocal qbe_ftab`
 
 Cela supprime un état implicite partagé entre invocations sur un même thread et évite qu'une émission imbriquée/réentrante remplace la table utilisée par l'émission en cours. Cela améliore aussi l'isolation entre threads, sous réserve que les objets MIR fournis soient eux-mêmes immuables pendant l'émission. La table est triée et dédupliquée par `collectFtab`, puis utilisée pour encoder les indices de `fn_ref`.
 
-Cette modification ne résout pas encore le risque dynamique de `call_indirect` : un registre callee arbitraire ou altéré peut toujours être utilisé comme indice. La provenance `fn_ref → phi/copy/paramètre → call_indirect`, la borne de table et la compatibilité d'arité/signature doivent être validées avant de considérer les appels indirects sûrs.
+Le contrôle dynamique de borne et d'arité est désormais émis par QBE ; la validation native et la sûreté du pointeur de closure restent à démontrer.
