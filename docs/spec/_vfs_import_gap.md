@@ -50,7 +50,7 @@ reutiliser le code du parser fichier sans toucher au dispatch.
 
 ## Voir
 
-- hab/public (aucun VFS navigateur fourni)
+- imports filesystem du host WASM (aucun VFS navigateur fourni par Heaven)
 - src/platform/wasm32_freestanding.zig (Dir.readFileAlloc)
 - src/core/commands/dispatch.zig
 
