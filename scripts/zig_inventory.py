@@ -14,7 +14,7 @@ IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)')
 REFERENCE_PATTERNS = (
     ("zig_command", re.compile(r"(?<![\w./-])(?:zig|zig\.exe)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_setup", re.compile(r"(?:setup-zig|ZIG_VERSION|ZIG_SHA256|ziglang/zig)")),
-    ("zig_variable_command", re.compile(r"(?:\$\{?ZIG\}?|%ZIG%)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\\b")),
+    ("zig_variable_command", re.compile(r"(?:\$\{?ZIG\}?|%ZIG%)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_env_assignment", re.compile(r"\bZIG\s*=\s*(?:zig|[^\s]+/zig)(?:\.exe)?\b")),
     ("tree_sitter_zig_grammar", re.compile(r"tree[-_]sitter[-_]zig")),
     ("zig_build_file", re.compile(r"(?<![\w.-])build\.zig(?:\.zon)?")),
