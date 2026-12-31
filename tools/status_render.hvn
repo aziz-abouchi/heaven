@@ -7,7 +7,8 @@ cat3 a b c = (string_concat a (string_concat b c))
 cat4 a b c d = (string_concat a (string_concat b (string_concat c d)))
 cat5 a b c d e = (string_concat a (string_concat b (string_concat c (string_concat d e))))
 
-field obj key = (J.json_obj_get obj key)
+field (J.JObj fields) key = (J.json_obj_get fields key)
+field _ key = J.JNull
 field_str obj key = (J.jv_as_str (field obj key))
 field_int obj key = (J.jv_as_int (field obj key))
 
