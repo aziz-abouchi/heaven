@@ -36,11 +36,11 @@ du suffixe autorisé par un point.
 
 La suite couvre les sous-domaines valides, les faux suffixes sans frontière,
 la casse, le point terminal, les labels vides, les labels mal formés, les
-labels trop longs et le comportement d'égalité exacte des tokens IP.
+labels trop longs, l'égalité exacte des adresses IPv4, des tokens CIDR et des adresses IPv6 (sans calcul de préfixe).
 
 ## Statut épistémique
 
-Implémenté dans la PR #1079. Non fusionné tant que la CI complète sur le HEAD
+Implémenté dans la PR #1084. Non fusionné tant que la CI complète sur le HEAD
 exact n'est pas verte. Cette correction établit la relation de sous-ensemble
 pour les chaînes de destination ; elle ne constitue pas un parseur IP/CIDR ni
 une garantie de sécurité DNS de bout en bout.
