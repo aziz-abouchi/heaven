@@ -11,6 +11,11 @@ from collections import Counter
 from pathlib import Path
 
 IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)')
+MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*.*?\bb\.(addModule|createModule)\((.*?)\);", re.S)
+ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
+MODULE_ADD_IMPORT_RE = re.compile(r'\w+\.addImport\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
+MODULE_STRUCT_IMPORT_RE = re.compile(r'\.name\s*=\s*"([^"]+)"\s*,\s*\.module\s*=\s*(\w+)')
+OPTIONS_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.addOptions\(")
 REFERENCE_PATTERNS = (
     ("zig_command", re.compile(r"(?<![\w./-])(?:zig|zig\.exe)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_setup", re.compile(r"(?:setup-zig|ZIG_VERSION|ZIG_SHA256|ziglang/zig)")),
@@ -53,11 +58,46 @@ def classify_reference(path: str) -> str:
         return "runtime_or_compiler_reference"
     return "other_reference"
 
-def resolve_import(source: str, module: str, tracked: set[str]) -> tuple[str, str | None]:
+def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str]]:
+    aliases: dict[str, str] = {}
+    variables: dict[str, str] = {}
+    options: set[str] = set()
+    for path, content in files.items():
+        if posixpath.basename(path) != "build.zig":
+            continue
+        for match in MODULE_DECL_RE.finditer(content):
+            variable, declaration_kind, body = match.groups()
+            root = ROOT_SOURCE_RE.search(body)
+            if not root:
+                continue
+            source_path = root.group(1)
+            variables[variable] = source_path
+            if declaration_kind == "addModule":
+                name = re.match(r'\s*"([^"]+)"', body)
+                if name:
+                    aliases[name.group(1)] = source_path
+            elif variable.endswith("_mod"):
+                aliases.setdefault(variable[:-4], source_path)
+        for match in MODULE_ADD_IMPORT_RE.finditer(content):
+            name, variable = match.groups()
+            if variable in variables:
+                aliases[name] = variables[variable]
+        for match in MODULE_STRUCT_IMPORT_RE.finditer(content):
+            name, variable = match.groups()
+            if variable in variables:
+                aliases[name] = variables[variable]
+        options.update(OPTIONS_DECL_RE.findall(content))
+    return dict(sorted(aliases.items())), options
+
+def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[str, str], options: set[str]) -> tuple[str, str | None]:
     if module in ("std", "builtin"):
         return "zig_standard_library", None
     if module.startswith("@"):
         return "external_module", None
+    if module in aliases:
+        return "build_injected_module", aliases[module]
+    if module in options:
+        return "build_generated_options", None
     relative = posixpath.normpath(posixpath.join(posixpath.dirname(source), module))
     candidates = [relative if relative.endswith(".zig") else relative + ".zig"]
     root_candidate = module if module.endswith(".zig") else module + ".zig"
@@ -69,6 +109,7 @@ def resolve_import(source: str, module: str, tracked: set[str]) -> tuple[str, st
 
 def build_inventory(files: dict[str, str]) -> dict:
     tracked = set(files)
+    module_aliases, option_modules = build_module_aliases(files)
     sources, imports, references = [], [], []
     for path in sorted(files):
         content = files[path]
@@ -79,7 +120,7 @@ def build_inventory(files: dict[str, str]) -> dict:
             for line_number, line in enumerate(content.splitlines(), 1):
                 for match in IMPORT_RE.finditer(line):
                     module = match.group(1)
-                    kind, target = resolve_import(path, module, tracked)
+                    kind, target = resolve_import(path, module, tracked, module_aliases, option_modules)
                     imports.append({"source": path, "line": line_number, "module": module,
                                     "kind": kind, "target": target})
         for line_number, line in enumerate(content.splitlines(), 1):
@@ -97,6 +138,9 @@ def build_inventory(files: dict[str, str]) -> dict:
         "scope": "git-tracked UTF-8 files only",
         "zig_source_count": len(sources),
         "zig_source_categories": dict(sorted(categories.items())),
+        "build_module_alias_count": len(module_aliases),
+        "build_module_aliases": [{"name": name, "source": source} for name, source in module_aliases.items()],
+        "build_options_modules": sorted(option_modules),
         "import_count": len(imports),
         "import_kinds": dict(sorted(Counter(item["kind"] for item in imports).items())),
         "reference_count": len(references),
@@ -124,6 +168,9 @@ def render_markdown(data: dict) -> str:
     ]
     for category, count in data["zig_source_categories"].items():
         lines.append(f"| {category} | {count} |")
+    lines += ["", "## Build-injected module aliases", "", "Declared aliases: **" + str(data["build_module_alias_count"]) + "**", ""]
+    for item in data["build_module_aliases"]:
+        lines.append("- " + item["name"] + " -> " + item["source"])
     lines += ["", "## Import kinds", "", "| Kind | Edges |", "|---|---:|"]
     for category, count in data["import_kinds"].items():
         lines.append(f"| {category} | {count} |")
