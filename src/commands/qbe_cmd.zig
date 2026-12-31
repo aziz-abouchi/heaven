@@ -14,7 +14,7 @@ const builtin = @import("builtin");
 /// Presence-only probe: borrow the POSIX environment without allocation;
 /// on Windows, use the allocator-aware API which releases its temporary buffer.
 fn hasEnvVarSafe(allocator: std.mem.Allocator, key: []const u8) bool {
-    if (comptime builtin.os.tag == .freestanding) return false;
+    if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) return false;
     if (comptime builtin.os.tag == .windows)
         return std.process.hasEnvVar(allocator, key) catch false;
     return std.posix.getenv(key) != null;
