@@ -142,7 +142,7 @@ pub fn checkUnboundV2(
     extra_defined: []const []const u8,
     positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
     diagnostics: *DiagnosticList,
-) usize {
+) !usize {
     var defined = std.StringHashMap(void).init(allocator);
     defer defined.deinit();
 
@@ -150,7 +150,7 @@ pub fn checkUnboundV2(
     // 2026-11-10). Bridge.buildFile ne traite pas import_decl → le
     // walker ne voyait jamais `R` (alias de lib/std/result.hvn).
     for (extra_defined) |name| {
-        if (name.len > 0) defined.put(name, {}) catch {};
+        if (name.len > 0) try defined.put(name, {});
     }
 
     const builtins = [_][]const u8{
@@ -188,17 +188,17 @@ pub fn checkUnboundV2(
         "Ok", "Err", "Some", "None", "Cons", "Nil",
         "TLNil", "TLCons",
     };
-    for (builtins) |b| defined.put(b, {}) catch {};
+    for (builtins) |b| try defined.put(b, {});
 
     // Passe 1 : collecter définitions
     for (roots) |rid| {
-        collectDefsV2(store, rid, &defined);
+        try collectDefsV2(store, rid, &defined);
     }
 
     // Passe 2 : walker références
     var errors: usize = 0;
     for (roots) |rid| {
-        walkRefsV2(store, rid, &defined, &errors, positions, diagnostics);
+        try walkRefsV2(store, rid, &defined, &errors, positions, diagnostics);
     }
     return errors;
 }
@@ -221,21 +221,21 @@ fn isFilteredV2(name: []const u8) bool {
     return false;
 }
 
-fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void)) void {
+fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void)) !void {
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
         .bind, .lambda, .letrec => {
             if (node.payload < store.interner.list.items.len) {
                 const name = store.interner.resolve(node.payload);
-                if (name.len > 0) defined.put(name, {}) catch {};
+                if (name.len > 0) try defined.put(name, {});
             }
-            for (store.spanSliceConst(node.span_a)) |c| collectDefsV2(store, c, defined);
-            for (store.spanSliceConst(node.span_b)) |c| collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| collectDefsV2(store, c, defined);
-            for (store.spanSliceConst(node.span_b)) |c| collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined);
         },
     }
 }
@@ -247,7 +247,7 @@ fn walkRefsV2(
     errors: *usize,
     positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
     diagnostics: *DiagnosticList,
-) void {
+) !void {
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
@@ -267,16 +267,17 @@ fn walkRefsV2(
                 "Référence non définie : ce nom n'est présent dans aucun scope visible.",
                 "Vérifiez l'orthographe, la déclaration et les alias d'import ; si ce nom vient d'une API externe, ajoutez l'import ou la déclaration correspondante.",
             );
+            if (diagnostics.allocation_failed) return error.OutOfMemory;
             errors.* += 1;
         },
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
     }
 }
