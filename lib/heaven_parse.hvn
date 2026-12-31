@@ -11,7 +11,7 @@
 -- Primitives validees le 2026-10-09 : string_ptr, peek_byte,
 -- string_length, string_substring, string_of_bytes.
 
-data Tok = TIntTok Int | TSymTok Str | TStrTok Str | TLParen | TRParen
+data Tok = TIntTok Int | TSymTok Str | TStrTok Str | TBadTok Str | TLParen | TRParen
 data Toks = TNil | TCons Tok Toks
 
 lex_is_space b = (if (= b 32) true (if (= b 9) true (if (= b 10) true (= b 13))))
@@ -22,8 +22,8 @@ lex_is_upper s = (if (>= (peek_byte (string_ptr s) 0) 65) (<= (peek_byte (string
 lex s = (toks_rev (lex_loop s 0 TNil) TNil)
 toks_rev TNil acc = acc
 toks_rev (TCons t rest) acc = (toks_rev rest (TCons t acc))
-lex_str_token s i = (TStrTok (string_substring s (+ i 1) (- (lex_str_end s (+ i 1)) (+ i 1))))
-lex_str_after s i = (+ (lex_str_end s (+ i 1)) 1)
+lex_str_token s i = (if (lex_str_closed s (+ i 1)) (TStrTok (string_substring s (+ i 1) (- (lex_str_end s (+ i 1)) (+ i 1)))) (TBadTok "chaine non terminee"))
+lex_str_after s i = (if (lex_str_closed s (+ i 1)) (+ (lex_str_end s (+ i 1)) 1) (string_length s))
 lex_comment_end s i = (if (>= i (string_length s)) i (if (= (peek_byte (string_ptr s) i) 10) (+ i 1) (lex_comment_end s (+ i 1))))
 lex_loop s i acc = (if (>= i (string_length s)) acc (if (lex_is_space (peek_byte (string_ptr s) i)) (lex_loop s (+ i 1) acc) (if (= (peek_byte (string_ptr s) i) 40) (lex_loop s (+ i 1) (TCons TLParen acc)) (if (= (peek_byte (string_ptr s) i) 41) (lex_loop s (+ i 1) (TCons TRParen acc)) (if (= (peek_byte (string_ptr s) i) 34) (lex_loop s (lex_str_after s i) (TCons (lex_str_token s i) acc)) (if (lex_is_dashdash s i) (lex_loop s (lex_comment_end s (+ i 2)) acc) (if (lex_is_0x s i) (lex_loop s (lex_hex_end s i) (TCons (TSymTok (string_substring s i (- (lex_hex_end s i) i))) acc)) (if (lex_is_digit (peek_byte (string_ptr s) i)) (lex_loop s (lex_int_end s i) (TCons (TIntTok (lex_int_val s i (lex_int_end s i) 0)) acc)) (lex_loop s (lex_sym_end s i) (TCons (TSymTok (string_substring s i (- (lex_sym_end s i) i))) acc))))))))))
 
@@ -33,6 +33,7 @@ lex_int_end s i = (if (>= i (string_length s)) i (if (lex_is_digit (peek_byte (s
 lex_int_val s i j acc = (if (>= i j) acc (lex_int_val s (+ i 1) j (+ (* acc 10) (- (peek_byte (string_ptr s) i) 48))))
 
 lex_sym_end s i = (if (>= i (string_length s)) i (if (lex_is_symchar (peek_byte (string_ptr s) i)) (lex_sym_end s (+ i 1)) i))
+lex_str_closed s i = (if (>= i (string_length s)) false (if (= (peek_byte (string_ptr s) i) 34) true (lex_str_closed s (+ i 1))))
 lex_str_end s i = (if (>= i (string_length s)) i (if (= (peek_byte (string_ptr s) i) 34) i (lex_str_end s (+ i 1))))
 
 tok_eq (TIntTok a) (TIntTok b) = (= a b)
@@ -75,6 +76,7 @@ parse_wrap (PErr e) = (PErr e)
 
 parse_tok (TIntTok n) rest = (POk (ELitI n) rest)
 parse_tok (TStrTok s) rest = (POk (ELitS s) rest)
+parse_tok (TBadTok message) _rest = (PErr message)
 parse_tok (TSymTok s) rest = (POk (ESym s) rest)
 parse_tok TLParen rest = (parse_head rest)
 parse_tok TRParen rest = (PErr "RParen inattendu")
