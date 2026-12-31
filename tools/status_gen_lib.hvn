@@ -54,18 +54,24 @@ status_render_rows features columns index =
 status_render_table_body section =
   (let features (status_array section "features") in
     (if (= (J.jv_len features) 0) then "(pas de tableau)\n"
-    else
-      (let columns (status_int section "n_cols") in
-        (let leading (status_string section "leading_text") in
-          (let leading_prefix (if (> (string_length leading) 0) (status_cat leading "\n\n") "") in
-            (let rows (status_render_rows features columns 0) in
-              (let trailing (status_string section "trailing_text") in
-                (let suffix
-                  (if (> (string_length trailing) 0)
-                    (status_cat3 "\n\n" trailing "\n")
-                    "\n") in
-                  (status_cat3 leading_prefix (status_table_header columns)
-                    (status_cat rows suffix)))))))))
+      else (status_render_nonempty_table section features)))
+
+status_render_nonempty_table section features =
+  (let columns (status_int section "n_cols") in
+    (let leading (status_string section "leading_text") in
+      (let rows (status_render_rows features columns 0) in
+        (status_render_table_tail columns leading rows
+          (status_string section "trailing_text")))))
+
+status_render_table_tail columns leading rows trailing =
+  (let leading_prefix
+    (if (> (string_length leading) 0) (status_cat leading "\n\n") "") in
+    (let suffix
+      (if (> (string_length trailing) 0)
+        (status_cat3 "\n\n" trailing "\n")
+        "\n") in
+      (status_cat3 leading_prefix (status_table_header columns)
+        (status_cat rows suffix))))
 
 status_render_section section =
   (let prefix (if (= (status_int section "level") 2) "## " "### ") in
