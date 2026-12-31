@@ -3008,7 +3008,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         if (fn_def.ctor_arity) |arity| {
             if (args_snap.len != arity) {
-                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\n", .{ arity, args_snap.len });
+                platform.debug.print("--> ArityMismatch constructeur `{s}`: attendu {d}, reçu {d}\n", .{ op, arity, args_snap.len });
                 return error.ArityMismatch;
             }
             const op_sym = store.interner.lookup(op) orelse return error.UnknownSymbol;
