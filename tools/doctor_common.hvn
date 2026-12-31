@@ -5,7 +5,6 @@
 import io
 
 file_readable nil = false
-file_readable "ERROR: File not found or unreadable" = false
-file_readable content = true
+file_readable content = content != "ERROR: File not found or unreadable"
 
 file_present path = file_readable (readFile path)
