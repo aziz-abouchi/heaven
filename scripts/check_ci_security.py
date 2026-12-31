@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-from ci_permission_policy import action_reference_errors, permission_policy_errors
+from ci_permission_policy import action_reference_errors, permission_policy_errors, requires_zig_toolchain_verification
 
 workflow_paths = sorted([*Path(".github/workflows").glob("*.yml"), *Path(".github/workflows").glob("*.yaml")])
 if not Path(".github/dependabot.yml").exists():
@@ -85,8 +85,9 @@ if not re.search(r"(?ms)^  deploy:\n(?:(?!^  [A-Za-z0-9_-]+:).)*?^    needs: bui
 deploy_job = deploy.split("  deploy:", 1)[1] if "  deploy:" in deploy else ""
 if "pages: write" not in deploy_job or "id-token: write" not in deploy_job:
     errors.append("Deploy: only the isolated deployment job may receive Pages and OIDC write permissions")
-if zig_sha not in deploy or "sha256sum --check -" not in deploy:
-    errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
+if requires_zig_toolchain_verification(deploy):
+    if zig_sha not in deploy or "sha256sum --check -" not in deploy:
+        errors.append("Deploy: Zig toolchain archive must be SHA256-verified when the workflow builds Zig/WASM")
 if "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b" not in deploy:
     errors.append("Deploy: mdBook archive must be SHA256-pinned")
 build = Path("build.sh").read_text(encoding="utf-8")
