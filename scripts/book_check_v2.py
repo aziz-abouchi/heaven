@@ -113,6 +113,7 @@ def check_mcp_prove(timeout=10):
         ("induction_prototype", "theorem t1c : x + 0 = x", "prove t1c by { induction on x }", False),
     ]
     for name, eval_expr, prove_stmt, expect_accepted in cases:
+        expected = {"proved": False, "accepted": expect_accepted}
         inp = (json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"heaven_eval","arguments":{"expression":eval_expr}}}) + "\n" +
                json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"heaven_prove","arguments":{"statement":prove_stmt}}}) + "\n")
         try:
@@ -128,11 +129,10 @@ def check_mcp_prove(timeout=10):
             inner = json.loads(prove_resp['result']['content'][0]['text'], strict=False)
             actual_proved = inner.get('proved')
             actual_accepted = inner.get('accepted')
-            expected = {"proved": False, "accepted": expect_accepted}
             actual = {"proved": actual_proved, "accepted": actual_accepted}
             results.append((name, expected, actual, actual == expected))
         except Exception as e:
-            results.append((name, expect_proved, f"error:{e}", False))
+            results.append((name, expected, f"error:{e}", False))
 
     # Panic case
     inp = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"heaven_prove","arguments":{}}}) + "\n"
