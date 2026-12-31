@@ -117,10 +117,14 @@ pub const EvalError = error{
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
+    InvalidFree,
 };
 
+/// Shared bound for source-pattern arity across clauses and REPL call buffers.
+pub const MAX_FUNCTION_PATTERN_ARITY: usize = 16;
+
 pub const FunctionClause = struct {
-    patterns: [8]expr.Id,
+    patterns: [MAX_FUNCTION_PATTERN_ARITY]expr.Id,
     num_patterns: u8,
     guard: ?Id = null,
     body: expr.Id,
@@ -169,7 +173,7 @@ pub const FunctionDef = struct {
 
     pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id, ret_type: ?Id) AddClauseError!void {
         if (self.num_clauses >= 64) return error.TooManyClauses;
-        if (patterns.len > 8) return error.ArityTooHigh;
+        if (patterns.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityTooHigh;
         var clause = FunctionClause{
             .patterns = undefined,
             .num_patterns = @intCast(patterns.len),
@@ -774,8 +778,8 @@ pub const Engine = struct {
     /// IO streaming (D13) : handles de fichiers ouverts.
     /// TCO : nom de la fonction courante (self-tail-call detection)
     tco_name: ?[]const u8 = null,
-    /// TCO : buffer fixe pour args du self-tail-call (max 8)
-    tco_args_buf: [8]Id = undefined,
+    /// TCO : buffer fixe pour args du self-tail-call (max 16)
+    tco_args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined,
     /// TCO : nombre d'args valides dans le buffer
     tco_args_len: u8 = 0,
     tco_spine_buf: [64]Id = undefined,
@@ -1190,9 +1194,10 @@ pub const Engine = struct {
         const args_snap = try self.store.snapshotArgs(self.allocator, args);
         defer self.allocator.free(args_snap);
 
-        // Buffer fixe pour current_args (max 8)
-        var current_args_buf: [8]Id = undefined;
-        const current_args_len = @min(args_snap.len, 8);
+        // Buffer fixe pour current_args (max 16)
+        var current_args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+        if (args_snap.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityMismatch;
+        const current_args_len = args_snap.len;
         for (args_snap[0..current_args_len], 0..) |a_, i_| {
             markArgDone(self, i_);
             current_args_buf[i_] = try evaluate(store, caller_env, self, a_, 0);
@@ -1218,11 +1223,14 @@ pub const Engine = struct {
         var new_env = try Env.create(self.allocator);
         defer new_env.unref();
 
-        // Réserver les bindings hérités et jusqu'à 8 paramètres TCO.
-        // Évite les réallocations pendant la copie et le fast path.
+        // Réserver les bindings hérités et une marge proportionnelle à
+        // l'arité réelle de cet appel. Le plafond de 16 reste contrôlé plus
+        // haut ; éviter de réserver systématiquement 16 entrées pour les
+        // fonctions à faible arité. Les motifs destructurants peuvent encore
+        // nécessiter une croissance supplémentaire pendant le matching.
         try new_env.bindings.ensureTotalCapacity(
             self.allocator,
-            caller_env.bindings.count() + 8,
+            caller_env.bindings.count() + @as(u32, @intCast(current_args_len)),
         );
 
         // Copier caller_env UNE SEULE FOIS avant la boucle TCO
@@ -1260,12 +1268,12 @@ pub const Engine = struct {
                 // Les buffers restent locaux à chaque tentative de clause.
                 var bindings: std.ArrayList(PatternBinding) = .empty;
                 defer bindings.deinit(self.allocator);
-                var fast_bindings: [8]PatternBinding = undefined;
+                var fast_bindings: [MAX_FUNCTION_PATTERN_ARITY]PatternBinding = undefined;
                 var bindings_items: []const PatternBinding = &.{};
 
                 // Fast path TCO : uniquement des variables simples et distinctes.
                 var simple_vars = clause.num_patterns > 0;
-                var seen_syms: [8]Sym = undefined;
+                var seen_syms: [MAX_FUNCTION_PATTERN_ARITY]Sym = undefined;
 
                 if (simple_vars) {
                     for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
@@ -1693,7 +1701,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 
             // ─── TCO : bounce UNIQUEMENT depuis une position de queue ───
             if (engine.tco_name) |tco_name| {
-                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= 8) {
+                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= MAX_FUNCTION_PATTERN_ARITY) {
                     var in_spine = false;
                     for (engine.tco_spine_buf[0..engine.tco_spine_len]) |sid| {
                         if (sid == id) {
@@ -1708,8 +1716,8 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                                 // `args` est un slice sur store.pool.items ; evaluate() peut
                                 // reallouer pool.items et invalider args.ptr -> UAF a ~10000
                                 // iters (a 1000 pas de realloc, a 10000 oui). Snapshot sur
-                                // stack (max 8 args, deja garanti par le check <= 8).
-                                var tco_snap_buf: [8]Id = undefined;
+                                // stack (max MAX_FUNCTION_PATTERN_ARITY args, verifie ci-dessus).
+                                var tco_snap_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
                                 for (args, 0..) |a_, i_| {
                                     tco_snap_buf[i_] = a_;
                                 }
@@ -1898,11 +1906,11 @@ fn makeScheduleBudget(raw_budget: i64) EvalError!ScheduleBudget {
 }
 
 fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []const Id, depth: u32) EvalError!Id {
-    // Buffer stack-local : zéro allocation pour args ≤ 8 (limite patterns).
+    // Buffer stack-local : zéro allocation pour args ≤ 16 (limite patterns).
     // Les appels récursifs à evaluate() peuvent realloc pool.items,
     // rendant la slice `args` dangling. On copie sur la stack.
-    var args_buf: [8]Id = undefined;
-    if (args.len > 8) return error.ArityMismatch;
+    var args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    if (args.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityMismatch;
     @memcpy(args_buf[0..args.len], args);
     const args_snap: []const Id = args_buf[0..args.len];
 
@@ -2761,6 +2769,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (nn.tag != .lit) return error.TypeError;
         const nl = store.lits.items[nn.aux];
         if (nl != .int) return error.TypeError;
+        if (nl.int < 0) return error.InvalidInput;
         const sz: usize = @intCast(nl.int);
         const buf = engine.allocator.alloc(u8, sz) catch return error.OutOfMemory;
         errdefer engine.allocator.free(buf);
@@ -2794,11 +2803,16 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pl = store.lits.items[pn.aux];
         const nl = store.lits.items[nn.aux];
         if (pl != .int or nl != .int) return error.TypeError;
+        if (nl.int < 0) return error.InvalidInput;
         const addr: usize = @truncate(@as(u64, @bitCast(pl.int)));
         const sz: usize = @intCast(nl.int);
+        // Only free allocations owned by this Engine, and require the exact
+        // original size. Validate before mutating the registry or allocator.
+        const tracked_size = engine.raw_buffers.get(addr) orelse return error.InvalidFree;
+        if (tracked_size != sz) return error.InvalidFree;
         _ = engine.raw_buffers.remove(addr);
         const buf: [*]u8 = @ptrFromInt(addr);
-        engine.allocator.free(buf[0..sz]);
+        engine.allocator.free(buf[0..tracked_size]);
         return try store.unitLit();
     }
     // ═══ HTTP primitives (D16) ═══
@@ -6425,6 +6439,67 @@ test "pattern — litteral" {
     try std.testing.expectError(error.ArityMismatch, r2);
 }
 
+
+test "raw_free rejects unknown, mismatched and repeated frees without corrupting buffers" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const raw_alloc = try store.sym("raw_alloc");
+    const raw_free = try store.sym("raw_free");
+    const ptr = try engine.eval(try store.apply(raw_alloc, &.{try store.int(8)}));
+    const eight = try store.int(8);
+    const seven = try store.int(7);
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{ptr, seven})),
+    );
+    try std.testing.expectEqual(@as(usize, 1), engine.raw_buffers.count());
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{try store.int(123456), eight})),
+    );
+    try std.testing.expectEqual(@as(usize, 1), engine.raw_buffers.count());
+
+    _ = try engine.eval(try store.apply(raw_free, &.{ptr, eight}));
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
+
+    try std.testing.expectError(
+        error.InvalidFree,
+        engine.eval(try store.apply(raw_free, &.{ptr, eight})),
+    );
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
+}
+
+test "raw_alloc and raw_free reject negative sizes without allocation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const raw_alloc = try store.sym("raw_alloc");
+    const raw_free = try store.sym("raw_free");
+    try std.testing.expectError(
+        error.InvalidInput,
+        engine.eval(try store.apply(raw_alloc, &.{try store.int(-1)})),
+    );
+    const ptr = try store.int(0);
+    try std.testing.expectError(
+        error.InvalidInput,
+        engine.eval(try store.apply(raw_free, &.{ptr, try store.int(-1)})),
+    );
+    try std.testing.expectEqual(@as(usize, 0), engine.raw_buffers.count());
+}
+
 // --- AddClause capacity tests (2026-11-13) ---
 
 test "addClause - 64 clauses ok, 65th returns TooManyClauses" {
@@ -6437,13 +6512,89 @@ test "addClause - 64 clauses ok, 65th returns TooManyClauses" {
     try std.testing.expectError(error.TooManyClauses, def.addClause(&.{}, 0, null));
 }
 
-test "addClause - 8 patterns ok, 9 returns ArityTooHigh" {
+test "pattern — sixteen-argument function binds final parameter" {
+    const allocator = std.testing.allocator;
+    var fx = try PatternFixture.init(allocator);
+    defer fx.deinit();
+
+    const names = [_][]const u8{
+        "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7",
+        "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15",
+    };
+    var patterns: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    var values: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    for (names, 0..) |name, index| {
+        patterns[index] = try fx.store.sym(name);
+        values[index] = try fx.store.int(@intCast(index + 100));
+    }
+    try fx.clause("sixteen", &patterns, patterns[15]);
+
+    const result = try fx.engine.evalFunction(fx.env, "sixteen", &values);
+    try std.testing.expectEqual(values[15], result);
+}
+
+test "pattern — nine-argument function binds every parameter" {
+    const allocator = std.testing.allocator;
+    var fx = try PatternFixture.init(allocator);
+    defer fx.deinit();
+
+    const names = [_][]const u8{ "a", "b", "c", "d", "e", "f", "g", "h", "i" };
+    var patterns: [9]Id = undefined;
+    var values: [9]Id = undefined;
+    for (names, 0..) |name, index| {
+        patterns[index] = try fx.store.sym(name);
+        values[index] = try fx.store.int(@intCast(index + 10));
+    }
+    try fx.clause("nine", &patterns, patterns[8]);
+
+    const result = try fx.engine.evalFunction(fx.env, "nine", &values);
+    try std.testing.expectEqual(values[8], result);
+}
+
+test "addClause - 9 patterns are retained without truncation" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    const p8 = [_]Id{ 0, 0, 0, 0, 0, 0, 0, 0 };
-    try def.addClause(&p8, 0, null);
-    try std.testing.expectEqual(@as(usize, 8), def.clauses[0].num_patterns);
-    const p9 = [_]Id{ 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p9, 0, null));
+    const patterns = [_]Id{ 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+    try def.addClause(&patterns, 42, null);
+    try std.testing.expectEqual(@as(u8, 9), def.clauses[0].num_patterns);
+    try std.testing.expectEqualSlices(Id, &patterns, def.clauses[0].patterns[0..9]);
+}
+
+test "evaluator rejects calls above the shared pattern arity bound" {
+    const allocator = std.testing.allocator;
+    var fx = try PatternFixture.init(allocator);
+    defer fx.deinit();
+
+    const names = [_][]const u8{
+        "arg_0", "arg_1", "arg_2", "arg_3", "arg_4", "arg_5", "arg_6", "arg_7",
+        "arg_8", "arg_9", "arg_10", "arg_11", "arg_12", "arg_13", "arg_14", "arg_15",
+    };
+    var patterns: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    var values: [MAX_FUNCTION_PATTERN_ARITY + 1]Id = undefined;
+    for (names, 0..) |name, index| {
+        patterns[index] = try fx.store.sym(name);
+    }
+    for (0..values.len) |index| {
+        values[index] = try fx.store.int(@intCast(index));
+    }
+    try fx.clause("bounded", &patterns, patterns[0]);
+
+    try std.testing.expectError(
+        error.ArityMismatch,
+        fx.engine.evalFunction(fx.env, "bounded", &values),
+    );
+    try std.testing.expectError(
+        error.ArityMismatch,
+        evalMagic(&fx.store, fx.env, &fx.engine, "add", &values, 0),
+    );
+}
+
+test "addClause - 16 patterns ok, 17 returns ArityTooHigh" {
+    var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+    const p16 = [_]Id{0} ** MAX_FUNCTION_PATTERN_ARITY;
+    try def.addClause(&p16, 0, null);
+    try std.testing.expectEqual(@as(usize, 16), def.clauses[0].num_patterns);
+    const p17 = [_]Id{0} ** 17;
+    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p17, 0, null));
 }
 
 test "register - TooManyClauses propagates from addClause" {

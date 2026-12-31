@@ -338,7 +338,10 @@ pub const ExprParser = struct {
                 return self.parseExpression(wrapped);
             }
 
-            const inner = trimmed[1..i];
+            const inner = std.mem.trim(u8, trimmed[1..i], " \\t");
+            // Empty parentheses are the unit value, not an empty S-expression
+            // (which would otherwise become an empty symbol and fail as unbound).
+            if (inner.len == 0) return self.store.unitLit();
             return self.parseSExpr(inner);
         }
 
@@ -366,7 +369,10 @@ pub const ExprParser = struct {
         while (i < trimmed.len) {
             switch (trimmed[i]) {
                 '(' => depth += 1,
-                ')' => depth -= 1,
+                ')' => {
+                    if (depth == 0) return error.InvalidSyntax;
+                    depth -= 1;
+                },
                 '+', '-' => {
                     if (depth == 0 and i > 0) {
                         // Pas en début de chaîne (sinon c'est unaire)
@@ -377,6 +383,7 @@ pub const ExprParser = struct {
             }
             i += 1;
         }
+        if (depth != 0) return error.InvalidSyntax;
 
         // Préférer + ou - le plus à droite (associativité à gauche)
         if (minus_pos) |pos| {
@@ -408,7 +415,10 @@ pub const ExprParser = struct {
         while (i < trimmed.len) {
             switch (trimmed[i]) {
                 '(' => depth += 1,
-                ')' => depth -= 1,
+                ')' => {
+                    if (depth == 0) return error.InvalidSyntax;
+                    depth -= 1;
+                },
                 '*' => {
                     if (depth == 0) mul_pos = i;
                 },
@@ -419,6 +429,7 @@ pub const ExprParser = struct {
             }
             i += 1;
         }
+        if (depth != 0) return error.InvalidSyntax;
 
         if (div_pos) |pos| {
             const lhs_str = std.mem.trim(u8, trimmed[0..pos], " ");
@@ -505,6 +516,9 @@ pub const ExprParser = struct {
                     depth += 1;
                 },
                 ')' => {
+                    // A closing delimiter without an open group is malformed.
+                    // Check before decrementing: depth is usize and must never wrap.
+                    if (depth == 0) return error.InvalidSyntax;
                     depth -= 1;
                     if (depth == 0 and in_token) {
                         try tokens.append(self.allocator, inner[start .. idx + 1]);
@@ -527,7 +541,9 @@ pub const ExprParser = struct {
                 },
             }
         }
-        if (in_token and depth == 0) {
+        // Reject unterminated nested expressions instead of treating them as unit.
+        if (depth != 0) return error.InvalidSyntax;
+        if (in_token) {
             try tokens.append(self.allocator, inner[start..]);
         }
 
@@ -846,3 +862,50 @@ fn isInfixOp(tok: []const u8) bool {
     }
     return false;
 }
+
+test "ExprParser rejects stray closing delimiters in infix scans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x) + y"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x * y)"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x + (y"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseExpression("x * (y"));
+}
+
+test "ExprParser rejects unbalanced delimiters in S-expression tokenization" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    try std.testing.expectError(error.InvalidSyntax, parser.parseSExpr("f )"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseSExpr("(f x"));
+}
+
+test "ExprParser parses empty parentheses as the unit literal" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    const unit_id = try parser.parseExpression("()");
+    try std.testing.expectEqual(expr.Tag.lit, store.get(unit_id).tag);
+    try std.testing.expectEqual(@as(usize, 1), store.lits.items.len);
+    try std.testing.expect(switch (store.lits.items[0]) {
+        .unit => true,
+        else => false,
+    });
+}
+

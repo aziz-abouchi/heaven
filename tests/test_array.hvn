@@ -19,3 +19,18 @@ test "resize : push depasse capacity augmente": (let a (array_new 2) (let b (arr
 test "resize : capacity doublee": (let a (array_new 2) (let b (array_push a 1) (let c (array_push b 2) (let d (array_push c 3) (array_capacity d))))) == 4
 test "resize : elements preserves": (let a (array_new 2) (let b (array_push a 10) (let c (array_push b 20) (let d (array_push c 30) (+ (+ (array_get d 0) (array_get d 1)) (array_get d 2)))))) == 60
 test "5 push : sum = 150": (let a0 (array_new 2) (let a1 (array_push a0 10) (let a2 (array_push a1 20) (let a3 (array_push a2 30) (let a4 (array_push a3 40) (let a5 (array_push a4 50) (+ (+ (+ (+ (array_get a5 0) (array_get a5 1)) (array_get a5 2)) (array_get a5 3)) (array_get a5 4)))))))) == 150
+
+test "zero capacity : first push allocates one slot": (let a (array_new 0) (let b (array_push a 42) (array_get b 0))) == 42
+test "zero capacity : first push sets length and capacity": (let a (array_new 0) (let b (array_push a 42) (+ (array_length b) (array_capacity b)))) == 2
+
+test "resize smaller truncates length and preserves prefix": (let a0 (array_new 3) (let a1 (array_push a0 10) (let a2 (array_push a1 20) (let a3 (array_push a2 30) (let b (array_resize a3 2) (+ (array_length b) (+ (array_get b 0) (array_get b 1))))))) == 32
+test "resize zero truncates to empty": (let a0 (array_new 1) (let a1 (array_push a0 42) (let b (array_resize a1 0) (+ (array_length b) (array_capacity b)))) == 0
+test "negative resize preserves original array": (let a0 (array_new 1) (let a1 (array_push a0 42) (let b (array_resize a1 (- 0 1)) (+ (array_length b) (+ (array_capacity b) (array_get b 0))))) == 44
+
+test "negative array capacity is rejected": (array_capacity (array_new (- 0 1))) == 0
+test "array capacity above byte limit is rejected": (array_capacity (array_new 1152921504606846976)) == 0
+test "next capacity saturates before integer overflow": (array_next_capacity 576460752303423488) == 1152921504606846975
+test "next capacity remains bounded at maximum": (array_next_capacity 1152921504606846975) == 1152921504606846975
+test "oversized resize preserves original array": (let a (array_new 1) (let b (array_push a 42) (let c (array_resize b 1152921504606846976) (+ (array_capacity c) (array_get c 0))))) == 43
+
+test "resize to same capacity preserves allocation": (let a (array_new 2) (let b (array_push a 42) (let c (array_resize b 2) (- (array_ptr c) (array_ptr b)))) == 0

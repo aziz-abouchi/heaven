@@ -72,6 +72,7 @@ const codec = @import("codec");
 const egraph_mod = @import("egraph");
 const expr_mod = @import("expr");
 const egraph_rewriter = @import("egraph_rewriter");
+const engine_expr = @import("engine_expr");
 
 // En WASM, on n'a pas accès aux commandes shell natives ni aux handlers réseau
 const cmd_list = @import("shell_commands");
@@ -175,8 +176,23 @@ export fn getRuntimeStatsLen() u32 {
     return runtime_stats_length;
 }
 
+
+/// Returns an input slice only when the complete range is inside the WASM input buffer.
+/// The subtraction form avoids overflow in offset + length.
+fn checkedInputRange(offset: u32, length: u32) ?[]const u8 {
+    const start: usize = @intCast(offset);
+    const count: usize = @intCast(length);
+    if (start > input_buf.len or count > input_buf.len - start) return null;
+    return input_buf[start .. start + count];
+}
+
+fn checkedInput(length: u32) ?[]const u8 {
+    return checkedInputRange(0, length);
+}
+
 export fn heavenEval(len: u32) u32 {
-    const line = input_buf[0..len];
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = input;
 
     // platform.debug.print("heavenEval: cmds is {any}\n", .{cmds});
 
@@ -249,7 +265,8 @@ export fn heavenEval(len: u32) u32 {
 // Équivalent de ce que fait --eval-file : splitStatements + h.eval.
 export fn heavenEvalRaw(len: u32) u32 {
     if (heaven == null) { setOutput("error"); return 5; }
-    const line = std.mem.trim(u8, input_buf[0..len], " \t\r\n");
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = std.mem.trim(u8, input, " \t\r\n");
     if (line.len == 0) { setOutput("()"); return output_len; }
     var h = heaven orelse return 0;
     const result = h.eval(line) catch |err| {
@@ -265,7 +282,8 @@ export fn heavenEvalRaw(len: u32) u32 {
 
 export fn heavenSimplify(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.simplify(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.simplify(input) catch {
         setOutput("error");
         return 5;
     };
@@ -276,7 +294,8 @@ export fn heavenSimplify(len: u32) u32 {
 
 export fn heavenTypeOf(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.typeOf(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.typeOf(input) catch {
         setOutput("?");
         return 1;
     };
@@ -287,7 +306,8 @@ export fn heavenTypeOf(len: u32) u32 {
 
 export fn heavenExplain(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.explain(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.explain(input) catch {
         setOutput("error");
         return 5;
     };
@@ -299,7 +319,8 @@ export fn heavenExplain(len: u32) u32 {
 export fn heavenLatex(len: u32) u32 {
     var h = heaven orelse return 0;
     h.ensureInit();
-    const id = h.importExpr(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const id = h.importExpr(input) catch {
         setOutput("error");
         return 5;
     };
@@ -314,7 +335,8 @@ export fn heavenLatex(len: u32) u32 {
 
 export fn heavenQuote(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.dumpAst(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.dumpAst(input) catch {
         setOutput("error");
         return 5;
     };
@@ -326,8 +348,8 @@ export fn heavenQuote(len: u32) u32 {
 export fn heavenDefine(name_len: u32, val_offset: u32, val_len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const name = input_buf[0..name_len];
-    const val = input_buf[val_offset .. val_offset + val_len];
+    const name = checkedInput(name_len) orelse { setOutput("invalid input range"); return 5; };
+    const val = checkedInputRange(val_offset, val_len) orelse { setOutput("invalid input range"); return 5; };
     const result = h.define(name, val) catch {
         setOutput("error");
         return 5;
@@ -340,8 +362,8 @@ export fn heavenDefine(name_len: u32, val_offset: u32, val_len: u32) u32 {
 export fn heavenRewrite(lhs_len: u32, rhs_offset: u32, rhs_len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const lhs = input_buf[0..lhs_len];
-    const rhs = input_buf[rhs_offset .. rhs_offset + rhs_len];
+    const lhs = checkedInput(lhs_len) orelse { setOutput("invalid input range"); return 5; };
+    const rhs = checkedInputRange(rhs_offset, rhs_len) orelse { setOutput("invalid input range"); return 5; };
     const result = h.addRewrite(lhs, rhs) catch {
         setOutput("error");
         return 5;
@@ -355,7 +377,8 @@ export fn heavenToC(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const id = h.importExpr(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const id = h.importExpr(input) catch {
         setOutput("error");
         return 5;
     };
@@ -376,7 +399,8 @@ export fn heavenToC(len: u32) u32 {
 export fn heavenDerive(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.derive(input_buf[0..len], "x") catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.derive(input, "x") catch {
         setOutput("error");
         return 5;
     };
@@ -388,7 +412,8 @@ export fn heavenDerive(len: u32) u32 {
 export fn heavenSolve(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.solve(input_buf[0..len], "x") catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.solve(input, "x") catch {
         setOutput("no solution");
         return 11;
     };
@@ -400,7 +425,8 @@ export fn heavenSolve(len: u32) u32 {
 export fn heavenIntegrate(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.integrate(input_buf[0..len], "x") catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.integrate(input, "x") catch {
         setOutput("error");
         return 5;
     };
@@ -412,7 +438,8 @@ export fn heavenIntegrate(len: u32) u32 {
 export fn heavenExpand(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.expand(input_buf[0..len]) catch {
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const result = h.expand(input) catch {
         setOutput("error");
         return 5;
     };
@@ -425,8 +452,8 @@ export fn heavenFnDef(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const alloc = allocator;
-    const line = input_buf[0..len];
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = input;
 
     const eq_pos = std.mem.indexOfScalar(u8, line, '=') orelse {
         if (std.mem.indexOf(u8, line, " : ")) |colon| {
@@ -455,14 +482,23 @@ export fn heavenFnDef(len: u32) u32 {
         return output_len;
     };
 
-    var pat_ids: [8]u32 = undefined;
+    var pat_ids: [engine_expr.MAX_FUNCTION_PATTERN_ARITY]u32 = undefined;
     var num_pats: usize = 0;
     while (tokens.next()) |tok| {
-        if (num_pats >= 8) break;
+        if (num_pats >= engine_expr.MAX_FUNCTION_PATTERN_ARITY) {
+            setOutput("too many patterns");
+            return output_len;
+        }
         if (std.fmt.parseInt(i64, tok, 10)) |v| {
-            pat_ids[num_pats] = h.store.int(v) catch 0;
+            pat_ids[num_pats] = h.store.int(v) catch {
+                setOutput("allocation error");
+                return output_len;
+            };
         } else |_| {
-            pat_ids[num_pats] = h.store.sym(tok) catch 0;
+            pat_ids[num_pats] = h.store.sym(tok) catch {
+                setOutput("allocation error");
+                return output_len;
+            };
         }
         num_pats += 1;
     }
@@ -471,18 +507,22 @@ export fn heavenFnDef(len: u32) u32 {
         setOutput("parse error");
         return output_len;
     };
-    _ = alloc;
-    //h.engine.fns.register(alloc.dupe(u8, name) catch name, pat_ids[0..num_pats], body_id) catch {
-    //    setOutput("register error");
-    //    return output_len;
-    //};
-
     if (num_pats == 0) {
         const sym = h.store.interner.intern(name) catch {
-            setOutput("error");
+            setOutput("allocation error");
             return output_len;
         };
-        h.env.put(sym, body_id) catch {};
+        h.env.put(sym, body_id) catch {
+            setOutput("allocation error");
+            return output_len;
+        };
+    } else {
+        h.registerClause(name, pat_ids[0..num_pats], body_id) catch |err| {
+            var err_buf: [96]u8 = undefined;
+            const msg = std.fmt.bufPrint(&err_buf, "registration error: {s}", .{@errorName(err)}) catch "registration error";
+            setOutput(msg);
+            return output_len;
+        };
     }
 
     var buf: [256]u8 = undefined;
@@ -495,7 +535,8 @@ export fn heavenTheorem(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const line = input_buf[0..len];
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = input;
     const colon = std.mem.indexOf(u8, line, " : ") orelse {
         setOutput("syntax: name : lhs = rhs");
         return output_len;
@@ -539,7 +580,8 @@ export fn heavenAxiom(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const line = input_buf[0..len];
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = input;
     const colon = std.mem.indexOf(u8, line, " : ") orelse {
         setOutput("syntax: name : lhs = rhs");
         return output_len;
@@ -582,7 +624,8 @@ export fn heavenAxiom(len: u32) u32 {
 export fn heavenProof(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const line = input_buf[0..len];
+    const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    const line = input;
     var tokens = std.mem.tokenizeScalar(u8, line, ' ');
     const name = tokens.next() orelse {
         setOutput("usage: name by method");
@@ -747,7 +790,9 @@ pub fn enableLowering(self: *Heaven, v: bool) void {
 }
 
 export fn dispatch(cmd_len: u32, arg_len: u32) u32 {
-    const full_input = input_buf[0 .. cmd_len + arg_len];
+    const cmd = checkedInput(cmd_len) orelse { setOutput("invalid input range"); return 5; };
+    const args = checkedInputRange(cmd_len, arg_len) orelse { setOutput("invalid input range"); return 5; };
+    const full_input = input_buf[0 .. cmd.len + args.len];
 
     // ─── Formes qui doivent passer par heaven.eval (aligné sur --run-test) ───
     const needs_heaven =
@@ -829,9 +874,14 @@ var payload_buffer: [1048576]u8 = undefined;
 var payload_offset: usize = 0;
 
 export fn get_payload_buffer(size: usize) u32 {
-    if (payload_offset + size > payload_buffer.len) {
+    // Zero-sized and oversized requests have no writable payload range.
+    if (size == 0 or size > payload_buffer.len) return 0;
+
+    // Subtraction avoids overflow in payload_offset + size.
+    if (payload_offset > payload_buffer.len or size > payload_buffer.len - payload_offset) {
         payload_offset = 0;
     }
+
     const ptr = @intFromPtr(&payload_buffer[payload_offset]);
     payload_offset += size;
     return @intCast(ptr);
@@ -856,7 +906,7 @@ export fn process_network_messages() u32 {
         const payload_ptr = js_env.js_get_payload_ptr(msg_id);
         const payload_len = js_env.js_get_payload_len(msg_id);
 
-        if (payload_ptr > 0 and payload_len > 0) {
+        if (payload_ptr > 0 and payload_len > 0 and payload_len <= payload_buffer.len) {
             const payload = @as([*]const u8, @ptrFromInt(payload_ptr))[0..payload_len];
             const peer_id: []const u8 = &peer_id_buf;
 
@@ -931,7 +981,7 @@ export fn tick_swarm() void {
         const payload_ptr = js_env.js_get_payload_ptr(msg_id);
         const payload_len = js_env.js_get_payload_len(msg_id);
 
-        if (payload_ptr > 0 and payload_len > 0) {
+        if (payload_ptr > 0 and payload_len > 0 and payload_len <= payload_buffer.len) {
             const payload = @as([*]const u8, @ptrFromInt(payload_ptr))[0..payload_len];
             const peer_id: []const u8 = &peer_id_buf;
 
@@ -1046,14 +1096,17 @@ var pending_response: ?[]u8 = null;
 var pending_peer_id: [16]u8 = undefined;
 
 export fn send_work_steal_response(peer_id_ptr: [*]const u8, peer_id_len: usize, data_ptr: [*]const u8, data_len: usize) void {
-    _ = peer_id_len;
+    // The peer identifier is a fixed 16-byte field. Reject undersized IDs and
+    // unbounded payload requests before dereferencing either external pointer.
+    if (peer_id_len < pending_peer_id.len or data_len == 0 or data_len > payload_buffer.len) return;
 
     const alloc = platform.allocator;
     const data_copy = alloc.alloc(u8, data_len) catch return;
     @memcpy(data_copy, data_ptr[0..data_len]);
-    pending_response = data_copy;
+    @memcpy(&pending_peer_id, peer_id_ptr[0..pending_peer_id.len]);
 
-    @memcpy(&pending_peer_id, peer_id_ptr[0..16]);
+    if (pending_response) |old| alloc.free(old);
+    pending_response = data_copy;
 }
 
 export fn get_pending_response_ptr() u32 {
@@ -1087,13 +1140,126 @@ export fn clear_pending_response() void {
 
 var serialized_state: ?[]u8 = null;
 
+/// Adds one class header and its member IDs without integer overflow.
+fn checkedAddEgraphClassSize(total: usize, member_count: usize) ?usize {
+    const member_bytes = std.math.mul(usize, member_count, 4) catch return null;
+    const class_bytes = std.math.add(usize, 4, member_bytes) catch return null;
+    return std.math.add(usize, total, class_bytes) catch return null;
+}
+
+/// v1 omits Store side tables, source spans and EGraph indexes.
+/// Refuse to export states that would silently lose information on restore.
+const EGRAPH_SNAPSHOT_MAGIC: u32 = 0x53474548; // "HEGS" on the wire (little-endian)
+const EGRAPH_SNAPSHOT_VERSION: u16 = 1;
+const EGRAPH_SNAPSHOT_FLAGS: u16 = 0;
+
+fn isEgraphSnapshotV1Representable(store: *const expr_mod.Store, graph: *const egraph_mod.EGraph) bool {
+    // v1 omits the Store's literal and symbol tables, so even scalar nodes
+    // cannot be reconstructed safely from payload/aux alone.
+    if (store.nodes.items.len != 0) return false;
+    if (store.pool.items.len != 0 or
+        store.lits.items.len != 0 or
+        store.function_signatures.items.len != 0 or
+        store.interner.list.items.len != 0 or
+        store.interner.map.count() != 0) return false;
+    if (graph.classes.items.len != 0 or
+        graph.uf.parent.items.len != 0 or
+        graph.uf.rank.items.len != 0 or
+        graph.node_to_class.count() != 0 or
+        graph.hashcons.count() != 0 or
+        graph.proofs.items.len != 0) return false;
+    return true;
+}
+
+test "EGraph v1 snapshot rejects omitted Store and graph state" {
+    var store = expr_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    var graph = egraph_mod.EGraph.init(&store, std.testing.allocator);
+    defer graph.deinit();
+
+    try std.testing.expect(isEgraphSnapshotV1Representable(&store, &graph));
+
+    try store.addNode(.{ .tag = .unit_lit, .payload = 0, .aux = 0, .span_a = expr_mod.Span.EMPTY, .span_b = expr_mod.Span.EMPTY });
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.nodes.clearRetainingCapacity();
+
+    try store.pool.append(store.allocator, 0);
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.pool.clearRetainingCapacity();
+
+    try store.lits.append(store.allocator, .{ .unit = {} });
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.lits.clearRetainingCapacity();
+
+    try store.interner.intern("snapshot-symbol");
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    store.interner.map.clearRetainingCapacity();
+    store.interner.list.clearRetainingCapacity();
+
+    try graph.classes.append(graph.allocator, egraph_mod.EClass.init(graph.allocator));
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+    graph.classes.clearRetainingCapacity();
+
+    try graph.uf.parent.append(graph.allocator, 0);
+    try std.testing.expect(!isEgraphSnapshotV1Representable(&store, &graph));
+}
+
+/// Returns the exact v1 wire size, or null on arithmetic overflow.
+fn checkedEgraphSnapshotSize(node_count: usize, classes: []const egraph_mod.EClass) ?usize {
+    var total: usize = 16; // magic + version + flags + two counts
+    const node_bytes = std.math.mul(usize, node_count, 9) catch return null;
+    total = std.math.add(usize, total, node_bytes) catch return null;
+    for (classes) |class| {
+        total = checkedAddEgraphClassSize(total, class.nodes.items.len) orelse return null;
+    }
+    return total;
+}
+
+test "checkedEgraphSnapshotSize computes exact v1 framing" {
+    const ids_a = [_]expr_mod.Id{ 1, 2 };
+    const ids_b = [_]expr_mod.Id{3};
+    const classes = [_]egraph_mod.EClass{
+        .{ .nodes = .{ .items = @constCast(ids_a[0..]) }, .allocator = std.testing.allocator },
+        .{ .nodes = .{ .items = @constCast(ids_b[0..]) }, .allocator = std.testing.allocator },
+    };
+    try std.testing.expectEqual(@as(?usize, 16 + 9 * 3 + 4 + 4 * 2 + 4 + 4), checkedEgraphSnapshotSize(3, &classes));
+    try std.testing.expectEqual(@as(?usize, 16), checkedEgraphSnapshotSize(0, &.{}));
+}
+
+test "checkedEgraphSnapshotSize rejects arithmetic overflow" {
+    try std.testing.expectEqual(@as(?usize, null), checkedAddEgraphClassSize(8, std.math.maxInt(usize)));
+    try std.testing.expectEqual(@as(?usize, null), checkedEgraphSnapshotSize(std.math.maxInt(usize), &.{}));
+}
+
 export fn get_egraph_state_ptr() u32 {
     const alloc = platform.allocator;
+
+    // v1 is intentionally fail-closed: its wire schema cannot encode side tables,
+    // spans or EGraph indexes, so never publish a lossy snapshot.
+    if (!isEgraphSnapshotV1Representable(&global_store, &global_egraph)) return 0;
+
+    // The wire format uses u32 counts and a fixed 64 KiB output buffer.
+    // Reject unrepresentable counts before any narrowing cast.
+    if (global_store.nodes.items.len > std.math.maxInt(u32) or
+        global_egraph.classes.items.len > std.math.maxInt(u32)) return 0;
+    for (global_egraph.classes.items) |eclass| {
+        if (eclass.nodes.items.len > std.math.maxInt(u32)) return 0;
+    }
+    const encoded_len = checkedEgraphSnapshotSize(
+        global_store.nodes.items.len,
+        global_egraph.classes.items,
+    ) orelse return 0;
+    // Preflight the complete wire size: avoid serializing a prefix that can
+    // never fit in the fixed output buffer.
+    if (encoded_len > 65536) return 0;
 
     var buf: [65536]u8 = undefined;
     var fbs = std.io.fixedBufferStream(&buf);
     const writer = fbs.writer();
 
+    writer.writeInt(u32, EGRAPH_SNAPSHOT_MAGIC, .little) catch return 0;
+    writer.writeInt(u16, EGRAPH_SNAPSHOT_VERSION, .little) catch return 0;
+    writer.writeInt(u16, EGRAPH_SNAPSHOT_FLAGS, .little) catch return 0;
     writer.writeInt(u32, @intCast(global_store.nodes.items.len), .little) catch return 0;
 
     for (global_store.nodes.items) |node| {
@@ -1114,6 +1280,7 @@ export fn get_egraph_state_ptr() u32 {
     const data = fbs.getWritten();
     const copy = alloc.alloc(u8, data.len) catch return 0;
     @memcpy(copy, data);
+    if (serialized_state) |old| alloc.free(old);
     serialized_state = copy;
 
     return @intCast(@intFromPtr(copy.ptr));
@@ -1126,48 +1293,69 @@ export fn get_egraph_state_len() u32 {
     return 0;
 }
 
-export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
-    const data = data_ptr[0..data_len];
+fn isValidEmptyEgraphSnapshotV1(data: []const u8) bool {
+    if (data.len != 16) return false;
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
 
-    const store_count = reader.readInt(u32, .little) catch return;
-
-    var i: u32 = 0;
-    while (i < store_count) : (i += 1) {
-        const tag = reader.readByte() catch continue;
-        const payload = reader.readInt(u32, .little) catch continue;
-        const aux = reader.readInt(u32, .little) catch continue;
-
-        global_store.nodes.append(global_store.allocator, .{
-            .tag = @enumFromInt(tag),
-            .payload = payload,
-            .aux = aux,
-            .span_a = expr_mod.Span.EMPTY,
-            .span_b = expr_mod.Span.EMPTY,
-        }) catch {};
-    }
-
-    const class_count = reader.readInt(u32, .little) catch return;
-
-    var j: u32 = 0;
-    while (j < class_count) : (j += 1) {
-        const node_count = reader.readInt(u32, .little) catch continue;
-
-        var eclass = egraph_mod.EClass.init(global_store.allocator);
-
-        var k: u32 = 0;
-        while (k < node_count) : (k += 1) {
-            const node_id = reader.readInt(u32, .little) catch continue;
-            eclass.nodes.append(global_store.allocator, node_id) catch {};
-        }
-
-        global_egraph.classes.append(global_store.allocator, eclass) catch {};
-    }
-
-    platform.io.print("Restored {} store nodes, {} egraph classes\n", .{ store_count, class_count });
+    const magic = reader.readInt(u32, .little) catch return false;
+    if (magic != EGRAPH_SNAPSHOT_MAGIC) return false;
+    const version = reader.readInt(u16, .little) catch return false;
+    if (version != EGRAPH_SNAPSHOT_VERSION) return false;
+    const flags = reader.readInt(u16, .little) catch return false;
+    if (flags != EGRAPH_SNAPSHOT_FLAGS) return false;
+    const store_count = reader.readInt(u32, .little) catch return false;
+    const class_count = reader.readInt(u32, .little) catch return false;
+    if (store_count != 0 or class_count != 0) return false;
+    return (fbs.getPos() catch return false) == data.len;
 }
 
+test "EGraph v1 accepts only the exact empty snapshot" {
+    var valid = [_]u8{
+        0x48, 0x45, 0x47, 0x53, // HEGS, little-endian
+        1, 0,                   // version
+        0, 0,                   // flags
+        0, 0, 0, 0,             // store_count
+        0, 0, 0, 0,             // class_count
+    };
+    try std.testing.expect(isValidEmptyEgraphSnapshotV1(&valid));
+
+    var bad_magic = valid;
+    bad_magic[0] = 0;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_magic));
+
+    var bad_version = valid;
+    bad_version[4] = 2;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_version));
+
+    var bad_flags = valid;
+    bad_flags[6] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&bad_flags));
+
+    var nonempty_store = valid;
+    nonempty_store[8] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&nonempty_store));
+
+    var nonempty_classes = valid;
+    nonempty_classes[12] = 1;
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&nonempty_classes));
+
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(valid[0..15]));
+    var trailing = [_]u8{0} ** 17;
+    @memcpy(trailing[0..16], &valid);
+    try std.testing.expect(!isValidEmptyEgraphSnapshotV1(&trailing));
+}
+
+export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
+    // v1 currently represents only an empty compatible Store/EGraph. Reject
+    // unsupported global state and validate the entire payload before use.
+    if (!isEgraphSnapshotV1Representable(&global_store, &global_egraph)) return;
+    if (data_len != 16) return;
+    const data = data_ptr[0..@as(usize, @intCast(data_len))];
+    if (!isValidEmptyEgraphSnapshotV1(data)) return;
+
+    platform.io.print("Restored empty EGraph v1 snapshot\n", .{});
+}
 // ═══════════════════════════════════════════════════════════
 // METRICS EXPORT (pour le dashboard)
 // ═══════════════════════════════════════════════════════════
@@ -1214,7 +1402,11 @@ const heaven_keywords = [_][]const u8{
 };
 
 export fn getCompletions(prefix_ptr: [*]const u8, prefix_len: u32) u32 {
-    const prefix = prefix_ptr[0..prefix_len];
+    if (prefix_len > input_buf.len) {
+        setOutput("completion prefix too large");
+        return 0;
+    }
+    const prefix = prefix_ptr[0..@as(usize, @intCast(prefix_len))];
     var buf_len: usize = 0;
 
     for (heaven_keywords) |kw| {
@@ -1237,6 +1429,7 @@ export fn getCompletions(prefix_ptr: [*]const u8, prefix_len: u32) u32 {
 }
 
 export fn wasm_entry_process_input(ptr: [*]const u8, len: usize) void {
+    if (len == 0 or len > input_buf.len) return;
     const data = ptr[0..len];
     if (heaven) |h| {
         // Appelez ici la fonction de votre moteur qui traite les données

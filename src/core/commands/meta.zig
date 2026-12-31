@@ -133,6 +133,55 @@ pub fn countNodes(cmds: anytype, id: Id) usize {
 pub fn typeOf(cmds: anytype, input: []const u8) anyerror![]u8 {
     const trimmed = std.mem.trim(u8, input, " \t");
 
+    // Unit is represented as an empty application by the S-expression
+    // parser in this command path. Recognize its surface literal before
+    // parsing so it reaches the same primitive type as Store.unitLit().
+    if (std.mem.eql(u8, trimmed, "()")) {
+        return cmds.allocator.dupe(u8, "Unit");
+    }
+
+    // REPL function clauses live in Engine.fns rather than in the expression
+    // Store's lexical environment. For a single clause with variable-only
+    // patterns, reconstruct a lambda for HM inference. Pattern matching and
+    // multi-clause exhaustiveness remain outside this projection.
+    if (cmds.engine.fns.get(trimmed)) |definition| {
+        if (definition.num_clauses == 1) {
+            const clause = definition.clauses[0];
+            var supported = clause.num_patterns > 0 and clause.num_patterns <= clause.patterns.len;
+            if (supported) {
+                const params = try cmds.allocator.alloc([]const u8, clause.num_patterns);
+                defer cmds.allocator.free(params);
+                for (clause.patterns[0..clause.num_patterns], 0..) |pattern_id, index| {
+                    if (pattern_id >= cmds.store.len()) {
+                        supported = false;
+                        break;
+                    }
+                    const pattern = cmds.store.get(pattern_id);
+                    if (pattern.tag != .sym) {
+                        supported = false;
+                        break;
+                    }
+                    const param_name = cmds.store.interner.resolve(pattern.payload);
+                    for (params[0..index]) |previous| {
+                        if (std.mem.eql(u8, previous, param_name)) {
+                            supported = false;
+                            break;
+                        }
+                    }
+                    if (!supported) break;
+                    params[index] = param_name;
+                }
+                if (supported) {
+                    const lambda = try cmds.store.lambdaNative(params, clause.body);
+                    var function_infer = types_mod.Infer.init(cmds.store, cmds.allocator);
+                    defer function_infer.deinit();
+                    const function_type = try function_infer.typeOf(lambda);
+                    return try function_infer.typeStr(&function_infer.subst, function_type, cmds.allocator);
+                }
+            }
+        }
+    }
+
     // HEAVEN:TYPEOF_LIT — reconnaissance directe des litteraux
     // (parseExpression ne gere pas boolean/string de facon fiable)
     if (std.mem.eql(u8, trimmed, "true") or std.mem.eql(u8, trimmed, "false")) {
