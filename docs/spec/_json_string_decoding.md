@@ -12,7 +12,7 @@ Implemented behavior:
   BMP scalar and encodes that scalar as UTF-8 (not as a truncated byte);
 - rejects unknown escapes, malformed hexadecimal escapes, raw control
   characters and unterminated strings;
-- releases each temporary UTF-8 byte buffer after `string_of_bytes` copies it.
+- calls `raw_free` after `string_of_bytes` copies each temporary UTF-8 byte buffer; reclamation is backend-dependent: QBE frees the allocation, while the current WASM bump allocator implements `raw_free` as a no-op.
 
 ## Deliberate limitation
 
@@ -28,7 +28,8 @@ invalid hexadecimal digits and surrogate rejection in `tests/test_json_parse.hvn
 CI and compiler
 execution are still required before treating the behavior as validated.
 The UTF-8 encoder uses one temporary allocation per decoded Unicode escape;
-those buffers are released after copying, but the accumulated string is still
-built incrementally. A single-buffer decoder remains a future optimization.
+those buffers are released by backends with reclaiming allocators; on WASM,
+`raw_free` is currently a no-op and the bump region is not reclaimed. The
+accumulated string is still built incrementally. A single-buffer decoder remains a future optimization.
 The status renderer remains separate; no claim of byte-for-byte parity or
 performance improvement is made.
