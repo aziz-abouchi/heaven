@@ -352,7 +352,7 @@ propres à la branche, tout en utilisant `hasEnvVar`.
 
 Contrôle textuel post-migration : aucun appel `platform.getenv(...)` ne reste
 dans les fichiers contrôlés (`mir_qbe`, `mir/compile`, `mir_lower`,
-`engine_expr`, `expr_parser`). Ce contrôle n'est pas une compilation : les
+`engine_expr`, `expr_parser`, `mir/interp`). Ce contrôle n'est pas une compilation : les
 cibles Zig native, Windows, macOS, WASI et freestanding doivent encore être
 construites et testées.
 
@@ -374,7 +374,7 @@ résultat natif. Le test Thin Bridge consomme le même corpus, construit les
 ADT Heaven, appelle l'émetteur Heaven et vérifie le QBE avec le parseur QBE
 réel ainsi que les opérations attendues. Il ne lance pas encore le binaire
 natif produit par le QBE Heaven : la comparaison d'exécution croisée reste
-incomplète. Le parseur Heaven et le test Zig traitent maintenant `rem` en plus de `div`, `mul` et `sub`. Les tests ajoutés n'ont pas encore été exécutés/confirmés par CI.
+incomplète. L'adaptateur Thin Bridge et le test Zig traitent maintenant `rem` en plus de `div`, `mul` et `sub`. Les tests ajoutés n'ont pas encore été exécutés/confirmés par CI.
 
 L'audit des producteurs de `extern_call` dans `src/core/mir/compile.zig`
 confirme deux chemins : `emitExternCall` (helpers internes tels que `strlen`
