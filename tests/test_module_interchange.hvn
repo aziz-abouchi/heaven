@@ -13,7 +13,8 @@ fixture_type_b_name = quoted "B"
 fixture_fun_f_name = quoted "f"
 fixture_fun_g_name = quoted "g"
 open_paren = @char_string 40
-module_source body = (cat5 (string_concat open_paren "module ") demo_name " 1 " body ")")
+module_prefix = (string_concat open_paren "module ")
+module_source body = (cat5 module_prefix demo_name " 1 " body ")")
 type_tail = " (params) (constructors))"
 fixture_type_a = (cat3 (string_concat open_paren "type ") fixture_type_a_name type_tail)
 fixture_type_b = (cat3 (string_concat open_paren "type ") fixture_type_b_name type_tail)
@@ -40,6 +41,6 @@ module_error (MI.ModuleOk name types functions) = false
 
 test "module envelope accepts empty version 1 module": (MI.parse_module_dump empty_module) == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
 test "module envelope preserves declaration order and counts": (module_counts (MI.parse_module_dump declarations_module)) == 4
-test "module envelope rejects unsupported versions": (module_error (MI.parse_module_dump (cat5 "(module " demo_name " 2 " "(types) (functions)" ")"))) == true
+test "module envelope rejects unsupported versions": (module_error (MI.parse_module_dump (cat5 module_prefix demo_name " 2 " "(types) (functions)" ")"))) == true
 test "module envelope rejects wrong declaration kinds": (module_error (MI.parse_module_dump wrong_kind_module)) == true
-test "module envelope rejects malformed input": (module_error (MI.parse_module_dump (cat5 "(module " demo_name " 1 " "(types)" ""))) == true
+test "module envelope rejects malformed input": (module_error (MI.parse_module_dump (cat5 module_prefix demo_name " 1 " "(types)" ""))) == true
