@@ -135,12 +135,11 @@ DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors r
 | Fonction | Sémantique |
 |---|---|
 | `dns_id/flags/qdcount/ancount s` | header (big-endian) |
-| `dns_question_end s` | fin de question, `-1` si QNAME invalide/tronqué |
-| `dns_question_end s` | fin question |
+| `dns_question_end s` | fin de question (après QTYPE/QCLASS), `-1` si invalide/tronqué |
 | `dns_answer_rdata_off s` | offset RDATA |
 | `dns_first_a_ip s` | IP int de la 1re answer A, `-1` si réponse invalide/tronquée |
 
-Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, le QNAME, QR, QDCOUNT, ANCOUNT, TYPE, CLASS et RDLENGTH pour le premier enregistrement A. Il ne valide pas encore le transaction ID, le RCODE, les pointeurs de compression DNS ni les chaînes de réponses CNAME.
+Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, le QNAME, QR, opcode, TC, RCODE, QDCOUNT, ANCOUNT, QTYPE/QCLASS et TYPE/CLASS/RDLENGTH du premier enregistrement A. `dns_response_matches_id` vérifie séparément le transaction ID, utilisé par le client avec l’identifiant de requête fixé à 4660. Les cibles des pointeurs de compression, les chaînes CNAME et les réponses multi-enregistrements restent hors périmètre.
 
 ---
 
