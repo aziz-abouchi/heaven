@@ -404,7 +404,7 @@ Trois opérations doivent être distinguées :
 
 - `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle utilise `std.process.hasEnvVar` et ne matérialise pas la valeur. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
 - `platform.getenvOwned(allocator, key) -> !?[]u8` lit la valeur et en transfère explicitement la propriété à l'appelant. Le résultat doit être libéré avec le même allocator. Sur Windows, il utilise `std.process.getEnvVarOwned`; sur POSIX, il copie la vue empruntée retournée par `std.posix.getenv`. Les cibles WASI/freestanding retournent `null`.
-- `platform.getenv(key) -> ?[]const u8` reste une API historique à ownership asymétrique : POSIX retourne une vue empruntée, tandis que Windows retourne une allocation process-lifetime. Aucun nouveau consommateur ne doit l'utiliser.
+- L'ancienne API `platform.getenv(key)` a été supprimée après migration des consommateurs. Elle mélangeait vue empruntée POSIX et allocation process-lifetime Windows, sans contrat de libération exprimable.
 
 Toute condition qui ne teste que la présence doit utiliser `hasEnvVar`, jamais `getenv(key) != null`. Les lectures de configuration qui consomment la valeur doivent utiliser `getenvOwned` et libérer le résultat. Les chemins principaux, le lowering MIR, la résolution de `HEAVEN_PATH` et le mode d'égalité MIR ont été migrés. Les tests de présence restent sans allocation de valeur ; les lectures possédées copient aussi les valeurs POSIX, ce qui représente un coût ponctuel assumé pour garantir un contrat uniforme.
 
