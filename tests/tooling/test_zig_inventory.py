@@ -61,6 +61,32 @@ class ZigInventoryTests(unittest.TestCase):
         kinds = [item["kind"] for item in data["imports"]]
         self.assertEqual(["zig_standard_library", "build_injected_or_unresolved_module"], kinds)
 
+    def test_resolves_build_injected_module_aliases(self):
+        files = {
+            "build.zig": '''
+const expr_mod = b.addModule("expr", .{
+    .root_source_file = b.path("src/expr.zig"),
+});
+const parse_mod = b.createModule(.{
+    .root_source_file = b.path("src/parse.zig"),
+});
+platform_mod.addImport("parser", parse_mod);
+const build_options = b.addOptions();
+''',
+            "src/main.zig": '''
+const Expr = @import("expr");
+const Parser = @import("parser");
+const options = @import("build_options");
+''',
+            "src/expr.zig": "",
+            "src/parse.zig": "",
+        }
+        data = INVENTORY.build_inventory(files)
+        by_name = {item["module"]: item for item in data["imports"]}
+        self.assertEqual(("build_injected_module", "src/expr.zig"), (by_name["expr"]["kind"], by_name["expr"]["target"]))
+        self.assertEqual(("build_injected_module", "src/parse.zig"), (by_name["parser"]["kind"], by_name["parser"]["target"]))
+        self.assertEqual("build_generated_options", by_name["build_options"]["kind"])
+
     def test_output_is_deterministic_for_different_mapping_orders(self):
         first = {"z.zig": "", "a.zig": ""}
         second = {"a.zig": "", "z.zig": ""}
