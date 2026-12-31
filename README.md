@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-30.** Les capacités évoluent avec le
+> **État éditorial du README : 2026-12-31.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -114,9 +114,10 @@ compilable, pas qu'elle a été compilée avec succès.
 | HoTT cubique et univalence | Objectifs de recherche, pas des capacités actuellement livrées. |
 | Transpilation universelle | Ambition à long terme ; aucun support général de Python, C, Rust ou JavaScript n'est revendiqué. |
 
-Le dernier instantané éditorial de statut dans
-[`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json` est daté du
-**2026-12-25**. Il synthétise les jalons récents, mais ne remplace pas
+Le registre `docs/STATUS.md` / `docs/status.json` a été rafraîchi le
+**2026-12-31** pour dater explicitement le snapshot et ajouter les jalons
+fusionnés récents. Ses tableaux détaillés restent une photographie du
+2026-12-25, non un inventaire exhaustif vérifié sur le HEAD courant. Il synthétise les jalons récents, mais ne remplace pas
 la vérification du code, des tests et de la CI avant une décision ou une annonce. Les limites connues
 sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
