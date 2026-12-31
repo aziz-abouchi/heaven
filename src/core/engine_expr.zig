@@ -6,7 +6,7 @@ const _is_freestanding: bool = @import("builtin").target.os.tag == .freestanding
 /// std.posix/std.Thread — interdits sur wasm32-freestanding. 2026-10-27 (E4).
 inline fn debugPrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime !_is_freestanding) {
-        if (platform.getenv("HEAVEN_DEBUG") == null) return;
+        if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
         platform.debug.print(fmt, args);
     }
 }
@@ -15,7 +15,7 @@ inline fn debugPrint(comptime fmt: []const u8, args: anytype) void {
 /// sur les cibles freestanding.
 inline fn debugTrace(comptime fmt: []const u8, args: anytype) void {
     if (comptime !_is_freestanding) {
-        if (platform.getenv("HEAVEN_DEBUG_HTTP") == null) return;
+        if (!platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) return;
         platform.debug.print(fmt, args);
     }
 }
@@ -4025,7 +4025,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const resource = try std.fmt.allocPrint(engine.allocator, "{d}", .{port});
         defer engine.allocator.free(resource);
         try checkCap(engine, @intCast(cap_lit.int), .net_listen, resource);
-        if (platform.getenv("HEAVEN_DEBUG_NET") != null) {
+        if (platform.hasEnvVar("HEAVEN_DEBUG_NET")) {
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
         const fd = try platform.net.listenTcp(port);
