@@ -98,7 +98,8 @@ parse_len_from_line_bound s off sep line_end =
   else 0 - 1
 
 parse_frame_from_checked s off =
-  parse_frame_from_sep s off (find_sep_from s off)
+  if off < 0 then (pair false (pair "" (0 - 1)))
+  else parse_frame_from_sep s off (find_sep_from s off)
 
 parse_frame_from_sep s off sep =
   parse_frame_from_line s off sep (find_crlf_from s (off + 16) off)
@@ -112,7 +113,7 @@ parse_frame_from_values s off sep line_end declared =
     if frame_valid_from_bounds s off sep declared then
       (pair true (pair (string_substring s (sep + 4) declared) (sep + 4 + declared)))
     else (pair false (pair "" (0 - 1)))
-  else (pair false (pair "" (0 - 1))
+  else (pair false (pair "" (0 - 1)))
 
 frame_header_line_valid s off line_end sep =
   if off < 0 then false
@@ -146,14 +147,16 @@ frame_valid_from_bounds s off sep declared =
 -- Checked parsing computes the separator and decimal length once.
 -- This avoids rescanning the complete frame during validation and extraction.
 parse_frame_checked s =
-  parse_frame_checked_sep s (find_sep s 0)
+  parse_frame_checked_sep s (find_sep s 0) (find_crlf s 16)
 
-parse_frame_checked_sep s sep =
-  parse_frame_checked_values s sep (parse_len_checked_start s sep)
+parse_frame_checked_sep s sep line_end =
+  parse_frame_checked_values s sep line_end (parse_len_checked_start s line_end)
 
-parse_frame_checked_values s sep declared =
-  if frame_valid_bounds s sep declared then
-    (pair true (string_substring s (sep + 4) declared))
+parse_frame_checked_values s sep line_end declared =
+  if frame_header_line_valid s 0 line_end sep then
+    if frame_valid_bounds s sep declared then
+      (pair true (string_substring s (sep + 4) declared))
+    else (pair false "")
   else (pair false "")
 
 frame_valid s =
