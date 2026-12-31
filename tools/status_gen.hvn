@@ -1,0 +1,35 @@
+-- tools/status_gen.hvn
+-- Heaven-native file/process orchestration for the status renderer.
+-- Run with: heaven --eval-file tools/status_gen.hvn
+import io
+import stdio
+import "tools/status_render.hvn" as SR
+import "stdlib/json/parse.hvn" as J
+
+status_has_updated (J.JObj fields) =
+  status_has_updated_value (J.json_obj_get fields "updated")
+status_has_updated _ = false
+
+status_has_updated_value (J.JStr value) = (> (string_length value) 0)
+status_has_updated_value _ = false
+
+status_has_sections (J.JObj fields) =
+  status_has_sections_value (J.json_obj_get fields "sections")
+status_has_sections _ = false
+
+status_has_sections_value (J.JArr _) = true
+status_has_sections_value _ = false
+
+status_gen_result (J.JOk data _) =
+  if (status_has_updated data) && (status_has_sections data) then
+    (writeFile "docs/STATUS.md" (SR.status_render data))
+  else
+    (putsln "STATUS: schema invalide; docs/STATUS.md inchangé")
+
+status_gen_result J.JErr =
+  (putsln "STATUS: JSON invalide; docs/STATUS.md inchangé")
+
+status_gen =
+  (status_gen_result (J.json_parse (readFile "docs/status.json") 0))
+
+status_gen
