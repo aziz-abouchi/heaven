@@ -16,9 +16,10 @@ bytes belonging to a following frame could be passed to the JSON handler.
 - `frame_valid` and `parse_body_checked` remain convenience projections of
   that combined result.
 - `parse_body_checked` extracts exactly the declared body length.
-- Offset-aware `parse_len_from`, `frame_valid_from`,
-  `parse_body_from_checked` and `frame_next_offset` support strict parsing
-  of coalesced frames in an existing buffer.
+- Offset-aware `parse_frame_from_checked` returns validity, the bounded
+  payload and the next-frame offset in one scan. The individual
+  `parse_len_from`, `frame_valid_from`, `parse_body_from_checked` and
+  `frame_next_offset` functions are projections/helpers for callers.
 - The obsolete permissive recursive length parser was removed; the checked
   decimal parser is now the sole implementation.
 - `serve_once_buffer` consumes the combined parse result, avoiding a second
