@@ -83,8 +83,8 @@ dns_first_a_ip s =
 dns_first_a_ip_checked s qend =
   if qend < 0 then 0 - 1
   else if qend + 4 > (string_length s) then 0 - 1
-  else if (peek_u16_be (string_ptr s) qend) != 1 then 0 - 1
-  else if (peek_u16_be (string_ptr s) (qend + 2)) != 1 then 0 - 1
+  else if (peek_u16_be (string_ptr s) (qend - 4)) != 1 then 0 - 1
+  else if (peek_u16_be (string_ptr s) (qend - 2)) != 1 then 0 - 1
   else dns_first_a_ip_answer s (dns_answer_rdata_checked s qend)
 
 dns_first_a_ip_answer s rdata =
