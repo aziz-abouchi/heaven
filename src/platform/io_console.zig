@@ -55,6 +55,22 @@ pub fn getenvEquals(key: []const u8, expected: []const u8) bool {
     }
 }
 
+/// Interpret a conventional environment flag: present, non-empty and not "0".
+/// POSIX reads its borrowed value directly. Windows bounds short values to
+/// stack storage and releases any fallback allocation before returning.
+pub fn getenvFlagEnabled(key: []const u8) bool {
+    if (comptime target.is_windows) {
+        var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
+        const allocator = fallback.get();
+        const value = std.process.getEnvVarOwned(allocator, key) catch return false;
+        defer allocator.free(value);
+        return value.len > 0 and !std.mem.eql(u8, value, "0");
+    } else {
+        const value = std.posix.getenv(key) orelse return false;
+        return value.len > 0 and !std.mem.eql(u8, value, "0");
+    }
+}
+
 // --- RAW MODE (clavier caractere par caractere) ---
 pub const ConsoleRawMode = struct {
     original: std.posix.termios,
@@ -138,4 +154,8 @@ test "getenvOwned returns null for an absent variable" {
 
 test "getenvEquals returns false for an absent variable" {
     try std.testing.expect(!getenvEquals("HEAVEN_TEST_ENV_MISSING_7F3A9C21", "1"));
+}
+
+test "getenvFlagEnabled is false for an absent variable" {
+    try std.testing.expect(!getenvFlagEnabled("HEAVEN_TEST_ENV_MISSING_7F3A9C21"));
 }
