@@ -98,13 +98,9 @@ migration debt because they are intentional reference implementations.
 
 - `tools/status_render.hvn` owns the pure Markdown rendering logic.
 - `tools/status_gen.hvn` owns the initial Heaven-side file orchestration:
-  read `docs/status.json`, validate the top-level object shape, render, then
-  write `docs/STATUS.md`.
+  read `docs/status.json`, validate the top-level object and every nested raw/table section and feature record, render, then write `docs/STATUS.md`.
 - Invocation: `heaven --eval-file tools/status_gen.hvn`.
 - The Python implementation remains the reference and is not removed.
-- Remaining acceptance work: exact byte-for-byte differential output,
-  fail-closed malformed nested records, a Heaven-native `--check` mode,
-  CI execution through the Heaven entry point, and reproducible performance
-  and resource measurements.
+- Remaining acceptance work: exact byte-for-byte differential output, a Heaven-native `--check` mode, CI execution through the Heaven entry point, transactional temp-file plus atomic rename, reliable nonzero exit status, and reproducible performance and resource measurements.
 - The initial Heaven writer must not be used as the sole CI generator until
   those gates pass.
