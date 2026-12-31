@@ -1,4 +1,4 @@
-# Self-hosting — de Zig à Heaven
+# Bootstrap Heaven-native — une preuve de concept, pas le compilateur
 
 > **Clarification éditoriale au 2026-12-31 (contenu technique historique : 2026-12-03).** `bin/heaven.hvn` → ELF x86_64 produit par
 > QBE, exécuté nativement, **zéro Zig au runtime de ce binaire minimal**.
