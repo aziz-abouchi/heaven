@@ -32,7 +32,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check agent capability manifest adapter
-        run: python3 -m unittest tests/mcp/test_agent_capabilities.py
+        run: python3 tests/mcp/test_agent_capabilities.py
       - name: Check Hab browser runtime mirrors and prelude error detection
         run: node tests/hab_runtime_error_detection.js
       - name: Check native Heaven HTTP entrypoint
