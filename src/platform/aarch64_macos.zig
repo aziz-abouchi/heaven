@@ -22,6 +22,7 @@ pub const dbg = io_console.dbg;
 pub const getenvOwned = io_console.getenvOwned;
 pub const hasEnvVar = io_console.hasEnvVar;
 pub const getenvEquals = io_console.getenvEquals;
+pub const getenvFlagEnabled = io_console.getenvFlagEnabled;
 pub const ConsoleRawMode = io_console.ConsoleRawMode;
 pub const enableRawMode = io_console.enableRawMode;
 pub const disableRawMode = io_console.disableRawMode;
