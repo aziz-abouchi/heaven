@@ -865,3 +865,10 @@ L'ancienne fonction typeSize parcourait récursivement les types et utilisait St
 ### Limites
 
 Le résultat de typeSize reste une estimation de taille, pas une disposition mémoire ABI garantie. Le fallback 1 masque volontairement les détails de corruption à cause de l'API historique ; une future API checked doit exposer un résultat typé sans casser les appelants existants. Aucun gain de performance n'est revendiqué.
+
+
+## API checked de typeSize
+
+L'API historique typeSize conserve sa signature u32 et son fallback 1 pour les appelants qui ne propagent pas les erreurs. Une API explicite, typeSizeChecked, expose maintenant les échecs : InvalidExprId, InvalidSymbolId, InvalidTypeShape, CyclicType, SizeOverflow, ExtensionNotLowered et OutOfMemory. Elle effectue le même parcours itératif, sans convertir une entrée malformée en taille plausible. Les appelants qui ont besoin de distinguer une taille valide d'une erreur doivent utiliser typeSizeChecked.
+
+La flèche fonctionnelle exige exactement deux arguments. Une application malformée n'est plus interprétée en prenant arbitrairement ses deux derniers arguments. Les tests vérifient les erreurs typées, la compatibilité du wrapper historique, les cycles et un type fonctionnel de 4096 niveaux. La taille calculée reste structurelle et ne constitue pas une disposition ABI.
