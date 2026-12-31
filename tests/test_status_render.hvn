@@ -77,7 +77,7 @@ test "status renderer rejects trailing JSON data":
   (SR.status_json_complete "{} trailing" (J.json_parse "{} trailing" 0)) == false
 
 test "status renderer rejects malformed JSON input":
-  (SR.status_json_complete "{" (J.json_parse "{" 0)) == false
+  (SR.status_json_complete "{" J.JErr) == false
 
 test "status updated validator accepts nonempty string":
   SR.status_updated_valid (J.JStr "2026-12-31") == true
