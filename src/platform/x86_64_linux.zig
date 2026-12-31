@@ -48,6 +48,7 @@ pub fn armPreemptTimer(handler: *const fn (i32) callconv(.c) void) void {
     _ = std.os.linux.syscall3(.setitimer, 0, @intFromPtr(&it), 0);
 }
 pub const getenv = io_console.getenv;
+pub const hasEnvVar = io_console.hasEnvVar;
 pub const ConsoleRawMode = io_console.ConsoleRawMode;
 pub const enableRawMode = io_console.enableRawMode;
 pub const disableRawMode = io_console.disableRawMode;
