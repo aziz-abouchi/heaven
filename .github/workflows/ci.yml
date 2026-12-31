@@ -35,7 +35,7 @@ jobs:
         run: |
           python3 -m json.tool docs/spec/agent-capability-manifest.schema.json > /dev/null
           python3 tests/mcp/test_agent_capabilities.py
-      - name: Check Hab browser runtime mirrors and prelude error detection
+      - name: Check Hab runtime source and prelude error detection
         run: node tests/hab_runtime_error_detection.js
       - name: Check native Heaven HTTP entrypoint
         run: node --test tests/web/test_native_http_entrypoint.mjs
