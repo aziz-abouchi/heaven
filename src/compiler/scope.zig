@@ -20,6 +20,7 @@ pub const TypeInfo = struct {
 pub const Scope = struct {
     frames: std.ArrayListUnmanaged(Frame) = .{},
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     const Frame = struct {
         symbols: std.StringHashMapUnmanaged(TypeInfo) = .{},
@@ -28,7 +29,9 @@ pub const Scope = struct {
 
     pub fn init(allocator: std.mem.Allocator) Scope {
         var s = Scope{ .allocator = allocator };
-        s.push("global") catch {};
+        s.push("global") catch {
+            s.allocation_failed = true;
+        };
         return s;
     }
 
@@ -143,3 +146,13 @@ pub const Scope = struct {
         }
     }
 };
+
+test "Scope.init reports failure to allocate its global frame" {
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var scope = Scope.init(fixed.allocator());
+    defer scope.deinit();
+
+    try std.testing.expect(scope.allocation_failed);
+    try std.testing.expectEqual(@as(usize, 0), scope.frames.items.len);
+}
