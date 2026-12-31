@@ -35,6 +35,10 @@ def classify_source(path: str) -> str:
         return "bootstrap_build"
     if path.startswith("bench/"):
         return "benchmark_fixture"
+    if path.startswith("src/vessel/"):
+        return "legacy_vessel_subsystem"
+    if path.startswith("vendor/"):
+        return "vendored_dependency"
     if path.startswith("tests/") or name.startswith("test_") or name.endswith("_test.zig"):
         return "test"
     if path.startswith("scripts/"):
@@ -116,7 +120,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         if path.endswith(".zig"):
             category = classify_source(path)
             sources.append({"path": path, "category": category,
-                            "review_required": category in ("semantic_compiler_runtime", "host_adapter", "other_zig")})
+                            "review_required": category in ("semantic_compiler_runtime", "host_adapter", "legacy_vessel_subsystem", "vendored_dependency", "other_zig")})
             for line_number, line in enumerate(content.splitlines(), 1):
                 for match in IMPORT_RE.finditer(line):
                     module = match.group(1)
