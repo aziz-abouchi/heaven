@@ -9,6 +9,18 @@
 > reste en Zig. Ce chapitre montre ce qui existe, ce qui n'existe pas, et
 > pourquoi la frontière est plus basse qu'on ne le pense.
 
+> **Mise à jour du chantier Thin Bridge — PR #1068 (2026-12-31).** Une étape
+> intermédiaire est maintenant travaillée sur une branche dédiée : construire
+> un AST Heaven fidèle depuis le MIR, puis appeler un émetteur QBE écrit en
+> Heaven. Le chargement de l'émetteur et le test E2E sont présents, mais le
+> test échoue encore sur une arité de constructeur ADT ; le nom exact doit
+> être isolé. Le dernier run CI observé échoue avant les tests sur la cible
+> `wasm32-freestanding`. Un correctif de compilation conditionnelle des logs
+> a été poussé après ce run et reste à valider. Cette PR n'est pas fusionnée
+> et ne change donc pas l'état livré sur `main`. Voir la
+> [spécification du Thin Bridge](../../spec/_thin_bridge_mir_qbe.md) et la
+> [PR #1068](https://github.com/aziz-abouchi/heaven/pull/1068).
+
 ## 1. Le problème du bootstrap
 
 > **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven.
