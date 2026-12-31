@@ -2,8 +2,14 @@
 import "tools/status_render.hvn" as SR
 import "stdlib/json/parse.hvn" as J
 
+status_byte c =
+  (let b (raw_alloc 1) in
+    (let _ (poke_byte b 0 c) in
+      (string_of_bytes b 1)))
+status_backslash = (status_byte 92)
+
 test "status renderer escapes markdown table separators" :
-  (SR.escape_pipe "a|b") == "a\\|b"
+  (SR.escape_pipe "a|b") == (string_concat "a" (string_concat status_backslash "|b"))
 
 test "status renderer maps known maturity tiers" :
   (SR.tier_mark "stable") == "✅"
@@ -30,7 +36,7 @@ test "four-column feature row escapes pipes and terminates with newline" :
         (J.JPCons (J.JPair "tier" (J.JStr "stable"))
           (J.JPCons (J.JPair "proof" (J.JStr "proof|source"))
             (J.JPCons (J.JPair "limit" (J.JStr "known|limit")) J.JPNil))))))
-  == "| A\\|B | ✅ | proof\\|source | known\\|limit |\n"
+  == (string_concat "| A" (string_concat status_backslash (string_concat "|B | ✅ | proof" (string_concat status_backslash (string_concat "|source | known" (string_concat status_backslash "|limit |\n"))))))
 
 test "three-column feature row escapes note and terminates with newline" :
   (SR.render_feature3
@@ -38,7 +44,7 @@ test "three-column feature row escapes note and terminates with newline" :
       (J.JPCons (J.JPair "name" (J.JStr "A|B"))
         (J.JPCons (J.JPair "tier" (J.JStr "experimental"))
           (J.JPCons (J.JPair "proof" (J.JStr "note|source")) J.JPNil)))))
-  == "| A\\|B | experimental | note\\|source |\n"
+  == (string_concat "| A" (string_concat status_backslash (string_concat "|B | experimental | note" (string_concat status_backslash "|source |\n"))))
 
 test "status renderer reads fields from JSON objects":
   (SR.field_str
