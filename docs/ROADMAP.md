@@ -84,7 +84,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 ### Ce qui n'est pas prioritaire avant Phase A+B
 
-- **D9 ancien serveur Web** — produit, pas langage.
+- **D9 ancien serveur Web** — migration historique ; retrait du bridge en cours de validation sur `refactor/remove-vessel-runtime`.
 - ~~**`heaven_integrate` / `heaven_solve`** — EXPERIMENTAL, resultats faux.~~
   **Resolu** (commit `b615f69`, 2026-11-26) : `integrate(x^2)` -> `x^3/3`,
   `solve(x^2-4)` -> racines `2` et `-2`. Voir `_integrate_bug.md`.
@@ -99,7 +99,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 - **D8 one-shot** : ✅ livre `2026-10-12` (53 tests verts).
 - **D8 multi-shot** : ouvert, 1 session.
-- **D9** : ouvert, 1-2 sessions, produit.
+- **D9** : migration du serveur Web historique réalisée sur la branche de retrait ; validation CI et intégration encore requises.
 - **QTT paramètres** : syntaxe/HIR livrés (`c61cc4b`), sémantique
   Core/type-checker/runtime encore à implémenter.
 - **QTT bindings** : 3 bugs identifies (`_qtt_bindings_bugs.md`).
@@ -1171,7 +1171,7 @@ des exemples qui utilisent les type classes directement.
 
 ## D9 — ancien serveur Web (archive, retiré 2026-12-31)
 
-Objectif historique : découplage du serveur Web historique et absorption par la stack HTTP Heaven. Ce chantier est clos sur la branche `refactor/remove-vessel-runtime` ; le serveur natif Hab est désormais le seul chemin cible.
+Objectif historique : découplage du serveur Web historique et absorption par la stack HTTP Heaven. Le retrait du bridge est réalisé sur la branche `refactor/remove-vessel-runtime` ; validation CI et intégration sur `main` restent requises. Le serveur natif Hab est le seul chemin Web cible.
 
 - **E1** ✅ `telemetry_store.zig` (JSON depuis `expr.Store`), CI-câblé. `e65dc66`.
 - **E2** ✅ (implicite) — pattern `heavenIngestSource` inline dans E3b.
