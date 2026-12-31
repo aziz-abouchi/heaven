@@ -1,18 +1,18 @@
-# Shared MIR -> QBE corpus C04. Comparisons extend C03.
-# Registers: x, y, z, tmp, tmp2, tmp3, result.
+# Shared MIR -> QBE corpus C04. SSA-safe destinations; comparisons extend C03.
+# Registers: x, y, z, v_div, v_mul, v_rem, v_sub, v_and, v_or, v_shl, v_shr, v_lt, v_eq, result.
 const_int|x|100
 const_int|y|2
 const_int|z|-3
-div|tmp|x|y
-mul|tmp2|tmp|y
-rem|tmp3|x|z
-sub|result|tmp2|tmp3
-band|tmp3|result|z
-bor|tmp2|tmp3|y
-shl|tmp|tmp2|y
-shr|result|tmp|y
-cmp_lt|tmp3|z|y
-cmp_eq|result|y|y
-band|result|tmp3|result
+div|v_div|x|y
+mul|v_mul|v_div|y
+rem|v_rem|x|z
+sub|v_sub|v_mul|v_rem
+band|v_and|v_sub|z
+bor|v_or|v_and|y
+shl|v_shl|v_or|y
+shr|v_shr|v_shl|y
+cmp_lt|v_lt|z|y
+cmp_eq|v_eq|y|y
+band|result|v_lt|v_eq
 ret|result
 expected|1
