@@ -34,7 +34,7 @@ bytes belonging to a following frame could be passed to the JSON handler.
 - The current `serve_once` path still reads one bounded stdin buffer and does
   not yet retain a partial frame across multiple reads or dispatch multiple
   coalesced frames. This patch does not claim a complete streaming LSP loop.
-- The 16 MiB body limit and 8 KiB header-scan limit are implementation policies, not LSP protocol maxima.
+- The 16 MiB body limit and 1 KiB header-scan limit are implementation policies, not LSP protocol maxima.
 
 ## Validation
 
