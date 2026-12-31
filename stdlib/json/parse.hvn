@@ -204,33 +204,36 @@ json_utf8_raw_width s i end lead =
       (json_utf8_at s (+ i 2) end) (json_utf8_at s (+ i 3) end))
   else 0
 json_utf8_width3 s i end lead b c =
-  if (>= (+ i 3) end) then 0
+  if (> (+ i 3) end) then 0
   else if (not (json_utf8_cont c)) then 0
   else if (and (= lead 224) (or (< b 160) (> b 191))) then 0
   else if (and (= lead 237) (or (< b 128) (> b 159))) then 0
   else if (and (!= lead 224) (!= lead 237) (not (json_utf8_cont b))) then 0
   else 3
 json_utf8_width4 s i end lead b c d =
-  if (>= (+ i 4) end) then 0
+  if (> (+ i 4) end) then 0
   else if (or (not (json_utf8_cont c)) (not (json_utf8_cont d))) then 0
   else if (and (= lead 240) (or (< b 144) (> b 191))) then 0
   else if (and (= lead 244) (or (< b 128) (> b 143))) then 0
   else if (and (!= lead 240) (!= lead 244) (not (json_utf8_cont b))) then 0
   else 4
 
--- Compatibility helpers retained for callers/tests of the original decoder.
+-- Compatibility helpers use the same byte encoder as the active decoder.
+-- A single four-byte scratch buffer avoids treating UTF-8 bytes as Unicode
+-- scalar values through @char_string.
+json_utf8_encode cp =
+  (let buf = (raw_alloc 4) in
+    (let out = (json_write_scalar buf 0 cp) in
+      (let value = (string_of_bytes buf out) in
+        (let _ = (raw_free buf 4) in value))))
 json_utf8_bmp cp =
-  if (< cp 128) then (@char_string cp)
-  else if (< cp 2048) then
-    (string_concat (@char_string (+ 192 (/ cp 64))) (@char_string (+ 128 (% cp 64))))
-  else
-    (string_concat (string_concat (@char_string (+ 224 (/ cp 4096)))
-      (@char_string (+ 128 (% (/ cp 64) 64)))) (@char_string (+ 128 (% cp 64))))
+  if (and (>= cp 0) (< cp 65536)) then (json_utf8_encode cp)
+  else ""
 json_utf8_scalar cp =
-  if (< cp 65536) then (json_utf8_bmp cp)
-  else (string_concat (string_concat (@char_string (+ 240 (/ cp 262144)))
-    (@char_string (+ 128 (% (/ cp 4096) 64))))
-    (string_concat (@char_string (+ 128 (% (/ cp 64) 64))) (@char_string (+ 128 (% cp 64)))))
+  if (and (>= cp 0) (<= cp 1114111)) then
+    (if (and (>= cp 55296) (<= cp 57343)) then ""
+    else (json_utf8_encode cp))
+  else ""
 
 json_str_decode_char s i end acc ch =
   (json_str_decode_char_alloc s i end acc ch
