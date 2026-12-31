@@ -1606,6 +1606,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "mir", .module = mir_mod },
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "engine_expr", .module = engine_expr_mod },
+            .{ .name = "platform", .module = platform_mod },
         },
     }) });
     test_mir_qbe.root_module.addOptions("build_options", options);
