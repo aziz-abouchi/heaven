@@ -13,7 +13,7 @@ newline = "\n"
 # ============================================================
 data Reg = Reg String
 data Label = Label String
-data BinOp = Add | Sub | Mul | Div | Rem
+data BinOp = Add | Sub | Mul | Div | Rem | And | Or | Shl | Shr
 
 data ConstInstr = ConstInstr Reg Int
 data BinopInstr = BinopInstr BinOp Reg Reg Reg
@@ -93,6 +93,10 @@ fmt_binop Sub = "sub"
 fmt_binop Mul = "mul"
 fmt_binop Div = "div"
 fmt_binop Rem = "rem"
+fmt_binop And = "and"
+fmt_binop Or = "or"
+fmt_binop Shl = "shl"
+fmt_binop Shr = "sar"
 fmt_params SNil = ""
 fmt_params (SCons name SNil) = c2 "l %" name
 fmt_params (SCons name rest) = c2 (c2 (c2 "l %" name) ", ") (fmt_params rest)
@@ -193,3 +197,8 @@ test "common QBE rem i64": (emit_instr (MkBinop (BinopInstr Rem (Reg "r") (Reg "
 test "common QBE return i64": (emit_instr (MkRet (RetInstr (Reg "r")))) == "  ret %r"
 test "common QBE direct call i64": (emit_instr (MkCall (CallInstr "callee" (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l call $callee(l %a, l %b)"
 test "common QBE function signature i64": (emit_fn_sig "common" (SCons "x" (SCons "y" SNil))) == "export function l $common(l %x, l %y)"
+
+test "common QBE and i64": (emit_instr (MkBinop (BinopInstr And (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l and %a, %b"
+test "common QBE or i64": (emit_instr (MkBinop (BinopInstr Or (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l or %a, %b"
+test "common QBE shl i64": (emit_instr (MkBinop (BinopInstr Shl (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l shl %a, %b"
+test "common QBE arithmetic shr i64": (emit_instr (MkBinop (BinopInstr Shr (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l sar %a, %b"
