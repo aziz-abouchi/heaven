@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aziz-abouchi/heaven/blob/main/docs/spec/agent-capability-manifest.schema.json",
+  "title": "Heaven Agent Capability Manifest",
+  "description": "Machine-readable projection of the live Heaven MCP tools/list response.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "server", "source", "summary", "tools"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "kind": { "const": "heaven-agent-capabilities" },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "protocolVersion"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "protocolVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "method", "registry", "authority"],
+      "properties": {
+        "protocol": { "const": "MCP" },
+        "method": { "const": "tools/list" },
+        "registry": { "const": "lib/tool_registry.hvn" },
+        "authority": { "const": "live compiler response" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["toolCount", "lifecycleCounts"],
+      "properties": {
+        "toolCount": { "type": "integer", "minimum": 0 },
+        "lifecycleCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stable": { "type": "integer", "minimum": 0 },
+            "experimental": { "type": "integer", "minimum": 0 },
+            "unspecified": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "inputSchema"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "inputSchema": { "type": "object" },
+          "_meta": { "type": "object" }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
