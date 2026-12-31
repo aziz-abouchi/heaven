@@ -23,4 +23,4 @@ Les tests unitaires vérifient les instructions QBE exactes, l'absence d'appel h
 
 ## Limites et statut
 
-Cette transformation est implémentée dans la PR #1083. Elle n'est pas encore fusionnée ni validée par la CI complète. Les tests de génération ne démontrent pas à eux seuls un gain d'exécution. Aucun gain de performance, de mémoire ou d'énergie n'est revendiqué avant une campagne A/B appariée, avec vérification des résultats et inspection du code émis.
+Cette transformation est implémentée dans la PR #1088. Elle n'est pas encore fusionnée ni validée par la CI complète. Les tests de génération ne démontrent pas à eux seuls un gain d'exécution. Aucun gain de performance, de mémoire ou d'énergie n'est revendiqué avant une campagne A/B appariée, avec vérification des résultats et inspection du code émis.
