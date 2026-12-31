@@ -11,7 +11,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 ## Priorité et état de preuve — 2026-12-31
 
-Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides). #1052, #1054 et #1057 sont fusionnées sur le main contrôlé `4898d8c8`.
+Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides). #1052, #1054, #1057 et #1059 sont fusionnées sur le main contrôlé `6f7573e4`.
 
 - **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054) compte 286 fichiers, 1 232 imports, 120 alias et 19 imports non résolus sur son HEAD. Catégorisation heuristique, audit humain restant. Migration vers un bootstrap autonome ouverte ; aucun jalon Z3/Z4 démontré.
 - **FAST/GREEN (#638, #926, #946, #1011, #1012)** : la campagne #128 (101 exécutions par implémentation/workload, outputs 101/101) fournit 101 paires Fibonacci : Heaven/Zig 1,8532×, IC95 % [1,8483× ; 1,8564×], sur un commit d'intégration PR #982 et non sur `main`. Somme des carrés et mémoire sont des comparaisons non appariées. Énergie, allocations et copies non mesurées ; aucun gain global n'est revendiqué. CI main `53006894366` encore en cours au relevé.
