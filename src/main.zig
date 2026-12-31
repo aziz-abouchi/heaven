@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const platform = @import("platform");
+const counting_allocator = @import("core/counting_allocator.zig");
 
 const signaling = @import("runtime/signaling_server.zig");
 
@@ -243,7 +244,23 @@ pub fn main() !void {
             }
         }
     }
-    const allocator = if (no_leak_check) std.heap.page_allocator else gpa.allocator();
+    const base_allocator = if (no_leak_check) std.heap.page_allocator else gpa.allocator();
+    // Opt-in process-wide accounting. Keep the normal allocator path untouched
+    // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
+    // generic allocator cannot observe semantic copy operations.
+    const allocation_stats_enabled = if (platform.getenv("HEAVEN_ALLOC_STATS")) |value|
+        std.mem.eql(u8, value, "1")
+    else
+        false;
+    var allocation_stats = counting_allocator.CountingAllocator.init(base_allocator);
+    const allocator = if (allocation_stats_enabled) allocation_stats.allocator() else base_allocator;
+    defer if (allocation_stats_enabled) {
+        const stats = allocation_stats.snapshot();
+        platform.debug.print(
+            "HEAVEN_ALLOC_STATS allocation_count={d} allocated_bytes={d} live_bytes={d} peak_live_bytes={d} allocation_failures={d} copied_bytes=unavailable\n",
+            .{ stats.allocation_count, stats.allocated_bytes, stats.live_bytes, stats.peak_live_bytes, stats.allocation_failures },
+        );
+    };
 
 
     var network_initialized = false;

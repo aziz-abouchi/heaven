@@ -1,6 +1,6 @@
 # Runtime observability contract
 
-Status: proposed
+Status: partially implemented (opt-in process allocator counters; remaining domains are planned)
 Date: 2026-12-30
 Related: #899, #901, #896, #885, #882
 
@@ -8,7 +8,7 @@ Related: #899, #901, #896, #885, #882
 
 Define a bounded, opt-in and reproducible observability contract for Heaven's compiler, runtime, memory system and distributed execution. The contract is intended to make optimization decisions attributable without making instrumented measurements look like ordinary performance measurements.
 
-This document specifies metrics and evidence requirements. It does not claim that all metrics are implemented.
+This document specifies metrics and evidence requirements. The process allocator wrapper described below is implemented behind an opt-in environment flag; compiler phase attribution, per-domain counters, copy accounting and the other domains remain planned.
 
 ## 2. Evidence vocabulary
 
@@ -42,6 +42,10 @@ Where supported, record per-phase allocation counts, requested/committed bytes, 
 ### 4.2 Allocators and regions
 
 Per allocator domain, record allocation calls, requested bytes, reserved/committed bytes, peak live bytes, failures, region creation, transfer, rewind and destruction.
+
+**Implemented subset:** the native CLI can wrap its selected process allocator when `HEAVEN_ALLOC_STATS=1`. It reports successful allocation calls, cumulative requested bytes for successful `alloc` calls, current/peak requested live bytes, and failed `alloc` calls. Successful in-place `resize` and `remap` operations adjust live bytes but do not add to the allocation-call or cumulative-allocation totals. `free` reduces live bytes. Counters are atomic and saturating. This is requested-byte accounting at the wrapper boundary, not allocator-reserved/committed bytes, OS RSS, compiler-phase attribution, or a count of all subprocess allocations. The wrapper is absent from the normal path unless explicitly enabled.
+
+Copy bytes remain unavailable: allocator traffic cannot identify semantic copies. Resize/remap failures are not included in the allocation-failure counter.
 
 Allocator domains MUST be named and versioned. Do not combine compiler arena, runtime heap, actor mailbox storage and backend/tool subprocess allocations into one unexplained number.
 
@@ -121,12 +125,12 @@ A snapshot is versioned and contains:
 - aggregation scope and reset epoch;
 - sample count and uncertainty where relevant.
 
-Counters are monotonic within a reset epoch. Snapshot consistency and overflow behavior must be explicit. Consumers must tolerate unknown future fields.
+Cumulative counters are monotonic within a reset epoch; live values are gauges and peak values are high-water marks. A multi-field snapshot may be only individually atomic unless the implementation provides a stronger consistency protocol. Overflow behavior must be explicit. Consumers must tolerate unknown future fields.
 
 ## 9. Implementation sequence
 
 1. Land schema and vocabulary tests.
-2. Add compiler phase timings and allocator counters at Heaven-owned boundaries.
+2. Add compiler phase timings and extend the initial process allocator counters into separately named compiler/runtime/backend domains; capture the opt-in process summary in benchmark reports.
 3. Add region lifecycle counters.
 4. Add per-worker scheduler counters.
 5. Add actor/mailbox and backpressure counters.
@@ -142,7 +146,7 @@ This contract does not itself implement a profiler, prove runtime correctness, g
 - [ ] Schema is versioned and validated.
 - [ ] Unavailable differs from zero.
 - [ ] Compiler and backend provenance is complete.
-- [ ] Allocator and region counters reconcile with tests.
+- [ ] Initial process allocator counters reconcile with unit tests; per-domain and region counters remain pending.
 - [ ] Scheduler and mailbox counters reconcile under stress.
 - [ ] Ownership transfer and QTT multiplicity remain distinct.
 - [ ] Traces are bounded and privacy-safe.

@@ -83,6 +83,12 @@ Le CLBG recommande également d'examiner les séquences de mesures, les réordon
 
 Un bootstrap étroit ne prouve pas l'absence de biais : il ne corrige ni dérive thermique, ni autocorrélation, ni ordre de passage, ni bruit d'un hôte partagé. Il faut regarder les séquences et les graphes de retard, pas seulement la médiane.
 
+## Première instrumentation allocateur
+
+Le CLI natif dispose maintenant d'un compteur process-level opt-in, activé par `HEAVEN_ALLOC_STATS=1`. Il rapporte les appels d'allocation réussis, les octets demandés cumulés par ces appels, les octets demandés vivants et leur pic, ainsi que les échecs d'allocation. Les opérations `resize` et `remap` réussies ajustent le volume vivant, sans augmenter le cumul des appels `alloc`. Le wrapper utilise des compteurs atomiques et n'est pas installé sur le chemin normal lorsque le flag est absent.
+
+Cette première étape ne mesure ni les octets réservés par l'allocateur ou l'OS, ni le RSS, ni les copies sémantiques, ni les allocations des sous-processus. Elle n'attribue pas encore les coûts par phase compilateur/runtime. Le runner de campagne ne collecte pas encore automatiquement la ligne de diagnostic : aucune métrique d'allocation n'est donc publiée dans les scorecards à ce stade. Les mesures de temps et d'énergie doivent rester non instrumentées.
+
 ## Lire les résultats
 
 - **Compilation** : temps de build et artefact, séparés de l'exécution.
