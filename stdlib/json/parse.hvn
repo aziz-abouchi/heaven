@@ -99,6 +99,10 @@ json_str_end s i =
   else if (= (string_char_at s i) 92) then (json_str_end_escape s i)
   else (json_str_end s (+ i 1))
 
+json_str_end_escape s i =
+  if (>= (+ i 1) (string_length s)) then (string_length s)
+  else (json_str_end s (+ i 2))
+
 json_parse_str_finish s i end =
   (json_str_decode s i end "")
 
