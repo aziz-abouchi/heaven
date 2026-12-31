@@ -185,7 +185,7 @@ def build_reachability(files: dict[str, str], sources: list[dict], imports: list
             candidates.update(target[len("conditional:"):].split("|"))
         elif target and target.startswith("dynamic:"):
             template = target[len("dynamic:"):]
-            pattern = re.escape(template).replace(r"\\{s\\}", r"[^/]+")
+            pattern = re.escape(template).replace(r"\{s\}", r"[^/]+")
             candidates.update(path for path in tracked if re.fullmatch(pattern, path))
         elif target:
             candidates.add(target)
