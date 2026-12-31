@@ -2,7 +2,7 @@
 --
 -- Note parser : `lambda a b. body` ne parse PAS en lambda à 2 params
 -- (devient 3 lambdas imbriqués). Utiliser `fn name(a, b) = body`, comme
--- dans src/vessel/public/test_suite.hvn (counterHandler).
+-- dans le fixture de test GenServer (counterHandler).
 --
 -- Préemption SIGALRM + fuel-check existe, sans captureCont (STATUS.md:303).
 -- `run pid` reste nécessaire pour drainer. O2 (3a-3b) retirera `run`.
