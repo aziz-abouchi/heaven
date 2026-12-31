@@ -42,6 +42,11 @@ pub fn hasEnvVar(key: []const u8) bool {
 /// Compare an environment value without transferring ownership to the caller.
 /// POSIX compares its borrowed view directly. Windows uses a small stack
 /// fallback for short values and releases any fallback allocation immediately.
+fn envValueEquals(value: ?[]const u8, expected: []const u8) bool {
+    const raw = value orelse return false;
+    return std.mem.eql(u8, raw, expected);
+}
+
 pub fn getenvEquals(key: []const u8, expected: []const u8) !bool {
     if (comptime target.is_windows) {
         var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
@@ -51,11 +56,17 @@ pub fn getenvEquals(key: []const u8, expected: []const u8) !bool {
             else => return err,
         };
         defer allocator.free(value);
-        return std.mem.eql(u8, value, expected);
+        return envValueEquals(value, expected);
     } else {
-        const value = std.posix.getenv(key) orelse return false;
-        return std.mem.eql(u8, value, expected);
+        return envValueEquals(std.posix.getenv(key), expected);
     }
+}
+
+test "environment equality is exact and false for absent values" {
+    try std.testing.expect(!envValueEquals(null, "1"));
+    try std.testing.expect(!envValueEquals("", "1"));
+    try std.testing.expect(envValueEquals("1", "1"));
+    try std.testing.expect(!envValueEquals("10", "1"));
 }
 
 /// Pure interpretation shared by the platform adapters and its tests.
