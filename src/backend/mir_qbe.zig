@@ -534,10 +534,28 @@ fn validateCfgBlockReferences(f: *const MirFunction) !void {
 
 /// Validate the root and every emitted function before collectFtab,
 /// tail-call analysis, or QBE generation can index their CFGs.
+fn validateStringPoolReferences(f: *const MirFunction) !void {
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .const_str => |string| {
+                    if (@as(usize, string.sym) >= f.str_pool.items.len)
+                        return error.InvalidStringPoolReference;
+                },
+                else => {},
+            }
+        }
+    }
+}
+
 fn validateCfgBlockReferencesModule(root: *const MirFunction) !void {
     try validateCfgBlockReferences(root);
+    try validateStringPoolReferences(root);
     var it = root.fn_defs.valueIterator();
-    while (it.next()) |def| try validateCfgBlockReferences(&def.fn_mir);
+    while (it.next()) |def| {
+        try validateCfgBlockReferences(&def.fn_mir);
+        try validateStringPoolReferences(&def.fn_mir);
+    }
 }
 
 fn validateLoopCount(loop_count: u32, no_libc: bool) !void {
@@ -918,6 +936,21 @@ test "QBE rejects out-of-range phi predecessor before emission" {
     mf.blocks.items[0].terminator = .{ .ret = 1 };
 
     try std.testing.expectError(error.InvalidBlockReference, emitQbe(allocator, &mf));
+}
+
+
+test "QBE rejects out-of-range string pool references" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .const_str = .{ .dest = 0, .sym = 0 },
+    });
+    mf.blocks.items[0].terminator = .{ .ret = 0 };
+
+    try std.testing.expectError(error.InvalidStringPoolReference, emitQbe(allocator, &mf));
 }
 
 test "QBE backend rejects unresolved fallthrough" {
