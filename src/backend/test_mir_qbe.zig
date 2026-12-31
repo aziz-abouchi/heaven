@@ -563,7 +563,7 @@ fn commonCorpusReg(name: []const u8) !Reg {
     return error.UnknownCorpusRegister;
 }
 
-test "qbe common corpus C02: Zig MIR interpreter and native QBE agree" {
+test "qbe common corpus C03: Zig MIR interpreter and native QBE agree" {
     const alloc = std.testing.allocator;
     var mf = MirFunction.init(alloc);
     defer mf.deinit();
