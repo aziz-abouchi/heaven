@@ -84,7 +84,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 ### Ce qui n'est pas prioritaire avant Phase A+B
 
-- **D9 ancien serveur Web** — migration historique ; retrait du bridge en cours de validation sur `refactor/remove-vessel-runtime`.
+- **D9 ancien serveur Web / VESSEL** — retrait structurel effectué sur `refactor/remove-vessel-runtime` : runtime, bridge et pages historiques supprimés ; le serveur HTTP natif Hab est désormais l'unique point d'entrée Web. Validation CI et intégration à `main` encore requises.
 - ~~**`heaven_integrate` / `heaven_solve`** — EXPERIMENTAL, resultats faux.~~
   **Resolu** (commit `b615f69`, 2026-11-26) : `integrate(x^2)` -> `x^3/3`,
   `solve(x^2-4)` -> racines `2` et `-2`. Voir `_integrate_bug.md`.
@@ -99,7 +99,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 - **D8 one-shot** : ✅ livre `2026-10-12` (53 tests verts).
 - **D8 multi-shot** : ouvert, 1 session.
-- **D9** : migration du serveur Web historique réalisée sur la branche de retrait ; validation CI et intégration encore requises.
+- **D9 / VESSEL** : code historique retiré de la branche `refactor/remove-vessel-runtime` ; serveur HTTP natif Hab conservé comme unique serveur Web. Validation CI et intégration à `main` encore requises.
 - **QTT paramètres** : syntaxe/HIR livrés (`c61cc4b`), sémantique
   Core/type-checker/runtime encore à implémenter.
 - **QTT bindings** : 3 bugs identifies (`_qtt_bindings_bugs.md`).
@@ -137,7 +137,7 @@ auto-hebergement avant interface et produit.
 5. **D8 multi-shot continuations** — clonage env + store (1 session).
 6. **C3 preemptif** — infrastructure en place, tests a completer.
 7. **`test_selfparse.hvn`** (4/5) — bug parser Heaven-en-Heaven.
-8. **Migration du serveur Web natif** — branche de retrait créée ; validation CI et intégration encore requises.
+8. **Consolidation du serveur Web natif / retrait VESSEL** — code historique retiré sur `refactor/remove-vessel-runtime` ; CI et intégration à `main` encore requises.
 9. **~~`heaven_integrate` / `heaven_solve`~~** — **Resolu** (commit
    `b615f69`, 2026-11-26). Voir `_integrate_bug.md` et `_magics.md`.
 10. **UTCP v1** — apres Phase A stable.
