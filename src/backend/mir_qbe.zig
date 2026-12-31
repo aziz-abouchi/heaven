@@ -145,6 +145,17 @@ pub fn emitQbeLoop(
         if (ftab.len == 0) try w.writeAll("l 0");
         for (ftab, 0..) |sym, i| try w.print("{s}l $f{d}", .{ if (i > 0) ", " else "", sym });
         try w.writeAll(" }\n");
+
+        // Parallel metadata table: the runtime callee index is loaded from a
+        // closure object, so static fn_ref provenance is not sufficient.
+        // Store each target's actual MIR parameter count for a checked call.
+        try w.writeAll("data $__fmeta = { ");
+        if (ftab.len == 0) try w.writeAll("l 0");
+        for (ftab, 0..) |sym, i| {
+            const def = root.fn_defs.get(sym) orelse return error.UnsupportedCall;
+            try w.print("{s}l {d}", .{ if (i > 0) ", " else "", def.param_regs.len });
+        }
+        try w.writeAll(" }\n");
     }
 
     // Région statique commune aux profils libc et freestanding.
@@ -861,17 +872,32 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype, string_owner: ?
             try w.print("    %r{d} =l copy {d}\n", .{ c.dest, idx });
         },
         .call_indirect => |c| {
-            // ftab[callee] : l'indice vient toujours d'un fn_ref (closure construite par la lowering,
-            // arite verifiee avant l'appel) ; il n'est donc jamais hors table.
-            try w.print("    %t{d} =l shl %r{d}, 3\n", .{ tmp.*, c.callee });
-            try w.print("    %t{d} =l add $__ftab, %t{d}\n", .{ tmp.* + 1, tmp.* });
-            try w.print("    %t{d} =l loadl %t{d}\n", .{ tmp.* + 2, tmp.* + 1 });
-            try w.print("    %r{d} =l call %t{d}(", .{ c.dest, tmp.* + 2 });
+            // The closure stores a runtime ftab index at offset 0. Validate
+            // both its range and target arity before loading/calling a pointer.
+            const base = tmp.*;
+            try w.print("    %t{d} =w csltl %r{d}, 0\n", .{ base, c.callee });
+            try w.print("    jnz %t{d}, @indirect_bad{d}, @indirect_nonnegative{d}\n", .{ base, base, base });
+            try w.print("@indirect_nonnegative{d}\n", .{base});
+            try w.print("    %t{d} =w csltl %r{d}, {d}\n", .{ base + 1, c.callee, ftab.len });
+            try w.print("    jnz %t{d}, @indirect_inrange{d}, @indirect_bad{d}\n", .{ base + 1, base, base });
+            try w.print("@indirect_inrange{d}\n", .{base});
+            try w.print("    %t{d} =l shl %r{d}, 3\n", .{ base + 2, c.callee });
+            try w.print("    %t{d} =l add $__fmeta, %t{d}\n", .{ base + 3, base + 2 });
+            try w.print("    %t{d} =l loadl %t{d}\n", .{ base + 4, base + 3 });
+            try w.print("    %t{d} =w ceql %t{d}, {d}\n", .{ base + 5, base + 4, c.args.len });
+            try w.print("    jnz %t{d}, @indirect_ok{d}, @indirect_bad{d}\n", .{ base + 5, base, base });
+            try w.print("@indirect_ok{d}\n", .{base});
+            try w.print("    %t{d} =l add $__ftab, %t{d}\n", .{ base + 6, base + 2 });
+            try w.print("    %t{d} =l loadl %t{d}\n", .{ base + 7, base + 6 });
+            try w.print("    %r{d} =l call %t{d}(", .{ c.dest, base + 7 });
             for (c.args, 0..) |arg, i| {
                 try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
             }
             try w.writeAll(")\n");
-            tmp.* += 3;
+            try w.print("    jmp @indirect_done{d}\n", .{base});
+            try w.print("@indirect_bad{d}\n    hlt\n", .{base});
+            try w.print("@indirect_done{d}\n", .{base});
+            tmp.* += 8;
         },
         .extern_call => |c| {
             const st = store orelse return error.NoStoreForExternCall;
