@@ -165,3 +165,47 @@ supposé valide.
 Ces tests sont dans `tests/test_array.hvn`, qui est couvert par le
 job CI « Run multi-file test suites (tests/*.hvn) ». Leur succès reste
 à établir sur le HEAD exact de la branche.
+
+
+## Bornes arithmétiques de capacité
+
+### Problème
+
+La multiplication `cap * 8` et le doublement `cap * 2` pouvaient
+dépasser la plage d'un `Int` signé 64 bits. Une capacité négative
+pouvait également être transmise à l'allocateur.
+
+### Correction
+
+La bibliothèque borne maintenant la capacité à
+`floor(INT64_MAX / 8) = 1152921504606846975`. Les capacités négatives
+ou supérieures à cette limite sont rejetées par `array_new` (tableau
+vide) et `array_resize` (tableau d'origine conservé). La croissance
+double tant que le résultat reste dans la borne, puis se sature à la
+capacité maximale. Si aucune capacité strictement supérieure n'est
+représentable, `array_push_fit` conserve le tableau sans écrire hors
+capacité.
+
+### Limites
+
+Ce refus est représenté par un tableau inchangé/vide, pas par un type
+`Result` : l'appelant ne peut pas distinguer proprement un refus
+arithmétique d'un tableau vide ou d'un push non effectué. C'est une
+limite de l'API actuelle, à remplacer par un résultat d'erreur explicite.
+
+La borne suppose un `Int` signé sur 64 bits, cohérent avec les backends
+ciblés actuels mais à formaliser dans la spécification de représentation
+des entiers. Elle ne garantit pas que `raw_alloc` réussit : le contrat
+d'allocation et le traitement d'un pointeur nul restent à établir.
+Aucun test ne tente d'allouer une taille proche de la borne.
+
+### Tests ajoutés
+
+- rejet d'une capacité négative ;
+- rejet d'une capacité supérieure à `INT64_MAX / 8` ;
+- saturation du doublement avant débordement ;
+- conservation de la capacité maximale ;
+- refus d'un redimensionnement hors borne sans perdre le tableau initial.
+
+Les tests vérifient la logique arithmétique et le contrat de retour,
+pas la disponibilité réelle d'une allocation géante.
