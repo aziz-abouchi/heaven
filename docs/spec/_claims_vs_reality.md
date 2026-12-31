@@ -8,13 +8,13 @@
 
 Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
 
-- **Main contrôlé** : `9d9a8b32d4498a6e080f7531bd73865b000d1d6b` (merge de #1024). La CI principale (run `52976764896`, workflow #6327 : `build-and-test`, `static-contracts`, `vfs-manifest`) est verte ; les workflows Book/WASM REPL (`52976764977`) et intégrité des liens (`52976764915`) sont également verts sur le HEAD contrôlé.
-- **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos.
+- **Main contrôlé** : `9f39a4debedfe0977b1efc1f3ed6db6b6b20a4fa`. Déploiement Book/WASM REPL (`52990445523`) et Developer tooling (`52990445440`) réussis. CI principale (`52990445459`) encore en cours : `static-contracts` et `vfs-manifest` verts, `build-and-test` en cours ; ne pas annoncer la CI complète verte avant sa conclusion.
+- **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos. L'inventaire précédent comptait 286 fichiers `.zig`, à classer par responsabilité et dépendances ; ce décompte n'est pas l'inventaire Z0.
 - **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
 - **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
 - **FAST/GREEN** : les mesures smoke du workflow ne démontrent aucune supériorité générale. Pour le run contrôlé du 31 décembre, les trois workloads publiés montrent Heaven plus lent que Zig ; énergie et allocations restent indisponibles. Voir #638 et #1012. Les comparaisons de stratégie différente doivent être interprétées avec prudence.
 - **Forge** : les poids adaptatifs sont des scores internes, pas des mesures de performance. Les défauts de sélection et de validation sont suivis dans #1022.
-- **Documentation** : la construction et les liens des livres ont passé leurs contrôles dédiés sur les branches auditées ; cela ne certifie pas la véracité de chaque chapitre ni la sémantique des 171 SVG des livres (#990).
+- **Documentation** : le déploiement du livre v2 et du REPL WASM a réussi sur le main contrôlé ; cela ne certifie pas la véracité de chaque chapitre ni la sémantique des 171 SVG des livres (#990). Les sommaires doivent encore être revus pour cohérence de numérotation et parcours ; l'audit sémantique/accessibilité des SVG n'est pas terminé.
 
 Le statut courant des fonctionnalités doit être revalidé depuis le code, les tests et la CI du HEAD considéré. Les tableaux datés ci-dessous restent des traces historiques tant que leur preuve n'a pas été réexécutée.
 
