@@ -398,7 +398,8 @@ pub const LinearChecker = struct {
     pub fn formatErrors(self: *LinearChecker, allocator: std.mem.Allocator) ![]u8 {
         var names = std.ArrayListUnmanaged([]const u8){};
         defer names.deinit(allocator);
-        try names.ensureTotalCapacity(allocator, self.declared.count() + self.usage.count());
+        const name_capacity = std.math.add(usize, self.declared.count(), self.usage.count()) catch return error.OutOfMemory;
+        try names.ensureTotalCapacity(allocator, name_capacity);
 
         var declared = self.declared.iterator();
         while (declared.next()) |entry| names.appendAssumeCapacity(entry.key_ptr.*);
@@ -426,17 +427,21 @@ pub const LinearChecker = struct {
                     .many => true,
                 };
                 if (satisfied) continue;
-                try output.appendSlice(allocator, try std.fmt.allocPrint(
+                const line = try std.fmt.allocPrint(
                     allocator,
                     "  linearity violation: {s} expects {s} use(s), observed {s}\\n",
                     .{ name, expected.format(), actual.format() },
-                ));
+                );
+                defer allocator.free(line);
+                try output.appendSlice(allocator, line);
             } else {
-                try output.appendSlice(allocator, try std.fmt.allocPrint(
+                const line = try std.fmt.allocPrint(
                     allocator,
                     "  linearity violation: {s} is used but not declared\\n",
                     .{name},
-                ));
+                );
+                defer allocator.free(line);
+                try output.appendSlice(allocator, line);
             }
         }
         return try output.toOwnedSlice(allocator);
