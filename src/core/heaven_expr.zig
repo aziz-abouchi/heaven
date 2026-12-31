@@ -1382,6 +1382,18 @@ pub const Heaven = struct {
             // `(\x. ...)` : il produit apply(sym("\x.x"), ...) au lieu de
             // apply(lambda, ...), d'ou l'ArityMismatch en beta-reduction.
             if (self.parseExpression(trimmed)) |id| {
+                const parsed_node = self.store.get(id);
+                // The short \x.body syntax is lowered directly to a Core
+                // lambda, but the Engine's named-function arity table does
+                // not describe anonymous lambdas. Route direct lambda
+                // applications through the Core interpreter instead.
+                if (parsed_node.tag == .apply and
+                    parsed_node.payload < self.store.len() and
+                    self.store.get(parsed_node.payload).tag == .lambda)
+                {
+                    const evaluated = try self.interpForAssert(id);
+                    return try expr.toStringInfix(self.store, evaluated, self.allocator);
+                }
                 self.engine.fuel = 1_000_000;
                 const evaluated = self.engine.eval(id) catch |err| {
                     return std.fmt.allocPrint(self.allocator, "[eval error] {}", .{err});
