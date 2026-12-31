@@ -61,6 +61,9 @@ check_page() {
 
 check_page /hab "HEAVEN VISION (Hab)"
 check_page /hab/ide "HEAVEN STUDIO"
+check_page /hab/ide "tok-keyword"
+check_page /hab/ide "id=import-local"
+check_page /hab/ide "id=export-local"
 check_page /hab/repl "HEAVEN REPL"
 check_page /hab/dashboard "HEAVEN DASHBOARD"
 check_page /hab/docs "HEAVEN DOCS"
