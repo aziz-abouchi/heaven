@@ -4,7 +4,7 @@
 
 
 **Revue d'architecture :** 2026-12-28.  
-**Synchronisation des branches/CI :** 2026-12-30 ; PR documentaire #962, HEAD `7507b445`, base `ae6325f`, zéro commit de retard.
+**Synchronisation des branches/CI :** 2026-12-31 ; PR documentaire #962, HEAD `381af8d442a2766839887c2a969730baf1c4591a`, base connue `ae6325fe6a577e45b2318cf1fc4e8f08a362f93f`, 2 commits derrière `main` au contrôle. CI et build des deux livres réussis sur ce HEAD exact ; branche non intégrable tant qu'elle n'est pas resynchronisée et revalidée.
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -131,3 +131,21 @@ réduction de dette peuvent avancer en parallèle.
 ## Objectif de convergence
 
 Le parcours cible doit permettre de créer une application Heaven, explorer ses types dans le REPL, éditer et compiler dans le Web IDE, exécuter et observer ses tâches, tester ses propriétés et ses limites adversariales, profiler ses ressources et ses latences, puis produire des artefacts reproductibles pour les cibles natives et Web. Chaque étape doit fonctionner avec des garanties explicites et une trajectoire vers une construction Heaven-native sans Zig.
+
+
+## Synchronisation GitHub — 2026-12-31
+
+Instantané de contrôle, à remplacer au prochain changement de HEAD. Les résultats CI ne valent que pour les SHA indiqués par GitHub.
+
+| PR | Axe | HEAD contrôlé | CI observée | Décision |
+|---|---|---|---|---|
+| #962 | Documentation, livres et illustrations | `381af8d442a2766839887c2a969730baf1c4591a` | CI et Book link integrity réussies | 2 commits derrière main ; resynchroniser puis relancer les deux workflows ; ne pas fusionner avant validation du HEAD resynchronisé. |
+| #967 | Exécution MIR canonique | `72d0e46dcf7886e3ea8c1bce18de0001c55ae5a9` | CI échouée | Diff-fuzz : classification d'une sortie MIR symbolique incorrecte ; smoke native : `file_present` rejeté par MIR (`UnsupportedOp`), puis `UndefinedFunction`. |
+| #959 | Admission/lifecycle acteurs | `fa259f6d1f98b1dabe2b065e648e17858b897a38` | CI réussie | Tranche partielle ; ne vaut pas OTP complet ni mailbox MPMC/scheduler multiworker. |
+| #956 | Éditeur Studio | `64df01214479f38120fd4931c2b8fd4e87a4a694` | CI échouée | Browser smoke : couche de surbrillance désynchronisée du scroll (0 attendu 870). |
+| #960 | Version CLI | `a193325aa20c8def9554c4fdc952dc679c322dff` | CI réussie | Fonctionnalité ciblée validée ; version encore à centraliser si ce n'est pas déjà fait. |
+| #927 | Stdlib List/Path | `1caa0d3aa5e5907939122e3dd8ec60e5400401b3` | CI et liens du livre réussis | Branche à resynchroniser et revalider avant intégration. |
+| #955 | Statut CIC/HoTT | `64ea5af86e9ef50d44a3534e4c989bc8656e9afe` | CI réussie | Documentation seulement ; ne constitue pas une implémentation du noyau cubique. |
+| #961 | Optimisation QBE | `42f72e4e763b0c311debc80733b86b10d634e5a5` | PR fermée, non fusionnée | Ne pas compter comme livraison intégrée. |
+
+La table ci-dessus est un instantané GitHub, pas un statut permanent. Avant toute fusion, rafraîchir le HEAD, la base, les reviews et les checks requis ; aucune réussite issue d'un ancien HEAD ne peut être réutilisée.
