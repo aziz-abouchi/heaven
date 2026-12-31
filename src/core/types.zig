@@ -427,21 +427,25 @@ pub const LinearChecker = struct {
                     .many => true,
                 };
                 if (satisfied) continue;
-                const line = try std.fmt.allocPrint(
-                    allocator,
-                    "  linearity violation: {s} expects {s} use(s), observed {s}\n",
-                    .{ name, expected.format(), actual.format() },
-                );
-                defer allocator.free(line);
-                try output.appendSlice(allocator, line);
+                {
+                    const line = try std.fmt.allocPrint(
+                        allocator,
+                        "  linearity violation: {s} expects {s} use(s), observed {s}\n",
+                        .{ name, expected.format(), actual.format() },
+                    );
+                    defer allocator.free(line);
+                    try output.appendSlice(allocator, line);
+                }
             } else {
-                const line = try std.fmt.allocPrint(
-                    allocator,
-                    "  linearity violation: {s} is used but not declared\n",
-                    .{name},
-                );
-                defer allocator.free(line);
-                try output.appendSlice(allocator, line);
+                {
+                    const line = try std.fmt.allocPrint(
+                        allocator,
+                        "  linearity violation: {s} is used but not declared\n",
+                        .{name},
+                    );
+                    defer allocator.free(line);
+                    try output.appendSlice(allocator, line);
+                }
             }
         }
         return try output.toOwnedSlice(allocator);
