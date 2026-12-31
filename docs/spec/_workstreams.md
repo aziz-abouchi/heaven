@@ -4,7 +4,7 @@
 
 
 **Revue d'architecture :** 2026-12-28.  
-**Synchronisation des branches/CI :** 2026-12-31 ; PR documentaire #962, HEAD `381af8d442a2766839887c2a969730baf1c4591a`, base connue `ae6325fe6a577e45b2318cf1fc4e8f08a362f93f`, 2 commits derrière `main` au contrôle initial ; une comparaison ultérieure du 2026-12-31 constate 4 commits de retard. CI et build des deux livres réussis sur le HEAD initial ; le HEAD resynchronisé doit être revalidé avant intégration.
+**Synchronisation :** 2026-12-31 ; `main` observé à `12bad348bfc7baecb69e629aa09fda968054b697` (#981). PR documentaire #962 : HEAD en évolution sur `docs/freshness-order-2026-12-30`, base antérieure à `main`, donc resynchronisation requise. Les validations des anciens HEAD ne sont pas transférables.
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -149,3 +149,18 @@ Instantané de contrôle, à remplacer au prochain changement de HEAD. Les résu
 | #961 | Optimisation QBE | `42f72e4e763b0c311debc80733b86b10d634e5a5` | PR fermée, non fusionnée | Ne pas compter comme livraison intégrée. |
 
 La table ci-dessus est un instantané GitHub, pas un statut permanent. Avant toute fusion, rafraîchir le HEAD, la base, les reviews et les checks requis ; aucune réussite issue d'un ancien HEAD ne peut être réutilisée.
+
+
+## État mainline — 2026-12-31
+
+Dernier commit observé : `12bad348bfc7baecb69e629aa09fda968054b697` (#981). La CI générale du push est encore en cours au moment de cette photographie ; les jobs `vfs-manifest` et `static-contracts` sont réussis, `build-and-test` est en cours. Les contrôles de liens/livres et le déploiement du livre sont réussis sur ce commit.
+
+Évolutions récentes fusionnées sur `main` :
+- #968 : correction du cache d'inférence indexé uniquement par nœud ; ne pas en déduire la soundness complète du typechecker.
+- #958 : campagne GREEN & FAST auditée ; les mesures et leurs limites doivent être reprises depuis les rapports associés.
+- #977 : les métriques d'allocations/copies indisponibles sont maintenant expliquées, et ne doivent pas être interprétées comme zéro.
+- #979 : réduction de locals TCO WASM et test du chemin `return_call`.
+- #980 : attente par pidfd pour réduire le jitter d'échantillonnage des benchmarks.
+- #981 : compteurs d'allocations du processus opt-in, avec distinction compteurs/gauges et couverture des allocations concurrentes/échouées.
+
+Les anciennes lignes PR de la section suivante sont des instantanés historiques du 2026-12-28/30. Les statuts courants doivent être lus depuis GitHub et contrôlés sur le HEAD exact. En particulier, #962 n'est pas encore intégrée ; #967 et #956 gardent les échecs CI consignés dans les commentaires de PR.
