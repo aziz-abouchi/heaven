@@ -2,7 +2,21 @@
 
 > Registre des affirmations du livre / de la spec confrontées au code
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
+> binaire**. Mis à jour au 2026-12-31. Les statuts historiques non revalidés restent explicitement à confirmer.
+
+## Instantané vérifié — 2026-12-31
+
+Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
+
+- **Main contrôlé** : `da666712e31bb89c3db7a2c7c51379f087c9d281`. La CI principale et le déploiement Book/WASM REPL sont verts sur ce HEAD.
+- **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos.
+- **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
+- **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
+- **FAST/GREEN** : les mesures smoke du workflow ne démontrent aucune supériorité générale. Pour le run contrôlé du 31 décembre, les trois workloads publiés montrent Heaven plus lent que Zig ; énergie et allocations restent indisponibles. Voir #638 et #1012. Les comparaisons de stratégie différente doivent être interprétées avec prudence.
+- **Forge** : les poids adaptatifs sont des scores internes, pas des mesures de performance. Les défauts de sélection et de validation sont suivis dans #1022.
+- **Documentation** : la construction et les liens des livres ont passé leurs contrôles dédiés sur les branches auditées ; cela ne certifie pas la véracité de chaque chapitre ni la sémantique des 171 SVG des livres (#990).
+
+Le statut courant des fonctionnalités doit être revalidé depuis le code, les tests et la CI du HEAD considéré. Les tableaux datés ci-dessous restent des traces historiques tant que leur preuve n'a pas été réexécutée.
 
 ## Statut du binaire
 
