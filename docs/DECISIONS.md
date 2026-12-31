@@ -1,5 +1,7 @@
 # Décisions d'architecture Heaven
 
+> **Avertissement de statut (2026-12-31).** Ce document conserve un historique dont plusieurs constats et plans datent du 2026-10-02. Les sections D1 à D9 sont des archives historiques, pas des instructions opérationnelles actuelles : leurs références à Astra/VESSEL, leurs estimations d'effort et leurs critères de livraison doivent être relus à la lumière du dépôt actuel. En particulier, VESSEL doit être retiré définitivement selon le chantier #1019 ; sa présence résiduelle dans cet historique ne vaut ni approbation ni preuve qu'il reste l'architecture cible. Le désengagement complet de Zig est désormais prioritaire P0 (#992, inventaire Z0 #1010). Les décisions D10 et suivantes explicitement marquées « PROPOSÉE » restent des propositions, pas des fonctionnalités livrées. Pour l'état courant, consulter d'abord [STATUS](./STATUS.md), [ROADMAP](./ROADMAP.md), [claims vs reality](./spec/_claims_vs_reality.md) et les workstreams datés.
+
 Document de référence pour les choix structurants.
 Chaque décision est ancrée sur un constat de code (chiffres,
 chemins, lignes). Une décision non appliquée reste **proposée**.
