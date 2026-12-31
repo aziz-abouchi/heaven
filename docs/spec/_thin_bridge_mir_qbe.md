@@ -49,10 +49,12 @@ Branche : `chore/dismantle-vessel-phase3-2026-12-31`.
 
 **Validation CI :** le run #6588 associé au commit `1661ecaae60715526de05828964340a5c9b4d091` échoue encore pendant la compilation `wasm32-freestanding`, avant les tests. Les traces montrent des références à `std.Thread` et `std.posix` issues du chemin de journalisation. Un correctif ultérieur rend les références à `platform.debug.print` conditionnelles dans un bloc `comptime` non-freestanding (commit `b12d77d5116ac13ca86e292e2c44e5c6cbf21532`). **Ce correctif n'est pas encore validé par un run CI dans cette photographie.** Le résultat E2E reste donc non validé.
 
-### Extension du corpus partagé C02
+### Extension du corpus partagé C03
 
 Le corpus `tests/backend/mir_qbe_common.tsv` est désormais commun aux deux
-chemins et couvre une séquence arithmétique avec constantes, division, multiplication, reste, soustraction et retour :
+chemins et couvre une séquence arithmétique et binaire avec constantes, division,
+multiplication, reste, soustraction, AND, OR, décalage gauche et décalage
+arithmétique à droite :
 
 ```text
 const_int|x|100
@@ -62,20 +64,25 @@ div|tmp|x|y
 mul|tmp2|tmp|y
 rem|tmp3|x|z
 sub|result|tmp2|tmp3
+band|tmp3|result|z
+bor|tmp2|tmp3|y
+shl|tmp|tmp2|y
+shr|result|tmp|y
 ret|result
-expected|99
+expected|3
 ```
 
 Le test Zig construit le MIR, l'exécute avec l'interpréteur, émet QBE, puis
 compare l'exécution native au résultat attendu. Le test Thin Bridge lit le
 même fichier, construit les instructions Heaven et vérifie la sortie QBE
-émise par Heaven. Les parseurs du corpus ont été étendus pour `div`, `mul`, `rem` et
-`sub`. Cette extension augmente la couverture de génération, mais ne prouve
+émise par Heaven. Les parseurs du corpus ont été étendus pour `div`, `mul`, `rem`, `sub`,
+`band`, `bor`, `shl` et `shr`. Le décalage droit est abaissé en `sar`,
+conformément au contrat MIR (décalage arithmétique). Cette extension augmente la couverture de génération, mais ne prouve
 pas encore l'équivalence native du binaire Heaven : le test Thin Bridge valide
 le QBE avec le parseur QBE réel et compare les instructions attendues ; la
 parité native Zig/Heaven reste à implémenter.
 
-**État d'exécution :** C02 est ajouté au code et au corpus, mais n'a pas encore
+**État d'exécution :** C03 est ajouté au code et au corpus, mais n'a pas encore
 été exécuté dans cette session. Il ne doit pas être marqué comme passant.
 
 ## Conditions d'acceptation avant fusion
