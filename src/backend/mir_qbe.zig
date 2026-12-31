@@ -767,6 +767,19 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         }
     }
     const string_owner: ?u32 = if (cur_sym != null and f.str_pool.items.len > 0) cur_sym else null;
+    var closure_bases = std.AutoHashMap(Reg, void).init(f.allocator);
+    defer closure_bases.deinit();
+    var checked_closures = std.AutoHashMap(Reg, void).init(f.allocator);
+    defer checked_closures.deinit();
+    for (f.blocks.items) |*scan_blk| {
+        for (scan_blk.instrs.items) |scan_inst| {
+            if (scan_inst == .call_indirect) {
+                const call = scan_inst.call_indirect;
+                if (call.args.len == 0) return error.InvalidIndirectCall;
+                try closure_bases.put(call.args[0], {});
+            }
+        }
+    }
     var tmp: Reg = f.next_value;
     for (f.blocks.items, 0..) |*blk, i| {
         try w.print("@b{d}\n", .{i});
