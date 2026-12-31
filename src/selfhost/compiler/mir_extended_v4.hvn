@@ -160,17 +160,17 @@ emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) lbrace) (c
 # ============================================================
 # TESTS PHASES 1-3 (inchangés)
 # ============================================================
-test "emit const": (emit_instr (MkConst (ConstInstr (Reg "x") 42))) == "  %x = copy 42"
-test "emit add": (emit_instr (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b")))) == "  %r = add w %a, %b"
-test "emit call": (emit_instr (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b")))) == "  %r = call $add(w %a, w %b)"
+test "emit const": (emit_instr (MkConst (ConstInstr (Reg "x") 42))) == "  %x =l copy 42"
+test "emit add": (emit_instr (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l add %a, %b"
+test "emit call": (emit_instr (MkCall (CallInstr "add" (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l call $add(l %a, l %b)"
 test "emit if": (emit_instr (MkIf (IfInstr (Reg "c") (Label "t") (Label "e")))) == "  jnz %c, @t, @e"
-test "emit alloc": (emit_instr (MkAlloc (AllocInstr (Reg "p") 8))) == "  %p = alloc4 8"
+test "emit alloc": (emit_instr (MkAlloc (AllocInstr (Reg "p") 8))) == "  %p =l alloc4 8"
 test "emit store": (emit_instr (MkStore (StoreInstr (Reg "v") (Reg "p") 0))) == "  storew %v, %p, 0"
 
 # ============================================================
 # TESTS PHASE 4 - Maintenant testons les séquences expandées
 # ============================================================
-test "expand make_closure": (emit_instr (MkMakeClosure (MakeClosureInstr (Reg "c") "my_func" (Reg "env")))) == "  %c = alloc4 8\n  storew %my_func, %c, 0\n  storew %env, %c, 4"
+test "expand make_closure": (emit_instr (MkMakeClosure (MakeClosureInstr (Reg "c") "my_func" (Reg "env")))) == "  %c =l alloc4 8\n  storew %my_func, %c, 0\n  storew %env, %c, 4"
 
 test "expand call_closure": (emit_instr (MkCallClosure (CallClosureInstr (Reg "res") (Reg "c") (Reg "arg")))) == "  %fn_tmp = loadw %c, 0\n  %res = call $fn_tmp(w %c, w %arg)"
 
@@ -179,7 +179,7 @@ closure_body = ICons (MkMakeClosure (MakeClosureInstr (Reg "clos") "inner_func" 
 closure_params = SCons "env" (SCons "x" SNil)
 closure_fn = MirFn "apply_closure" closure_params closure_body
 
-test "emit_fn with closure": (emit_fn closure_fn) == "export function w $apply_closure(w %env, w %x) {\n@start\n  %clos = alloc4 8\n  storew %inner_func, %clos, 0\n  storew %env, %clos, 4\n  %fn_tmp = loadw %clos, 0\n  %res = call $fn_tmp(w %clos, w %x)\n  ret w %res\n}\n"
+test "emit_fn with closure": (emit_fn closure_fn) == "export function l $apply_closure(l %env, l %x) {\n@start\n  %clos = alloc4 8\n  storew %inner_func, %clos, 0\n  storew %env, %clos, 4\n  %fn_tmp = loadw %clos, 0\n  %res = call $fn_tmp(w %clos, w %x)\n  ret %res\n}\n"
 
 
 # PARITE ZIG/HEAVEN : sous-ensemble commun i64
