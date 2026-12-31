@@ -164,3 +164,15 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - L'abaissement actuel de la TCO émet directement les arguments via les locals de registres existants et ne lit ni n'écrit ces huit locals.
 - Les déclarations mortes ont été supprimées. Le test de self-tail-call vérifie désormais le nombre exact de locals de registres attendus à partir des compteurs MIR, en plus de vérifier `return_call` et l'exécution Wasmtime.
 - Effet attendu limité : WAT généré plus petit et moins de locals à traiter lors de la validation/compilation WASM. Aucun gain d'exécution n'est revendiqué.
+
+## Addendum — état de OPT-002 au 2027-01-01
+
+Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est maintenant implémenté dans la PR [#1082](https://github.com/aziz-abouchi/heaven/pull/1082), sur le HEAD courant :
+
+- construction d'adjacences avant/arrière à partir des appels terminaux éligibles ;
+- Kosaraju itératif, sans récursion native ;
+- ordre déterministe des symboles, des membres et des composantes ;
+- propagation des erreurs d'allocation ;
+- oracle de test Floyd-Warshall indépendant sur graphes générés, cas de cycles disjoints et chaîne acyclique de 1 024 sommets.
+
+**Statut épistémique : implémenté dans une PR, validation CI en cours ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
