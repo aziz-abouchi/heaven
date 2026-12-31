@@ -177,6 +177,9 @@ pub fn getenvOwned(_: std.mem.Allocator, _: []const u8) !?[]u8 {
 pub fn hasEnvVar(_: []const u8) bool {
     return false;
 }
+pub fn getenvEquals(_: []const u8, _: []const u8) bool {
+    return false;
+}
 
 // ═══════════════════════════════════════════════════════════
 // THREAD ABSTRACTION (WASM Web - synchrone)
