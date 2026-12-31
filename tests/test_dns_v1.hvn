@@ -164,3 +164,23 @@ dns_qname_over_255 _ =
 
 test "dns accepts maximum 255-octet encoded QNAME": D.dns_qname_scan (string_ptr (dns_qname_max_255 0)) 12 268 0 == 267
 test "dns rejects QNAME longer than 255 octets": D.dns_qname_scan (string_ptr (dns_qname_over_255 0)) 12 269 0 == (0 - 1)
+
+dns_query_fake _ =
+  let s = (string_substring (dns_fake 0) 0 23) in
+  let _ = (poke_byte (string_ptr s) 2 1) in
+  let _ = (poke_byte (string_ptr s) 3 0) in
+  s
+
+dns_wrong_question_name _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 13 98) in
+  s
+
+dns_wrong_question_type _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 20 28) in
+  s
+
+test "dns accepts matching echoed question": D.dns_response_matches_query (dns_fake 0) (dns_query_fake 0) == true
+test "dns rejects mismatched echoed QNAME": D.dns_response_matches_query (dns_wrong_question_name 0) (dns_query_fake 0) == false
+test "dns rejects mismatched echoed QTYPE": D.dns_response_matches_query (dns_wrong_question_type 0) (dns_query_fake 0) == false
