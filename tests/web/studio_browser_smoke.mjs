@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
 
 const base = process.env.HEAVEN_STUDIO_BASE_URL ?? 'http://127.0.0.1:18765';
 const browser = await chromium.launch({ headless: true });
@@ -50,6 +51,31 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.title(), 'Heaven Studio');
   assert.equal(await page.locator('#source').isVisible(), true);
+
+  const localSource = 'fn imported = 42\\n';
+  await page.locator('#local-file').setInputFiles({
+    name: 'imported.hvn',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(localSource, 'utf8'),
+  });
+  assert.equal(await editor.inputValue(), localSource, 'local import must populate only the scratch editor');
+  assert.match(await page.locator('#editor-state').innerText(), /Imported locally: imported.hvn/);
+
+  await page.locator('#local-file').setInputFiles({
+    name: 'invalid.hvn',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from([0xff, 0xfe]),
+  });
+  assert.match(await page.locator('#editor-state').innerText(), /valid UTF-8/, 'invalid UTF-8 must be rejected');
+  assert.equal(await editor.inputValue(), localSource, 'failed import must not destroy the current scratch buffer');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export scratch' }).click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), 'scratch.hvn');
+  const downloadPath = await download.path();
+  assert.ok(downloadPath);
+  assert.equal(await readFile(downloadPath, 'utf8'), localSource, 'export must preserve the exact scratch contents');
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
     const button = page.getByRole('button', { name: action });
