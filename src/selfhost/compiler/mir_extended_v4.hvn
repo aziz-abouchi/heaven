@@ -108,7 +108,7 @@ emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2
 emit_if (IfInstr (Reg cond) (Label then_lbl) (Label else_lbl)) = c2 "  " (c2 (c2 (c2 (c2 "jnz %" cond) ", @") then_lbl) (c2 ", @" else_lbl))
 emit_label_def (LabelDef (Label lbl) instrs) = c2 (c2 (c2 "@" lbl) ":") (c2 newline (emit_instrs instrs))
 
-emit_alloc (AllocInstr (Reg dst) size) = c2 "  " (c2 (c2 (c2 "%" dst) " = alloc4 ") (int_to_string size))
+emit_alloc (AllocInstr (Reg dst) size) = c2 "  " (c2 (c2 (c2 "%" dst) " =l alloc4 ") (int_to_string size))
 emit_store (StoreInstr (Reg val) (Reg ptr) offset) = c2 "  " (c2 (c2 (c2 (c2 "storew %" val) ", %") ptr) (c2 ", " (int_to_string offset)))
 emit_load (LoadInstr (Reg dst) (Reg ptr) offset) = c2 "  " (c2 (c2 (c2 (c2 "%" dst) " = loadw %") ptr) (c2 ", " (int_to_string offset)))
 
