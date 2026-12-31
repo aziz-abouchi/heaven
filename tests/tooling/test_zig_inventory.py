@@ -114,7 +114,7 @@ const options = @import("build_options");
         self.assertEqual(("build_injected_module", "src/expr.zig"), (by_name["expr"]["kind"], by_name["expr"]["target"]))
         self.assertEqual(("build_injected_module", "src/parse.zig"), (by_name["parser"]["kind"], by_name["parser"]["target"]))
         self.assertEqual("build_generated_options", by_name["build_options"]["kind"])
-        self.assertEqual(("build_injected_dynamic_module", "src/platform/{s}_{s}.zig"), (by_name["platform"]["kind"], by_name["platform"]["target"]))
+        self.assertEqual(("build_injected_dynamic_module", "dynamic:src/platform/{s}_{s}.zig"), (by_name["platform"]["kind"], by_name["platform"]["target"]))
         self.assertEqual(0, data["unresolved_import_count"])
 
     def test_scans_multiline_imports_and_absolute_zig_commands(self):
