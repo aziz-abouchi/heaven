@@ -964,3 +964,27 @@ du compilateur.
 
 Validation : tests ajoutés ; CI sur le HEAD exact requise. Aucune affirmation
 de performance n'est faite.
+
+
+## Corrections après la CI du HEAD `e3e702c3`
+
+La CI a mis en évidence deux défauts dans les nouveaux tests, pas dans le parcours
+anti-cycle lui-même :
+
+1. Le test de span malformé appelait `Store.intLit`, méthode inexistante dans
+   l'API du Store. Il utilise maintenant `Store.int`, qui est l'API disponible.
+2. Le test de limite à neuf paramètres n'utilisait que le premier paramètre
+   dans le corps (`a + 1`). Les huit autres paramètres étaient donc
+   correctement laissés polymorphes par HM. Le test utilise maintenant tous
+   les paramètres dans la somme, de sorte que l'attente `Int` pour chaque
+   domaine est justifiée.
+
+La même exécution a aussi signalé trois échecs de réduction bêta dans
+`heaven_expr.zig` (applications lambda parenthésées) avec des diagnostics
+d'arité contradictoires. Ils ne sont pas corrigés ici : il faut isoler le
+comportement du parseur/évaluateur et établir s'ils sont introduits par cette
+branche ou présents sur la base. La CI du nouveau HEAD reste requise.
+
+La CI a compilé le module de types après les autres étapes, mais le build global
+a échoué ; le total rapporté était 1058 tests réussis, 4 échoués et 2 ignorés.
+Aucune validation complète n'est revendiquée.
