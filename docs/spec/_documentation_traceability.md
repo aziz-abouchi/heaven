@@ -119,7 +119,7 @@ Toute correction documentaire doit indiquer si elle corrige une erreur factuelle
 
 - **D0** : inventaire et baseline — engagé ; le livre v2 possède une carte éditoriale, la stdlib un inventaire machine-readable.
 - **D1** : liens, index et existence des assets — contrôles CI actifs.
-- **D2** : validation structurelle SVG et budget de métadonnées accessibles — contrôle CI actif, 110 SVG restent incomplets ; détection d'orphelins à compléter.
+- **D2** : validation structurelle SVG et budget de métadonnées accessibles — contrôle CI actif, 90 SVG restent incomplets ; détection d'orphelins à compléter.
 - **D3** : métadonnées et traçabilité des exemples — partiel ; #935 suit la référence stdlib et les exemples.
 - **D4** : doctests, fraîcheur et rapports machine-readable.
 - **D5** : revue de fidélité des diagrammes normatifs et mesure continue des coûts.
