@@ -155,11 +155,11 @@ pub const fs = struct {
     pub fn cwd() Dir { return .{}; }
 
     pub const path = std.fs.path;
-}
+};
 
 pub fn getenvOwned(_: std.mem.Allocator, _: []const u8) !?[]u8 {
     return null;
-};
+}
 
 pub fn readFileAllocCwd(a: std.mem.Allocator, p: []const u8, m: usize) ![]u8 {
     return fs.cwd().readFileAlloc(a, p, m);
