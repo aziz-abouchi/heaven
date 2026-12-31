@@ -93,17 +93,17 @@ fmt_binop Sub = "sub"
 fmt_binop Mul = "mul"
 fmt_binop Div = "div"
 fmt_params SNil = ""
-fmt_params (SCons name SNil) = c2 "w %" name
-fmt_params (SCons name rest) = c2 (c2 (c2 "w %" name) ", ") (fmt_params rest)
+fmt_params (SCons name SNil) = c2 "l %" name
+fmt_params (SCons name rest) = c2 (c2 (c2 "l %" name) ", ") (fmt_params rest)
 
 # ============================================================
 # ÉMISSION D'INSTRUCTIONS (inchangé pour Phases 1-3)
 # ============================================================
-emit_const (ConstInstr (Reg dst) n) = c2 "  " (c2 (c2 (c2 "%" dst) " = copy ") (int_to_string n))
-emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 "%" dst) " = ") (c2 (fmt_binop op) " w ")) (c2 (c2 "%" a) (c2 ", %" b)))
+emit_const (ConstInstr (Reg dst) n) = c2 "  " (c2 (c2 (c2 "%" dst) " =l copy ") (int_to_string n))
+emit_binop (BinopInstr op (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l ") (fmt_binop op)) (c2 " %" a)) (c2 ", %" b))
 emit_jump (JmpInstr (Label lbl)) = c2 "  " (c2 "jmp @" lbl)
-emit_ret (RetInstr (Reg r)) = c2 "  " (c2 "ret w %" r)
-emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " = call $") fn) lparen) (c2 (c2 (c2 "w %" a) ", w %") (c2 b rparen)))
+emit_ret (RetInstr (Reg r)) = c2 "  " (c2 "ret %" r)
+emit_call (CallInstr fn (Reg dst) (Reg a) (Reg b)) = c2 "  " (c2 (c2 (c2 (c2 (c2 "%" dst) " =l call $") fn) lparen) (c2 (c2 (c2 "l %" a) ", l %") (c2 b rparen)))
 
 emit_if (IfInstr (Reg cond) (Label then_lbl) (Label else_lbl)) = c2 "  " (c2 (c2 (c2 (c2 "jnz %" cond) ", @") then_lbl) (c2 ", @" else_lbl))
 emit_label_def (LabelDef (Label lbl) instrs) = c2 (c2 (c2 "@" lbl) ":") (c2 newline (emit_instrs instrs))
@@ -153,7 +153,7 @@ emit_instrs (ICons i rest) = c2 (c2 (emit_instr i) newline) (emit_instrs rest)
 # ============================================================
 # ÉMISSION DE FONCTION (inchangée)
 # ============================================================
-emit_fn_sig name params = c2 (c2 (c2 (c2 "export function w $" name) lparen) (fmt_params params)) rparen
+emit_fn_sig name params = c2 (c2 (c2 (c2 "export function l $" name) lparen) (fmt_params params)) rparen
 emit_fn_body body = c2 "@start" (c2 newline (emit_instrs body))
 emit_fn fn = c2 (c2 (emit_fn_sig (get_fn_name fn) (get_fn_params fn)) lbrace) (c2 newline (c2 (emit_fn_body (get_fn_body fn)) (c2 newline (c2 rbrace newline))))
 
@@ -180,3 +180,14 @@ closure_params = SCons "env" (SCons "x" SNil)
 closure_fn = MirFn "apply_closure" closure_params closure_body
 
 test "emit_fn with closure": (emit_fn closure_fn) == "export function w $apply_closure(w %env, w %x) {\n@start\n  %clos = alloc4 8\n  storew %inner_func, %clos, 0\n  storew %env, %clos, 4\n  %fn_tmp = loadw %clos, 0\n  %res = call $fn_tmp(w %clos, w %x)\n  ret w %res\n}\n"
+
+
+# PARITE ZIG/HEAVEN : sous-ensemble commun i64
+test "common QBE const i64": (emit_instr (MkConst (ConstInstr (Reg "x") 42))) == "  %x =l copy 42"
+test "common QBE add i64": (emit_instr (MkBinop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l add %a, %b"
+test "common QBE sub i64": (emit_instr (MkBinop (BinopInstr Sub (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l sub %a, %b"
+test "common QBE mul i64": (emit_instr (MkBinop (BinopInstr Mul (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l mul %a, %b"
+test "common QBE div i64": (emit_instr (MkBinop (BinopInstr Div (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l div %a, %b"
+test "common QBE return i64": (emit_instr (MkRet (RetInstr (Reg "r")))) == "  ret %r"
+test "common QBE direct call i64": (emit_instr (MkCall (CallInstr "callee" (Reg "r") (Reg "a") (Reg "b")))) == "  %r =l call $callee(l %a, l %b)"
+test "common QBE function signature i64": (emit_fn_sig "common" (SCons "x" (SCons "y" SNil))) == "export function l $common(l %x, l %y)"
