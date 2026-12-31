@@ -134,7 +134,7 @@ pub const McpServer = struct {
             while (findFrameEnd(pending.items[consumed..])) |relative_end| {
                 const frame_len = relative_end;
                 if (frame_len > max_frame_bytes) return error.FrameTooLarge;
-                const line = std.mem.trim(u8, pending.items[consumed .. consumed + frame_len], " \\t\\r");
+                const line = std.mem.trim(u8, pending.items[consumed .. consumed + frame_len], " \t\r");
                 try self.processLine(line);
                 consumed += frame_len + 1;
             }
@@ -148,7 +148,7 @@ pub const McpServer = struct {
         }
 
         if (pending.items.len > 0) {
-            const line = std.mem.trim(u8, pending.items, " \\t\\r");
+            const line = std.mem.trim(u8, pending.items, " \t\r");
             if (line.len > max_frame_bytes) return error.FrameTooLarge;
             try self.processLine(line);
         }
@@ -158,9 +158,9 @@ pub const McpServer = struct {
         if (line.len == 0) return;
         const response = self.handleMessage(line) catch |err| {
             const err_msg = switch (err) {
-                error.InvalidJson => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32700,\\"message\\":\\"Parse error\\"},\\"id\\":null}\\n",
-                error.UnknownMethod => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32601,\\"message\\":\\"Method not found\\"},\\"id\\":null}\\n",
-                else => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32603,\\"message\\":\\"Internal error\\"},\\"id\\":null}\\n",
+                error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
+                error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
+                else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
             };
             _ = platform.writeStdout(err_msg) catch {};
             return;
@@ -169,7 +169,7 @@ pub const McpServer = struct {
         if (response.len > 0) {
             defer self.allocator.free(response);
             _ = platform.writeStdout(response) catch {};
-            _ = platform.writeStdout("\\n") catch {};
+            _ = platform.writeStdout("\n") catch {};
         }
     }
 
@@ -577,7 +577,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
 /// flux ne contient encore qu'un fragment. Les octets après LF appartiennent
 /// à la trame suivante et restent dans le tampon.
 fn findFrameEnd(bytes: []const u8) ?usize {
-    return std.mem.indexOfScalar(u8, bytes, '\\n');
+    return std.mem.indexOfScalar(u8, bytes, '\n');
 }
 
 fn isSafeToolName(name: []const u8) bool {
@@ -845,13 +845,14 @@ test "MCP tools/call rejects non-object params without trapping" {
     }
 }
 
+
 test "MCP NDJSON framing waits for complete fragmented lines" {
-    try std.testing.expect(findFrameEnd("{\\"jsonrpc\\":") == null);
-    try std.testing.expectEqual(@as(?usize, 7), findFrameEnd("{\\"x\\":1}\\npartial"));
+    try std.testing.expect(findFrameEnd("{\"jsonrpc\":") == null);
+    try std.testing.expectEqual(@as(?usize, 7), findFrameEnd("{\"x\":1}\npartial"));
 }
 
 test "MCP NDJSON framing preserves multiple frames in one read" {
-    const input = "{\\"x\\":1}\\n{\\"x\\":2}\\n";
+    const input = "{\"x\":1}\n{\"x\":2}\n";
     const first = findFrameEnd(input);
     try std.testing.expectEqual(@as(?usize, 7), first);
     const second = findFrameEnd(input[first.? + 1 ..]);
@@ -859,7 +860,7 @@ test "MCP NDJSON framing preserves multiple frames in one read" {
 }
 
 test "MCP NDJSON framing accepts a final frame without LF at EOF" {
-    const input = "{\\"jsonrpc\\":\\"2.0\\"}";
+    const input = "{\"jsonrpc\":\"2.0\"}";
     try std.testing.expect(findFrameEnd(input) == null);
     try std.testing.expect(input.len <= McpServer.max_frame_bytes);
 }
