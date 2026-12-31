@@ -72,3 +72,10 @@ test "json string rejects unpaired high surrogate": (json_error (JP.json_parse (
 test "json string rejects unpaired low surrogate": (json_error (JP.json_parse (q + bs + "uDE00" + q) 0)) == true
 test "json string rejects high surrogate followed by non-low surrogate": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "u0041" + q) 0)) == true
 test "json string rejects truncated surrogate pair": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "uDE0" + q) 0)) == true
+
+utf8_u10000 = (string_concat (string_concat (@char_string 240) (@char_string 144)) (string_concat (@char_string 128) (@char_string 128)))
+utf8_10ffff = (string_concat (string_concat (@char_string 244) (@char_string 143)) (string_concat (@char_string 191) (@char_string 191)))
+test "json UTF-8 encoder handles U+10000 boundary": JP.json_utf8_scalar 65536 == utf8_u10000
+test "json UTF-8 encoder handles U+10FFFF boundary": JP.json_utf8_scalar 1114111 == utf8_10ffff
+test "json string decodes minimum supplementary scalar": parse_string (q + bs + "uD800" + bs + "uDC00" + q) == utf8_u10000
+test "json string decodes maximum Unicode scalar": parse_string (q + bs + "uDBFF" + bs + "uDFFF" + q) == utf8_10ffff
