@@ -102,8 +102,12 @@ json_str_end s i =
 json_parse_str_finish s i end =
   (json_str_decode s i end "")
 
+json_parse_str_checked s i end =
+  if (>= end (string_length s)) then JErr
+  else (json_parse_str_finish s i end)
+
 json_parse_str s i =
-  (json_parse_str_finish s i (json_str_end s i))
+  (json_parse_str_checked s i (json_str_end s i))
 
 json_parse s i = (json_parse2 s (json_skip s i))
 json_parse2 s i =
