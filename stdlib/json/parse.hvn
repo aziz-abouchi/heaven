@@ -100,6 +100,11 @@ json_str_decode_unicode_checked _ _ _ _ false = JErr
 
 -- @char_string is byte-oriented (low 8 bits), not a Unicode scalar
 -- encoder. Encode BMP scalar values explicitly as UTF-8.
+-- string_of_bytes copies the bytes, so release each temporary raw buffer.
+json_utf8_bmp_finish b n =
+  (let out = (string_of_bytes b n) in
+    (let _ = (raw_free b n) in out))
+
 json_utf8_bmp cp =
   if (< cp 128) then
     (json_utf8_bmp_ascii cp)
@@ -111,20 +116,20 @@ json_utf8_bmp cp =
 json_utf8_bmp_ascii cp =
   (let b = (raw_alloc 1) in
     (let _ = (poke_byte b 0 cp) in
-      (string_of_bytes b 1)))
+      (json_utf8_bmp_finish b 1)))
 
 json_utf8_bmp_two cp =
   (let b = (raw_alloc 2) in
     (let _ = (poke_byte b 0 (+ 192 (/ cp 64))) in
       (let _ = (poke_byte b 1 (+ 128 (% cp 64))) in
-        (string_of_bytes b 2))))
+        (json_utf8_bmp_finish b 2))))
 
 json_utf8_bmp_three cp =
   (let b = (raw_alloc 3) in
     (let _ = (poke_byte b 0 (+ 224 (/ cp 4096))) in
       (let _ = (poke_byte b 1 (+ 128 (% (/ cp 64) 64))) in
         (let _ = (poke_byte b 2 (+ 128 (% cp 64))) in
-          (string_of_bytes b 3)))))
+          (json_utf8_bmp_finish b 3)))))
 
 json_str_decode_unicode_value s i end acc cp =
   if (and (>= cp 55296) (<= cp 57343)) then JErr
