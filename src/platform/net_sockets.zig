@@ -60,47 +60,6 @@ pub fn setNonBlocking(socket: std.posix.socket_t) !void {
     }
 }
 
-pub const net = struct {
-    pub fn listenTcp(port: u16) !i64 {
-        ensureWsaInit();
-        const fd = std.posix.socket(std.posix.AF.INET, std.posix.SOCK.STREAM, 0) catch return error.InvalidInput;
-        errdefer closeHandle(fd);
-
-        if (comptime !target.is_windows) {
-            const one: c_int = 1;
-            std.posix.setsockopt(fd, std.posix.SOL.SOCKET, std.posix.SO.REUSEADDR, std.mem.asBytes(&one)) catch {};
-        }
-
-        const addr = std.net.Address.initIp4(.{ 127, 0, 0, 1 }, port);
-        std.posix.bind(fd, &addr.any, addr.getOsSockLen()) catch {
-            closeHandle(fd);
-            return error.InvalidInput;
-        };
-        std.posix.listen(fd, 128) catch {
-            closeHandle(fd);
-            return error.InvalidInput;
-        };
-        return handleToI64(fd);
-    }
-
-    pub fn accept(fd_i: i64) !i64 {
-        ensureWsaInit();
-        const fd = handleFromI64(fd_i);
-        const client = std.posix.accept(fd, null, null, 0) catch return error.InvalidInput;
-        return handleToI64(client);
-    }
-
-    pub fn read(fd_i: i64, buf: []u8) !usize {
-        const fd = handleFromI64(fd_i);
-        if (comptime target.is_windows) {
-            const r = std.os.windows.ws2_32.recv(fd, buf.ptr, @intCast(buf.len), 0);
-            if (r == std.os.windows.ws2_32.SOCKET_ERROR) return error.InvalidInput;
-            return @intCast(r);
-        } else {
-            return std.posix.read(fd, buf) catch return error.InvalidInput;
-        }
-    }
-
 fn writeAllWith(context: anytype, data: []const u8, write_fn: anytype) !usize {
     var total: usize = 0;
     while (total < data.len) {
@@ -149,6 +108,47 @@ test "TCP write rejects a zero-length progress result" {
 }
 
 pub const net = struct {
+    pub fn listenTcp(port: u16) !i64 {
+        ensureWsaInit();
+        const fd = std.posix.socket(std.posix.AF.INET, std.posix.SOCK.STREAM, 0) catch return error.InvalidInput;
+        errdefer closeHandle(fd);
+
+        if (comptime !target.is_windows) {
+            const one: c_int = 1;
+            std.posix.setsockopt(fd, std.posix.SOL.SOCKET, std.posix.SO.REUSEADDR, std.mem.asBytes(&one)) catch {};
+        }
+
+        const addr = std.net.Address.initIp4(.{ 127, 0, 0, 1 }, port);
+        std.posix.bind(fd, &addr.any, addr.getOsSockLen()) catch {
+            closeHandle(fd);
+            return error.InvalidInput;
+        };
+        std.posix.listen(fd, 128) catch {
+            closeHandle(fd);
+            return error.InvalidInput;
+        };
+        return handleToI64(fd);
+    }
+
+    pub fn accept(fd_i: i64) !i64 {
+        ensureWsaInit();
+        const fd = handleFromI64(fd_i);
+        const client = std.posix.accept(fd, null, null, 0) catch return error.InvalidInput;
+        return handleToI64(client);
+    }
+
+    pub fn read(fd_i: i64, buf: []u8) !usize {
+        const fd = handleFromI64(fd_i);
+        if (comptime target.is_windows) {
+            const r = std.os.windows.ws2_32.recv(fd, buf.ptr, @intCast(buf.len), 0);
+            if (r == std.os.windows.ws2_32.SOCKET_ERROR) return error.InvalidInput;
+            return @intCast(r);
+        } else {
+            return std.posix.read(fd, buf) catch return error.InvalidInput;
+        }
+    }
+
+
     pub fn write(fd_i: i64, data: []const u8) !usize {
         return writeAllWith(fd_i, data, socketWrite);
     }
