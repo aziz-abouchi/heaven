@@ -205,17 +205,18 @@ json_utf8_raw_width s i end lead =
   else 0
 json_utf8_width3 s i end lead b c =
   if (> (+ i 3) end) then 0
+  else if (not (json_utf8_cont b)) then 0
   else if (not (json_utf8_cont c)) then 0
-  else if (and (= lead 224) (or (< b 160) (> b 191))) then 0
-  else if (and (= lead 237) (or (< b 128) (> b 159))) then 0
-  else if (and (!= lead 224) (!= lead 237) (not (json_utf8_cont b))) then 0
+  else if (and (= lead 224) (< b 160)) then 0
+  else if (and (= lead 237) (> b 159)) then 0
   else 3
 json_utf8_width4 s i end lead b c d =
   if (> (+ i 4) end) then 0
-  else if (or (not (json_utf8_cont c)) (not (json_utf8_cont d))) then 0
-  else if (and (= lead 240) (or (< b 144) (> b 191))) then 0
-  else if (and (= lead 244) (or (< b 128) (> b 143))) then 0
-  else if (and (!= lead 240) (!= lead 244) (not (json_utf8_cont b))) then 0
+  else if (not (json_utf8_cont b)) then 0
+  else if (not (json_utf8_cont c)) then 0
+  else if (not (json_utf8_cont d)) then 0
+  else if (and (= lead 240) (< b 144)) then 0
+  else if (and (= lead 244) (> b 143)) then 0
   else 4
 
 -- Compatibility helpers use the same byte encoder as the active decoder.
