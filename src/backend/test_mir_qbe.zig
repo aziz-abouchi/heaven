@@ -556,7 +556,8 @@ fn commonCorpusReg(name: []const u8) !Reg {
     if (std.mem.eql(u8, name, "x")) return 0;
     if (std.mem.eql(u8, name, "y")) return 1;
     if (std.mem.eql(u8, name, "tmp")) return 2;
-    if (std.mem.eql(u8, name, "result")) return 3;
+    if (std.mem.eql(u8, name, "tmp2")) return 3;
+    if (std.mem.eql(u8, name, "result")) return 4;
     return error.UnknownCorpusRegister;
 }
 
@@ -565,7 +566,7 @@ test "qbe common corpus C02: Zig MIR interpreter and native QBE agree" {
     var mf = MirFunction.init(alloc);
     defer mf.deinit();
     const entry = try mf.newBlock();
-    mf.next_value = 4;
+    mf.next_value = 5;
 
     const corpus = @embedFile("../../tests/backend/mir_qbe_common.tsv");
     var expected: ?i64 = null;
@@ -584,12 +585,14 @@ test "qbe common corpus C02: Zig MIR interpreter and native QBE agree" {
             const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             try mf.blocks.items[entry].instrs.append(alloc, .{ .add = .{ .dest = dst, .lhs = lhs, .rhs = rhs } });
-        } else if (std.mem.eql(u8, op, "div") or std.mem.eql(u8, op, "sub")) {
+        } else if (std.mem.eql(u8, op, "div") or std.mem.eql(u8, op, "sub") or std.mem.eql(u8, op, "mul")) {
             const dst = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             const instr: Instr = if (std.mem.eql(u8, op, "div"))
                 .{ .div = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
+            else if (std.mem.eql(u8, op, "mul"))
+                .{ .mul = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
             else
                 .{ .sub = .{ .dest = dst, .lhs = lhs, .rhs = rhs } };
             try mf.blocks.items[entry].instrs.append(alloc, instr);
