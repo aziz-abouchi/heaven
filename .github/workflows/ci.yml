@@ -190,6 +190,7 @@ jobs:
           grep -F "build.zig.zon : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "build.sh : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Core test suite : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "CLI entry point : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Kernel source : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Diagnostic schema : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Diagnostic contract : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
