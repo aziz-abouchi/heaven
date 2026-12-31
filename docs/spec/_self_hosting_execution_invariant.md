@@ -73,6 +73,25 @@ consigner :
 Un composant ne passe à « remplacé » qu'après validation du remplaçant et
 démonstration que le chemin normal n'utilise plus l'ancien composant.
 
+## Premier inventaire de migration (non exhaustif)
+
+Les chemins ci-dessous sont des points d'entrée identifiés dans le dépôt, pas
+un inventaire complet de toutes les dépendances Zig :
+
+| Domaine | Points d'entrée actuels | Cible de migration |
+|---|---|---|
+| AST / Core / Store | `src/core/expr.zig`, `src/core/types.zig` | Structures et opérations Core écrites en Heaven ; représentation sérialisable et ABI explicite |
+| Parser / lowering | `src/core/expr_parser.zig`, `src/syntax/lower.zig`, `src/syntax/core_lower.zig` | Parser et lowering Heaven compilés, avec tests de conformité de grammaire |
+| Diagnostics / vérification | `src/compiler/typer.zig`, `src/commands/check.zig` | Checker Heaven unique, partagé par CLI et LSP |
+| Runtime / continuations | `src/runtime/scheduler/scheduler.zig`, `src/core/continuation.zig` | Scheduler, continuations et gestion des tâches en Heaven compilé |
+| LSP | `src/lsp/handler.zig` | Serveur et protocole LSP implémentés en Heaven |
+| Réseau | `src/core/network/driver.zig`, `src/core/network/queue.zig` | Acteurs et protocoles en Heaven, avec adaptateurs système minimaux |
+
+Pour chaque ligne, le travail d'architecture doit préciser les structures
+partagées, les frontières d'ownership, les appels système nécessaires, les
+tests de parité et le critère de retrait de l'implémentation Zig. Cette table
+ne signifie pas que les remplacements existent déjà.
+
 ## Garde-fous
 
 - Ne pas réécrire en Heaven un composant uniquement pour cocher une case :
