@@ -147,7 +147,7 @@ API minimale (8 l.) :
 
     fs_read  cap path          -- -> string (primitive runtime)
     fs_write cap path content  -- wrapper déclaré, primitive absente
-    fs_read_public path        -- wrapper sur src/vessel/public/
+    fs_read_public path        -- wrapper sur hab/public/
 
 `@fs_read` vérifie le kind et le scope du handle, et rejette NUL
 et les segments `..`. Cela ne constitue **pas** encore une sandbox
@@ -160,7 +160,7 @@ Exemple (testé dans `stdlib/http_body.hvn`) :
 
     test "read_index": (string_length (fs_read_public "index.html")) > 100
 
-Pour lire hors de `src/vessel/public/`, acquérir la capability
+Pour lire hors de `hab/public/`, acquérir la capability
 correspondante :
 
     let cap = (cap_acquire "fs:read:/tmp/*") in
@@ -298,12 +298,12 @@ C'est pour déploiement local/VPS.
 
 ## 3ter. Serveur natif `--http-serve` (2026-10-27)
 
-Variante validée en `E4/3.2a`, qui charge le serveur depuis
-`core/http_server.hvn` (Heaven pur) sans passer par `startVesselServer`.
+Le point d'entrée natif charge le serveur depuis
+`core/http_server.hvn` (Heaven pur), sans serveur web Zig historique.
 
     ./zig-out/bin/heaven --http-serve 18080
 
-Dans `src/main.zig`, le flag instancie un `Heaven` dédié et appelle
+Dans `src/main.zig`, le flag initialise le runtime Heaven et appelle
 `runHttpServer(18080)`, qui :
 
 1. lit `core/http_server.hvn` (2488 o) ;
