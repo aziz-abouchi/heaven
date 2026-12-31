@@ -47,7 +47,7 @@
       js_vfs_copy_buffer: (outPtr, len) => {
         if (!pending) return;
         const n = Math.min(pending.length, len);
-        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.slice(0, n));
+        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.subarray(0, n));
         pending = null;
       },
     };
