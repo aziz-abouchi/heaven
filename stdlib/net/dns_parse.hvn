@@ -144,5 +144,6 @@ dns_response_question_equal_bounds response query response_end query_end =
   if response_end < 0 then false
   else if query_end < 0 then false
   else if (response_end - 12) != (query_end - 12) then false
-  else (string_substring response 12 (response_end - 12))
-    == (string_substring query 12 (query_end - 12))
+  else (str_eq
+    (string_substring response 12 (response_end - 12))
+    (string_substring query 12 (query_end - 12))
