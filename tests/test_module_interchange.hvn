@@ -1,0 +1,23 @@
+-- tests/test_module_interchange.hvn
+import "lib/module_interchange.hvn" as MI
+
+test "module envelope accepts empty version 1 module" :
+  (MI.parse_module_dump "(module \"Demo\" 1 (types) (functions))") == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
+
+test "module envelope preserves declaration order and counts" :
+  (module_counts (MI.parse_module_dump "(module \"Demo\" 1 (types (type \"A\" (params) (constructors)) (type \"B\" (params) (constructors))) (functions (function \"f\" (clauses)) (function \"g\" (clauses)))")) == 2)
+
+module_counts (MI.ModuleOk name types functions) = (if (MI.expr_count types) == 2 then (MI.expr_count functions) else 0)
+module_counts (MI.ModuleErr message) = 0
+
+test "module envelope rejects unsupported versions" :
+  (MI.parse_module_dump "(module \"Demo\" 2 (types) (functions))") == (MI.ModuleErr "unsupported module format version")
+
+test "module envelope rejects wrong declaration kinds" :
+  (module_error (MI.parse_module_dump "(module \"Demo\" 1 (types (function \"f\" (clauses))) (functions))")) == true
+
+module_error (MI.ModuleErr message) = true
+module_error (MI.ModuleOk name types functions) = false
+
+test "module envelope rejects malformed input" :
+  (module_error (MI.parse_module_dump "(module \"Demo\" 1 (types)")) == true
