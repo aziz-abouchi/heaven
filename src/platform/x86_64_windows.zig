@@ -24,8 +24,10 @@ pub fn shutdownRequested() bool {
 pub const target = @import("target.zig");
 pub const io_console = @import("io_console.zig");
 pub const dbg = io_console.dbg;
-pub const getenv = io_console.getenv;
+pub const getenvOwned = io_console.getenvOwned;
 pub const hasEnvVar = io_console.hasEnvVar;
+pub const getenvEquals = io_console.getenvEquals;
+pub const getenvFlagEnabled = io_console.getenvFlagEnabled;
 pub const ConsoleRawMode = io_console.ConsoleRawMode;
 pub const enableRawMode = io_console.enableRawMode;
 pub const disableRawMode = io_console.disableRawMode;
@@ -194,8 +196,10 @@ pub const profiler = struct {
 };
 
 // ─── RAPL energy : Linux-only ───
-pub fn readEnergyUJ() !u64 {
-    return 0;
+/// Energy counters are not implemented on Windows.
+/// Do not encode unavailability as a physically meaningful zero.
+pub fn readEnergyUJ() error{Unsupported}!u64 {
+    return error.Unsupported;
 }
 
 // 2026-10-27 (E4 Windows) : stdin TTY detection via std.fs cross-platform.
