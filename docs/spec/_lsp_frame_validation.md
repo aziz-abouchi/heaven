@@ -31,9 +31,12 @@ bytes belonging to a following frame could be passed to the JSON handler.
 - Bytes after the declared body are not included in the extracted payload.
   The original input buffer remains available to a caller implementing
   multi-frame buffering.
-- The current `serve_once` path still reads one bounded stdin buffer and does
-  not yet retain a partial frame across multiple reads or dispatch multiple
-  coalesced frames. This patch does not claim a complete streaming LSP loop.
+- The parser accepts the required Content-Length line plus optional CRLF-
+terminated header lines such as Content-Type. Additional header values are
+ignored after their line boundaries are checked. The current `serve_once`
+path still reads one bounded stdin buffer and does not yet retain a partial
+frame across multiple reads or dispatch multiple coalesced frames. This patch
+does not claim a complete streaming LSP loop.
 - The 16 MiB body limit and 1 KiB header-scan limit are implementation policies, not LSP protocol maxima.
 
 ## Validation
