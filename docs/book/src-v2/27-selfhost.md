@@ -11,7 +11,7 @@
 
 ## 1. Le problème du bootstrap
 
-> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 compte 286 fichiers Zig suivis, 1 232 imports et 19 imports non résolus sur l'artefact du run `52999891909` (HEAD `c9d9945`) ; le scanner a depuis été retargeté sur le main `bd915006` et son nouveau run est en cours. Voir le registre des claims pour la classification et ses limites.
+> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 intégré par #1054 compte 286 fichiers Zig suivis, 1 232 imports et 19 imports non résolus dans son artefact de référence (run `53001732963`, HEAD `f721b3c`). Ces 19 imports sont suivis dans #1062 ; leur résolution est en cours et l'inventaire reste heuristique, à revoir humainement. Voir le registre des claims pour les limites.
 
 Un compilateur écrit dans son propre langage, c'est un cercle vicieux : qui
 compile le premier compilateur ? La réponse classique :
@@ -104,7 +104,7 @@ On confond souvent trois niveaux :
 |---|---|---|
 | **Interpréteur** | évalue un AST | ✅ `heaven_eval.hvn` (96 l.) |
 | **Compilateur** | AST → code exécutable | ❌ (Zig → QBE) |
-| **Selfhost** | parser+eval .hvn marchent, type-checker+bootstrap absents | ⚠️ ~40 % |
+| **Selfhost** | parser+eval .hvn partiels, type-checker et bootstrap absents | ⚠️ prototypes uniquement |
 
 Un interpréteur en Heaven est une **brique**. Il prouve que Heaven peut
 représenter et manipuler son propre AST. Il ne prouve **pas** que Heaven peut
@@ -124,9 +124,9 @@ Pour passer de 15 + 96 lignes à un vrai compilateur selfhosté, il faudrait :
 | Type-checker en Heaven | 2–3 sessions | absent |
 | Codegen QBE en Heaven | 3–5 sessions | absent |
 | Bootstrap (compiler le tout) | 1–2 sessions | absent |
-| **Total restant** | **~8 sessions** | **~40 %** |
+| **Total restant** | **non estimable de façon fiable** | **aucun pourcentage de complétude démontré** |
 
-**Conséquence honnête** : le selfhost de Heaven n'est pas « en cours ». C'est un
+**Conséquence honnête** : les estimations de sessions et le pourcentage historique (~40 %) ci-dessus ne sont pas des mesures de progression et sont retirés. Le selfhost de Heaven n'est pas « en cours ». C'est un
 **jalon futur** (roadmap dans `_roadmap_v2.md`), et les 15 + 96 lignes actuelles
 sont des **preuves de concept** — des briques qui existent pour valider que
 Heaven *peut* manipuler son AST, pas pour valider qu'il le fait.
