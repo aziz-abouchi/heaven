@@ -1,0 +1,7 @@
+# Minimal shared MIR -> QBE corpus. Fields are pipe-separated.
+# Supported in this first slice: const_int, add, ret, expected.
+const_int|x|40
+const_int|y|2
+add|result|x|y
+ret|result
+expected|42
