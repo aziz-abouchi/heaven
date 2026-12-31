@@ -2,7 +2,7 @@
 # Registers: x, y, z, tmp, tmp2, tmp3, result.
 const_int|x|100
 const_int|y|2
-const_int|z|3
+const_int|z|-3
 div|tmp|x|y
 mul|tmp2|tmp|y
 rem|tmp3|x|z
@@ -11,7 +11,7 @@ band|tmp3|result|z
 bor|tmp2|tmp3|y
 shl|tmp|tmp2|y
 shr|result|tmp|y
-cmp_lt|tmp3|x|y
+cmp_lt|tmp3|z|y
 cmp_eq|result|y|y
 ret|result
 expected|1
