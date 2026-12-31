@@ -286,7 +286,7 @@ pub fn main() !void {
     }
     const args = std.process.argsAlloc(allocator) catch return error.OutOfMemory;
 
-    if (platform.getenv("HEAVEN_DEBUG_ARGS") != null) {
+    if (platform.hasEnvVar("HEAVEN_DEBUG_ARGS")) {
         std.debug.print("[args] len={d}\n", .{args.len});
         for (args, 0..) |a, i| std.debug.print("[args {d}]={s}\n", .{i, a});
     }
@@ -636,7 +636,7 @@ pub fn main() !void {
         std.process.exit(2);
     }
     if (std.mem.eql(u8, args[1], "--http-serve") and args.len >= 3) {
-        if (platform.getenv("HEAVEN_DEBUG_HTTP") != null) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
+        if (platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
         const port = std.fmt.parseInt(u16, args[2], 10) catch |err| {
             platform.debug.print("invalid port '{s}': {any}\n", .{ args[2], err });
             return error.InvalidPort;
