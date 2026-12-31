@@ -64,11 +64,14 @@ fn envFlagValueEnabled(value: ?[]const u8) bool {
 /// Interpret a conventional environment flag: present, non-empty and not "0".
 /// POSIX reads its borrowed value directly. Windows bounds short values to
 /// stack storage and releases any fallback allocation before returning.
-pub fn getenvFlagEnabled(key: []const u8) bool {
+pub fn getenvFlagEnabled(key: []const u8) !bool {
     if (comptime target.is_windows) {
         var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
         const allocator = fallback.get();
-        const value = std.process.getEnvVarOwned(allocator, key) catch return false;
+        const value = std.process.getEnvVarOwned(allocator, key) catch |err| switch (err) {
+            error.EnvironmentVariableNotFound => return false,
+            else => return err,
+        };
         defer allocator.free(value);
         return envFlagValueEnabled(value);
     } else {
@@ -171,5 +174,5 @@ test "getenvEquals returns false for an absent variable" {
 }
 
 test "getenvFlagEnabled is false for an absent variable" {
-    try std.testing.expect(!getenvFlagEnabled("HEAVEN_TEST_ENV_MISSING_7F3A9C21"));
+    try std.testing.expect(!try getenvFlagEnabled("HEAVEN_TEST_ENV_MISSING_7F3A9C21"));
 }
