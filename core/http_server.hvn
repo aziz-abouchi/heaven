@@ -11,13 +11,6 @@ import "stdlib/fs.hvn"
 -- Note : on garde les URLs explicites avec extension (.html) pour
 -- eviter la resolution d'extension (pas de string_index_of fiable).
 
-content_type path = (if (string_ends_with path ".wasm") "application/wasm" (if (string_ends_with path ".js") "application/javascript" (if (string_ends_with path ".css") "text/css" (if (string_ends_with path ".json") "application/json" "text/html"))))
-
-strip_slash p =
-  (if (string_starts_with p "/")
-    (string_substring p 1 (- (string_length p) 1))
-    p)
-
 -- ── Pages Hab : littéraux bruts (aucun guillemet interne → pas d'escape)
 h_ide_page unit =
   "<!doctype html><html lang=fr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Heaven Studio</title><link rel=stylesheet href=/common.css><style>
