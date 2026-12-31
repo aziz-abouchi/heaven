@@ -11,7 +11,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 ## Priorité et état de preuve — 2026-12-31
 
-Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides) ; CI et déploiement Book/WASM REPL verts sur `c500116c` (le main actuel a avancé avec #1052).
+Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides) ; CI et déploiement Book/WASM REPL verts sur `c500116c` (le main actuel a avancé avec #1052) (le main actuel a avancé avec #1052).
 
 - **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054) compte 286 fichiers, 1 232 imports, 120 alias et 19 imports non résolus sur son HEAD. Catégorisation heuristique, audit humain restant. Migration vers un bootstrap autonome ouverte ; aucun jalon Z3/Z4 démontré.
 - **FAST/GREEN (#638, #926, #946, #1011, #1012)** : déploiement Book/WASM REPL `53001907316` et intégrité des liens `53001907351` verts ; CI main `53001907328` encore en cours au relevé. La campagne #96 comporte 101 processus par implémentation/workload mais n'est pas appariée et mesure le tree synthétique #950, pas `main`. Ratios Heaven/Zig : 1,758×, 1,365×, 1,663× ; énergie, allocations et copies non mesurées. Aucun gain global n'est revendiqué.
