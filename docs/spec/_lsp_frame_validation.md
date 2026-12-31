@@ -33,12 +33,13 @@ bytes belonging to a following frame could be passed to the JSON handler.
 - The current `serve_once` path still reads one bounded stdin buffer and does
   not yet retain a partial frame across multiple reads or dispatch multiple
   coalesced frames. This patch does not claim a complete streaming LSP loop.
-- The 16 MiB limit is an implementation policy, not an LSP protocol maximum.
+- The 16 MiB body limit and 8 KiB header-scan limit are implementation policies, not LSP protocol maxima.
 
 ## Validation
 
 The Heaven tests cover complete frames, malformed lengths, truncated bodies,
-payload extraction bounded by Content-Length, and offset parsing of two
-coalesced frames. CI results for the exact
+payload extraction bounded by Content-Length, offset parsing of two
+coalesced frames, malformed bytes before the header delimiter, and header
+scan-budget boundaries. CI results for the exact
 branch head remain the acceptance gate. No formal proof or performance gain
 is claimed.
