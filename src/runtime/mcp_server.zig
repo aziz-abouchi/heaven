@@ -154,6 +154,9 @@ pub const McpServer = struct {
         const method_str = method.string;
 
         const id = root.object.get("id");
+        // JSON-RPC notifications have no id and must never produce a response.
+        // Ignore them before dispatch, including unknown notification methods.
+        if (id == null) return "";
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -904,4 +907,16 @@ test "MCP NDJSON framing rejects an oversized incomplete frame" {
         error.FrameTooLarge,
         frames.feed(std.testing.allocator, oversized, &captured, McpFrameTestCollector.capture),
     );
+}
+
+
+test "MCP JSON-RPC notifications without ids produce no response" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    defer server.deinit();
+
+    const response = try server.handleMessage(
+        "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}",
+    );
+    try std.testing.expectEqualStrings("", response);
 }
