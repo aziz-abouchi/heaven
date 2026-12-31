@@ -94,21 +94,27 @@ frame_next_offset s off =
 
 frame_next_offset_valid s off sep declared = sep + 4 + declared
 
--- Checked extraction: never pass a truncated or overlong body to a handler.
--- The extractor reads only the declared payload. The original buffer remains
--- available to a caller that wants to process a following frame.
+-- Checked parsing computes the separator and decimal length once.
+-- This avoids rescanning the complete frame during validation and extraction.
+parse_frame_checked s =
+  parse_frame_checked_values s (find_sep s 0) (parse_len_checked s)
+
+parse_frame_checked_values s sep declared =
+  if frame_valid_bounds s sep declared then
+    (pair true (string_substring s (sep + 4) declared))
+  else (pair false "")
+
 frame_valid s =
-  frame_valid_bounds s (find_sep s 0) (parse_len_checked s)
+  parse_frame_checked_valid (parse_frame_checked s)
+
+parse_frame_checked_valid (pair valid _) = valid
+parse_frame_checked_body (pair _ body) = body
+
+parse_body_checked s =
+  parse_frame_checked_body (parse_frame_checked s)
 
 frame_valid_bounds s sep declared =
   if sep < 0 then false
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
-
-parse_body_checked s =
-  if frame_valid s then parse_body_checked_at s (find_sep s 0) (parse_len_checked s)
-  else ""
-
-parse_body_checked_at s sep declared =
-  string_substring s (sep + 4) declared
