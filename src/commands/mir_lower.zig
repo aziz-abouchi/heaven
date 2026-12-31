@@ -13,6 +13,11 @@ const Store = expr.Store;
 const MirFunction = mir.MirFunction;
 const Reg = mir.Reg;
 
+fn envFlagEnabled(value: ?[]const u8) bool {
+    const raw = value orelse return false;
+    return raw.len > 0 and !std.mem.eql(u8, raw, "0");
+}
+
 /// Compile une expression unique en MirFunction.
 /// Pattern identique a compileRoot() dans test_mir_qbe.zig.
 /// Source unique de la lowering racine (compile-qbe, compile-wasm, run-mir).
@@ -26,10 +31,9 @@ pub fn compileRoot(
     errdefer mf.deinit();
     mf.engine = engine;
 
-    const skip_std = if (platform.getenv("HEAVEN_NO_STD_FNS")) |v|
-        v.len > 0 and !std.mem.eql(u8, v, "0")
-    else
-        false;
+    const skip_std_env = try platform.getenvOwned(alloc, "HEAVEN_NO_STD_FNS");
+    defer if (skip_std_env) |value| alloc.free(value);
+    const skip_std = envFlagEnabled(skip_std_env);
 
     // Compiler d'abord la racine : elle determine les fonctions atteignables.
     mf.is_root = true;
@@ -56,9 +60,9 @@ pub fn compileRoot(
     if (!skip_std) try mf.precompileReachableUserFns();
 
     // La fusion SCC intervient apres la construction du graphe atteignable.
-    const scc_infos = if (mir.sccFusionEnabledFromEnv(
-        platform.getenv("HEAVEN_SCC_FUSION"),
-    ))
+    const scc_fusion_env = try platform.getenvOwned(alloc, "HEAVEN_SCC_FUSION");
+    defer if (scc_fusion_env) |value| alloc.free(value);
+    const scc_infos = if (mir.sccFusionEnabledFromEnv(scc_fusion_env))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
