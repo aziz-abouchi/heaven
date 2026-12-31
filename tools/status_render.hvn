@@ -13,8 +13,8 @@ field_str obj key = (J.jv_as_str (field obj key))
 field_int obj key = (J.jv_as_int (field obj key))
 
 status_backslash =
-  (let b (raw_alloc 1) in
-    (let _ (poke_byte b 0 92) in
+  (let b = (raw_alloc 1) in
+    (let _ = (poke_byte b 0 92) in
       (string_of_bytes b 1)))
 
 escape_pipe s = (escape_pipe_at s 0)
