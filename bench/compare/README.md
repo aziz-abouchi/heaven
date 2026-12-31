@@ -149,6 +149,8 @@ Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne
 
 La campagne déclenchée par une PR reste à 101 observations pour fournir un retour raisonnable en CI. Le workflow manuel propose 101, 201 et 501 observations, avec 501 comme choix par défaut. Utiliser 501 pour les microbenchmarks courts et stables ; cela ne suffit pas à lui seul pour publier un p99 fiable ni à compenser une VM partagée ou une dérive temporelle. Les résultats manuels doivent être archivés comme campagne distincte, avec son propre run ID et ses métadonnées.
 
+La première campagne appariée de 101 rounds (#126, seed 126) est documentée dans [`green-fast-2026-12-31-campaign-126-paired.md`](../../docs/benchmarks/green-fast-2026-12-31-campaign-126-paired.md). Elle fournit des IC appariés pour Fibonacci ; les workloads idiomatiques restent descriptifs et l'énergie/allocation/copies restent indisponibles.
+
 
 ## Revue mainline du 2026-12-30
 
