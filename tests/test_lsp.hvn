@@ -46,3 +46,6 @@ test "combined frame parser rejects truncated body": F.parse_frame_checked (raw_
 bad_cr_junk _ = string_concat ("Content-Length: 2" + cr + "X" + crlf + crlf) "HI"
 test "parse_len rejects junk after carriage return": F.parse_len (bad_cr_junk 0) == (0 - 1)
 test "frame validity rejects junk after carriage return": F.frame_valid (bad_cr_junk 0) == false
+test "length parser rejects oversized header span": F.parse_len_checked_start "Content-Length: 1" 8193 == (0 - 1)
+test "offset length parser rejects oversized header span": F.parse_len_from_sep "Content-Length: 1" 0 8193 == (0 - 1)
+test "separator scan rejects offset beyond header budget": F.find_sep "x" 8193 == (0 - 1)
