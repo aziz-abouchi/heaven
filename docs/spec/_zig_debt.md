@@ -1,4 +1,6 @@
-# Dette Zig — inventaire (2026-10-26)
+# Dette Zig — inventaire historique (2026-10-26)
+
+> **Avertissement (2026-12-31) :** les chiffres, chemins, volumes de TODO/stubs, tailles de fichiers, priorités et estimations ci-dessous sont un relevé historique du 2026-10-26/2026-11-05, pas un inventaire courant. Ne pas les utiliser pour planifier une migration sans réexécuter un inventaire sur le HEAD visé. La priorité actuelle est le désengagement complet de Zig (#992), en commençant par l'inventaire Z0 (#1010) et la classification des dépendances (sémantique, build, runtime, adaptateur hôte, outillage, dépendance externe). Le document de référence est [la roadmap d'indépendance Zig](./_zig_independence_roadmap.md).
 
 ## Fichiers obèses (>1500 lignes)
 
