@@ -14,6 +14,7 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   const files = new Map([
     ["/assets/empty.hvn", new Uint8Array(0)],
     ["/assets/one.hvn", new Uint8Array([0x41])],
+    ["/assets/three.hvn", new Uint8Array([0x41, 0x42, 0x43])],
   ]);
   const fakeFetch = async url => {
     if (url === "/assets/vfs_manifest.json") {
@@ -50,8 +51,28 @@ test("WASM VFS distinguishes empty files from missing paths", async () => {
   const onePath = pathBytes.encode("one.hvn");
   bytes.set(onePath, 0);
   assert.equal(imports.js_vfs_read_file(0, onePath.length), 2);
-  imports.js_vfs_copy_buffer(128, 1);
+  // Copying into WASM memory should use a view, not allocate an intermediate
+  // Uint8Array via slice(). The destination write is the required copy.
+  const originalSlice = Uint8Array.prototype.slice;
+  Uint8Array.prototype.slice = function() {
+    throw new Error("VFS copy must not allocate a slice");
+  };
+  try {
+    imports.js_vfs_copy_buffer(128, 1);
+  } finally {
+    Uint8Array.prototype.slice = originalSlice;
+  }
   assert.equal(bytes[128], 0x41);
+
+  // The host copies at most the caller-provided capacity and leaves adjacent
+  // WASM memory untouched when the source file is larger than the buffer.
+  const threePath = pathBytes.encode("three.hvn");
+  bytes.set(threePath, 0);
+  assert.equal(imports.js_vfs_read_file(0, threePath.length), 4);
+  bytes[130] = 0x7f;
+  imports.js_vfs_copy_buffer(128, 2);
+  assert.deepEqual(Array.from(bytes.slice(128, 130)), [0x41, 0x42]);
+  assert.equal(bytes[130], 0x7f);
 
   // If a successful read is interrupted before copy_buffer, a subsequent
   // missing-path read must invalidate its pending source rather than copying
