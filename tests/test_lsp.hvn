@@ -30,7 +30,7 @@ crlf = string_concat cr lf
 raw_frame n body = string_concat ("Content-Length: " + int_to_string n + crlf + crlf) body
 test "frame validity accepts complete frame": F.frame_valid (F.frame "HELLO") == true
 test "frame validity rejects truncated body": F.frame_valid (raw_frame 5 "HI") == false
-test "frame validity rejects malformed length": F.frame_valid (raw_frame 0 "x") == false
+test "frame validity rejects malformed length": F.frame_valid (string_concat ("Content-Length: x" + crlf + crlf) "HELLO") == false
 test "checked body extraction accepts complete frame": F.parse_body_checked (F.frame "HELLO") == "HELLO"
 test "checked body extraction rejects truncated body": F.parse_body_checked (raw_frame 5 "HI") == ""
 test "checked body extraction stops at declared length": F.parse_body_checked (raw_frame 2 "HIthere") == "HI"
