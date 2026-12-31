@@ -1024,7 +1024,7 @@ test "egraph — exportToJson génère un JSON valide" {
     try std.testing.expect(std.mem.indexOf(u8, json, "\"nodes\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"merges\"") != null);
 
-    // Note (2026-10-20) : l'ecriture vers src/vessel/public/egraph_data.json
+    // Note (2026-10-20) : l'ecriture vers former browser public asset path
     // a ete retiree. Ce fichier statique a ete supprime au profit de
     // /telemetry (live Store), qui inclut label + couleurs par tag.
     // Le test ne valide plus que le format JSON.
