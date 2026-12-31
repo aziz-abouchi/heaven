@@ -142,3 +142,6 @@ test "status document rejects malformed nested section":
     (J.JObj
       (J.JPCons (J.JPair "updated" (J.JStr "2026-12-31"))
         (J.JPCons (J.JPair "sections" (J.JArr (J.JVCons status_raw_missing_content J.JVNil))) J.JPNil))) == false
+
+test "status validator rejects unsupported heading levels": SR.status_level_valid (J.JNum 4) == false
+test "status validator rejects empty four-column limitation": SR.status_feature_limit_valid 4 (J.JStr "") == false
