@@ -29,6 +29,8 @@ doctor_json_core_checks =
 
 doctor_json_contract_checks =
   (seq
+    (json_check "CLI entry point" "src/main.zig")
+    (puts ",")
     (json_check "Kernel source" "src/kernel/kernel.zig")
     (puts ",")
     (json_check "Diagnostic schema" "docs/spec/diagnostic.schema.json")
