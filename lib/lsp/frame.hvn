@@ -30,10 +30,7 @@ parse_len_checked_digits s i sep acc count =
     parse_len_checked_step s i sep acc count
 
 parse_len_checked_step s i sep acc count =
-  if (peek_byte (string_ptr s) i) < 48 then
-    if ((peek_byte (string_ptr s) i) == 13) && (count > 0) then
-      if acc > 16777216 then 0 - 1 else acc
-    else 0 - 1
+  if (peek_byte (string_ptr s) i) < 48 then 0 - 1
   else if (peek_byte (string_ptr s) i) > 57 then 0 - 1
   else if acc > 1677721 then 0 - 1
   else parse_len_checked_digits s (i + 1) sep (acc * 10 + ((peek_byte (string_ptr s) i) - 48)) (count + 1)
