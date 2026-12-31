@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif" role="img" aria-labelledby="scheduler-title scheduler-desc">
+  <title id="scheduler-title">Ordonnanceur coopératif sur un thread</title>
+  <desc id="scheduler-desc">Trois tâches prêtes partagent un thread principal : le scheduler sélectionne une tâche, l'exécute pendant un temps, puis passe à la suivante. Le schéma indique explicitement qu'une seule tâche est active à la fois et ne montre pas de parallélisme.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Trois taches, un seul thread

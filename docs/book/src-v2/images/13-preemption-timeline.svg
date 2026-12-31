@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" font-family="monospace" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" font-family="monospace" font-size="12" role="img" aria-labelledby="preemption-title preemption-desc">
+  <title id="preemption-title">Safepoint et interruption best-effort</title>
+  <desc id="preemption-desc">Le budget ou timer déclenche un poll au safepoint. Si une continuation est capturée, la tâche peut revenir à ready ; sinon l'épuisement du budget annule la tâche. Le schéma précise que preempted est réservé à une future reprise exacte.</desc>
   <style>
     .box { fill:#fff; stroke:#333; stroke-width:1.5; rx:5; }
     .arm { fill:#fff8df; stroke:#b77900; stroke-width:2; }
