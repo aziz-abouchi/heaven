@@ -847,7 +847,7 @@ test "MCP JSON-RPC response preserves numeric request id" {
     const response = try server.formatResponse(.{ .integer = 42 }, "{}");
     defer allocator.free(response);
     try std.testing.expectEqualStrings(
-        "{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{},\\"id\\":42}",
+        "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":42}",
         response,
     );
 }
