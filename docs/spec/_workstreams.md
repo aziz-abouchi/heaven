@@ -3,7 +3,7 @@
 > **Référence d'architecture :** [docs/ARCHITECTURE.md](../ARCHITECTURE.md) définit désormais les six composants propriétaires et les quatre programmes de convergence. Les axes A–F ci-dessous restent une vue de pilotage et de livraison, pas six architectures concurrentes. Les PR #743–#754 sont des lots rattachés à ces composants, pas douze sous-systèmes.
 
 
-**Synchronisation :** 2026-12-31 (snapshot main `6f7573e44159b490b5338f13e63e229b64ae759d`).  
+**Synchronisation :** 2026-12-31 (snapshot main `ea09b72edbc3051b9b36916aab6c371d2f2b9234`).  
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -11,14 +11,14 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 ## Priorité et état de preuve — 2026-12-31
 
-Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides). #1052, #1054, #1057 et #1059 sont fusionnées sur le main contrôlé `6f7573e4`.
+Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides). #1052, #1054, #1057, #1059, #1062, #1064 et #1067 sont fusionnées sur le main contrôlé `ea09b72e`.
 
-- **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054) compte 286 fichiers, 1 232 imports, 120 alias et 19 imports non résolus sur son HEAD. Catégorisation heuristique, audit humain restant. Migration vers un bootstrap autonome ouverte ; aucun jalon Z3/Z4 démontré.
-- **FAST/GREEN (#638, #926, #946, #1011, #1012)** : la campagne #128 (101 exécutions par implémentation/workload, outputs 101/101) fournit 101 paires Fibonacci : Heaven/Zig 1,8532×, IC95 % [1,8483× ; 1,8564×], sur un commit d'intégration PR #982 et non sur `main`. Somme des carrés et mémoire sont des comparaisons non appariées. Énergie, allocations et copies non mesurées ; aucun gain global n'est revendiqué. CI main `53009422732` encore en cours au relevé ; déploiement Book/WASM REPL `53009422738` et intégrité des liens `53009422761` réussis.
+- **P0 Zig (#992)** : toujours requis par la CI ; le scanner Z0 (#1054/#1062/#1067) compte 286 fichiers, 1 227 imports, 121 alias, 256 sources atteignables, 29 non atteignables et 10 imports non résolus (tous dans les 29 non atteignables). Les 29 ne sont pas du code mort ; revue humaine requise. CI/build/test utilise toujours Zig ; aucun jalon Z3/Z4 démontré.
+- **FAST/GREEN (#638, #926, #946, #1011, #1012)** : la campagne #128 (101 exécutions par implémentation/workload, outputs 101/101) fournit 101 paires Fibonacci : Heaven/Zig 1,8532×, IC95 % [1,8483× ; 1,8564×], sur un commit d'intégration PR #982 et non sur `main`. Somme des carrés et mémoire sont des comparaisons non appariées. Énergie, allocations et copies non mesurées ; aucun gain global n'est revendiqué. CI main `53014753744` encore en cours au relevé ; déploiement Book/WASM REPL `53014753721` et Developer tooling `53014753699` réussis.
 - **Forge (#1022)** : les poids internes ne sont pas des scores de performance ; correction Sparsemax et validation des variantes requises.
 - **MIR (#1013)** : `run` n'utilise pas encore MIR par défaut.
 - **VESSEL (#1019)** : migration en cours ; le contrôle CI de sécurité postMessage est encore présent et doit être remplacé avant suppression.
-- **Docs/illustrations (#1020, #986, #990)** : 66 liens locaux v1 et 50 v2 vérifiés, aucun cassé ; 171 SVG dans les livres, 172 au total. Lot ARIA de trois diagrammes v2 fusionné (#1052) ; l'inventaire automatisé #1056 a classé le premier snapshot : 32 SVG nommés, 137 à revoir et 2 XML invalides ; #1057 corrige les deux XML et #1059 ajoute dix descriptions/labels (CI ciblée verte). L'audit feature-par-feature et la revue sémantique restent incomplets.
+- **Docs/illustrations (#1020, #986, #990)** : 66 liens locaux v1 et 50 v2 vérifiés, aucun cassé ; 171 SVG dans les livres, 172 au total. Lot ARIA de trois diagrammes v2 fusionné (#1052) ; l'artefact post-#1064 compte 44 SVG nommés, 127 à revoir et 0 XML invalide ; CI bloque désormais XML invalide et références `aria-labelledby` cassées. L'audit feature-par-feature et la revue sémantique restent incomplets.
 
 Cette section donne les priorités actives ; les instantanés plus anciens plus bas restent historiques et ne constituent pas le statut du HEAD courant.
 
