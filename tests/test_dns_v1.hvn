@@ -120,8 +120,8 @@ test "dns answer fields offset": D.dns_answer_fields_off (dns_fake 0) (D.dns_ans
 test "dns answer rdata offset": D.dns_answer_rdata_off (dns_fake 0) == 35
 
 test "dns response id and flags accepted": D.dns_response_matches_id (dns_fake 0) 4660 == true
-test "dns question type class accepted": (peek_u16_be (string_ptr (dns_fake 0)) 23) == 1
-test "dns question class accepted": (peek_u16_be (string_ptr (dns_fake 0)) 25) == 1
+test "dns question type class accepted": (peek_u16_be (string_ptr (dns_fake 0)) ((D.dns_question_end (dns_fake 0)) - 4)) == 1
+test "dns question class accepted": (peek_u16_be (string_ptr (dns_fake 0)) ((D.dns_question_end (dns_fake 0)) - 2)) == 1
 test "dns first answer reads expected address": D.dns_first_a_ip_answer (dns_fake 0) 35 == 1572395042
 test "dns checked answer reads expected address": D.dns_first_a_ip_checked (dns_fake 0) 23 == 1572395042
 test "dns response QR mask": (band (D.dns_flags (dns_fake 0)) 32768) == 32768
@@ -130,3 +130,4 @@ test "dns response truncation mask": (band (D.dns_flags (dns_fake 0)) 512) == 0
 test "dns response rcode mask": (band (D.dns_flags (dns_fake 0)) 15) == 0
 test "dns query count validation": D.dns_qdcount (dns_fake 0) == 1
 test "dns answer count validation": D.dns_ancount (dns_fake 0) >= 1
+test "dns answer pointer follows validated question": (peek_u16_be (string_ptr (dns_fake 0)) (D.dns_question_end (dns_fake 0))) == 49164
