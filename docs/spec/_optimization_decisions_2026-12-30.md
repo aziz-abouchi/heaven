@@ -167,7 +167,7 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 ## Addendum — état de OPT-002 au 2027-01-01
 
-Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est maintenant implémenté dans la PR [#1082](https://github.com/aziz-abouchi/heaven/pull/1082), sur le HEAD courant :
+Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est maintenant implémenté dans la PR [#1087](https://github.com/aziz-abouchi/heaven/pull/1087), sur le HEAD courant :
 
 - construction d'adjacences avant/arrière à partir des appels terminaux éligibles ;
 - Kosaraju itératif, sans récursion native ;
