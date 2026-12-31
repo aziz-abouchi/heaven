@@ -3,7 +3,7 @@ import "tools/status_render.hvn" as SR
 import "stdlib/json/parse.hvn" as J
 
 test "status renderer escapes markdown table separators" :
-  (SR.escape_pipe "a|b") == "a\\\\|b"
+  (SR.escape_pipe "a|b") == "a\\|b"
 
 test "status renderer maps known maturity tiers" :
   (SR.tier_mark "stable") == "✅"
