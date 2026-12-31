@@ -4,6 +4,9 @@
 
 ## Start here
 
+- [Agent Skill](skills/heaven-language/SKILL.md): reusable instructions for coding agents.
+- [Local MCP setup](docs/AI_AGENT_GUIDE.md#connecter-un-agent-via-mcp): connect an agent to the live compiler registry.
+
 - [README](README.md): project overview, current caveats, build and first program.
 - [AI agent guide](docs/AI_AGENT_GUIDE.md): workflow and constraints for coding agents.
 - [Getting started](docs/GETTING_STARTED.md): prerequisites, build, run, MIR and QBE.
