@@ -1012,21 +1012,27 @@ test "MIR compilePow preserves the final block of an if operand" {
     defer locals.deinit();
 
     const entry = try mf.newBlock();
-    _ = try mf.compilePow(&store, base, exponent, entry, locals);
+    const result = try mf.compilePow(&store, base, exponent, entry, locals);
 
-    // Every phi input must name an actual predecessor; the entry edge must
-    // originate at the final block produced by compiling the if operand.
+    // The returned accumulator is the header phi. Its initial incoming edge
+    // must originate at the final block produced by compiling the if operand,
+    // not at the original entry block.
     try mir.mir_validate.validateSsa(&mf, &.{});
-    var checked_header = false;
-    for (mf.blocks.items) |block| {
+    var checked_result_phi = false;
+    for (mf.blocks.items, 0..) |block, block_index| {
         for (block.instrs.items) |instruction| {
-            if (instruction == .phi and instruction.phi.incoming.len == 2) {
-                const initial_predecessor = instruction.phi.incoming[0].block;
+            if (instruction == .phi and instruction.phi.dest == result) {
+                try std.testing.expectEqual(@as(usize, 2), instruction.phi.incoming.len);
+                const initial_predecessor: usize = instruction.phi.incoming[0].block;
                 try std.testing.expect(initial_predecessor < mf.blocks.items.len);
-                try std.testing.expect(mf.blocks.items[initial_predecessor].terminator == .jump);
-                checked_header = true;
+                try std.testing.expect(initial_predecessor != entry);
+                switch (mf.blocks.items[initial_predecessor].terminator) {
+                    .jump => |target| try std.testing.expectEqual(@as(usize, block_index), target),
+                    else => return error.InvalidInitialPhiPredecessor,
+                }
+                checked_result_phi = true;
             }
         }
     }
-    try std.testing.expect(checked_header);
+    try std.testing.expect(checked_result_phi);
 }
