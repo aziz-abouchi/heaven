@@ -13,6 +13,7 @@ from pathlib import Path
 
 IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
 MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.(addModule|createModule)\((.*?)\);", re.S)
+CONDITIONAL_MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*if\s*\([^)]*\)(.*?)else\s+blk:\s*\{(.*?)\};", re.S)
 ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
 DYNAMIC_ROOT_SOURCE_RE = re.compile(r"\.root_source_file\s*=\s*b\.path\(\s*(\w+)\s*\)")
 FMT_PATH_RE = re.compile(r'const\s+(\w+)\s*=\s*b\.fmt\(\s*"([^"]+)"')
@@ -95,6 +96,13 @@ def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str
                     aliases[name.group(1)] = source_path
             elif variable.endswith("_mod"):
                 aliases.setdefault(variable[:-4], source_path)
+        # A conditional module can select a target-specific stub or a native
+        # implementation. Record both roots without evaluating build.zig.
+        for match in CONDITIONAL_MODULE_DECL_RE.finditer(content):
+            variable, true_branch, false_branch = match.groups()
+            roots = ROOT_SOURCE_RE.findall(true_branch + false_branch)
+            if roots:
+                variables[variable] = "conditional:" + "|".join(roots)
         for match in MODULE_ADD_IMPORT_RE.finditer(content):
             name, variable = match.groups()
             if variable in variables:
@@ -115,7 +123,13 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
         return "external_module", None
     if module in aliases:
         target = aliases[module]
+        if target.startswith("conditional:"):
+            return "build_injected_conditional_module", target
         return ("build_injected_dynamic_module" if target.startswith("dynamic:") else "build_injected_module"), target
+    if module.endswith(".zig") and module[:-4] in aliases:
+        return "build_injected_module_suffix_alias", aliases[module[:-4]]
+    if source.startswith("vendor/"):
+        return "vendored_external_module", module
     if module in options:
         return "build_generated_options", None
     relative = posixpath.normpath(posixpath.join(posixpath.dirname(source), module))
@@ -125,6 +139,8 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
     for candidate in candidates:
         if candidate in tracked:
             return "tracked_source", candidate
+    if module.endswith(".zig") or module.startswith(("./", "../")):
+        return "unresolved_local_import", candidates[0]
     return "build_injected_or_unresolved_module", None
 
 def build_inventory(files: dict[str, str]) -> dict:
@@ -165,7 +181,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         "build_options_modules": sorted(option_modules),
         "import_count": len(imports),
         "import_kinds": dict(sorted(Counter(item["kind"] for item in imports).items())),
-        "unresolved_import_count": sum(1 for item in imports if item["kind"] == "build_injected_or_unresolved_module"),
+        "unresolved_import_count": sum(1 for item in imports if item["kind"] in ("build_injected_or_unresolved_module", "unresolved_local_import")),
         "reference_count": len(references),
         "reference_categories": dict(sorted(reference_categories.items())),
         "sources": sources,
@@ -207,10 +223,10 @@ def render_markdown(data: dict) -> str:
             lines.append(f"- {item['path']} — {item['category']}")
     lines += ["", "## Unresolved or build-injected imports", ""]
     unresolved = [item for item in data["imports"]
-                  if item["target"] is None and item["kind"] == "build_injected_or_unresolved_module"]
+                  if item["kind"] in ("build_injected_or_unresolved_module", "unresolved_local_import")]
     if unresolved:
         for item in unresolved:
-            lines.append(f"- {item['source']}:{item['line']} imports {item['module']}")
+            lines.append(f"- {item['source']}:{item['line']} imports {item['module']} ({item['kind']}; candidate: {item['target']})")
     else:
         lines.append("- None detected.")
     lines += ["", "## Limits", ""]
