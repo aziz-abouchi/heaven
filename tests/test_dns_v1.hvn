@@ -184,3 +184,13 @@ dns_wrong_question_type _ =
 test "dns accepts matching echoed question": D.dns_response_matches_query (dns_fake 0) (dns_query_fake 0) == true
 test "dns rejects mismatched echoed QNAME": D.dns_response_matches_query (dns_wrong_question_name 0) (dns_query_fake 0) == false
 test "dns rejects mismatched echoed QTYPE": D.dns_response_matches_query (dns_wrong_question_type 0) (dns_query_fake 0) == false
+
+dns_qname_256 _ =
+  let buf = (raw_alloc 268) in
+  let _ = (poke_byte buf 12 63) in
+  let _ = (poke_byte buf 76 63) in
+  let _ = (poke_byte buf 140 63) in
+  let _ = (poke_byte buf 204 62) in
+  (string_of_bytes buf 268)
+
+test "dns rejects 256-octet encoded QNAME boundary": D.dns_qname_scan (string_ptr (dns_qname_256 0)) 12 268 0 == (0 - 1)
