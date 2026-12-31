@@ -35,6 +35,22 @@ pub fn mkRet(store: *expr.Store, r: []const u8) !expr.Id {
     return try store.apply(try store.sym("MkRet"), &.{ret_instr});
 }
 
+pub fn mkConst(store: *expr.Store, dst: []const u8, value: i64) !expr.Id {
+    const dst_reg = try mkReg(store, dst);
+    const instr = try store.apply(try store.sym("ConstInstr"), &.{ dst_reg, try store.int(value) });
+    return try store.apply(try store.sym("MkConst"), &.{instr});
+}
+
+pub fn mkBinop(store: *expr.Store, op: []const u8, dst: []const u8, lhs: []const u8, rhs: []const u8) !expr.Id {
+    const instr = try store.apply(try store.sym("BinopInstr"), &.{
+        try store.sym(op),
+        try mkReg(store, dst),
+        try mkReg(store, lhs),
+        try mkReg(store, rhs),
+    });
+    return try store.apply(try store.sym("MkBinop"), &.{instr});
+}
+
 pub fn mkInstrList(store: *expr.Store, instrs: []const expr.Id) !expr.Id {
     var list = try store.sym("INil");
     var i: usize = instrs.len;
@@ -194,12 +210,14 @@ test "Thin Bridge E2E: MIR to QBE via Heaven emitter" {
     }
 
 
-    // 3. Construire un AST MirFn simple via le Thin Bridge
-    // fn test_fn(x, y) { res = alloc4 4; ret res }
-    const instr1 = try mkAlloc(heaven.store, "res", 4);
-    const instr2 = try mkRet(heaven.store, "res");
-    const body_list = try mkInstrList(heaven.store, &.{ instr1, instr2 });
-    const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{ "x", "y" }, body_list);
+    // 3. Construire le premier corpus commun i64 :
+    // fn test_fn() { x = 40; y = 2; result = x + y; ret result }
+    const instr1 = try mkConst(heaven.store, "x", 40);
+    const instr2 = try mkConst(heaven.store, "y", 2);
+    const instr3 = try mkBinop(heaven.store, "Add", "result", "x", "y");
+    const instr4 = try mkRet(heaven.store, "result");
+    const body_list = try mkInstrList(heaven.store, &.{ instr1, instr2, instr3, instr4 });
+    const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{}, body_list);
 
     // 4. Construire l'application : (emit_fn <mir_fn>)
     const emit_fn_sym = try heaven.store.sym("emit_fn");
@@ -212,8 +230,10 @@ test "Thin Bridge E2E: MIR to QBE via Heaven emitter" {
     const qbe_output = try heaven.store.toString(result_id, allocator);
     defer allocator.free(qbe_output);
 
-    // 7. Vérifier que la sortie QBE contient les éléments attendus
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "export function w $test_fn") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%res = alloc4 4") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret w %res") != null);
+    // 7. Vérifier le sous-ensemble commun QBE i64.
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "export function l $test_fn()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%x =l copy 40") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%y =l copy 2") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l add %x, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
 }
