@@ -706,6 +706,22 @@ fn detectTailPairs(root: *const MirFunction, alloc: std.mem.Allocator) ![]TailPa
     return pairs.toOwnedSlice(alloc);
 }
 
+fn emitClosurePointerGuard(w: anytype, tmp: *Reg, ptr: Reg) !void {
+    const n = tmp.*;
+    try w.print("    %t{d} =l copy $__heaven_data\n", .{n});
+    try w.print("    %t{d} =w csltl %r{d}, %t{d}\n", .{ n + 1, ptr, n });
+    try w.print("    %t{d} =l add %r{d}, 24\n", .{ n + 2, ptr });
+    try w.print("    %t{d} =w csltl %t{d}, %r{d}\n", .{ n + 3, n + 2, ptr });
+    try w.print("    %t{d} =l loadl $__heaven_data_top\n", .{n + 4});
+    try w.print("    %t{d} =l add %t{d}, %t{d}\n", .{ n + 5, n, n + 4 });
+    try w.print("    %t{d} =w csgtl %t{d}, %t{d}\n", .{ n + 6, n + 2, n + 5 });
+    try w.print("    %t{d} =w or %t{d}, %t{d}\n", .{ n + 7, n + 1, n + 3 });
+    try w.print("    %t{d} =w or %t{d}, %t{d}\n", .{ n + 8, n + 7, n + 6 });
+    try w.print("    jnz %t{d}, @closure_bad{d}, @closure_ok{d}\n", .{ n + 8, n, n });
+    try w.print("@closure_bad{d}\n    hlt\n@closure_ok{d}\n", .{ n, n });
+    tmp.* += 9;
+}
+
 fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym: ?u32, ftab: []const u32) !void {
     if (f.blocks.items.len == 0) {
         try w.writeAll("    ret 0\n");
