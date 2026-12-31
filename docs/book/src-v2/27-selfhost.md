@@ -120,7 +120,7 @@ Pour passer de 15 + 96 lignes à un vrai compilateur selfhosté, il faudrait :
 
 | Étape | Effort estimé | État |
 |---|---|---|
-| Parser .hvn (lexer + parse) | **1h** | ✅ 209 l., head-18, 1 bug `data_ctors` |
+| Parser .hvn (lexer + parse) | **1h (estimation historique)** | ⚠️ 223 lignes physiques au HEAD 2026-12-31 ; `head-18` et le bug `data_ctors` sont des repères historiques |
 | Type-checker en Heaven | 2–3 sessions | absent |
 | Codegen QBE en Heaven | 3–5 sessions | absent |
 | Bootstrap (compiler le tout) | 1–2 sessions | absent |
@@ -180,7 +180,7 @@ place de `engine_expr.zig` ? Qu'est-ce qui manque pour que ce soit possible ?
 2. **15 + 96 lignes** prouvent que Heaven peut manipuler son AST. Pas plus.
 3. **Le compilateur est en Zig.** `heaven parse` appelle `heaven_expr.zig`.
    C'est la frontière à date.
-4. **Roadmap selfhost** : parser .hvn 209 l. (head-18, 1 bug), eval 96 l., compile-qbe OK. Reste : type-checker + bootstrap en Heaven (~8 sessions).
+4. **Roadmap selfhost** : parser .hvn 223 lignes physiques au 2026-12-31, eval 96 l., CLI 15 l. ; `head-18` et l'estimation de ~8 sessions sont historiques. Le type-checker Heaven et le bootstrap Stage 0/1/2 restent à réaliser.
 5. **Piège du vocabulaire** : « selfhost partiel » ne veut rien dire. Soit le
    compilateur s'écrit lui-même, soit il ne le fait pas.
 
