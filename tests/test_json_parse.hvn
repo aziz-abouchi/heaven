@@ -79,3 +79,32 @@ test "json UTF-8 encoder handles U+10000 boundary": JP.json_utf8_scalar 65536 ==
 test "json UTF-8 encoder handles U+10FFFF boundary": JP.json_utf8_scalar 1114111 == utf8_10ffff
 test "json string decodes minimum supplementary scalar": parse_string (q + bs + "uD800" + bs + "uDC00" + q) == utf8_u10000
 test "json string decodes maximum Unicode scalar": parse_string (q + bs + "uDBFF" + bs + "uDFFF" + q) == utf8_10ffff
+
+raw_bytes2 a b =
+  let p = (raw_alloc 2) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  (let out = (string_of_bytes p 2) in (let _ = (raw_free p 2) in out))
+raw_bytes3 a b c =
+  let p = (raw_alloc 3) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  let _ = (poke_byte p 2 c) in
+  (let out = (string_of_bytes p 3) in (let _ = (raw_free p 3) in out))
+raw_bytes4 a b c d =
+  let p = (raw_alloc 4) in
+  let _ = (poke_byte p 0 a) in
+  let _ = (poke_byte p 1 b) in
+  let _ = (poke_byte p 2 c) in
+  let _ = (poke_byte p 3 d) in
+  (let out = (string_of_bytes p 4) in (let _ = (raw_free p 4) in out))
+
+raw_utf8_grinning = (raw_bytes4 240 159 152 128)
+test "json string preserves valid raw four-byte UTF-8": parse_string (q + raw_utf8_grinning + q) == raw_utf8_grinning
+test "json string rejects isolated UTF-8 continuation": (json_error (JP.json_parse (q + (mk_bytes 128 1) + q) 0)) == true
+test "json string rejects overlong UTF-8 lead": (json_error (JP.json_parse (q + (raw_bytes2 192 175) + q) 0)) == true
+test "json string rejects truncated three-byte UTF-8": (json_error (JP.json_parse (q + (raw_bytes2 226 130) + q) 0)) == true
+test "json string rejects UTF-8 encoded surrogate": (json_error (JP.json_parse (q + (raw_bytes3 237 160 128) + q) 0)) == true
+test "json string rejects code point above U+10FFFF": (json_error (JP.json_parse (q + (raw_bytes4 244 144 128 128) + q) 0)) == true
+test "json string rejects truncated four-byte UTF-8": (json_error (JP.json_parse (q + (raw_bytes3 240 159 152) + q) 0)) == true
+test "json string rejects invalid continuation byte": (json_error (JP.json_parse (q + (raw_bytes3 226 40 172) + q) 0)) == true
