@@ -116,3 +116,7 @@ status_updated_valid _ = false
 
 status_sections_valid (J.JArr _) = true
 status_sections_valid _ = false
+
+status_json_complete source (J.JOk _ pos) =
+  (= (J.json_skip source pos) (string_length source))
+status_json_complete _ J.JErr = false
