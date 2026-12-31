@@ -41,3 +41,7 @@ test "json string rejects surrogate code point": (JP.json_parse (q + bs + "uD800
 test "json string rejects trailing escape": (JP.json_parse (q + bs) 0) == JP.JErr
 test "json string rejects missing closing quote": (JP.json_parse (q + "unterminated") 0) == JP.JErr
 test "json string rejects raw control byte": (JP.json_parse (q + newline + q) 0) == JP.JErr
+test "json scanner finds plain closing quote": JP.json_str_end (q + "a" + q) 1 == 2
+test "json scanner skips escaped byte": JP.json_str_end (q + bs + "n" + q) 1 == 3
+test "json decoder preserves plain string": parse_string (q + "a" + q) == "a"
+test "json decoder returns escaped newline result": JP.json_str_decode (q + bs + "n" + q) 1 3 "" == (JP.JOk (JP.JStr newline) 4)
