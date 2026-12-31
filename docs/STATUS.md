@@ -189,7 +189,7 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `let X = 0 with handler` | ✅ | test suite | — |
 | `send(X, msg)` | ✅ | test suite | acteur + handler ; mailbox multi-msg (5 msgs = 15), scheduler coopératif |
 | `state(X)` | ✅ | test suite | — |
-| Parallélisme réel | 🚧 | — | pas de scheduler |
+| Parallélisme multi-cœur | 🚧 | — | scheduler coopératif et préemption partielle par budget ; aucun parallélisme multi-cœur démontré |
 
 ## Runtime & IO
 
