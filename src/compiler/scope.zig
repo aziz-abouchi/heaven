@@ -20,6 +20,7 @@ pub const TypeInfo = struct {
 pub const Scope = struct {
     frames: std.ArrayListUnmanaged(Frame) = .{},
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     const Frame = struct {
         symbols: std.StringHashMapUnmanaged(TypeInfo) = .{},
@@ -28,7 +29,9 @@ pub const Scope = struct {
 
     pub fn init(allocator: std.mem.Allocator) Scope {
         var s = Scope{ .allocator = allocator };
-        s.push("global") catch {};
+        s.push("global") catch {
+            s.allocation_failed = true;
+        };
         return s;
     }
 
@@ -52,7 +55,7 @@ pub const Scope = struct {
     }
 
     pub fn define(self: *Scope, name: []const u8, info: TypeInfo) !void {
-        if (self.frames.items.len == 0) return;
+        if (self.frames.items.len == 0) return error.UninitializedScope;
         var frame = &self.frames.items[self.frames.items.len - 1];
         try frame.symbols.put(self.allocator, name, info);
     }
@@ -143,3 +146,14 @@ pub const Scope = struct {
         }
     }
 };
+
+test "Scope.init reports failure to allocate its global frame" {
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var scope = Scope.init(fixed.allocator());
+    defer scope.deinit();
+
+    try std.testing.expect(scope.allocation_failed);
+    try std.testing.expectEqual(@as(usize, 0), scope.frames.items.len);
+    try std.testing.expectError(error.UninitializedScope, scope.define("x", .{ .type_name = "?" }));
+}

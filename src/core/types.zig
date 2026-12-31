@@ -30,7 +30,13 @@ const TypingContext = elab.TypingContext;
 pub const Type = expr.Id;
 pub const TypeSubst = std.StringHashMapUnmanaged(Type);
 
+/// This API is intentionally fail-closed until a real dependent checker exists.
+/// Returning a sentinel Type ID (historically 0) made an unavailable judgment
+/// indistinguishable from a valid Core term and could accidentally authorize
+/// downstream work.
 pub const DependentChecker = struct {
+    pub const Error = error{DependentTypingUnavailable};
+
     pub fn init(allocator: std.mem.Allocator) DependentChecker {
         _ = allocator;
         return .{};
@@ -38,39 +44,36 @@ pub const DependentChecker = struct {
     pub fn deinit(self: *DependentChecker) void {
         _ = self;
     }
-    pub fn vecType(self: *DependentChecker, n: i64, elem_type: u32) !u32 {
+    pub fn vecType(self: *DependentChecker, n: i64, elem_type: u32) Error!u32 {
         _ = self;
         _ = n;
         _ = elem_type;
-        return 0;
+        return error.DependentTypingUnavailable;
     }
-    pub fn piType(self: *DependentChecker, param: []const u8, dom: u32, cod: u32) !u32 {
+    pub fn piType(self: *DependentChecker, param: []const u8, dom: u32, cod: u32) Error!u32 {
         _ = self;
         _ = param;
         _ = dom;
         _ = cod;
-        return 0;
+        return error.DependentTypingUnavailable;
     }
-    pub fn sigmaType(self: *DependentChecker, param: []const u8, fst: u32, snd: u32) !u32 {
+    pub fn sigmaType(self: *DependentChecker, param: []const u8, fst: u32, snd: u32) Error!u32 {
         _ = self;
         _ = param;
         _ = fst;
         _ = snd;
-        return 0;
+        return error.DependentTypingUnavailable;
     }
-    pub fn checkVecAppend(self: *DependentChecker, n: i64, m: i64, elem_type: u32) !u32 {
+    pub fn checkVecAppend(self: *DependentChecker, n: i64, m: i64, elem_type: u32) Error!u32 {
         _ = self;
         _ = n;
         _ = m;
         _ = elem_type;
-        return 0; // Retourne un u32 factice
+        return error.DependentTypingUnavailable;
     }
     pub fn formatJudgment(vt: u32, allocator: std.mem.Allocator) ![]u8 {
         _ = vt;
-        // STUB : DependentChecker n'implemente aucun typage reel.
-        // Voir docs/spec/_zig_debt.md (P5). Le jugement retourne est
-        // symbolique, pas verifie.
-        return allocator.dupe(u8, "[STUB] judgment non verifie (DependentChecker stub)") catch return error.OutOfMemory;
+        return allocator.dupe(u8, "[UNVERIFIED] dependent typing is unavailable");
     }
 };
 
@@ -304,18 +307,17 @@ pub const TypeEnv = struct {
         }
     }
 
-    /// Infère le type d'une expression identifiée par `id` dans `store`.
-    /// STUB : à remplacer par une vraie inférence (unification / TypeEnv).
-    /// Retourne toujours "Int" pour l'instant, sauf si introuvable → "Unknown".
+    /// TypeEnv inference is not implemented. Refuse rather than returning a
+    /// fabricated type that callers could mistake for a successful judgment.
     pub fn infer(
         self: *TypeEnv,
         store: anytype,
         id: anytype,
-    ) ![]const u8 {
+    ) DependentChecker.Error![]const u8 {
         _ = self;
         _ = store;
         _ = id;
-        return "Int";
+        return error.DependentTypingUnavailable;
     }
 };
 
@@ -1440,4 +1442,28 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
+}
+
+test "dependent checker refuses to fabricate type IDs while unavailable" {
+    var checker = DependentChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try std.testing.expectError(error.DependentTypingUnavailable, checker.vecType(3, 1));
+    try std.testing.expectError(error.DependentTypingUnavailable, checker.piType("x", 1, 2));
+    try std.testing.expectError(error.DependentTypingUnavailable, checker.sigmaType("x", 1, 2));
+    try std.testing.expectError(error.DependentTypingUnavailable, checker.checkVecAppend(2, 3, 1));
+}
+
+test "TypeEnv inference refuses to claim an unimplemented type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const expression = try store.int(42);
+    try std.testing.expectError(
+        error.DependentTypingUnavailable,
+        env.infer(&store, expression),
+    );
 }

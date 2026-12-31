@@ -11,16 +11,19 @@ const DiagnosticList = @import("diagnostics.zig").DiagnosticList;
 const Position = @import("diagnostics.zig").Position;
 
 pub const Typer = struct {
+    const ArityReport = struct { expected: u32, got: u32 };
     store: *const Store,
     subst: TypeSubst,
     next_var: u32 = 0,
     diags: *DiagnosticList,
     type_env: std.StringHashMapUnmanaged(Type) = .{},
     fn_arity: std.StringHashMapUnmanaged(u32) = .{},
+    reported_arity: std.AutoHashMapUnmanaged(Id, ArityReport) = .{},
     msg_pool: std.ArrayListUnmanaged([]const u8) = .{},
     node_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     node_end_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     pub fn init(allocator: std.mem.Allocator, store: *const Store, diags: *DiagnosticList) Typer {
         var self = Typer{
@@ -29,9 +32,9 @@ pub const Typer = struct {
             .diags = diags,
             .allocator = allocator,
         };
-        self.type_env.put(allocator, "+", 0) catch {};
-        self.type_env.put(allocator, "-", 0) catch {};
-        self.type_env.put(allocator, "print", 0) catch {};
+        self.type_env.put(allocator, "+", 0) catch { self.allocation_failed = true; };
+        self.type_env.put(allocator, "-", 0) catch { self.allocation_failed = true; };
+        self.type_env.put(allocator, "print", 0) catch { self.allocation_failed = true; };
         return self;
     }
 
@@ -39,6 +42,7 @@ pub const Typer = struct {
         self.subst.deinit(self.allocator);
         self.type_env.deinit(self.allocator);
         self.fn_arity.deinit(self.allocator);
+        self.reported_arity.deinit(self.allocator);
         for (self.msg_pool.items) |m| self.allocator.free(m);
         self.msg_pool.deinit(self.allocator);
     }
@@ -71,6 +75,9 @@ pub const Typer = struct {
     }
 
     pub fn infer(self: *Typer, id: Id) Type {
+        // An earlier allocation failure invalidates the typing result. Do not
+        // continue traversing the Store or emit diagnostics from partial state.
+        if (self.allocation_failed or self.diags.allocation_failed) return 0;
         if (id == expr.NULL) return 0;
         if (id >= self.store.len()) return 0;
         // Inference depends on the mutable type_env and fn_arity maps.
@@ -105,8 +112,10 @@ pub const Typer = struct {
                 // la récursion ci-dessous ne peut donc pas invalider cette vue.
                 const args = self.store.applyArgs(node);
                 for (args) |arg| {
+                    if (self.allocation_failed or self.diags.allocation_failed) break;
                     _ = self.infer(arg);
                 }
+                if (self.allocation_failed or self.diags.allocation_failed) return 0;
                 // Vérif arité : si le func est un .sym connu dans fn_arity,
                 // comparer args.len à l'arité attendue.
                 if (node.payload < self.store.len()) {
@@ -116,6 +125,14 @@ pub const Typer = struct {
                         if (self.fn_arity.get(fname)) |expected| {
                             const got: u32 = @intCast(args.len);
                             if (got != expected) {
+                                const previous = self.reported_arity.get(id);
+                                if (previous) |report| {
+                                    if (report.expected == expected and report.got == got) return self.freshVar();
+                                }
+                                self.reported_arity.put(self.allocator, id, .{ .expected = expected, .got = got }) catch {
+                                    self.allocation_failed = true;
+                                    return 0;
+                                };
                                 const pos: Position = if (self.node_positions) |map|
                                     map.get(id) orelse .{ .line = 0, .col = 0 }
                                 else
@@ -160,20 +177,22 @@ pub const Typer = struct {
             .bind => {
                 const name = self.store.interner.resolve(node.payload);
                 var val_type: Type = self.infer(node.aux);
+                if (self.allocation_failed or self.diags.allocation_failed) return 0;
                 // bind stocke val en span_a[0] (cf. Store.bind l. 926-932)
                 const bind_span = self.store.spanSliceConst(node.span_a);
                 if (bind_span.len > 0) {
                     const val_id = bind_span[0];
                     if (val_id != expr.NULL and val_id < self.store.len()) {
                         val_type = self.infer(val_id);
+                        if (self.allocation_failed or self.diags.allocation_failed) return 0;
                         const vnode = self.store.get(val_id);
                         if (vnode.tag == .lambda) {
                             const arity = self.countLambdaParams(val_id);
-                            self.fn_arity.put(self.allocator, name, arity) catch {};
+                            self.fn_arity.put(self.allocator, name, arity) catch { self.allocation_failed = true; };
                         }
                     }
                 }
-                self.type_env.put(self.allocator, name, val_type) catch {};
+                self.type_env.put(self.allocator, name, val_type) catch { self.allocation_failed = true; };
                 return val_type;
             },
             .relation => return 0,
@@ -218,7 +237,10 @@ pub const Typer = struct {
     pub fn checkAll(self: *Typer) void {
         const count = self.store.len();
         var i: u32 = 0;
-        while (i < count) : (i += 1) {
+        // Once an allocation failure makes the result incomplete, further
+        // inference cannot restore soundness. Stop instead of spending more
+        // work and potentially generating more incomplete diagnostics.
+        while (i < count and !self.allocation_failed and !self.diags.allocation_failed) : (i += 1) {
             _ = self.infer(i);
         }
     }
@@ -367,4 +389,40 @@ test "typer does not reuse a node type across mutable environments" {
     // 41 here, despite the typing environment now assigning 73.
     try typer.type_env.put(allocator, "contextual_value", 73);
     try std.testing.expectEqual(@as(Type, 73), typer.infer(symbol));
+}
+
+test "typer reports allocation failure instead of silently dropping bindings" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var typer = Typer.init(fixed.allocator(), &store, &diags);
+    defer typer.deinit();
+
+    try std.testing.expect(typer.allocation_failed);
+}
+
+test "typer stops inference after an allocation failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    const symbol = try store.sym("must_not_be_inferred");
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    typer.allocation_failed = true;
+    try std.testing.expectEqual(@as(Type, 0), typer.infer(symbol));
+    try std.testing.expectEqual(@as(u32, 0), typer.next_var);
+
+    typer.allocation_failed = false;
+    diags.allocation_failed = true;
+    try std.testing.expectEqual(@as(Type, 0), typer.infer(symbol));
+    try std.testing.expectEqual(@as(u32, 0), typer.next_var);
 }

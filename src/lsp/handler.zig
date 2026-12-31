@@ -102,6 +102,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     defer store.deinit();
     var scope = Scope.init(allocator);
     defer scope.deinit();
+    if (scope.allocation_failed) return error.OutOfMemory;
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
     defer diags.deinit();
@@ -109,7 +110,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
     defer bridge.deinitPositions();
-    bridge.buildFile(root) catch {};
+    try bridge.buildFile(root);
 
     const info = scope.lookup(name);
     var msg_buf: [256]u8 = undefined;
@@ -255,19 +256,21 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     defer store.deinit();
     var scope = Scope.init(allocator);
     defer scope.deinit();
+    if (scope.allocation_failed) return error.OutOfMemory;
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
     defer diags.deinit();
 
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
-    bridge.buildFile(root) catch {};
+    try bridge.buildFile(root);
 
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &bridge.node_positions;
     typer.node_end_positions = &bridge.node_end_positions;
     typer.checkAll();
+    if (typer.allocation_failed or diags.allocation_failed) return error.OutOfMemory;
 
     var diag_json = std.ArrayListUnmanaged(u8){};
     defer diag_json.deinit(allocator);

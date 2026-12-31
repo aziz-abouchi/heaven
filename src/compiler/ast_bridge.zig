@@ -168,21 +168,21 @@ pub const Bridge = struct {
                 try self.collectParams(child, &param_names);
             } else if (std.mem.eql(u8, ct, "block")) {
                 try self.scope.push(name);
+                defer self.scope.pop();
                 for (param_names.items) |p| {
                     try self.scope.define(p, .{ .type_name = "?", .kind = .variable });
                 }
                 body_id = try self.buildBlock(child);
-                self.scope.pop();
             } else if (std.mem.eql(u8, ct, "=")) {
                 after_eq = true;
             } else if (after_eq and body_id == expr.NULL) {
                 // Forme `fn name(params) = expr`
                 try self.scope.push(name);
+                defer self.scope.pop();
                 for (param_names.items) |p| {
                     try self.scope.define(p, .{ .type_name = "?", .kind = .variable });
                 }
                 body_id = try self.buildExpr(child);
-                self.scope.pop();
             }
         }
 
@@ -514,6 +514,7 @@ pub const Bridge = struct {
         }
 
         try self.scope.push("<lambda>");
+        defer self.scope.pop();
         for (param_names.items) |p| {
             try self.scope.define(p, .{ .type_name = "?", .kind = .variable });
         }
@@ -526,8 +527,6 @@ pub const Bridge = struct {
                 body_id = try self.buildExpr(child);
             }
         }
-
-        self.scope.pop();
 
         return self.store.lambda(param_names.items, body_id);
     }

@@ -31,6 +31,7 @@ pub const Diagnostic = struct {
 pub const Diags = struct {
     items: std.ArrayListUnmanaged(Diagnostic) = .{},
     allocator: std.mem.Allocator,
+    allocation_failed: bool = false,
 
     pub fn init(allocator: std.mem.Allocator) Diags {
         return .{ .allocator = allocator };
@@ -39,7 +40,9 @@ pub const Diags = struct {
         self.items.deinit(self.allocator);
     }
     pub fn add(self: *Diags, d: Diagnostic) void {
-        self.items.append(self.allocator, d) catch {};
+        self.items.append(self.allocator, d) catch {
+            self.allocation_failed = true;
+        };
     }
     pub fn count(self: *const Diags) usize {
         return self.items.items.len;
@@ -142,7 +145,7 @@ pub fn checkUnboundV2(
     extra_defined: []const []const u8,
     positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
     diagnostics: *DiagnosticList,
-) usize {
+) !usize {
     var defined = std.StringHashMap(void).init(allocator);
     defer defined.deinit();
 
@@ -150,7 +153,7 @@ pub fn checkUnboundV2(
     // 2026-11-10). Bridge.buildFile ne traite pas import_decl → le
     // walker ne voyait jamais `R` (alias de lib/std/result.hvn).
     for (extra_defined) |name| {
-        if (name.len > 0) defined.put(name, {}) catch {};
+        if (name.len > 0) try defined.put(name, {});
     }
 
     const builtins = [_][]const u8{
@@ -188,17 +191,17 @@ pub fn checkUnboundV2(
         "Ok", "Err", "Some", "None", "Cons", "Nil",
         "TLNil", "TLCons",
     };
-    for (builtins) |b| defined.put(b, {}) catch {};
+    for (builtins) |b| try defined.put(b, {});
 
     // Passe 1 : collecter définitions
     for (roots) |rid| {
-        collectDefsV2(store, rid, &defined);
+        try collectDefsV2(store, rid, &defined, 0);
     }
 
     // Passe 2 : walker références
     var errors: usize = 0;
     for (roots) |rid| {
-        walkRefsV2(store, rid, &defined, &errors, positions, diagnostics);
+        try walkRefsV2(store, rid, &defined, &errors, positions, diagnostics, 0);
     }
     return errors;
 }
@@ -221,21 +224,22 @@ fn isFilteredV2(name: []const u8) bool {
     return false;
 }
 
-fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void)) void {
+fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void), depth: u32) !void {
+    if (depth > 500) return error.NestingTooDeep;
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
         .bind, .lambda, .letrec => {
             if (node.payload < store.interner.list.items.len) {
                 const name = store.interner.resolve(node.payload);
-                if (name.len > 0) defined.put(name, {}) catch {};
+                if (name.len > 0) try defined.put(name, {});
             }
-            for (store.spanSliceConst(node.span_a)) |c| collectDefsV2(store, c, defined);
-            for (store.spanSliceConst(node.span_b)) |c| collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined, depth + 1);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| collectDefsV2(store, c, defined);
-            for (store.spanSliceConst(node.span_b)) |c| collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined, depth + 1);
         },
     }
 }
@@ -247,7 +251,9 @@ fn walkRefsV2(
     errors: *usize,
     positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
     diagnostics: *DiagnosticList,
-) void {
+    depth: u32,
+) !void {
+    if (depth > 500) return error.NestingTooDeep;
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
@@ -267,16 +273,17 @@ fn walkRefsV2(
                 "Référence non définie : ce nom n'est présent dans aucun scope visible.",
                 "Vérifiez l'orthographe, la déclaration et les alias d'import ; si ce nom vient d'une API externe, ajoutez l'import ou la déclaration correspondante.",
             );
+            if (diagnostics.allocation_failed) return error.OutOfMemory;
             errors.* += 1;
         },
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
+            for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
         },
     }
 }
@@ -297,7 +304,7 @@ test "unbound references become located actionable compiler diagnostics" {
     var diagnostics = DiagnosticList.init(allocator);
     defer diagnostics.deinit();
 
-    const count = checkUnboundV2(
+    const count = try checkUnboundV2(
         allocator,
         &store,
         &.{root},
@@ -314,4 +321,73 @@ test "unbound references become located actionable compiler diagnostics" {
     try std.testing.expectEqual(@as(u32, 8), diagnostic.start.col);
     try std.testing.expectEqual(@as(u32, 21), diagnostic.end.col);
     try std.testing.expect(diagnostic.help != null);
+}
+
+
+test "unbound walker propagates allocation failure while collecting import aliases" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const root = try store.bind("main", try store.int(1));
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    try std.testing.expectError(
+        error.OutOfMemory,
+        checkUnboundV2(
+            fixed.allocator(),
+            &store,
+            &.{root},
+            &.{"ExternalAlias"},
+            &positions,
+            &diagnostics,
+        ),
+    );
+}
+
+
+test "scope checker diagnostics expose allocation failure" {
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var diagnostics = Diags.init(fixed.allocator());
+    defer diagnostics.deinit();
+
+    diagnostics.add(.{
+        .kind = .arity,
+        .name = "f",
+        .expected = 2,
+        .found = 1,
+    });
+
+    try std.testing.expect(diagnostics.allocation_failed);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.count());
+}
+
+
+test "unbound walker rejects AST nesting beyond its recursion budget" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var root = try store.int(0);
+    for (0..502) |i| {
+        const name = try std.fmt.allocPrint(allocator, "nested_{d}", .{i});
+        defer allocator.free(name);
+        root = try store.bind(name, root);
+    }
+
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    try std.testing.expectError(
+        error.NestingTooDeep,
+        checkUnboundV2(allocator, &store, &.{root}, &.{}, &positions, &diagnostics),
+    );
 }

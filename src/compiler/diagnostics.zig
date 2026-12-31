@@ -134,6 +134,18 @@ test "detailed diagnostics preserve code, range and actionable help" {
     try std.testing.expectEqual(@as(u32, 9), item.end.col);
 }
 
+test "diagnostics expose allocation failure instead of dropping errors silently" {
+    var backing: [0]u8 = .{};
+    var fixed = std.heap.FixedBufferAllocator.init(&backing);
+    var diagnostics = DiagnosticList.init(fixed.allocator());
+    defer diagnostics.deinit();
+
+    diagnostics.err(1, 2, "cannot be stored");
+
+    try std.testing.expect(diagnostics.allocation_failed);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.items.items.len);
+}
+
 test "legacy diagnostics keep their stable defaults" {
     const allocator = std.testing.allocator;
     var diagnostics = DiagnosticList.init(allocator);
