@@ -101,28 +101,60 @@ pub const net = struct {
         }
     }
 
-    /// Write the complete payload. A successful TCP send may consume only
-    /// a prefix of the supplied slice; callers must never mistake that for
-    /// a complete HTTP response or protocol frame.
-    pub fn write(fd_i: i64, data: []const u8) !usize {
-        const fd = handleFromI64(fd_i);
-        var total: usize = 0;
-        while (total < data.len) {
-            const remaining = data[total..];
-            const written = if (comptime target.is_windows) blk: {
-                const chunk_len = @min(remaining.len, std.math.maxInt(c_int));
-                const r = std.os.windows.ws2_32.send(fd, remaining.ptr, @intCast(chunk_len), 0);
-                if (r == std.os.windows.ws2_32.SOCKET_ERROR or r == 0)
-                    return error.InvalidInput;
-                break :blk @as(usize, @intCast(r));
-            } else blk: {
-                const n = std.posix.write(fd, remaining) catch return error.InvalidInput;
-                if (n == 0) return error.InvalidInput;
-                break :blk n;
-            };
-            total += written;
+fn writeAllWith(context: anytype, data: []const u8, write_fn: anytype) !usize {
+    var total: usize = 0;
+    while (total < data.len) {
+        const remaining = data[total..];
+        const written = try write_fn(context, remaining);
+        if (written == 0 or written > remaining.len) return error.InvalidInput;
+        total += written;
+    }
+    return total;
+}
+
+fn socketWrite(_: void, fd_i: i64, data: []const u8) !usize {
+    const fd = handleFromI64(fd_i);
+    if (comptime target.is_windows) {
+        const chunk_len = @min(data.len, std.math.maxInt(c_int));
+        const r = std.os.windows.ws2_32.send(fd, data.ptr, @intCast(chunk_len), 0);
+        if (r == std.os.windows.ws2_32.SOCKET_ERROR) return error.InvalidInput;
+        return @intCast(r);
+    } else {
+        return std.posix.write(fd, data) catch error.InvalidInput;
+    }
+}
+
+test "TCP writes retry partial sends until the complete payload is sent" {
+    const FakeWriter = struct {
+        calls: usize = 0,
+        fn write(self: *@This(), data: []const u8) !usize {
+            self.calls += 1;
+            return @min(data.len, 2);
         }
-        return total;
+    };
+    var writer = FakeWriter{};
+    const written = try writeAllWith(&writer, "abcdef", FakeWriter.write);
+    try std.testing.expectEqual(@as(usize, 6), written);
+    try std.testing.expectEqual(@as(usize, 3), writer.calls);
+}
+
+test "TCP write rejects a zero-length progress result" {
+    const FakeWriter = struct {
+        fn write(_: *@This(), _: []const u8) !usize {
+            return 0;
+        }
+    };
+    var writer = FakeWriter{};
+    try std.testing.expectError(error.InvalidInput, writeAllWith(&writer, "x", FakeWriter.write));
+}
+
+pub const net = struct {
+    pub fn write(fd_i: i64, data: []const u8) !usize {
+        return writeAllWith({}, data, struct {
+            fn call(_: void, bytes: []const u8) !usize {
+                return socketWrite({}, fd_i, bytes);
+            }
+        }.call);
     }
 
     pub fn close(fd_i: i64) void {
