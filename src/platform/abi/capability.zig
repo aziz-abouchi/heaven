@@ -492,6 +492,37 @@ test "NetCap : restrict rejette les labels DNS invalides et trop longs" {
     }
 }
 
+
+test "NetCap : CIDR et IPv6 restent en egalite exacte sans matching de prefixe" {
+    const cidr_allowed = [_][]const u8{"192.0.2.0/24"};
+    const cidr_cap = NetCap.root_full(&cidr_allowed);
+    const cidr_child = [_][]const u8{"192.0.2.128/25"};
+    try std.testing.expectEqual(
+        @as(?NetCap, null),
+        cidr_cap.restrict(ProtocolSet.initFull(), &cidr_child, .{ .min = 443, .max = 443 }),
+    );
+    const cidr_exact = [_][]const u8{"192.0.2.0/24"};
+    try std.testing.expect(cidr_cap.restrict(
+        ProtocolSet.initFull(),
+        &cidr_exact,
+        .{ .min = 443, .max = 443 },
+    ) != null);
+
+    const ipv6_allowed = [_][]const u8{"2001:db8::1"};
+    const ipv6_cap = NetCap.root_full(&ipv6_allowed);
+    const ipv6_case_variant = [_][]const u8{"2001:DB8::1"};
+    try std.testing.expect(ipv6_cap.restrict(
+        ProtocolSet.initFull(),
+        &ipv6_case_variant,
+        .{ .min = 443, .max = 443 },
+    ) != null);
+    const ipv6_other = [_][]const u8{"2001:db8::2"};
+    try std.testing.expectEqual(
+        @as(?NetCap, null),
+        ipv6_cap.restrict(ProtocolSet.initFull(), &ipv6_other, .{ .min = 443, .max = 443 }),
+    );
+}
+
 test "NetCap : restrict traite IP et CIDR en egalite exacte seulement" {
     const allowed = [_][]const u8{"192.0.2.1"};
     const c = NetCap.root_full(&allowed);
