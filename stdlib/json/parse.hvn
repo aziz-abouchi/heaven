@@ -36,14 +36,74 @@ json_num_val s end i acc =
 json_parse_num_finish s i end = (JOk (JNum (json_num_val s end i 0)) end)
 json_parse_num s i = (json_parse_num_finish s i (json_digits_end s i))
 
+-- Scan and decode a JSON string body. The caller passes the index after
+-- the opening quote. Invalid escapes and unescaped control bytes fail closed.
+json_hex_value c =
+  if (and (>= c 48) (<= c 57)) then (- c 48)
+  else if (and (>= c 65) (<= c 70)) then (+ (- c 65) 10)
+  else if (and (>= c 97) (<= c 102)) then (+ (- c 97) 10)
+  else (- 0 1)
+
+json_hex4 s i =
+  (+ (* 4096 (json_hex_value (string_char_at s i)))
+    (+ (* 256 (json_hex_value (string_char_at s (+ i 1))))
+      (+ (* 16 (json_hex_value (string_char_at s (+ i 2))))
+        (json_hex_value (string_char_at s (+ i 3))))))
+
+json_hex4_valid s i =
+  (and (>= (json_hex_value (string_char_at s i)) 0)
+    (and (>= (json_hex_value (string_char_at s (+ i 1))) 0)
+      (and (>= (json_hex_value (string_char_at s (+ i 2))) 0)
+        (>= (json_hex_value (string_char_at s (+ i 3))) 0))))
+
+json_str_decode s i end acc =
+  if (>= i end) then (JOk (JStr acc) (+ end 1))
+  else (json_str_decode_char s i end acc (string_char_at s i))
+
+json_str_decode_char s i end acc ch =
+  if (< ch 32) then JErr
+  else if (= ch 92) then (json_str_decode_escape s (+ i 1) end acc)
+  else (json_str_decode s (+ i 1) end (string_concat acc (@char_string ch)))
+
+json_str_decode_escape s i end acc =
+  if (>= i end) then JErr
+  else (json_str_decode_escape_char s i end acc (string_char_at s i))
+
+json_str_decode_escape_char s i end acc ch =
+  if (= ch 34) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 34)))
+  else if (= ch 92) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 92)))
+  else if (= ch 47) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 47)))
+  else if (= ch 98) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 8)))
+  else if (= ch 102) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 12)))
+  else if (= ch 110) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 10)))
+  else if (= ch 114) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 13)))
+  else if (= ch 116) then (json_str_decode s (+ i 1) end (string_concat acc (@char_string 9)))
+  else if (= ch 117) then (json_str_decode_unicode s (+ i 1) end acc)
+  else JErr
+
+json_str_decode_unicode s i end acc =
+  if (> (+ i 4) end) then JErr
+  else (json_str_decode_unicode_checked s i end acc (json_hex4_valid s i))
+
+json_str_decode_unicode_checked s i end acc valid =
+  if (= valid 0) then JErr
+  else (json_str_decode_unicode_value s i end acc (json_hex4 s i))
+
+json_str_decode_unicode_value s i end acc cp =
+  if (and (>= cp 55296) (<= cp 57343)) then JErr
+  else (json_str_decode s (+ i 4) end (string_concat acc (@char_string cp)))
+
 json_str_end s i =
   if (>= i (string_length s)) then i
   else if (= (string_char_at s i) 34) then i
   else if (= (string_char_at s i) 92) then (json_str_end s (+ i 2))
   else (json_str_end s (+ i 1))
 
-json_parse_str_finish s i end = (JOk (JStr (string_substring s i (- end i))) (+ end 1))
-json_parse_str s i = (json_parse_str_finish s i (json_str_end s (+ i 1)))
+json_parse_str_finish s i end =
+  (json_str_decode s i end "")
+
+json_parse_str s i =
+  (json_parse_str_finish s i (json_str_end s i))
 
 json_parse s i = (json_parse2 s (json_skip s i))
 json_parse2 s i =
