@@ -44,3 +44,12 @@ Cette fonction dérive une capability. Une erreur de sous-ensemble peut donc él
 ## Suite
 
 Auditer la validation des destinations dans chaque backend réseau et l'accès aux constructeurs racine. En parallèle, auditer `FileCap` contre les chemins contenant `..`, les séparateurs alternatifs, les liens symboliques et les courses TOCTOU. Une comparaison lexicale de préfixes ne suffit pas à garantir une frontière de système de fichiers.
+
+
+## Complément : validation de la syntaxe DNS
+
+L'audit du helper a révélé un second angle : retirer tous les points terminaux acceptait des formes malformées comme `example.com..`, et la comparaison de suffixe seule ne rejetait pas les labels vides ou certains labels invalides.
+
+Le helper rejette maintenant ces formes avant la comparaison. Il valide les labels ASCII (longueur 1 à 63, caractères alphanumériques et tirets internes, sans tiret initial/final), la longueur totale et au plus un point terminal. Les tokens IP/CIDR restent en égalité textuelle exacte.
+
+**Limites restantes :** aucune conversion IDNA, aucune résolution DNS, aucune validation binaire des adresses IP et aucun parsing CIDR. Cette fonction ne prouve toujours pas l'application de la capability au moment de l'ouverture d'une socket.
