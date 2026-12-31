@@ -74,16 +74,20 @@ find_sep_from s off =
 
 
 -- Checked extraction: never pass a truncated or overlong body to a handler.
--- Trailing bytes are retained by the caller for a subsequent frame.
+-- The extractor reads only the declared payload. The original buffer remains
+-- available to a caller that wants to process a following frame.
+frame_valid s =
+  frame_valid_bounds s (find_sep s 0) (parse_len_checked s)
+
+frame_valid_bounds s sep declared =
+  if sep < 0 then false
+  else if declared < 0 then false
+  else if sep + 4 > (string_length s) then false
+  else declared <= ((string_length s) - (sep + 4))
+
 parse_body_checked s =
-  parse_body_checked_at s (find_sep s 0) (parse_len_checked s)
+  if frame_valid s then parse_body_checked_at s (find_sep s 0) (parse_len_checked s)
+  else ""
 
 parse_body_checked_at s sep declared =
-  if sep < 0 then ""
-  else if declared < 0 then ""
-  else parse_body_checked_bounds s (sep + 4) declared
-
-parse_body_checked_bounds s start declared =
-  if start > (string_length s) then ""
-  else if declared > ((string_length s) - start) then ""
-  else string_substring s start declared
+  string_substring s (sep + 4) declared
