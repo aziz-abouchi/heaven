@@ -26,7 +26,7 @@ Les routes, les réponses 404, l'asset CSS explicitement allowlisté et les tent
 
 ### I/O local provisoire de l'éditeur
 
-`Import local` et `Export scratch` sont des opérations du navigateur uniquement : sélection explicite d'un fichier texte, décodage UTF-8 fatal, plafond de 1 Mio, puis téléchargement de `scratch.hvn`. Aucun octet n'est envoyé au serveur et aucune persistance implicite n'est promise. Ces commandes ne remplacent ni Open/Save natifs, ni un workspace Heaven ; elles restent séparées de ces actions et ne créent aucune capacité serveur.
+`Import local` et `Export scratch` sont des opérations du navigateur uniquement : sélection explicite d'un fichier texte, décodage UTF-8 fatal, plafond de 1 Mio vérifié avant et après lecture, puis téléchargement de `scratch.hvn`. Aucun octet n'est envoyé au serveur et aucune persistance implicite n'est promise. Ces commandes ne remplacent ni Open/Save natifs, ni un workspace Heaven ; elles restent séparées de ces actions et ne créent aucune capacité serveur.
 
 ## 3. Architecture cible
 
