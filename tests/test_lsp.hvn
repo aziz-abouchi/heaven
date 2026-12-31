@@ -43,3 +43,6 @@ test "offset parser extracts second frame body": F.parse_body_from_checked (two_
 test "offset parser computes next frame boundary": F.frame_next_offset (two_frames 0) 0 == (second_frame_offset 0)
 test "combined frame parser returns valid body": F.parse_frame_checked (F.frame "HELLO") == (pair true "HELLO")
 test "combined frame parser rejects truncated body": F.parse_frame_checked (raw_frame 5 "HI") == (pair false "")
+bad_cr_junk _ = string_concat ("Content-Length: 2" + cr + "X" + crlf + crlf) "HI"
+test "parse_len rejects junk after carriage return": F.parse_len (bad_cr_junk 0) == (0 - 1)
+test "frame validity rejects junk after carriage return": F.frame_valid (bad_cr_junk 0) == false
