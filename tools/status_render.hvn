@@ -64,7 +64,7 @@ render_table_section section =
   render_table_section_features section
     (J.json_as_arr_finish (J.JOk (field section "features") 0))
 
-render_table_section_features section J.JVNil = "(pas de tableau)\\n"
+render_table_section_features section J.JVNil = "(pas de tableau)\n"
 render_table_section_features section (J.JVCons _ _) = (render_table_nonempty section)
 render_table_nonempty section =
   (cat4
