@@ -195,13 +195,13 @@ pub fn checkUnboundV2(
 
     // Passe 1 : collecter définitions
     for (roots) |rid| {
-        try collectDefsV2(store, rid, &defined);
+        try collectDefsV2(store, rid, &defined, 0);
     }
 
     // Passe 2 : walker références
     var errors: usize = 0;
     for (roots) |rid| {
-        try walkRefsV2(store, rid, &defined, &errors, positions, diagnostics);
+        try walkRefsV2(store, rid, &defined, &errors, positions, diagnostics, 0);
     }
     return errors;
 }
@@ -224,7 +224,8 @@ fn isFilteredV2(name: []const u8) bool {
     return false;
 }
 
-fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void)) !void {
+fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(void), depth: u32) !void {
+    if (depth > 500) return error.NestingTooDeep;
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
@@ -233,7 +234,7 @@ fn collectDefsV2(store: *expr.Store, id: expr.Id, defined: *std.StringHashMap(vo
                 const name = store.interner.resolve(node.payload);
                 if (name.len > 0) try defined.put(name, {});
             }
-            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined);
+            for (store.spanSliceConst(node.span_a)) |c| try collectDefsV2(store, c, defined, depth + 1);
             for (store.spanSliceConst(node.span_b)) |c| try collectDefsV2(store, c, defined);
         },
         else => {
@@ -250,7 +251,9 @@ fn walkRefsV2(
     errors: *usize,
     positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
     diagnostics: *DiagnosticList,
+    depth: u32,
 ) !void {
+    if (depth > 500) return error.NestingTooDeep;
     if (id >= store.len()) return;
     const node = store.get(id);
     switch (node.tag) {
@@ -275,7 +278,7 @@ fn walkRefsV2(
         },
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
-            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_a)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics, depth + 1);
             for (store.spanSliceConst(node.span_b)) |c| try walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
         else => {
