@@ -253,8 +253,6 @@ verify_rev tcc "TCC" "$TCC_COMMIT"
 
 
 #─── Build via zig build ───
-cp core/test_suite.hvn src/vessel/public/test_suite.hvn
-
 # WASM : optionnel, desactive via HEAVEN_NO_WASM=1.
 # Mis a jour 2026-11-17 : wasm32-freestanding COMPILE sans erreur, en
 # Debug comme en ReleaseSmall (mesure Guix / Zig 0.15.2). L'ancien
@@ -268,7 +266,6 @@ if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
 else
     echo "[FORGE] Building wasm (nécessaire pour @embedFile)..."
     zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
-    cp zig-out/bin/heaven-freestanding.wasm src/vessel/public/heaven.wasm
     mkdir -p site/repl
     cp zig-out/bin/heaven-freestanding.wasm site/repl/heaven.wasm
 fi
