@@ -194,3 +194,23 @@ dns_qname_256 _ =
   (string_of_bytes buf 268)
 
 test "dns rejects 256-octet encoded QNAME boundary": D.dns_qname_scan (string_ptr (dns_qname_256 0)) 12 268 0 == (0 - 1)
+
+dns_owner_bcom _ =
+  string_concat (@char_string 1)
+    (string_concat "b"
+      (string_concat (@char_string 3)
+        (string_concat "com" (@char_string 0))))
+
+dns_wrong_answer_owner _ =
+  dns_wrong_answer_owner_build (dns_fake 0)
+
+dns_wrong_answer_owner_build response =
+  string_concat
+    (string_substring response 0 23)
+    (string_concat
+      (dns_owner_bcom 0)
+      (string_substring response 25 14))
+
+test "dns accepts A answer owned by queried QNAME": D.dns_first_a_ip_for_query (dns_fake 0) (dns_query_fake 0) == 1572395042
+test "dns rejects A answer with unrelated owner name": D.dns_first_a_ip (dns_wrong_answer_owner 0) == (0 - 1)
+test "dns query-aware parser rejects unrelated answer owner": D.dns_first_a_ip_for_query (dns_wrong_answer_owner 0) (dns_query_fake 0) == (0 - 1)
