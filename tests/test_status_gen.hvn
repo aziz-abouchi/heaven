@@ -6,5 +6,5 @@ test "status tier partial": (Status.status_tier "partiel") == "⚠️"
 test "status tier unknown is preserved": (Status.status_tier "experimental") == "experimental"
 test "status table pipe escaping": (string_length (Status.status_escape "left|right")) == 11
 test "status trailing whitespace is normalized": (Status.status_trim "value  ") == "value\n"
-test "status three-column header is stable": (Status.status_table_header 3) == "| Élément | Statut | Note |\\n|---|---|---|\\n"
-test "status four-column header is stable": (Status.status_table_header 4) == "| Élément | Statut | Preuve | Limitation |\\n|---|---|---|---|\\n"
+test "status three-column header is stable": (Status.status_table_header 3) == "| Élément | Statut | Note |\n|---|---|---|\n"
+test "status four-column header is stable": (Status.status_table_header 4) == "| Élément | Statut | Preuve | Limitation |\n|---|---|---|---|\n"
