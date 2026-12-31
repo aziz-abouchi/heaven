@@ -3992,7 +3992,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd_node = store.get(fd_value);
         if (fd_node.tag != .lit) return error.TypeError;
         const fd_lit = store.lits.items[fd_node.aux];
-        if (fd_lit != .int or fd_lit.int < 0) return error.InvalidInput;
+        if (fd_lit != .int or fd_lit.int < 0 or fd_lit.int > std.math.maxInt(u32)) return error.InvalidInput;
         platform.net.close(fd_lit.int);
         return try store.lit(.{ .int = 0 });
     }
