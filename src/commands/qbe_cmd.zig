@@ -11,11 +11,6 @@ const std = @import("std");
 const platform = @import("platform");
 const builtin = @import("builtin");
 
-/// getenv portable : en freestanding (wasm), retourne null.
-fn getenvSafe(key: []const u8) ?[]const u8 {
-    if (comptime builtin.os.tag == .freestanding) return null;
-    return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
-}
 const expr = @import("expr");
 const parse = @import("parse");
 const heaven_expr = @import("heaven_expr");
@@ -362,7 +357,7 @@ pub fn runCompileQbe(
     }
 
     // 7. cc -> prog (natif seulement)
-    if (getenvSafe("HEAVEN_NO_LIBC") != null) {
+    if (platform.hasEnvVar("HEAVEN_NO_LIBC")) {
         // Mode freestanding : stubs asm + pas de libc.
         const root = try std.fs.cwd().realpathAlloc(alloc, ".");
         defer alloc.free(root);
