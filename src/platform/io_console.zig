@@ -120,3 +120,9 @@ pub fn readLine(alloc: std.mem.Allocator) ![]u8 {
         line;
     return try alloc.dupe(u8, line_clean);
 }
+
+test "getenvOwned returns null for an absent variable" {
+    const value = try getenvOwned(std.testing.allocator, "HEAVEN_TEST_ENV_MISSING_7F3A9C21");
+    defer if (value) |bytes| std.testing.allocator.free(bytes);
+    try std.testing.expect(value == null);
+}
