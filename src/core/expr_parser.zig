@@ -519,6 +519,13 @@ pub const ExprParser = struct {
                         start = idx + 1;
                     }
                 },
+                '\n', '\r' => {
+                    if (depth == 0 and in_token) {
+                        try tokens.append(self.allocator, inner[start..idx]);
+                        in_token = false;
+                        start = idx + 1;
+                    }
+                },
                 else => {
                     if (depth == 0 and !in_token) {
                         start = idx;

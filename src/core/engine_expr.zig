@@ -3008,7 +3008,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         if (fn_def.ctor_arity) |arity| {
             if (args_snap.len != arity) {
-                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\n", .{ arity, args_snap.len });
+                debugPrint("--> ArityMismatch constructeur `{s}`: attendu {d}, reçu {d}\n", .{ op, arity, args_snap.len });
                 return error.ArityMismatch;
             }
             const op_sym = store.interner.lookup(op) orelse return error.UnknownSymbol;
@@ -4232,6 +4232,47 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         }
     }
 
+    // ═══ ENV-BOUND LAMBDA : (f arg) où f est une lambda dans l'env ═══
+    // Permet la récursion locale : (let fact (lambda n ...) (fact 5))
+    // L'engine résout fact via l'env, applique la lambda récursivement.
+    if (std.mem.eql(u8, op, "emit_fn")) {
+        if (store.interner.lookup(op)) |debug_sym| {
+            if (env.get(debug_sym)) |debug_bound| {
+                const debug_node = store.get(debug_bound);
+                std.debug.print(
+                    "[B3.3_BIND] emit_fn trouve, tag={s}, args={d}\n",
+                    .{ @tagName(debug_node.tag), args_snap.len },
+                );
+            } else {
+                std.debug.print("[B3.3_BIND] emit_fn absent de env\n", .{});
+            }
+        } else {
+            std.debug.print("[B3.3_BIND] symbole emit_fn absent\n", .{});
+        }
+    }
+
+    if (store.interner.lookup(op)) |op_sym| {
+        if (env.get(op_sym)) |bound| {
+            platform.dbg("[engine-lambda] op='{s}' found!\n", .{op});
+            const bound_node = store.get(bound);
+            if (bound_node.tag == .lambda and args_snap.len == 1) {
+                // Argument evaluation can reallocate store.pool.
+                const lam_body = try store.snapshotArgs(
+                    engine.allocator,
+                    bound_node.span_a.slice(store.pool.items),
+                );
+                defer engine.allocator.free(lam_body);
+                if (lam_body.len == 1) {
+                    const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
+                    try env.put(bound_node.payload, arg_val);
+                    // (defer delete retiré : thunk)
+                    return evaluate(store, env, engine, lam_body[0], depth + 1);
+                }
+            }
+        }
+    }
+
+
     if (args_snap.len != 2) return error.ArityMismatch;
 
     const a = try evaluate(store, env, engine, args_snap[0], depth + 1);
@@ -4256,29 +4297,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "<=") or std.mem.eql(u8, op, "le")) return evalCmp(store, a, b, .le);
     if (std.mem.eql(u8, op, ">=") or std.mem.eql(u8, op, "ge")) return evalCmp(store, a, b, .ge);
 
-    // ═══ ENV-BOUND LAMBDA : (f arg) où f est une lambda dans l'env ═══
-    // Permet la récursion locale : (let fact (lambda n ...) (fact 5))
-    // L'engine résout fact via l'env, applique la lambda récursivement.
-    if (store.interner.lookup(op)) |op_sym| {
-        if (env.get(op_sym)) |bound| {
-            platform.dbg("[engine-lambda] op='{s}' found!\n", .{op});
-            const bound_node = store.get(bound);
-            if (bound_node.tag == .lambda and args_snap.len == 1) {
-                // Argument evaluation can reallocate store.pool.
-                const lam_body = try store.snapshotArgs(
-                    engine.allocator,
-                    bound_node.span_a.slice(store.pool.items),
-                );
-                defer engine.allocator.free(lam_body);
-                if (lam_body.len == 1) {
-                    const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
-                    try env.put(bound_node.payload, arg_val);
-                    // (defer delete retiré : thunk)
-                    return evaluate(store, env, engine, lam_body[0], depth + 1);
-                }
-            }
-        }
-    }
 
 
     if (std.mem.eql(u8, op, "@fs_read")) {
