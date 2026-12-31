@@ -242,7 +242,7 @@ pub fn main() !void {
     // Opt-in process-wide accounting. Keep the normal allocator path untouched
     // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
     // generic allocator cannot observe semantic copy operations.
-    const allocation_stats_enabled = platform.getenvEquals("HEAVEN_ALLOC_STATS", "1");
+    const allocation_stats_enabled = try platform.getenvEquals("HEAVEN_ALLOC_STATS", "1");
     var allocation_stats = counting_allocator.CountingAllocator.init(base_allocator);
     const allocator = if (allocation_stats_enabled) allocation_stats.allocator() else base_allocator;
     defer if (allocation_stats_enabled) {
@@ -834,7 +834,7 @@ pub fn main() !void {
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
     // (used by scripts/doctest.py to pipe commands). =1 or any other
     // non-empty value forces server mode. Absent = auto (TTY check).
-    const force_repl = platform.getenvEquals("HEAVEN_NO_REPL", "0");
+    const force_repl = try platform.getenvEquals("HEAVEN_NO_REPL", "0");
     const force_server = try platform.getenvFlagEnabled("HEAVEN_NO_REPL");
     const is_interactive = force_repl or (if (force_server) false else is_tty);
 
