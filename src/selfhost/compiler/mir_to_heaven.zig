@@ -244,13 +244,37 @@ test "Thin Bridge E2E: MIR to QBE via Heaven emitter" {
     }
 
 
-    // 3. Construire le premier corpus commun i64 :
-    // fn test_fn() { x = 40; y = 2; result = x + y; ret result }
-    const instr1 = try mkConst(heaven.store, "x", 40);
-    const instr2 = try mkConst(heaven.store, "y", 2);
-    const instr3 = try mkBinop(heaven.store, "Add", "result", "x", "y");
-    const instr4 = try mkRet(heaven.store, "result");
-    const body_list = try mkInstrList(heaven.store, &.{ instr1, instr2, instr3, instr4 });
+    // 3. Charger le même corpus C01 que le backend Zig.
+    var corpus_instrs: std.ArrayListUnmanaged(expr.Id) = .{};
+    defer corpus_instrs.deinit(allocator);
+    const corpus = @embedFile("../../../tests/backend/mir_qbe_common.tsv");
+    var expected: ?i64 = null;
+    var lines = std.mem.splitScalar(u8, corpus, '\n');
+    while (lines.next()) |line| {
+        const trimmed = std.mem.trim(u8, line, " \t\r");
+        if (trimmed.len == 0 or trimmed[0] == '#') continue;
+        var fields = std.mem.tokenizeScalar(u8, trimmed, '|');
+        const op = fields.next() orelse continue;
+        if (std.mem.eql(u8, op, "const_int")) {
+            const dst = fields.next() orelse return error.InvalidCorpus;
+            const value = try std.fmt.parseInt(i64, fields.next() orelse return error.InvalidCorpus, 10);
+            try corpus_instrs.append(allocator, try mkConst(heaven.store, dst, value));
+        } else if (std.mem.eql(u8, op, "add")) {
+            const dst = fields.next() orelse return error.InvalidCorpus;
+            const lhs = fields.next() orelse return error.InvalidCorpus;
+            const rhs = fields.next() orelse return error.InvalidCorpus;
+            try corpus_instrs.append(allocator, try mkBinop(heaven.store, "Add", dst, lhs, rhs));
+        } else if (std.mem.eql(u8, op, "ret")) {
+            const reg = fields.next() orelse return error.InvalidCorpus;
+            try corpus_instrs.append(allocator, try mkRet(heaven.store, reg));
+        } else if (std.mem.eql(u8, op, "expected")) {
+            expected = try std.fmt.parseInt(i64, fields.next() orelse return error.InvalidCorpus, 10);
+        } else {
+            return error.UnsupportedCorpusOpcode;
+        }
+    }
+    try std.testing.expectEqual(@as(?i64, 42), expected);
+    const body_list = try mkInstrList(heaven.store, corpus_instrs.items);
     const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{}, body_list);
 
     // 4. Construire l'application : (emit_fn <mir_fn>)
