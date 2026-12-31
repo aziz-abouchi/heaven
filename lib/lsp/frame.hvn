@@ -71,8 +71,29 @@ parse_len_from_sep s off sep =
   else if sep - off > 8192 then 0 - 1
   else parse_len_checked_digits s (off + 16) sep 0 0
 
+parse_frame_from_checked s off =
+  parse_frame_from_sep s off (find_sep_from s off)
+
+parse_frame_from_sep s off sep =
+  parse_frame_from_values s off sep (parse_len_from_sep s off sep)
+
+parse_frame_from_values s off sep declared =
+  if frame_valid_from_bounds s off sep declared then
+    (pair true (pair (string_substring s (sep + 4) declared) (sep + 4 + declared)))
+  else (pair false (pair "" (0 - 1)))
+
 frame_valid_from s off =
-  frame_valid_from_bounds s off (find_sep_from s off) (parse_len_from s off)
+  frame_from_valid (parse_frame_from_checked s off)
+
+parse_body_from_checked s off =
+  frame_from_body (parse_frame_from_checked s off)
+
+frame_next_offset s off =
+  frame_from_next (parse_frame_from_checked s off)
+
+frame_from_valid (pair valid _) = valid
+frame_from_body (pair _ (pair body _)) = body
+frame_from_next (pair _ (pair _ next)) = next
 
 frame_valid_from_bounds s off sep declared =
   if off < 0 then false
@@ -81,21 +102,6 @@ frame_valid_from_bounds s off sep declared =
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
-
-parse_body_from_checked s off =
-  if frame_valid_from s off then
-    parse_body_from_checked_at s off (find_sep_from s off) (parse_len_from s off)
-  else ""
-
-parse_body_from_checked_at s off sep declared =
-  string_substring s (sep + 4) declared
-
-frame_next_offset s off =
-  if frame_valid_from s off then
-    frame_next_offset_valid s off (find_sep_from s off) (parse_len_from s off)
-  else 0 - 1
-
-frame_next_offset_valid s off sep declared = sep + 4 + declared
 
 -- Checked parsing computes the separator and decimal length once.
 -- This avoids rescanning the complete frame during validation and extraction.
