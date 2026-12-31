@@ -955,3 +955,40 @@ test "MIR SSA validator rejects a phi missing a predecessor input" {
         mir.mir_validate.validateSsa(&mf, &.{}),
     );
 }
+
+
+test "MIR compileWhile branches from the final block of a nested if condition" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const condition = try store.apply(
+        try store.sym("if"),
+        &.{ try store.boolean(true), try store.boolean(false), try store.boolean(true) },
+    );
+    const body = try store.int(0);
+    const loop = try store.apply(try store.sym("while"), &.{ condition, body });
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    var locals = std.AutoHashMap(u32, mir.Reg).init(alloc);
+    defer locals.deinit();
+
+    const entry = try mf.newBlock();
+    var current = entry;
+    _ = try mf.compileExpr(&store, loop, &current, locals);
+
+    // The nested if's merge block contains a phi. It must remain the source
+    // of the while branch instead of being orphaned by overwriting cond_block.
+    var found_phi_branch = false;
+    for (mf.blocks.items) |block| {
+        var has_phi = false;
+        for (block.instrs.items) |instruction| {
+            if (instruction == .phi) has_phi = true;
+        }
+        if (has_phi and block.terminator == .branch) found_phi_branch = true;
+    }
+    try std.testing.expect(found_phi_branch);
+    try mir.mir_validate.validateSsa(&mf, &.{});
+}
