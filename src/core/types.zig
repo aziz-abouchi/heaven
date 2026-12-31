@@ -2638,8 +2638,8 @@ test "LinearChecker rejects and reports uses without declarations" {
 
     const diagnostics = try checker.formatErrors(std.testing.allocator);
     defer std.testing.allocator.free(diagnostics);
-    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "undeclared is used but not declared\\n") != null);
-    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "\\\\n") == null);
+    try std.testing.expect(std.mem.endsWith(u8, diagnostics, "undeclared is used but not declared\n"));
+    try std.testing.expect(std.mem.indexOfScalar(u8, diagnostics, 92) == null);
 }
 
 test "LinearChecker reports a concrete duplicate-use violation" {
