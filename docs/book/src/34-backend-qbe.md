@@ -11,6 +11,28 @@
       → mir_qbe.emitQbe → SSA QBE (prog.ssa)
       → qbe-1.3/prog.ssa → prog.s → cc → binaire natif
 
+## Émetteur QBE écrit en Heaven — Thin Bridge en cours
+
+La PR [#1068](https://github.com/aziz-abouchi/heaven/pull/1068) vise à déplacer
+la logique d'émission QBE dans `src/selfhost/compiler/mir_extended_v4.hvn`.
+Le module Zig `mir_to_heaven.zig` sert d'adaptateur : il construit les valeurs
+ADT Heaven correspondant au MIR, puis l'évaluation appelle `emit_fn`.
+
+Ce découpage est volontairement transitoire : Zig peut encore fournir
+l'amorçage et l'adaptation des données, mais la logique de traduction doit
+appartenir à Heaven. Les arités ADT et la fidélité structurelle sont des
+invariants stricts ; une valeur incorrecte doit être rejetée avec un diagnostic
+précis, jamais réparée silencieusement.
+
+**État de la PR au 2026-12-31 :** le test E2E échoue encore sur
+`error.ArityMismatch`. Le run CI observé sur `1661eca` échoue avant les tests
+pendant la compilation WASM freestanding. Un correctif de compilation
+conditionnelle des diagnostics (`b12d77d`) a été poussé après ce run, sans
+validation CI confirmée à cette date. Le pont n'est donc pas déclaré
+fonctionnel ou fusionnable.
+
+Contrat détaillé : [Thin Bridge MIR → Heaven → QBE](../../spec/_thin_bridge_mir_qbe.md).
+
 ## Opcodes MIR
 
     Instr = union(enum) {
