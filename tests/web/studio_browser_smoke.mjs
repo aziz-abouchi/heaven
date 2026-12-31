@@ -62,6 +62,7 @@ try {
   });
   assert.equal(await editor.inputValue(), localSource, 'local import must populate only the scratch editor');
   assert.match(await page.locator('#editor-state').innerText(), /Imported locally: imported.hvn/);
+  assert.doesNotMatch(await page.locator('#editor-state').innerText(), /Modified locally/, 'a successful import establishes a clean scratch baseline');
 
   await page.locator('#local-file').setInputFiles({
     name: 'invalid.hvn',
