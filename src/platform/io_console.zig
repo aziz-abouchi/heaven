@@ -9,14 +9,6 @@ pub fn dbg(comptime fmt: []const u8, args: anytype) void {
     if (debug_enabled) std.debug.print(fmt, args);
 }
 
-pub fn getenv(key: []const u8) ?[]const u8 {
-    if (comptime target.is_windows) {
-        return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
-    } else {
-        return std.posix.getenv(key);
-    }
-}
-
 /// Read an environment value with explicit ownership.
 ///
 /// Unlike getenv(), the returned bytes always belong to the caller and must
