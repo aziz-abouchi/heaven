@@ -45,12 +45,34 @@ pub const target = struct {
 pub const allocator = std.heap.wasm_allocator;
 
 // ─── io : fd_write/read WASI ───────────────────────────────────
+fn checkReadErrno(errno: errno_t) error{ReadFailed}!void {
+    if (errno != 0) return error.ReadFailed;
+}
+
+fn checkWriteErrno(errno: errno_t) error{WriteFailed}!void {
+    if (errno != 0) return error.WriteFailed;
+}
+
+test "WASI stream errno is not reported as successful I/O" {
+    try checkReadErrno(0);
+    try checkWriteErrno(0);
+    try std.testing.expectError(error.ReadFailed, checkReadErrno(29));
+    try std.testing.expectError(error.WriteFailed, checkWriteErrno(29));
+}
+
 pub const io = struct {
     fn writeFd(fd: fd_t, bytes: []const u8) void {
-        if (bytes.len == 0) return;
-        var iov = ciovec_t{ .buf = bytes.ptr, .buf_len = bytes.len };
-        var n: usize = 0;
-        _ = fd_write(fd, @ptrCast(&iov), 1, &n);
+        var offset: usize = 0;
+        while (offset < bytes.len) {
+            var iov = ciovec_t{
+                .buf = bytes[offset..].ptr,
+                .buf_len = bytes.len - offset,
+            };
+            var n: usize = 0;
+            checkWriteErrno(fd_write(fd, @ptrCast(&iov), 1, &n)) catch return;
+            if (n == 0 or n > bytes.len - offset) return;
+            offset += n;
+        }
     }
 
     pub fn print(comptime fmt: []const u8, args: anytype) void {
@@ -69,8 +91,9 @@ pub const io = struct {
         var tmp: [4096]u8 = undefined;
         var iov = iovec_t{ .buf = &tmp, .buf_len = tmp.len };
         var n: usize = 0;
-        if (fd_read(0, @ptrCast(&iov), 1, &n) != 0) return error.ReadFailed;
+        try checkReadErrno(fd_read(0, @ptrCast(&iov), 1, &n));
         if (n == 0) return error.EndOfStream;
+        if (n > tmp.len) return error.ReadFailed;
         var line = tmp[0..n];
         if (line.len > 0 and line[line.len - 1] == '\n') line = line[0 .. line.len - 1];
         return a.dupe(u8, line);
@@ -91,39 +114,91 @@ pub const debug = struct {
 };
 
 pub fn writeStdout(buf: []const u8) !usize {
-    if (buf.len == 0) return 0;
-    var iov = ciovec_t{ .buf = buf.ptr, .buf_len = buf.len };
-    var n: usize = 0;
-    _ = fd_write(1, @ptrCast(&iov), 1, &n);
-    return n;
+    var offset: usize = 0;
+    while (offset < buf.len) {
+        var iov = ciovec_t{
+            .buf = buf[offset..].ptr,
+            .buf_len = buf.len - offset,
+        };
+        var n: usize = 0;
+        try checkWriteErrno(fd_write(1, @ptrCast(&iov), 1, &n));
+        if (n == 0 or n > buf.len - offset) return error.WriteFailed;
+        offset += n;
+    }
+    return offset;
 }
 
 pub fn readStdin(buf: []u8) !usize {
     if (buf.len == 0) return 0;
     var iov = iovec_t{ .buf = buf.ptr, .buf_len = buf.len };
     var n: usize = 0;
-    _ = fd_read(0, @ptrCast(&iov), 1, &n);
+    try checkReadErrno(fd_read(0, @ptrCast(&iov), 1, &n));
+    if (n > buf.len) return error.ReadFailed;
     return n;
 }
 
-pub fn getenv(_: []const u8) ?[]const u8 { return null; }
+pub fn hasEnvVar(_: []const u8) bool { return false; }
+pub fn getenvEquals(_: []const u8, _: []const u8) !bool { return false; }
+pub fn getenvFlagEnabled(_: []const u8) !bool { return false; }
 
 // ─── fs : path_open + fd_read ─────────────────────────────────
 pub const fs = struct {
     pub const File = struct {
-        pub const OpenError = error{ FileNotFound, AccessDenied, Unsupported };
+        fd: fd_t,
+        pub const OpenError = error{ FileNotFound, AccessDenied, OpenFailed, Unsupported };
         pub const ReadError = error{ ReadFailed, EndOfStream, FileTooBig, Unsupported };
         pub const WriteError = error{ WriteFailed, Unsupported };
-        pub fn close(_: *const File) void {}
-        pub fn writeAll(_: *const File, _: []const u8) !void { return error.Unsupported; }
+
+        /// Close the descriptor acquired by Dir.openFile.
+        pub fn close(self: *const File) void {
+            _ = fd_close(self.fd);
+        }
+
+        pub fn writeAll(_: *const File, _: []const u8) !void {
+            return error.Unsupported;
+        }
     };
+
+    // WASI preview1 errno values from wasi/api.h.
+    // Preserve the distinction between absent paths, denied authority,
+    // and all other host-side failures.
+    fn mapOpenErrno(errno: errno_t) error{FileNotFound, AccessDenied, OpenFailed}!void {
+        return switch (errno) {
+            0 => {},
+            2, 63, 76 => error.AccessDenied, // ACCES, PERM, NOTCAPABLE
+            44 => error.FileNotFound, // NOENT
+            else => error.OpenFailed,
+        };
+    }
+
+    test "WASI path_open preserves errno categories" {
+        try mapOpenErrno(0);
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(2));
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(63));
+        try std.testing.expectError(error.AccessDenied, mapOpenErrno(76));
+        try std.testing.expectError(error.FileNotFound, mapOpenErrno(44));
+        try std.testing.expectError(error.OpenFailed, mapOpenErrno(29));
+    }
 
     fn openRead(p: []const u8) !fd_t {
         var fd: fd_t = 0;
         const RIGHTS_READ: rights_t = 2;
         const err = path_open(3, 0, p.ptr, p.len, 0, RIGHTS_READ, 0, 0, &fd);
-        if (err != 0) return error.FileNotFound;
+        try mapOpenErrno(err);
         return fd;
+    }
+
+    fn boundedReadLen(max: usize, current: usize, buffer_len: usize) usize {
+        // Read at most one byte beyond the limit to distinguish an exact-size
+        // file from an oversized file without buffering unbounded input.
+        return @min(buffer_len, (max - current) +| 1);
+    }
+
+    test "WASI bounded reads accept exact limit and detect one extra byte" {
+        try std.testing.expectEqual(@as(usize, 1), boundedReadLen(0, 0, 4096));
+        try std.testing.expectEqual(@as(usize, 1), boundedReadLen(4, 4, 4096));
+        try std.testing.expectEqual(@as(usize, 3), boundedReadLen(4, 2, 4096));
+        try std.testing.expectEqual(@as(usize, 5), boundedReadLen(4, 0, 5));
     }
 
     const Dir = struct {
@@ -134,18 +209,22 @@ pub const fs = struct {
             errdefer out.deinit(a);
             var chunk: [4096]u8 = undefined;
             while (true) {
-                if (out.items.len >= max) return error.FileTooBig;
-                var iov = iovec_t{ .buf = &chunk, .buf_len = chunk.len };
+                const remaining = max - out.items.len;
+                // Read at most one byte past the remaining budget. That byte
+                // distinguishes exact EOF at max from a file exceeding max;
+                // it is never appended to the returned buffer.
+                const read_len = boundedReadLen(max, out.items.len, chunk.len);
+                var iov = iovec_t{ .buf = &chunk, .buf_len = read_len };
                 var n: usize = 0;
                 if (fd_read(fd, @ptrCast(&iov), 1, &n) != 0) return error.ReadFailed;
                 if (n == 0) break;
+                if (n > remaining) return error.FileTooBig;
                 try out.appendSlice(a, chunk[0..n]);
             }
             return out.toOwnedSlice(a);
         }
         pub fn openFile(_: Dir, p: []const u8, _: anytype) !File {
-            _ = try openRead(p);
-            return File{};
+            return .{ .fd = try openRead(p) };
         }
         pub fn createFile(_: Dir, _: []const u8, _: anytype) !File {
             return error.Unsupported;
@@ -154,10 +233,11 @@ pub const fs = struct {
     pub fn cwd() Dir { return .{}; }
 
     pub const path = std.fs.path;
-}
+};
 
-/// Environment variables are unavailable on this target.
-pub fn hasEnvVar(_: []const u8) bool { return false; }
+pub fn getenvOwned(_: std.mem.Allocator, _: []const u8) !?[]u8 {
+    return null;
+}
 
 pub fn readFileAllocCwd(a: std.mem.Allocator, p: []const u8, m: usize) ![]u8 {
     return fs.cwd().readFileAlloc(a, p, m);
@@ -252,6 +332,9 @@ pub const profiler = struct {
         utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         stime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         maxrss: u64 = 0,
+        // WASI Preview 1 exposes no process RSS counter. Keep the
+        // normalized field present and zero so the profiler reports null.
+        max_rss_bytes: usize = 0,
     };
     pub fn getResourceUsage() ResourceUsage { return .{}; }
 };
