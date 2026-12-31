@@ -107,7 +107,23 @@ test "typeSize counts only actual applied type arguments" {
     try std.testing.expectEqual(@as(u32, 9), typeSize(allocator, &store, tuple_type));
 }
 
-pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32 {
+pub const TypeSizeError = error{
+    InvalidExprId,
+    InvalidSymbolId,
+    InvalidTypeShape,
+    CyclicType,
+    SizeOverflow,
+    ExtensionNotLowered,
+    OutOfMemory,
+};
+
+/// Calcule la taille structurelle d'un type Core connu.
+/// Ce résultat n'est pas une disposition mémoire ABI.
+pub fn typeSizeChecked(
+    allocator: std.mem.Allocator,
+    store: *const Store,
+    ty: Type,
+) TypeSizeError!u32 {
     const Work = struct {
         id: Id,
         exit: bool = false,
@@ -117,7 +133,7 @@ pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32
     var active = std.AutoHashMapUnmanaged(Id, void){};
     defer active.deinit(allocator);
 
-    pending.append(allocator, .{ .id = ty }) catch return 1;
+    try pending.append(allocator, .{ .id = ty });
     var total: u32 = 0;
 
     while (pending.items.len != 0) {
@@ -127,44 +143,33 @@ pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32
             continue;
         }
 
-        // Invalid references and cycles are malformed Core, not valid layouts.
-        // Preserve the legacy non-failing API with its conservative fallback.
-        if (work.id == expr.NULL or work.id >= store.len()) {
-            total = saturatingSizeAdd(total, 1);
-            continue;
-        }
-        if (active.contains(work.id)) {
-            total = saturatingSizeAdd(total, 1);
-            continue;
-        }
+        if (work.id == expr.NULL or work.id >= store.len())
+            return error.InvalidExprId;
+        if (active.contains(work.id))
+            return error.CyclicType;
 
         const node = store.get(work.id);
         switch (node.tag) {
             .sym => {
-                if (node.payload >= store.interner.list.items.len) {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
-                }
+                if (node.payload >= store.interner.list.items.len)
+                    return error.InvalidSymbolId;
                 const name = store.interner.resolve(node.payload);
                 const size: u32 = if (std.mem.eql(u8, name, "Int")) 8 else if (std.mem.eql(u8, name, "Bool")) 1 else if (std.mem.eql(u8, name, "Float")) 8 else if (std.mem.eql(u8, name, "Unit")) 0 else if (std.mem.eql(u8, name, "String")) 16 else 1;
-                total = saturatingSizeAdd(total, size);
+                total = std.math.add(u32, total, size) catch return error.SizeOverflow;
             },
             .apply => {
-                if (node.payload == expr.NULL or node.payload >= store.len()) {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
-                }
+                if (node.payload == expr.NULL or node.payload >= store.len())
+                    return error.InvalidExprId;
                 const func_node = store.get(node.payload);
-                if (func_node.tag != .sym or func_node.payload >= store.interner.list.items.len) {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
-                }
+                if (func_node.tag != .sym)
+                    return error.InvalidTypeShape;
+                if (func_node.payload >= store.interner.list.items.len)
+                    return error.InvalidSymbolId;
+
                 const span_start: usize = node.span_a.start;
                 const span_len: usize = node.span_a.len;
-                if (span_start > store.pool.items.len or span_len > store.pool.items.len - span_start) {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
-                }
+                if (span_start > store.pool.items.len or span_len > store.pool.items.len - span_start)
+                    return error.InvalidExprId;
                 const all_args = store.pool.items[span_start .. span_start + span_len];
                 const args = if (all_args.len != 0 and all_args[0] == node.payload) all_args[1..] else all_args;
                 const func_name = store.interner.resolve(func_node.payload);
@@ -172,49 +177,42 @@ pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32
                 var children: []const Id = &.{};
                 var overhead: u32 = 0;
                 if (std.mem.eql(u8, func_name, "List")) {
-                    if (args.len != 1) {
-                        total = saturatingSizeAdd(total, 1);
-                        continue;
-                    }
+                    if (args.len != 1) return error.InvalidTypeShape;
                     children = args;
                     overhead = 8;
                 } else if (std.mem.eql(u8, func_name, "Tuple")) {
                     children = args;
                 } else if (std.mem.eql(u8, func_name, "->")) {
-                    if (args.len < 2) {
-                        total = saturatingSizeAdd(total, 16);
-                        continue;
-                    }
-                    children = args[args.len - 2 ..];
+                    if (args.len != 2) return error.InvalidTypeShape;
+                    children = args;
                 } else {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
+                    return error.ExtensionNotLowered;
                 }
 
-                var valid = true;
                 for (children) |child| {
-                    if (child == expr.NULL or child >= store.len()) {
-                        valid = false;
-                        break;
-                    }
+                    if (child == expr.NULL or child >= store.len())
+                        return error.InvalidExprId;
                 }
-                if (!valid) {
-                    total = saturatingSizeAdd(total, 1);
-                    continue;
-                }
-                total = saturatingSizeAdd(total, overhead);
-                active.put(allocator, work.id, {}) catch return 1;
-                pending.append(allocator, .{ .id = work.id, .exit = true }) catch return 1;
+                total = std.math.add(u32, total, overhead) catch return error.SizeOverflow;
+                try active.put(allocator, work.id, {});
+                errdefer _ = active.remove(work.id);
+                try pending.append(allocator, .{ .id = work.id, .exit = true });
                 var i = children.len;
                 while (i > 0) {
                     i -= 1;
-                    pending.append(allocator, .{ .id = children[i] }) catch return 1;
+                    try pending.append(allocator, .{ .id = children[i] });
                 }
             },
-            else => total = saturatingSizeAdd(total, 1),
+            else => return error.ExtensionNotLowered,
         }
     }
     return total;
+}
+
+/// Compatibilité historique : les appelants qui ne peuvent pas propager
+/// d'erreur conservent le fallback conservateur 1. Préférer typeSizeChecked.
+pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32 {
+    return typeSizeChecked(allocator, store, ty) catch 1;
 }
 
 fn saturatingSizeAdd(left: u32, right: u32) u32 {
