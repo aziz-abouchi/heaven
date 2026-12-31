@@ -1372,7 +1372,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     !self.deepScalar(store, args[0], &locals) and !self.deepScalar(store, args[1], &locals))
                 {
                     // Option consciente : comparer comme des entiers (comportement T16 historique).
-                    if (!platform.getenvEquals("HEAVEN_EQ_AS_INT", "1")) {
+                    if (!(try platform.getenvEquals("HEAVEN_EQ_AS_INT", "1"))) {
                         platform.debug.print("[MIR] egalite entre deux valeurs de type inconnu refusee (comparaison d'adresses non sure pour chaines et types algebriques). Utilisez (int_eq a b), (str_eq a b), comparez a un litteral, ou HEAVEN_EQ_AS_INT=1 pour comparer comme des entiers.\n", .{});
                         return error.UnsupportedExpr;
                     }
