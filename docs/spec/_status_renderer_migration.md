@@ -18,8 +18,9 @@ optional text field and empty feature list.
 - The Heaven JSON parser currently retains escaped string contents; complete
   JSON escape decoding is required before it can consume every possible
   status document losslessly.
-- The current tests cover only maturity labels, Markdown pipe escaping and
-  the empty document header.
+- Focused tests cover maturity labels, Markdown pipe escaping, empty tables,
+  and three-/four-column feature rows. Full-corpus differential coverage is
+  still missing.
 - The Python wrapper has not yet been changed to call this renderer.
 - No performance or memory improvement is claimed.
 
