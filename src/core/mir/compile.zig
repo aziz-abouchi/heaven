@@ -1372,10 +1372,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     !self.deepScalar(store, args[0], &locals) and !self.deepScalar(store, args[1], &locals))
                 {
                     // Option consciente : comparer comme des entiers (comportement T16 historique).
-                    const eq_as_int_env = try platform.getenvOwned(self.allocator, "HEAVEN_EQ_AS_INT");
-                    defer if (eq_as_int_env) |value| self.allocator.free(value);
-                    const eq_as_int = eq_as_int_env orelse "";
-                    if (!std.mem.eql(u8, eq_as_int, "1")) {
+                    if (!platform.getenvEquals("HEAVEN_EQ_AS_INT", "1")) {
                         platform.debug.print("[MIR] egalite entre deux valeurs de type inconnu refusee (comparaison d'adresses non sure pour chaines et types algebriques). Utilisez (int_eq a b), (str_eq a b), comparez a un litteral, ou HEAVEN_EQ_AS_INT=1 pour comparer comme des entiers.\n", .{});
                         return error.UnsupportedExpr;
                     }
