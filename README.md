@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
+> **État éditorial du README : 2027-01-01.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -187,7 +187,7 @@ python3 scripts/docgen.py --check
 python3 scripts/status_gen.py --check
 ```
 
-- Tests Zig : <!-- DOCGEN:tests_zig -->1080<!-- /DOCGEN -->.
+- Tests Zig : <!-- DOCGEN:tests_zig -->1080<!-- /DOCGEN -->/<!-- DOCGEN:tests_zig_total -->1081<!-- /DOCGEN -->.
 - Tests Heaven : <!-- DOCGEN:tests_heaven -->1946<!-- /DOCGEN --> au total.
 - Suite de régression : <!-- DOCGEN:test_regression -->97/97<!-- /DOCGEN -->.
 - Fichiers de tests : <!-- DOCGEN:test_files_count -->164<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1849/1849<!-- /DOCGEN -->.
@@ -331,7 +331,7 @@ Apache-2.0.
 Le projet Heaven a franchi des étapes majeures vers le self-hosting et la théorie des types :
 
 ### ✅ Fonctionnalités Validées
-- **Types Dépendants** : Support opérationnel pour les types dépendants (ex: `data Vec n`, `append : Vec n -> Vec m -> Vec (add n m)`). Le typechecker (`elab.zig`) gère déjà `Pi`, `Sigma` et l'unification arithmétique.
+- **Typage dépendant** : capacités partielles. Les signatures entièrement typées peuvent être conservées dans le Core, mais le `DependentChecker` ne prend pas encore en charge les constructions `Pi`, `Sigma` et `Vec` de manière générale ; ces opérations échouent explicitement avec `DependentTypingUnavailable` plutôt que de fabriquer un résultat.
 - **Compilation QBE** : Le binaire possède une commande `compile-qbe` mature qui génère des exécutables natifs via le backend QBE.
 - **Self-Hosting (Voie C)** : 
   - Émetteur QBE textuel écrit *en Heaven* (B3.1/B3.2), capable de générer des fonctions, appels, sauts (`jmp`, `jnz`) et allocations.
