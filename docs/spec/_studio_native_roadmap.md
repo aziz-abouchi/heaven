@@ -15,14 +15,18 @@
 | Surface | État observé | Limite explicite |
 |---|---|---|
 | `/hab`, `/hab/ide` | Servies par `core/http_server.hvn` | IDE = éditeur scratch ; pas de projet persistant |
-| Éditeur | Coloration Heaven et synchronisation du scroll | Pas encore de DocumentStore/workspace |
+| Éditeur | Coloration Heaven, scroll synchronisé, import/export local UTF-8 strict (1 Mio max) | Pas encore de DocumentStore/workspace ; les fichiers importés/exportés restent sous le contrôle explicite du navigateur |
 | `/hab/repl` | Page native de présentation | Pas encore de session REPL persistante |
 | `/hab/dashboard` | Page native de présentation | Pas de métriques synthétiques ni de backend de monitoring |
 | `/hab/docs` | Route de documentation | Ne vaut pas intégration LSP |
 | HTTP | Serveur natif `heaven --http-serve` | Durcissement framing/limites et cycle de vie à compléter |
 | VESSEL | Aucun chemin `vessel` dans l'arbre de la branche | PR #1014 doit encore passer la CI et être intégrée à `main` |
 
-Les routes, les réponses 404, l'asset CSS explicitement allowlisté et les tentatives de traversal ont des tests HTTP ; un smoke navigateur Playwright couvre le parcours de base. Les workflows de la PR doivent être verts sur le HEAD exact avant fusion.
+Les routes, les réponses 404, l'asset CSS explicitement allowlisté et les tentatives de traversal ont des tests HTTP ; le smoke Playwright couvre le parcours Studio, l'import UTF-8, le rejet des entrées invalides/surdimensionnées et l'export. Les workflows de la PR doivent être verts sur le HEAD exact avant fusion.
+
+### I/O local provisoire de l'éditeur
+
+`Import local` et `Export scratch` sont des opérations du navigateur uniquement : sélection explicite d'un fichier texte, décodage UTF-8 fatal, plafond de 1 Mio, puis téléchargement de `scratch.hvn`. Aucun octet n'est envoyé au serveur et aucune persistance implicite n'est promise. Ces commandes ne remplacent ni Open/Save natifs, ni un workspace Heaven ; elles restent séparées de ces actions et ne créent aucune capacité serveur.
 
 ## 3. Architecture cible
 
