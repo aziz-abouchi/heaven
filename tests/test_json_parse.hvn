@@ -110,6 +110,8 @@ test "json string rejects UTF-8 encoded surrogate": (json_error (JP.json_parse (
 test "json string rejects code point above U+10FFFF": (json_error (JP.json_parse (q + (raw_bytes4 244 144 128 128) + q) 0)) == true
 test "json string rejects truncated four-byte UTF-8": (json_error (JP.json_parse (q + (raw_bytes3 240 159 152) + q) 0)) == true
 test "json string rejects invalid continuation byte": (json_error (JP.json_parse (q + (raw_bytes3 226 40 172) + q) 0)) == true
+test "json string rejects invalid third UTF-8 byte": (json_error (JP.json_parse (q + (raw_bytes3 226 130 40) + q) 0)) == true
+test "json string rejects invalid four-byte continuation": (json_error (JP.json_parse (q + (raw_bytes4 240 159 40 128) + q) 0)) == true
 
 raw_utf8_cent = (raw_bytes2 194 162)
 raw_utf8_euro = (raw_bytes3 226 130 172)
