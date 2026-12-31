@@ -194,7 +194,7 @@ test "Thin Bridge: lower complete function" {
 // ============================================================
 const heaven_expr = @import("heaven_expr");
 
-test "Thin Bridge E2E C04: MIR arithmetic, bit and comparison corpus to QBE via Heaven emitter" {
+test "Thin Bridge E2E C04: SSA MIR arithmetic, bit and comparison corpus to QBE via Heaven emitter" {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
@@ -248,7 +248,7 @@ test "Thin Bridge E2E C04: MIR arithmetic, bit and comparison corpus to QBE via 
     }
 
 
-    // 3. Charger le même corpus C01 que le backend Zig.
+    // 3. Charger le même corpus SSA C04 que le backend Zig.
     var corpus_instrs: std.ArrayListUnmanaged(expr.Id) = .{};
     defer corpus_instrs.deinit(allocator);
     const corpus = @embedFile("../../../tests/backend/mir_qbe_common.tsv");
@@ -317,17 +317,18 @@ test "Thin Bridge E2E C04: MIR arithmetic, bit and comparison corpus to QBE via 
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "export function l $test_fn()") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%x =l copy 100") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%y =l copy 2") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp =l div %x, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l mul %tmp, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l rem %x, %z") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sub %tmp2, %tmp3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l and %result, %z") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l or %tmp3, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp =l shl %tmp2, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sar %tmp, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_tmp3 =w csltl %z, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l extsw %t_cmp_tmp3") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_result =w ceql %y, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l extsw %t_cmp_result") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_div =l div %x, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_mul =l mul %v_div, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_rem =l rem %x, %z") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_sub =l sub %v_mul, %v_rem") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_and =l and %v_sub, %z") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_or =l or %v_and, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_shl =l shl %v_or, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_shr =l sar %v_shl, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_v_lt =w csltl %z, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_lt =l extsw %t_cmp_v_lt") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_v_eq =w ceql %y, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%v_eq =l extsw %t_cmp_v_eq") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l and %v_lt, %v_eq") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
 }
