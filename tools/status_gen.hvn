@@ -7,7 +7,7 @@ import "tools/status_render.hvn" as SR
 import "stdlib/json/parse.hvn" as J
 
 status_gen_result source (J.JOk data pos) =
-  if ((J.json_skip source pos) == (string_length source)) && (SR.status_document_valid data) then
+  if (SR.status_json_complete source (J.JOk data pos)) && (SR.status_document_valid data) then
     (writeFile "docs/STATUS.md" (SR.status_render data))
   else
     (putsln "STATUS: JSON/schema invalide; docs/STATUS.md inchangé")
