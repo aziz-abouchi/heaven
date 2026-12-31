@@ -122,7 +122,7 @@ Type : `Fd = Int`.
 
 ## `stdlib/net/dns.hvn` + `dns_parse.hvn`
 
-DNS client (V0 + V1 parseur). ⚠️ Réseau non testable en sandbox.
+DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client UDP reste V0, sans validation complète de transaction et sans couverture réseau reproductible.
 
 ### `dns.hvn`
 | Fonction | Sémantique |
@@ -138,9 +138,9 @@ DNS client (V0 + V1 parseur). ⚠️ Réseau non testable en sandbox.
 | `dns_qname_end ptr off` | scan label (récursif) |
 | `dns_question_end s` | fin question |
 | `dns_answer_rdata_off s` | offset RDATA |
-| `dns_first_a_ip s` | IP int de la 1re answer A |
+| `dns_first_a_ip s` | IP int de la 1re answer A, `-1` si réponse invalide/tronquée |
 
-Tests : `test_dns_v1` (8).
+Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, le QNAME, QR, QDCOUNT, ANCOUNT, TYPE, CLASS et RDLENGTH pour le premier enregistrement A. Il ne valide pas encore le transaction ID, le RCODE, les pointeurs de compression DNS ni les chaînes de réponses CNAME.
 
 ---
 
