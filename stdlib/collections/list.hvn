@@ -1,0 +1,50 @@
+-- stdlib/collections/list.hvn
+-- Pure algorithms over the canonical core List a ADT.
+-- The representation is List.nil / List.cons, never tuple syntax.
+-- No host runtime or capability required.
+import "core/std/list.hvn" as List
+
+list_length List.nil = 0
+list_length (List.cons _ rest) = (+ 1 (list_length rest))
+
+list_reverse xs = list_reverse_go xs List.nil
+list_reverse_go List.nil acc = acc
+list_reverse_go (List.cons x rest) acc = list_reverse_go rest (List.cons x acc)
+
+list_append List.nil ys = ys
+list_append (List.cons x rest) ys = List.cons x (list_append rest ys)
+
+list_map f List.nil = List.nil
+list_map f (List.cons x rest) = List.cons (f x) (list_map f rest)
+
+list_filter p List.nil = List.nil
+list_filter p (List.cons x rest) = if (p x) then List.cons x (list_filter p rest) else (list_filter p rest)
+
+list_foldl f acc List.nil = acc
+list_foldl f acc (List.cons x rest) = list_foldl f (f acc x) rest
+
+list_foldr f acc List.nil = acc
+list_foldr f acc (List.cons x rest) = f x (list_foldr f acc rest)
+
+list_take n xs = if (<= n 0) then List.nil else (list_take_go n xs)
+list_take_go 0 _ = List.nil
+list_take_go n List.nil = List.nil
+list_take_go n (List.cons x rest) = List.cons x (list_take_go (- n 1) rest)
+
+list_drop n xs = if (<= n 0) then xs else (list_drop_go n xs)
+list_drop_go 0 xs = xs
+list_drop_go n List.nil = List.nil
+list_drop_go n (List.cons _ rest) = list_drop_go (- n 1) rest
+
+list_any p List.nil = false
+list_any p (List.cons x rest) = if (p x) then true else (list_any p rest)
+
+list_all p List.nil = true
+list_all p (List.cons x rest) = if (p x) then (list_all p rest) else false
+
+list_find p List.nil = none
+list_find p (List.cons x rest) = if (p x) then (some x) else (list_find p rest)
+
+list_zip List.nil _ = List.nil
+list_zip _ List.nil = List.nil
+list_zip (List.cons x xs) (List.cons y ys) = List.cons (pair x y) (list_zip xs ys)

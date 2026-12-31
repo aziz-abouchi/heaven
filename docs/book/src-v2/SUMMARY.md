@@ -52,6 +52,10 @@
 - [Chapitre 30 — SICP, quarante ans plus tard](30-sicp.md)
 - [Chapitre 31 — Conclusion : un langage qui tend](31-conclusion.md)
 
+## Référence de la bibliothèque standard
+
+- [Première référence — collections et chemins](interlude-stdlib-collections-path.md) — API pures, coûts, limites et frontière filesystem.
+
 ## Interlude technique
 
 - [Auto-optimisation : Heaven s'améliore lui-même](interlude-auto-optimisation.md) — même pipeline pour Heaven et les programmes utilisateurs, avec garanties et mesures indépendantes.

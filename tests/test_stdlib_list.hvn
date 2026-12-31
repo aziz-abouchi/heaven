@@ -1,0 +1,40 @@
+-- Standard list algorithms over the canonical core List ADT.
+import "core/std/list.hvn" as List
+import "stdlib/collections/list.hvn" as Collections
+
+xs123 = List.cons 1 (List.cons 2 (List.cons 3 List.nil))
+xs12 = List.cons 1 (List.cons 2 List.nil)
+xs34 = List.cons 3 (List.cons 4 List.nil)
+xs1234 = List.cons 1 (List.cons 2 (List.cons 3 (List.cons 4 List.nil)))
+xs321 = List.cons 3 (List.cons 2 (List.cons 1 List.nil))
+xs234 = List.cons 2 (List.cons 3 (List.cons 4 List.nil))
+xs34list = List.cons 3 (List.cons 4 List.nil)
+
+test "list length empty": (Collections.list_length List.nil) == 0
+test "list length": (Collections.list_length xs1234) == 4
+test "list reverse": (Collections.list_reverse xs123) == xs321
+test "list append": (Collections.list_append xs12 xs34) == xs1234
+test "list map": (Collections.list_map (lambda x (+ x 1)) xs123) == xs234
+test "list filter": (Collections.list_filter (lambda x (> x 2)) xs1234) == xs34list
+test "list foldl": (Collections.list_foldl (lambda a x (+ a x)) 0 xs1234) == 10
+test "list foldr": (Collections.list_foldr (lambda x a (+ x a)) 0 xs123) == 6
+test "list take": (Collections.list_take 2 xs123) == xs12
+test "list take negative": (Collections.list_take (- 1) xs12) == List.nil
+test "list drop": (Collections.list_drop 2 xs123) == (List.cons 3 List.nil)
+test "list drop negative": (Collections.list_drop (- 1) xs12) == xs12
+test "list any true": (Collections.list_any (lambda x (> x 2)) xs123) == true
+test "list any false": (Collections.list_any (lambda x (> x 5)) xs123) == false
+test "list all true": (Collections.list_all (lambda x (> x 0)) xs123) == true
+test "list all false": (Collections.list_all (lambda x (> x 1)) xs123) == false
+test "list find": (Collections.list_find (lambda x (> x 2)) xs123) == (some 3)
+test "list find absent": (Collections.list_find (lambda x (> x 5)) xs123) == none
+test "list zip": (Collections.list_zip xs12 xs34) == (List.cons (pair 1 3) (List.cons (pair 2 4) List.nil))
+test "list take zero": (Collections.list_take 0 xs123) == List.nil
+test "list take beyond length": (Collections.list_take 8 xs123) == xs123
+test "list take empty": (Collections.list_take 2 List.nil) == List.nil
+test "list drop zero": (Collections.list_drop 0 xs123) == xs123
+test "list drop beyond length": (Collections.list_drop 8 xs123) == List.nil
+test "list drop empty": (Collections.list_drop 2 List.nil) == List.nil
+test "list zip unequal lengths left shorter": (Collections.list_zip xs12 xs123) == (List.cons (pair 1 1) (List.cons (pair 2 2) List.nil))
+test "list zip unequal lengths right shorter": (Collections.list_zip xs123 xs12) == (List.cons (pair 1 1) (List.cons (pair 2 2) List.nil))
+test "list zip empty": (Collections.list_zip List.nil xs12) == List.nil
