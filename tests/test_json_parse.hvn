@@ -1,14 +1,22 @@
--- tests/test_json_parse.hvn — Parseur JSON V0 (2026-10-19).
--- Strings construites via string_of_bytes (escape \" non supporte).
+-- tests/test_json_parse.hvn — JSON parser regression tests.
 import "stdlib/json/parse.hvn" as JP
 
--- Helper : construit une string avec le byte c repete n fois.
 mk_bytes c n =
   let b = (raw_alloc n) in
   let _ = (poke_byte b 0 c) in
   (string_of_bytes b 1)
 
 q = (mk_bytes 34 1)
+bs = (mk_bytes 92 1)
+newline = (mk_bytes 10 1)
+tab = (mk_bytes 9 1)
+backspace = (mk_bytes 8 1)
+formfeed = (mk_bytes 12 1)
+carriage = (mk_bytes 13 1)
+slash = (mk_bytes 47 1)
+quote = (mk_bytes 34 1)
+backslash = (mk_bytes 92 1)
+parse_string s = (JP.json_as_str_finish (JP.json_parse s 0))
 
 test "num 42": (JP.json_as_int_s "42") == 42
 test "num 123": (JP.json_as_int_s "123") == 123
@@ -18,18 +26,18 @@ test "bool false": (JP.json_as_bool_s "false") == 0
 test "null": (JP.json_as_null_s "null") == 1
 test "ws prefix": (JP.json_as_int_s "  42") == 42
 test "ws post": (JP.json_as_int_s "42  ") == 42
-
-bs = (mk_bytes 92 1)
-newline = (mk_bytes 10 1)
-tab = (mk_bytes 9 1)
-backslash = (mk_bytes 92 1)
-quote = (mk_bytes 34 1)
-parse_string s = (JP.json_as_str_finish (JP.json_parse s 0))
-
-test "json string decodes newline escape": (parse_string (q + bs + "n" + q)) == newline
-test "json string decodes tab escape": (parse_string (q + bs + "t" + q)) == tab
+test "json string decodes newline": (parse_string (q + bs + "n" + q)) == newline
+test "json string decodes tab": (parse_string (q + bs + "t" + q)) == tab
+test "json string decodes backspace": (parse_string (q + bs + "b" + q)) == backspace
+test "json string decodes form feed": (parse_string (q + bs + "f" + q)) == formfeed
+test "json string decodes carriage return": (parse_string (q + bs + "r" + q)) == carriage
+test "json string decodes solidus": (parse_string (q + bs + "/" + q)) == slash
 test "json string decodes escaped quote": (parse_string (q + bs + quote + q)) == quote
 test "json string decodes escaped backslash": (parse_string (q + bs + bs + q)) == backslash
+test "json string decodes BMP unicode": (parse_string (q + bs + "u00E9" + q)) == (@char_string 233)
 test "json string rejects unknown escape": (JP.json_parse (q + bs + "x" + q) 0) == JP.JErr
+test "json string rejects malformed unicode": (JP.json_parse (q + bs + "u00G0" + q) 0) == JP.JErr
+test "json string rejects surrogate code point": (JP.json_parse (q + bs + "uD800" + q) 0) == JP.JErr
 test "json string rejects trailing escape": (JP.json_parse (q + bs) 0) == JP.JErr
 test "json string rejects missing closing quote": (JP.json_parse (q + "unterminated") 0) == JP.JErr
+test "json string rejects raw control byte": (JP.json_parse (q + newline + q) 0) == JP.JErr
