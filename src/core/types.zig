@@ -254,7 +254,7 @@ test "typeSize terminates on cyclic malformed type graphs" {
     const tuple = try store.sym("Tuple");
     const int = try store.sym("Int");
     const malformed = try store.apply(tuple, &.{int});
-    var node = store.get(malformed);
+    const node = store.get(malformed);
     const start: usize = node.span_a.start;
     const length: usize = node.span_a.len;
     if (length != 0) store.pool.items[start + length - 1] = malformed;
