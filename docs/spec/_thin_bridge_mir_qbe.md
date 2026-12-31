@@ -124,3 +124,15 @@ La matrice exhaustive des variantes MIR, des capacités transverses et des crit�
 C04 conserve C03 et ajoute `cmp_lt` puis `cmp_eq`. L'emission Heaven utilise les opcodes QBE `csltl` et `ceql` (comparaison i64 signee / egalite), qui produisent un resultat `w`; elle l'etend ensuite en `l` avec `extsw` pour respecter la representation des registres MIR. Le temporaire QBE est derive du registre destination afin d'eviter les collisions entre comparaisons dans une fonction.
 
 Le scenario est SSA : chaque instruction définit un registre distinct. Il choisit `-3 < 2` (vrai), puis `2 == 2` (vrai), et combine les deux résultats par `band` avant de retourner `1`. Le résultat attendu dépend ainsi des deux comparaisons, au lieu de ne vérifier que la dernière. Le test vérifie aussi les noms QBE distincts de chaque destination, afin d'éviter les redéfinitions de valeurs. Le test Zig construit les variantes MIR `cmp_lt` et `cmp_eq`; le Thin Bridge construit les ADT `CmpInstr` / `MkCmp` et verifie les deux sequences QBE. Cette couverture reste une preuve de construction/emission attendue, pas une preuve d'execution native Heaven. Les cas limites signes et les comparaisons dans un CFG multi-blocs restent a couvrir. Aucun test C04 n'a ete execute dans cette session.
+
+
+## CFG/SSA — représentation Heaven explicite (étape de modélisation)
+
+Le prototype Heaven introduit maintenant un modèle séparé du flux linéaire historique :
+- `BlockId` et `CfgBlock` conservent les identifiants de blocs ;
+- `TermJump`, `TermBranch` et `TermRet` représentent les terminators ;
+- `PhiIncoming` conserve le couple exact `(block, value)` ;
+- `CfgPhi` est distinct des instructions ordinaires ;
+- l'émetteur dédié produit les labels `@bN`, les cibles de branche et les listes `phi @bN %value`.
+
+Des snapshots Heaven couvrent les cibles de branche, les sauts, les retours et l'identité des prédécesseurs de phi. Cette étape ne constitue PAS encore l'adaptateur exhaustif : le parseur du corpus partagé et `mir_to_heaven.zig` construisent toujours le sous-ensemble linéaire C04 ; ils ne transportent pas encore des `BasicBlock` Zig complets vers `CfgMirFn`. La validation des prédécesseurs, des arités phi, du dominance/SSA et l'exécution native d'un CFG multi-blocs restent à faire. Aucune validation de compilation/exécution de ces nouveaux snapshots n'est revendiquée à ce stade.
