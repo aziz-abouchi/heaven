@@ -363,3 +363,37 @@ Les signatures externes et la signature attendue de `call_indirect` doivent
 être ajoutées au modèle MIR et propagées à travers clone, lifting, fusion,
 validation, interprète et tous les backends avant de prétendre à une parité
 complète. Aucun type ABI ne doit être deviné dans l'émetteur QBE.
+
+
+## Corpus partagé C02 et audit des callsites (2026-12-31)
+
+Le corpus commun `tests/backend/mir_qbe_common.tsv` couvre maintenant une
+séquence `const_int`, `div`, `mul`, `sub`, `ret` avec résultat attendu `98`.
+Le test Zig construit le MIR, exécute l'interpréteur, émet QBE et exécute le
+résultat natif. Le test Thin Bridge consomme le même corpus, construit les
+ADT Heaven, appelle l'émetteur Heaven et vérifie le QBE avec le parseur QBE
+réel ainsi que les opérations attendues. Il ne lance pas encore le binaire
+natif produit par le QBE Heaven : la comparaison d'exécution croisée reste
+incomplète. Les tests ajoutés n'ont pas encore été exécutés/confirmés par CI.
+
+L'audit des producteurs de `extern_call` dans `src/core/mir/compile.zig`
+confirme deux chemins : `emitExternCall` (helpers internes tels que `strlen`
+et `abort`) et la syntaxe générique `@nom`, qui compile les arguments puis
+ajoute une instruction sans exiger une déclaration ABI. Les closures
+produisent `call_indirect` dans `compileIndirectCall` et dans le chemin de
+force des thunks ; l'environnement est le premier argument machine du
+trampoline. `shiftInstr` et `cloneFunction` copient les instructions et
+leurs listes d'arguments, mais aucun contrat ABI n'existe encore à préserver.
+
+L'interpréteur MIR utilise un dispatch fermé dans `Machine.externCall` :
+`strlen`, `strcmp`, `__streq`, `__strcat`, conversions chaîne, primitives
+mémoire et `__raw_syscall6` ont des arités contrôlées ; tout autre symbole
+retourne `UnsupportedExtern`. QBE émet les externes en mots `long`, sauf
+`strcmp` traité comme `int` signé. WAT traite explicitement `strcmp`,
+`strlen` et une liste de primitives ; les autres externes sont rejetés.
+Cette divergence confirme que le nom et l'arité ne suffisent pas à établir
+une ABI portable. Ne pas élargir les exceptions sans contrat typé explicite.
+
+Le callsite de trace de `src/core/mir/interp.zig` a également été migré de
+l'ancienne lecture `platform.getenv` à `platform.hasEnvVar` : il s'agit d'une
+sonde de présence, sans besoin de posséder la valeur.
