@@ -209,3 +209,16 @@ Aucun test ne tente d'allouer une taille proche de la borne.
 
 Les tests vérifient la logique arithmétique et le contrat de retour,
 pas la disponibilité réelle d'une allocation géante.
+
+
+## Redimensionnement à capacité inchangée
+
+Un redimensionnement vers la capacité déjà présente retourne maintenant
+le même triplet (pointeur, longueur, capacité), sans allocation, copie
+ou libération. Cela évite un travail inutile et, sur les backends à
+allocation bump, évite de consommer une nouvelle région pour une opération
+qui ne change pas la représentation.
+
+Un test vérifie que le pointeur reste identique. Il s'agit d'une propriété
+structurelle du code, pas d'une mesure de performance. Aucun gain chiffré
+n'est revendiqué.
