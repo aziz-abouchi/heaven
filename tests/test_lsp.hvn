@@ -21,3 +21,9 @@ test "parse_len rejects empty length": F.parse_len (bad_empty_length 0) == (0 - 
 test "parse_len rejects non digit": F.parse_len (bad_non_digit 0) == (0 - 1)
 test "parse_len rejects missing separator": F.parse_len (bad_no_separator 0) == (0 - 1)
 test "parse_len rejects over 16 MiB": F.parse_len (bad_too_large 0) == (0 - 1)
+
+-- Body extraction must honor the validated Content-Length, not consume the buffer.
+test "checked body extraction accepts complete frame": F.parse_body_checked (F.frame "HELLO") == "HELLO"
+test "checked body extraction rejects truncated body": F.parse_body_checked "Content-Length: 5\\r\\n\\r\\nHI" == ""
+test "checked body extraction stops at declared length": F.parse_body_checked "Content-Length: 2\\r\\n\\r\\nHIthere" == "HI"
+test "checked body extraction rejects malformed length": F.parse_body_checked "Content-Length: x\\r\\n\\r\\nHELLO" == ""
