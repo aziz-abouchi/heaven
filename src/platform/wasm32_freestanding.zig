@@ -206,6 +206,19 @@ pub const Thread = struct {
 extern fn js_vfs_read_file(ptr: [*]const u8, len: usize) usize;
 extern fn js_vfs_copy_buffer(out_ptr: [*]u8, len: usize) void;
 
+// The host encodes a present file as byte_length + 1 so that an empty
+// file remains distinguishable from a missing path (encoded length 0).
+fn decodeVfsLength(encoded: usize) error{FileNotFound}!usize {
+    if (encoded == 0) return error.FileNotFound;
+    return encoded - 1;
+}
+
+test "WASM VFS length encoding distinguishes empty files from missing paths" {
+    try std.testing.expectError(error.FileNotFound, decodeVfsLength(0));
+    try std.testing.expectEqual(@as(usize, 0), try decodeVfsLength(1));
+    try std.testing.expectEqual(@as(usize, 1), try decodeVfsLength(2));
+}
+
 pub const fs = struct {
     pub const path = struct {
         pub fn basename(p: []const u8) []const u8 {
@@ -225,8 +238,8 @@ pub const fs = struct {
     }
 
     pub fn readFileAlloc(alloc: std.mem.Allocator, path_str: []const u8, max_size: usize) ![]u8 {
-        const len = js_vfs_read_file(path_str.ptr, path_str.len);
-        if (len == 0) return error.FileNotFound;
+        const encoded_len = js_vfs_read_file(path_str.ptr, path_str.len);
+        const len = try decodeVfsLength(encoded_len);
         try validateVfsReadLength(len, max_size);
 
         const buf = try alloc.alloc(u8, len);
@@ -308,8 +321,8 @@ pub const fs = struct {
     pub const Dir = struct {
         // HEAVEN:OPENFILE_VFS - branche sur le VFS
         pub fn openFile(_: Dir, path_str: []const u8, _: anytype) !File {
-            const len = js_vfs_read_file(path_str.ptr, path_str.len);
-            if (len == 0) return error.FileNotFound;
+            const encoded_len = js_vfs_read_file(path_str.ptr, path_str.len);
+            const len = try decodeVfsLength(encoded_len);
             const buf = try std.heap.wasm_allocator.alloc(u8, len);
             js_vfs_copy_buffer(buf.ptr, len);
             return File{ .content = buf };
@@ -319,9 +332,9 @@ pub const fs = struct {
         // (deleguer par nom serait ambigu : Dir.readFileAlloc shadow
         //  le fs.readFileAlloc du parent)
         pub fn readFileAlloc(_: Dir, alloc: std.mem.Allocator, path_str: []const u8, max: usize) ![]u8 {
-            _ = max;
-            const len = js_vfs_read_file(path_str.ptr, path_str.len);
-            if (len == 0) return error.FileNotFound;
+            const encoded_len = js_vfs_read_file(path_str.ptr, path_str.len);
+            const len = try decodeVfsLength(encoded_len);
+            try validateVfsReadLength(len, max);
             const buf = try alloc.alloc(u8, len);
             js_vfs_copy_buffer(buf.ptr, len);
             return buf;
