@@ -551,12 +551,15 @@ fn validateCfgBlockReferences(f: *const MirFunction) !void {
 
 /// Validate the root and every emitted function before collectFtab,
 /// tail-call analysis, or QBE generation can index their CFGs.
-fn validateStringPoolReferences(f: *const MirFunction) !void {
+fn validateStringPoolReferences(f: *const MirFunction, shared_pool: []const []const u8) !void {
+    // Lifted functions normally migrate their literals into the root pool and
+    // clear their local pool. A non-empty local pool remains independently owned.
+    const pool = if (f.str_pool.items.len == 0) shared_pool else f.str_pool.items;
     for (f.blocks.items) |*blk| {
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .const_str => |string| {
-                    if (@as(usize, string.sym) >= f.str_pool.items.len)
+                    if (@as(usize, string.sym) >= pool.len)
                         return error.InvalidStringPoolReference;
                 },
                 else => {},
@@ -567,11 +570,11 @@ fn validateStringPoolReferences(f: *const MirFunction) !void {
 
 fn validateCfgBlockReferencesModule(root: *const MirFunction) !void {
     try validateCfgBlockReferences(root);
-    try validateStringPoolReferences(root);
+    try validateStringPoolReferences(root, root.str_pool.items);
     var it = root.fn_defs.valueIterator();
     while (it.next()) |def| {
         try validateCfgBlockReferences(&def.fn_mir);
-        try validateStringPoolReferences(&def.fn_mir);
+        try validateStringPoolReferences(&def.fn_mir, root.str_pool.items);
     }
 }
 
@@ -741,6 +744,7 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             }
         }
     }
+    const string_owner: ?u32 = if (cur_sym != null and f.str_pool.items.len > 0) cur_sym else null;
     var tmp: Reg = f.next_value;
     for (f.blocks.items, 0..) |*blk, i| {
         try w.print("@b{d}\n", .{i});
@@ -1041,6 +1045,35 @@ test "QBE emits secondary function definitions and namespaced string pools" {
     try std.testing.expect(std.mem.indexOf(u8, qbe, "function l $f1234()") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "%r0 =l copy $str_f1234_0") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "data $str_f1234_0 = { b 115, b 101") != null);
+}
+
+test "QBE secondary functions use the root string pool after compiler migration" {
+    const allocator = std.testing.allocator;
+    var root = MirFunction.init(allocator);
+    defer root.deinit();
+
+    _ = try root.newBlock();
+    try root.str_pool.append(allocator, "shared");
+    root.blocks.items[0].terminator = .{ .ret = 0 };
+
+    var secondary = MirFunction.init(allocator);
+    const entry = try secondary.newBlock();
+    try secondary.blocks.items[entry].instrs.append(allocator, .{
+        .const_str = .{ .dest = 0, .sym = 0 },
+    });
+    secondary.blocks.items[entry].terminator = .{ .ret = 0 };
+
+    try root.fn_defs.put(1235, .{
+        .fn_mir = secondary,
+        .param_names = try allocator.alloc(u32, 0),
+        .param_regs = try allocator.alloc(Reg, 0),
+    });
+
+    const qbe = try emitQbe(allocator, &root);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r0 =l copy $str_0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "data $str_0 = { b 115, b 104") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "$str_f1235_0") == null);
 }
 
 test "QBE backend rejects unresolved fallthrough" {
