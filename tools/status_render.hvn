@@ -29,15 +29,17 @@ tier_mark tier =
   else tier
 
 render_feature3 feature =
-  (cat5 "| " (escape_pipe (field_str feature "name")) " | "
-    (tier_mark (field_str feature "tier")) " | "
-    (cat3 (escape_pipe (field_str feature "proof")) " |\\n" ""))
+  (cat3 "| "
+    (cat5 (escape_pipe (field_str feature "name")) " | "
+      (tier_mark (field_str feature "tier)) " | "
+      (cat3 (escape_pipe (field_str feature "proof")) " |\\n" "")) "")
 
 render_feature4 feature =
-  (cat5 "| " (escape_pipe (field_str feature "name")) " | "
-    (tier_mark (field_str feature "tier")) " | "
-    (cat3 (escape_pipe (field_str feature "proof"))
-      (cat3 " | " (cat3 (escape_pipe (field_str feature "limit")) " |\\n" "")) ""))
+  (cat3 "| "
+    (cat5 (escape_pipe (field_str feature "name")) " | "
+      (tier_mark (field_str feature "tier")) " | "
+      (cat3 (escape_pipe (field_str feature "proof"))
+        (cat3 " | " (cat3 (escape_pipe (field_str feature "limit")) " |\\n" "")) "")) "")
 
 render_features3 J.JVNil = ""
 render_features3 (J.JVCons feature rest) =
