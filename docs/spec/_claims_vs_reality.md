@@ -21,6 +21,23 @@ Cet instantané complète les entrées historiques ci-dessous ; il ne les rééc
 
 Le statut courant des fonctionnalités doit être revalidé depuis le code, les tests et la CI du HEAD considéré. Les tableaux datés ci-dessous restent des traces historiques tant que leur preuve n'a pas été réexécutée.
 
+## Travail non fusionné — PR #1068 (branche de travail)
+
+Cette section complète l'instantané de `main` sans le modifier : elle décrit
+uniquement le travail non fusionné au 2026-12-31.
+
+| Élément | État sur la branche | Limite / preuve attendue |
+|---|---|---|
+| Émetteur QBE en Heaven | Définitions ajoutées dans `src/selfhost/compiler/mir_extended_v4.hvn` | L'E2E doit démontrer l'exécution réelle de l'émetteur |
+| Adaptateur MIR → AST Heaven | `src/selfhost/compiler/mir_to_heaven.zig` et tests de fidélité | L'adaptateur reste du code hôte ; ce n'est pas encore un bootstrap autonome |
+| Thin Bridge E2E | **Échec observé** : `error.ArityMismatch` sur un constructeur ADT | Identifier et corriger le constructeur sans affaiblir la validation d'arité |
+| Compilation freestanding | Run #6588 en échec avant tests sur `wasm32-freestanding` | Correctif `b12d77d` postérieur au run ; validation CI du nouveau HEAD encore attendue |
+
+La PR [#1068](https://github.com/aziz-abouchi/heaven/pull/1068) reste ouverte.
+Aucun de ces éléments ne doit être compté comme livré sur `main`, et le
+self-hosting Stage 0/1/2 ou l'indépendance vis-à-vis de Zig ne sont pas acquis.
+Le contrat détaillé est dans [_thin_bridge_mir_qbe.md](_thin_bridge_mir_qbe.md).
+
 > **Registre historique — ne pas utiliser comme état courant sans revalidation.** Les tableaux, pourcentages, versions, résultats de tests et affirmations qui suivent proviennent de relevés effectués à des dates et sur des commits différents. Ils ne constituent pas une photographie cohérente du HEAD actuel. Une ligne ne peut redevenir un claim courant qu'après vérification du code, d'un test pertinent et de la CI sur le SHA visé. En cas de divergence, l’« Instantané vérifié » ci-dessus et les preuves attachées au HEAD contrôlé prévalent.
 
 ## Registre historique à revalider claim par claim
