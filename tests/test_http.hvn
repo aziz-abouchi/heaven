@@ -1,4 +1,5 @@
 -- tests/test_http.hvn -- helpers HTTP purs (sans socket)
+import "stdlib/net/http.hvn" as H
 
 -- ─── extract_path ───
 req1 unit = "GET /egraph-viz/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
@@ -30,3 +31,20 @@ test "build_response abc len = 66": (string_length (http_build_response "abc")) 
 test "sa port low = 144": (peek_byte (http_mk_sa_8080 unit) 2) == 31
 test "sa port high = 144": (peek_byte (http_mk_sa_8080 unit) 3) == 144
 test "sa family = 2": (peek_byte (http_mk_sa_8080 unit) 0) == 2
+
+-- Request-line parser rejects malformed input before substring arithmetic.
+_invalid_method req = H.req_method (H.parse_request req)
+_invalid_path req = H.req_path (H.parse_request req)
+
+test "HTTP parser rejects request without CRLF": (_invalid_method "GET / HTTP/1.1") == ""
+test "HTTP parser rejects request without target": (_invalid_path "GET  HTTP/1.1\r\n\r\n") == ""
+test "HTTP parser rejects request without version separator": (_invalid_path "GET /\r\n\r\n") == ""
+test "HTTP parser keeps valid method": (H.req_method (H.parse_request "GET / HTTP/1.1\r\nHost: x\r\n\r\n")) == "GET"
+test "HTTP parser keeps valid path": (H.req_path (H.parse_request "GET /health HTTP/1.1\r\nHost: x\r\n\r\n")) == "/health"
+
+
+cr = @char_string 13
+lf = @char_string 10
+crlf = string_concat cr lf
+test "HTTP parser rejects CR without LF": (_invalid_method (string_concat "GET / HTTP/1.1" cr)) == ""
+test "HTTP parser rejects empty version": (_invalid_path (string_concat "GET / " (string_concat crlf crlf))) == ""

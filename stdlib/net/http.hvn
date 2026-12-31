@@ -8,22 +8,44 @@ _list_head nil = nil
 _list_nth xs n =
   (if (= n 0) (_list_head xs) (_list_nth (tail xs) (- n 1)))
 
-parse_request raw =
-  let line_end = (string_index_of_byte raw 13) in
-  let _ = (@store_stats) in
-  let first = (string_substring raw 0 line_end) in
-  let _ = (@store_stats) in
-  let space1 = (string_index_of_byte first 32) in
-  let _ = (@store_stats) in
-  let method = (string_substring first 0 space1) in
-  let _ = (@store_stats) in
-  let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
-  let _ = (@store_stats) in
-  let space2 = (string_index_of_byte rest 32) in
-  let _ = (@store_stats) in
-  let path = (string_substring rest 0 space2) in
-  let _ = (@store_stats) in
-  (pair method (pair path nil))
+-- Invalid request lines map to an empty method/path sentinel. The caller
+-- must reject this sentinel before routing or filesystem access.
+_invalid_request unit = (pair "" (pair "" nil))
+
+-- Keep the parser in small clauses: this avoids deeply nested let/if syntax
+-- and makes every validation boundary independently testable.
+parse_request raw = parse_request_cr raw (string_index_of_byte raw 13)
+
+parse_request_cr raw line_end =
+  if line_end < 0 then (_invalid_request unit)
+  else if line_end + 1 >= (string_length raw) then (_invalid_request unit)
+  else parse_request_lf raw line_end (string_char_at raw (line_end + 1))
+
+parse_request_lf raw line_end lf =
+  if lf != 10 then (_invalid_request unit)
+  else parse_request_first (string_substring raw 0 line_end)
+
+parse_request_first first =
+  parse_request_method first (string_index_of_byte first 32)
+
+parse_request_method first space1 =
+  if space1 <= 0 then (_invalid_request unit)
+  else parse_request_rest (string_substring first 0 space1)
+    (string_substring first (space1 + 1) ((string_length first) - (space1 + 1)))
+
+parse_request_rest method rest =
+  parse_request_target method rest (string_index_of_byte rest 32)
+
+parse_request_target method rest space2 =
+  if space2 <= 0 then (_invalid_request unit)
+  else parse_request_version method
+    (string_substring rest 0 space2)
+    (string_substring rest (space2 + 1) ((string_length rest) - (space2 + 1)))
+
+parse_request_version method path version =
+  if (string_length path) == 0 then (_invalid_request unit)
+  else if (string_length version) == 0 then (_invalid_request unit)
+  else (pair method (pair path nil))
 
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
@@ -35,7 +57,7 @@ resp_headers (pair _ (pair _ h)) = h
 
 -- Variante avec Content-Type explicite (2026-10-27, E4).
 format_response_ct (pair status (pair ctype (pair body nil))) =
-  let status_text = (if (eq status 200) "OK" "Not Found") in
+  let status_text = (if (eq status 200) "OK" (if (eq status 400) "Bad Request" "Not Found")) in
   let body_len = (int_to_string (string_length body)) in
   (string_concat "HTTP/1.1 "
     (string_concat (int_to_string status)
