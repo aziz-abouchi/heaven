@@ -38,6 +38,8 @@ class ZigInventoryTests(unittest.TestCase):
         files = {
             "build.sh": "zig build\n",
             ".github/workflows/ci.yml": "ZIG_VERSION: 0.15.2\nuses: mlugg/setup-zig@abc\n",
+            "build-local.sh": "ZIG=/opt/zig/zig\n$ZIG build-exe src/main.zig\n",
+            "build.sh": "zig build\ntree-sitter-zig parser setup\n",
             "docs/guide.md": "Run zig test file.zig after editing build.zig.\n",
         }
         data = INVENTORY.build_inventory(files)
@@ -46,7 +48,11 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertIn((".github/workflows/ci.yml", "zig_setup", 1), found)
         self.assertIn(("docs/guide.md", "zig_command", 1), found)
         self.assertIn(("docs/guide.md", "zig_build_file", 1), found)
+        self.assertIn(("build-local.sh", "zig_variable_command", 2), found)
+        self.assertIn(("build-local.sh", "zig_env_assignment", 1), found)
+        self.assertIn(("build.sh", "tree_sitter_zig_grammar", 2), found)
         self.assertEqual("historical_or_normative_documentation", next(x for x in data["references"] if x["path"] == "docs/guide.md")["category"])
+        self.assertEqual("syntax_tooling_not_compiler", next(x for x in data["references"] if x["kind"] == "tree_sitter_zig_grammar")["category"])
 
     def test_separates_standard_library_from_unresolved_build_modules(self):
         data = INVENTORY.build_inventory({
