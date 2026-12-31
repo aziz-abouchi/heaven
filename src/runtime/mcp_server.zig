@@ -120,7 +120,7 @@ pub const McpServer = struct {
 
         // NDJSON tolère une dernière ligne sans LF, mais uniquement après EOF
         // normal. Une erreur de readStdin a déjà été propagée ci-dessus.
-        try frames.finish(self.allocator, self, processMcpFrame);
+        try frames.finish(self, processMcpFrame);
     }
 
     fn processLine(self: *McpServer, line: []const u8) !void {
@@ -590,7 +590,6 @@ const McpFrameBuffer = struct {
 
     fn finish(
         self: *McpFrameBuffer,
-        allocator: Allocator,
         context: anytype,
         comptime process: anytype,
     ) !void {
@@ -599,7 +598,6 @@ const McpFrameBuffer = struct {
             try process(context, std.mem.trim(u8, self.pending.items, " \t\r"));
             self.pending.clearRetainingCapacity();
         }
-        _ = allocator;
     }
 };
 
@@ -873,7 +871,7 @@ test "MCP NDJSON framing retains fragments and dispatches frames in order" {
     try std.testing.expectEqual(@as(usize, 0), captured.frames.items.len);
     try frames.feed(std.testing.allocator, "rpc\":\"2.0\"}\n{\"id\":2}", &captured, McpFrameTestCollector.capture);
     try std.testing.expectEqual(@as(usize, 1), captured.frames.items.len);
-    try frames.finish(std.testing.allocator, &captured, McpFrameTestCollector.capture);
+    try frames.finish(&captured, McpFrameTestCollector.capture);
 
     try std.testing.expectEqual(@as(usize, 2), captured.frames.items.len);
     try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\"}", captured.frames.items[0]);
@@ -887,7 +885,7 @@ test "MCP NDJSON framing processes multiple frames from one read" {
     defer captured.deinit();
 
     try frames.feed(std.testing.allocator, "{\"id\":1}\n{\"id\":2}\n", &captured, McpFrameTestCollector.capture);
-    try frames.finish(std.testing.allocator, &captured, McpFrameTestCollector.capture);
+    try frames.finish(&captured, McpFrameTestCollector.capture);
 
     try std.testing.expectEqual(@as(usize, 2), captured.frames.items.len);
     try std.testing.expectEqualStrings("{\"id\":1}", captured.frames.items[0]);
