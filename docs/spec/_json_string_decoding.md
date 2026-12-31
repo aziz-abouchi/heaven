@@ -21,6 +21,13 @@ Prefixes and suffixes such as `nul`, `truex` and `falsex` are rejected
 instead of being accepted as valid values. This closes a token-boundary
 ambiguity; it does not by itself establish complete JSON grammar compliance.
 
+## Complete-document parsing
+
+`json_parse_complete` is the strict entry point for a standalone JSON
+document: it accepts trailing JSON whitespace and rejects any other trailing
+bytes. `json_parse` remains the lower-level value parser and intentionally
+returns the next input offset for callers parsing within a larger buffer.
+
 ## Numeric representation limitation
 
 The current `JNum` representation is an `Int`. Numeric parsing therefore
