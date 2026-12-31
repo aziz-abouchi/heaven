@@ -685,3 +685,50 @@ test "QBE signed comparisons cover i64 limits and false results" {
     defer alloc.free(ssa);
     try std.testing.expectEqual(@as(i64, 1), try runNative(alloc, ssa));
 }
+
+
+fn runCfgPhiNativeCase(alloc: std.mem.Allocator, condition: i64, expected: i64) !void {
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const left = try mf.newBlock();
+    const right = try mf.newBlock();
+    const merge = try mf.newBlock();
+
+    const cond_r = mf.newReg();
+    const left_r = mf.newReg();
+    const right_r = mf.newReg();
+    const merged_r = mf.newReg();
+
+    try mf.blocks.items[entry].instrs.append(alloc, .{ .const_int = .{ .dest = cond_r, .value = condition } });
+    mf.blocks.items[entry].terminator = .{ .branch = .{ .cond = cond_r, .then_block = left, .else_block = right } };
+
+    try mf.blocks.items[left].instrs.append(alloc, .{ .const_int = .{ .dest = left_r, .value = 11 } });
+    mf.blocks.items[left].terminator = .{ .jump = merge };
+
+    try mf.blocks.items[right].instrs.append(alloc, .{ .const_int = .{ .dest = right_r, .value = 22 } });
+    mf.blocks.items[right].terminator = .{ .jump = merge };
+
+    const incoming = try alloc.alloc(mir.PhiEntry, 2);
+    incoming[0] = .{ .block = left, .value = left_r };
+    incoming[1] = .{ .block = right, .value = right_r };
+    try mf.blocks.items[merge].instrs.append(alloc, .{ .phi = .{ .dest = merged_r, .incoming = incoming } });
+    mf.blocks.items[merge].terminator = .{ .ret = merged_r };
+
+    var globals = std.AutoHashMap(u32, i64).init(alloc);
+    defer globals.deinit();
+    try std.testing.expectEqual(expected, try mf.execute(&globals));
+
+    const qbe_source = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(qbe_source);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_source, "jnz %r") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_source, "phi @b1 %r") != null);
+    try std.testing.expectEqual(expected, try runNative(alloc, qbe_source));
+}
+
+test "QBE CFG branch and phi preserve both incoming paths natively" {
+    const alloc = std.testing.allocator;
+    try runCfgPhiNativeCase(alloc, 1, 11);
+    try runCfgPhiNativeCase(alloc, 0, 22);
+}
