@@ -11,7 +11,7 @@ doctor_file label path =
   (seq
     (puts label)
     (if (file_present path)
-      (putsln " : ok")
+      (putsln " : present")
       (putsln " : absent")))
 
 doctor_core_checks =
