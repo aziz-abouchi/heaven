@@ -91,11 +91,15 @@ fn cpuNsFrom(ru: anytype) ?u64 {
     return u + s;
 }
 
+fn cpuDelta(start: ?u64, end: ?u64) ?u64 {
+    const before = start orelse return null;
+    const after = end orelse return null;
+    if (after < before) return null;
+    return after - before;
+}
+
 fn cpuDeltaNs(before: anytype, after: @TypeOf(before)) ?u64 {
-    const start = cpuNsFrom(before) orelse return null;
-    const end = cpuNsFrom(after) orelse return null;
-    if (end < start) return null;
-    return end - start;
+    return cpuDelta(cpuNsFrom(before), cpuNsFrom(after));
 }
 
 fn energyDeltaUj(start: u64, end: u64) ?u64 {
@@ -286,13 +290,22 @@ pub fn runBenchPhase(
     var wall_samples = try alloc.alloc(u64, n);
     defer alloc.free(wall_samples);
 
-    var cpu_samples = try alloc.alloc(u64, n);
-    defer alloc.free(cpu_samples);
-    var cpu_samples_available = true;
+    // Détecter la disponibilité avant de réserver le tableau. Sur les
+    // plateformes sans compteur CPU, ne pas allouer ni sonder à chaque run.
+    const cpu_measurement_enabled = cpuNsFrom(platform.profiler.getResourceUsage()) != null;
+    const cpu_samples: ?[]u64 = if (cpu_measurement_enabled)
+        try alloc.alloc(u64, n)
+    else
+        null;
+    defer if (cpu_samples) |samples| alloc.free(samples);
+    var cpu_samples_available = cpu_measurement_enabled;
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        const ru0 = platform.profiler.getResourceUsage();
+        const cpu_before = if (cpu_measurement_enabled)
+            cpuNsFrom(platform.profiler.getResourceUsage())
+        else
+            null;
         const t0 = std.time.nanoTimestamp();
 
         var k: u32 = 0;
@@ -327,14 +340,19 @@ pub fn runBenchPhase(
         }
 
         const t1 = std.time.nanoTimestamp();
-        const ru1 = platform.profiler.getResourceUsage();
+        const cpu_after = if (cpu_measurement_enabled)
+            cpuNsFrom(platform.profiler.getResourceUsage())
+        else
+            null;
 
         wall_samples[i] = @intCast(t1 - t0);
-        if (cpuDeltaNs(ru0, ru1)) |cpu_ns| {
-            cpu_samples[i] = cpu_ns;
-        } else {
-            cpu_samples[i] = 0;
-            cpu_samples_available = false;
+        if (cpu_samples) |samples| {
+            if (cpuDelta(cpu_before, cpu_after)) |cpu_ns| {
+                samples[i] = cpu_ns;
+            } else {
+                samples[i] = 0;
+                cpu_samples_available = false;
+            }
         }
     }
 
@@ -352,7 +370,7 @@ pub fn runBenchPhase(
     );
     printStats("wall", operation_name, computeStats(wall_samples));
     if (cpu_samples_available) {
-        printStats("cpu", operation_name, computeStats(cpu_samples));
+        if (cpu_samples) |samples| printStats("cpu", operation_name, computeStats(samples));
     } else {
         platform.debug.print("[BENCH-{s}] cpu : indisponible sur cette plateforme\n", .{phase_name});
     }
@@ -538,9 +556,15 @@ pub fn runBenchInterp(
 
     var wall_samples = try alloc.alloc(u64, n);
     defer alloc.free(wall_samples);
-    var cpu_samples = try alloc.alloc(u64, n);
-    defer alloc.free(cpu_samples);
-    var cpu_samples_available = true;
+    // Détecter la disponibilité avant de réserver le tableau. Sur les
+    // plateformes sans compteur CPU, ne pas allouer ni sonder à chaque run.
+    const cpu_measurement_enabled = cpuNsFrom(platform.profiler.getResourceUsage()) != null;
+    const cpu_samples: ?[]u64 = if (cpu_measurement_enabled)
+        try alloc.alloc(u64, n)
+    else
+        null;
+    defer if (cpu_samples) |samples| alloc.free(samples);
+    var cpu_samples_available = cpu_measurement_enabled;
 
     const energy_before = platform.profiler.readEnergyUj();
     const temp_start = platform.profiler.readTempMc(0);
@@ -548,7 +572,10 @@ pub fn runBenchInterp(
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        const ru0 = platform.profiler.getResourceUsage();
+        const cpu_before = if (cpu_measurement_enabled)
+            cpuNsFrom(platform.profiler.getResourceUsage())
+        else
+            null;
         const t0 = std.time.nanoTimestamp();
         var k: u32 = 0;
         while (k < m) : (k += 1) {
@@ -557,13 +584,18 @@ pub fn runBenchInterp(
 
         }
         const t1 = std.time.nanoTimestamp();
-        const ru1 = platform.profiler.getResourceUsage();
+        const cpu_after = if (cpu_measurement_enabled)
+            cpuNsFrom(platform.profiler.getResourceUsage())
+        else
+            null;
         wall_samples[i] = @intCast(t1 - t0);
-        if (cpuDeltaNs(ru0, ru1)) |cpu_ns| {
-            cpu_samples[i] = cpu_ns;
-        } else {
-            cpu_samples[i] = 0;
-            cpu_samples_available = false;
+        if (cpu_samples) |samples| {
+            if (cpuDelta(cpu_before, cpu_after)) |cpu_ns| {
+                samples[i] = cpu_ns;
+            } else {
+                samples[i] = 0;
+                cpu_samples_available = false;
+            }
         }
     }
 
@@ -581,7 +613,7 @@ pub fn runBenchInterp(
     );
     printStats("wall", src_path, computeStats(wall_samples));
     if (cpu_samples_available) {
-        printStats("cpu", src_path, computeStats(cpu_samples));
+        if (cpu_samples) |samples| printStats("cpu", src_path, computeStats(samples));
     } else {
         platform.debug.print("[BENCH-INTERP] cpu : indisponible sur cette plateforme\n", .{});
     }
