@@ -1,0 +1,5 @@
+-- Shared read-only repository file predicates.
+-- Presence is successful read, not nonzero content length.
+import io
+
+file_present path = catch (seq (readFile path) true) false
