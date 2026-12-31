@@ -134,6 +134,19 @@ pub const fs = struct {
         return fd;
     }
 
+    fn boundedReadLen(max: usize, current: usize, buffer_len: usize) usize {
+        // Read at most one byte beyond the limit to distinguish an exact-size
+        // file from an oversized file without buffering unbounded input.
+        return @min(buffer_len, (max - current) +| 1);
+    }
+
+    test "WASI bounded reads accept exact limit and detect one extra byte" {
+        try std.testing.expectEqual(@as(usize, 1), boundedReadLen(0, 0, 4096));
+        try std.testing.expectEqual(@as(usize, 1), boundedReadLen(4, 4, 4096));
+        try std.testing.expectEqual(@as(usize, 3), boundedReadLen(4, 2, 4096));
+        try std.testing.expectEqual(@as(usize, 5), boundedReadLen(4, 0, 5));
+    }
+
     const Dir = struct {
         pub fn readFileAlloc(_: Dir, a: std.mem.Allocator, p: []const u8, max: usize) ![]u8 {
             const fd = try openRead(p);
@@ -142,11 +155,13 @@ pub const fs = struct {
             errdefer out.deinit(a);
             var chunk: [4096]u8 = undefined;
             while (true) {
-                if (out.items.len >= max) return error.FileTooBig;
-                var iov = iovec_t{ .buf = &chunk, .buf_len = chunk.len };
+                const remaining = max - out.items.len;
+                const read_len = boundedReadLen(max, out.items.len, chunk.len);
+                var iov = iovec_t{ .buf = &chunk, .buf_len = read_len };
                 var n: usize = 0;
                 if (fd_read(fd, @ptrCast(&iov), 1, &n) != 0) return error.ReadFailed;
                 if (n == 0) break;
+                if (n > remaining) return error.FileTooBig;
                 try out.appendSlice(a, chunk[0..n]);
             }
             return out.toOwnedSlice(a);
