@@ -18,7 +18,7 @@ class ClassifyTests(unittest.TestCase):
     def test_mir_symbolic_output_is_not_a_value(self):
         self.assertEqual(difffuzz.classify({
             "mir": ("val", "(+ 1 2)"), "qbe": ("val", "3")
-        }), "GEN_BAD")
+        }), "MIR_SYM")
 
     def test_mir_rejection_is_not_a_divergence(self):
         self.assertEqual(difffuzz.classify({
