@@ -28,6 +28,7 @@ try {
   await editor.fill("let answer = 42\n-- a Heaven comment\nfn main = answer");
   assert.equal(await page.locator('#count').innerText(), String((await editor.inputValue()).length));
   assert.equal(await editor.inputValue(), "let answer = 42\n-- a Heaven comment\nfn main = answer");
+  assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'manual edits must be marked as modified');
   assert.ok(await page.locator('#highlight .tok-keyword').count() >= 2, 'Heaven keywords must be highlighted');
   const keywordColor = await page.locator('#highlight .tok-keyword').first().evaluate(el => getComputedStyle(el).color);
   const plainColor = await page.locator('#highlight').evaluate(el => getComputedStyle(el).color);
@@ -85,6 +86,7 @@ try {
   const downloadPath = await download.path();
   assert.ok(downloadPath);
   assert.equal(await readFile(downloadPath, 'utf8'), localSource, 'export must preserve the exact scratch contents');
+  assert.match(await page.locator('#editor-state').innerText(), /Exported locally/, 'successful export must clear the modified status');
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
     const button = page.getByRole('button', { name: action });
