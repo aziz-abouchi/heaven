@@ -1372,10 +1372,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     !self.deepScalar(store, args[0], &locals) and !self.deepScalar(store, args[1], &locals))
                 {
                     // Option consciente : comparer comme des entiers (comportement T16 historique).
-                    const eq_as_int_env = platform.getenvOwned(self.allocator, "HEAVEN_EQ_AS_INT") catch |err| switch (err) {
-                        error.InvalidWtf8 => null,
-                        error.OutOfMemory => return error.OutOfMemory,
-                    };
+                    const eq_as_int_env = try platform.getenvOwned(self.allocator, "HEAVEN_EQ_AS_INT");
                     defer if (eq_as_int_env) |value| self.allocator.free(value);
                     const eq_as_int = eq_as_int_env orelse "";
                     if (!std.mem.eql(u8, eq_as_int, "1")) {
