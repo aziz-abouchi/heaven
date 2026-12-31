@@ -94,13 +94,28 @@ json_str_decode_unicode s i end acc =
   if (> (+ i 4) end) then JErr
   else (json_str_decode_unicode_checked s i end acc (json_hex4_valid s i))
 
-json_str_decode_unicode_checked s i end acc valid =
-  if (= valid 0) then JErr
-  else (json_str_decode_unicode_value s i end acc (json_hex4 s i))
+json_str_decode_unicode_checked s i end acc true =
+  (json_str_decode_unicode_value s i end acc (json_hex4 s i))
+json_str_decode_unicode_checked _ _ _ _ false = JErr
+
+-- @char_string is byte-oriented (low 8 bits), not a Unicode scalar
+-- encoder. Encode BMP scalar values explicitly as UTF-8.
+json_utf8_bmp cp =
+  if (< cp 128) then (@char_string cp)
+  else if (< cp 2048) then
+    (string_concat
+      (@char_string (+ 192 (/ cp 64)))
+      (@char_string (+ 128 (% cp 64))))
+  else
+    (string_concat
+      (string_concat
+        (@char_string (+ 224 (/ cp 4096)))
+        (@char_string (+ 128 (% (/ cp 64) 64))))
+      (@char_string (+ 128 (% cp 64))))
 
 json_str_decode_unicode_value s i end acc cp =
   if (and (>= cp 55296) (<= cp 57343)) then JErr
-  else (json_str_decode s (+ i 4) end (string_concat acc (@char_string cp)))
+  else (json_str_decode s (+ i 4) end (string_concat acc (json_utf8_bmp cp)))
 
 json_str_end s i =
   if (>= i (string_length s)) then i
