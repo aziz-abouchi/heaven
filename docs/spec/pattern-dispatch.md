@@ -1,7 +1,14 @@
 # Contrat et évolution du pattern dispatch
 
-**Date :** 2026-12-25  
-**Statut :** Décision d'architecture — cible, non implémentée
+**Date :** 2026-12-31  
+**Statut :** Décision d'architecture — cible, non implémentée. Pour la règle de style du langage, voir [pattern matching privilégié pour le dispatch structurel](./_pattern_matching_style.md) et [issue #991](https://github.com/aziz-abouchi/heaven/issues/991).
+
+
+## 0. Règle de style : structure avant prédicat
+
+Lorsque les branches représentent des constructeurs, variantes ADT, états de protocole ou formes de données, préférer des clauses/patterns explicites à une cascade de tests booléens qui reconstitue la structure. Conserver `if` pour les prédicats booléens simples, les gardes, les early returns et les conditions de boucle. Cette préférence n'autorise aucune conversion mécanique.
+
+La préférence syntaxique ne change pas la sémantique actuelle : les clauses restent ordonnées et les gardes sont évaluées uniquement après réussite du pattern correspondant. Le decision plan mutualisé décrit ci-dessous demeure une cible non implémentée ; ne pas le présenter comme le backend actuel.
 
 ## 1. Problème
 
