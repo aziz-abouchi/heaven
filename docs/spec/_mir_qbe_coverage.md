@@ -135,3 +135,16 @@ L'émetteur calcule actuellement l'adresse de `$__ftab[callee]` sans contrôle d
 Le backend spécialise `strcmp` comme retour C `int` signé 32 bits ; tous les autres `extern_call` sont émis comme retours QBE `long`. Le MIR ne porte pas actuellement de signature ABI complète (types/largeurs de paramètres et résultat, conventions, attributs). Ce comportement n'est pas suffisant pour certifier les appels externes arbitraires. Ils doivent être associés à un contrat de signature explicite ou rejetés quand la signature ne peut pas être déterminée sans supposition.
 
 **Validation CI :** le commit `e8d6f80f` ajoute les contrôles et tests, mais leur compilation et exécution restent à confirmer par CI sur le HEAD exact.
+
+
+## Correction de propriété des pools de chaînes après lifting
+
+L'audit de `src/core/mir/compile.zig` a révélé que le compilateur migre explicitement les littéraux des fonctions levées vers `root.str_pool`, remappe leurs indices, puis vide `fn_mir.str_pool`. Le backend ne pouvait donc pas supposer que chaque fonction secondaire possédait son propre pool : cette hypothèse rendait invalides les références migrées et pouvait émettre un symbole de données inexistant.
+
+Au commit `5fa04db9`, la validation et l'émission distinguent désormais les deux états :
+- pool local non vide : namespace propre à la fonction (`$str_f{sym}_{index}`) ;
+- pool local vide : pool partagé de la racine (`$str_{index}`).
+
+Un test couvre explicitement une fonction secondaire dont le littéral a déjà été migré dans le pool racine. Le test précédent couvre toujours le pool local autonome.
+
+Cette correction est un correctif de cohérence structurelle ; son exécution reste à confirmer par CI.
