@@ -23,7 +23,9 @@ The paths below are the current implementation locations observed in the reposit
 | Build, package and dependency orchestration | `build.zig`, `build.sh`, CI workflows | `tools/build/*.hvn`, `tools/package/*.hvn` | Reproducible bootstrap and build orchestration are driven by Heaven; host primitives remain thin |
 | Benchmarks and reports | `src/commands/bench_interp.zig`, `bench/**`, scripts | `tools/bench/*.hvn` | Heaven generates machine-readable, reproducible benchmark reports |
 
-The concrete Python, shell and C inventory, migration classifications, shared host capabilities and removal gates are maintained in [`_external_tooling_migration.md`](_external_tooling_migration.md). Update that inventory whenever a new external tool is introduced or an existing tool is migrated.\n\n## Bootstrap stages
+The concrete Python, shell and C inventory, migration classifications, shared host capabilities and removal gates are maintained in [`_external_tooling_migration.md`](_external_tooling_migration.md). Update that inventory whenever a new external tool is introduced or an existing tool is migrated.
+
+## Bootstrap stages
 
 1. **Seed:** retain the smallest Zig implementation required to compile and execute the current compiler. Record every retained Zig entry point and its dependent modules.
 2. **Heaven-hosted tools:** implement the doctor, test runner, formatter and command orchestration in Heaven, using only language/runtime features already supported by the seed.
