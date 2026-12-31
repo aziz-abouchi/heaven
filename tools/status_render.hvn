@@ -18,7 +18,7 @@ escape_pipe_at s i =
   else (escape_pipe_step s i (string_char_at s i))
 escape_pipe_step s i ch =
   if (= ch 124) then
-    (cat3 "\\|" (escape_pipe_at s (+ i 1)) "")
+    (cat3 (@char_string 92) (cat3 (string_substring s i 1) (escape_pipe_at s (+ i 1)) ""))
   else
     (cat3 (string_substring s i 1) (escape_pipe_at s (+ i 1)) "")
 
