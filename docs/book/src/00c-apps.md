@@ -5,14 +5,11 @@ directement dans votre navigateur. Aucune installation requise.
 
 | Application | Description |
 |---|---|
-| **[REPL](/heaven/repl/)** | Évaluez du code Heaven |
-| **[IDE](/heaven/ide/)** | Éditeur complet |
-| **[Dashboard](/heaven/dashboard/)** | Métriques, swarm, E-Graph |
-| **[Tests](/heaven/test/)** | Suite de tests navigateur |
-| **E-Graph** | Visualiseur de graphes, non publié dans cette édition |
-| **[Process](/heaven/process/)** | Manager d'acteurs |
-| **[Debugger](/heaven/debugger/)** | Débogueur de session |
-| **[Docs API](/heaven/docs/)** | Documentation technique |
+| **[Accueil Hab](/hab)** | Entrée de la suite native |
+| **[Studio](/hab/ide)** | Éditeur scratch ; workspace natif non connecté |
+| **[REPL](/hab/repl)** | Page d'attente ; service de session à réaliser |
+| **[Dashboard](/hab/dashboard)** | Page d'attente ; snapshots runtime à connecter |
+| **[Docs](/hab/docs)** | Documentation et navigation |
 
 ## REPL inline
 
