@@ -295,6 +295,23 @@ test "typeSizeChecked rejects cycles and malformed application arity" {
     try std.testing.expectError(error.InvalidTypeShape, typeSizeChecked(allocator, &store, bad_arrow));
 }
 
+test "typeSizeChecked rejects out-of-range application spans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const list = try store.sym("List");
+    const int = try store.sym("Int");
+    const list_int = try store.apply(list, &.{int});
+    var node = store.get(list_int);
+    node.span_a = .{
+        .start = @intCast(store.pool.items.len + 1),
+        .len = 1,
+    };
+    store.set(list_int, node);
+    try std.testing.expectError(error.InvalidExprId, typeSizeChecked(allocator, &store, list_int));
+}
+
 test "typeSizeChecked traverses deeply nested function types iteratively" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
