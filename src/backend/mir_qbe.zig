@@ -1180,9 +1180,26 @@ test "QBE indirect calls guard closure memory, table bounds and target arity" {
     try std.testing.expect(std.mem.indexOf(u8, qbe, "data $__fmeta = { l 1 }") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "@closure_bad") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "copy $__heaven_data") != null);
+    const guard_end = std.mem.indexOf(u8, qbe, "@closure_ok") orelse return error.TestUnexpectedResult;
+    const closure_load = std.mem.indexOf(u8, qbe, "%r1 =l loadl") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(guard_end < closure_load);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r1, 0") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "csltl %r1, 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe, "ceql %t") != null);
+}
+
+test "QBE rejects indirect calls without an explicit closure argument" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const args = try allocator.alloc(Reg, 0);
+    try mf.blocks.items[entry].instrs.append(allocator, .{
+        .call_indirect = .{ .dest = 0, .callee = 0, .args = args },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = 0 };
+    try std.testing.expectError(error.InvalidIndirectCall, emitQbe(allocator, &mf));
 }
 
 test "QBE backend rejects unresolved fallthrough" {
