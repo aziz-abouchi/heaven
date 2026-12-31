@@ -148,3 +148,10 @@ Ces tests sont ajoutés mais n'ont pas encore été exécutés dans cette sessio
 ### Validation SSA renforcée — complétude des entrées phi
 
 Le backend Zig refuse désormais aussi un `phi` qui omet un prédécesseur réel (`MissingPhiInput`). Chaque prédécesseur CFG distinct doit apparaître exactement une fois ; les références non-prédécesseurs et les doublons restent rejetés. Un `phi` vide n'est conservé que pour le cas historique de bloc de fusion sans aucun prédécesseur, abaissé en zéro. Un test négatif couvre le `phi` incomplet. Les tests ajoutés n'ont pas encore été exécutés ; la compatibilité avec tous les producteurs MIR, notamment `compileIf` et `compileWhile`, reste à vérifier.
+
+
+### Audit des producteurs CFG — correctif condition imbriquée (2027-01-01)
+
+La revue de `compileWhile` a confirmé un défaut : la condition était compilée avec un curseur `b_cond`, mais le terminator et la valeur de sortie normale étaient attachés à `cond_block`. Une condition qui crée son propre CFG (par exemple un `if`) pouvait donc faire perdre le bloc final, écraser son flux et référencer une valeur hors de son chemin de dominance. Le correctif attache désormais le branchement et le registre de sortie normale à `b_cond`, et utilise ce même bloc comme prédécesseur du phi de sortie ; le corps reboucle toujours sur `cond_block` pour réévaluer la condition.
+
+Un test de régression compile un `while` dont la condition est un `if`, vérifie que le bloc contenant le phi porte aussi le branchement de boucle, puis appelle le validateur SSA. Correctif et test sont poussés dans les commits `f22167e` et `a42b9f5`. **Ils ne sont pas exécutés à ce stade** : la CI sur le HEAD exact reste absente. L'audit de `compileIf`, des breaks imbriqués, de `compilePow` et des fonctions précompilées reste ouvert ; ce correctif ne certifie pas tous les producteurs.
