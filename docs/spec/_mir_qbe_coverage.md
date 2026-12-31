@@ -1,6 +1,6 @@
 # MIR → QBE : matrice de couverture exhaustive
 
-> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, Code inspecté au commit `095eb98bd7b1dba62c8fdb10881331a78c4661d5`.
+> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, audit source effectué au HEAD `1bd3f42d5919e7fd6878e0d30749dfe1eacfe53d` (31 décembre 2026).
 > Cette matrice décrit les variantes de `src/core/mir/types.zig` et les responsabilités de `src/backend/mir_qbe.zig`. Une capacité n'est « couverte » que si le pont la transporte sans perte, Heaven l'émet, QBE la valide et un test différentiel vérifie son comportement.
 
 ## Inventaire MIR
@@ -32,10 +32,41 @@
 
 ## État comparatif constaté
 
-- **Zig** : le backend de production traite les variantes ci-dessus dans `emitInstr` / `emitTerm`, avec prétraitements CFG, phi, TCO, collecte globals/fonctions et runtime.
+- **Zig** : `emitInstr` contient des branches d'émission pour les instructions non-terminatrices recensées, et `emitTerm` traite les quatre terminators. Cela ne constitue pas une preuve d'exhaustivité sémantique : la validation des indices CFG/phi, les contrats ABI/externes, les pools et les chemins de runtime restent à tester. En particulier, le backend contient actuellement des exclusions de fonctions décrites ci-dessous.
 - **Heaven** : `mir_extended_v4.hvn` ne représente actuellement qu'un sous-ensemble expérimental (constante, binop Add/Sub/Mul/Div, jump, ret, call à deux arguments, if, alloc/store/load et closures expérimentales). Il ne représente pas encore le MIR complet, ses blocs structurés, ses listes d'arguments de longueur arbitraire, ses entrées phi, ses fonctions multiples, ses pools de chaînes, ses profils ni le runtime complet.
 - Le Thin Bridge E2E construit maintenant le même petit programme de référence (constantes i64 40 et 2, addition, retour 42) et vérifie les formes QBE émises par Heaven. Il valide désormais le parseur QBE réel, mais pas encore l'édition de liens, l'exécution ni une comparaison native croisée Zig/Heaven. Les tests Zig `test_mir_qbe.zig` valident séparément l'exécution native contre `MirFunction.execute` ; le corpus n'est pas encore consommé par les deux émetteurs.
 - Les expansions de closure actuelles ne sont pas équivalentes au contrat de `fn_ref`/`call_indirect` du MIR : elles ne doivent pas être considérées comme une implémentation valide.
+
+
+
+## Résultats de l'audit source au HEAD 1bd3f42d
+
+L'inspection directe de `src/backend/mir_qbe.zig` a révélé des lacunes concrètes qui empêchent de qualifier le backend Zig d'oracle exhaustif :
+
+1. **Fonctions secondaires avec pool de chaînes ignorées.** Dans `emitQbeLoop`, les `fn_defs` dont `fn_mir.str_pool.items.len > 0` sont exclues de `fn_names` : leur définition QBE n'est donc pas émise. Le commentaire G.31 documente ce contournement historique, mais il contredit le contrat de fonctions MIR multiples.
+2. **Globals de ces fonctions également ignorés.** La même condition saute `collectGlobals` pour ces fonctions. Un accès global contenu dans une telle fonction ne reçoit donc pas nécessairement son segment `data $gN`.
+3. **Table indirecte potentiellement incohérente.** `collectFtab` est appelé avant le filtrage des fonctions. Une entrée de `$__ftab` peut donc référencer `$fN` alors que la définition correspondante a été omise par le filtre de pool.
+4. **Pools de chaînes non qualifiés par fonction.** Les seules données `$str_N` émises proviennent de `root.str_pool`. Or `const_str` émet directement `$str_{sym}` depuis n'importe quel corps. Sans règle d'interning global ou relocation des indices de pools locaux, deux fonctions peuvent référencer des données absentes ou ambiguës.
+5. **État global thread-local de l'émetteur.** `qbe_ftab` est un `threadlocal var` modifié pendant `emitQbeLoop`. Il faut tester la réentrance, les appels imbriqués et les exécutions concurrentes sur le même thread ; le nettoyage defer ne suffit pas à prouver l'isolation d'un appel imbriqué.
+6. **Validation CFG à renforcer.** L'émission de `phi` indexe `tco[in.block]` et la détection TCO indexe les blocs cibles. Les MIR mal formés avec indices hors plage doivent être rejetés avant toute émission, sans panic ni accès hors limites. Les valeurs `phi`, leurs prédécesseurs et les terminators doivent être validés ensemble.
+7. **ABI externe non générique.** `extern_call` traite explicitement `strcmp` comme retour 32 bits signé et toutes les autres fonctions comme retour i64 ; cela ne couvre pas un ABI externe typé arbitraire. Le contrat de types, arités, conventions d'appel et symboles autorisés doit être explicite ou rejeté.
+
+Ces points sont des constats de lecture du code, pas des résultats de tests d'exécution. Ils doivent devenir des tests de régression avant toute correction déclarée certifiée.
+
+## Matrice de preuve : statut requis
+
+Pour chaque variante, suivre séparément les colonnes : représentation MIR, conversion Heaven, émission QBE, parse QBE, édition de liens, exécution native Zig, exécution native Heaven, égalité différentielle, tests négatifs et mesures FAST/GREEN. Le statut « branche d'émission présente » ne doit jamais être confondu avec « variante validée ».
+
+| Variante | Branche Zig observée | Preuve différentielle actuelle |
+|---|---|---|
+| `const_int`, `add`, `ret` | Oui | C01 seulement ; Heaven parse QBE, sans link/run |
+| Autres instructions arithmétiques et bits | Oui | Non démontrée |
+| `const_str` / pools | Oui, données root seulement | Non ; pools de fonctions secondaires exclus |
+| `cmp_lt`, `cmp_eq` | Oui | Non démontrée exhaustivement |
+| `load`, `store`, `alloc`, `load_at`, `store_at` | Oui | Non démontrée exhaustivement |
+| `call_user`, `extern_call` | Oui | Non démontrée exhaustivement ; ABI externe partiel |
+| `fn_ref`, `call_indirect` | Oui | Non démontrée ; dépend de fonctions effectivement émises |
+| `phi`, terminators et TCO | Oui | Non démontrée sur CFG adversariaux |
 
 
 ## Premier corpus commun (C01)
