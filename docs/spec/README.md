@@ -8,6 +8,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
+- [`_studio_native_roadmap.md`](./_studio_native_roadmap.md) — architecture native du Studio, état réel et étapes sécurisées workspace/jobs/REPL/LSP/HDE.
 
 - [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
 
