@@ -5,21 +5,30 @@ import "lib/module_interchange.hvn" as MI
 quote = @char_string 34
 quoted s = string_concat quote (string_concat s quote)
 cat a b = string_concat a b
-module_source body = "(module " + (quoted "Demo") + " 1 " + body + ")"
-type_a = "(type " + (quoted "A") + " (params) (constructors))"
-type_b = "(type " + (quoted "B") + " (params) (constructors))"
-function_f = "(function " + (quoted "f") + " (clauses))"
-function_g = "(function " + (quoted "g") + " (clauses))"
+cat3 a b c = string_concat a (string_concat b c)
+cat5 a b c d e = string_concat a (string_concat b (string_concat c (string_concat d e)))
+demo_name = quoted "Demo"
+type_a_name = quoted "A"
+type_b_name = quoted "B"
+function_f_name = quoted "f"
+function_g_name = quoted "g"
+module_source body = cat5 "(module " demo_name " 1 " body ")"
+type_tail = " (params) (constructors))"
+type_a = cat3 "(type " type_a_name type_tail
+type_b = cat3 "(type " type_b_name type_tail
+function_tail = " (clauses))"
+function_f = cat3 "(function " function_f_name function_tail
+function_g = cat3 "(function " function_g_name function_tail
 types_empty = "(types)"
 functions_empty = "(functions)"
-types_pair = type_a + " " + type_b
-functions_pair = function_f + " " + function_g
-types_full = "(types " + types_pair + ")"
-functions_full = "(functions " + functions_pair + ")"
-empty_body = types_empty + " " + functions_empty
-declarations_body = types_full + " " + functions_full
-wrong_types = "(types " + function_f + ")"
-wrong_body = wrong_types + " " + functions_empty
+types_pair = cat3 type_a " " type_b
+functions_pair = cat3 function_f " " function_g
+types_full = cat3 "(types " types_pair ")"
+functions_full = cat3 "(functions " functions_pair ")"
+empty_body = cat3 types_empty " " functions_empty
+declarations_body = cat3 types_full " " functions_full
+wrong_types = cat3 "(types " function_f ")"
+wrong_body = cat3 wrong_types " " functions_empty
 empty_module = module_source empty_body
 declarations_module = module_source declarations_body
 wrong_kind_module = module_source wrong_body
@@ -30,6 +39,6 @@ module_error (MI.ModuleOk name types functions) = false
 
 test "module envelope accepts empty version 1 module": (MI.parse_module_dump empty_module) == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
 test "module envelope preserves declaration order and counts": (module_counts (MI.parse_module_dump declarations_module)) == 4
-test "module envelope rejects unsupported versions": (module_error (MI.parse_module_dump (cat "(module " (cat (quoted "Demo") " 2 (types) (functions))")))) == true
+test "module envelope rejects unsupported versions": (module_error (MI.parse_module_dump (cat5 "(module " demo_name " 2 " "(types) (functions)" ")"))) == true
 test "module envelope rejects wrong declaration kinds": (module_error (MI.parse_module_dump wrong_kind_module)) == true
-test "module envelope rejects malformed input": (module_error (MI.parse_module_dump (cat "(module " (cat (quoted "Demo") " 1 (types)")))) == true
+test "module envelope rejects malformed input": (module_error (MI.parse_module_dump (cat5 "(module " demo_name " 1 " "(types)" ""))) == true
