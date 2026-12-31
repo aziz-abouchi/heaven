@@ -100,7 +100,10 @@ frame_next_offset_valid s off sep declared = sep + 4 + declared
 -- Checked parsing computes the separator and decimal length once.
 -- This avoids rescanning the complete frame during validation and extraction.
 parse_frame_checked s =
-  parse_frame_checked_values s (find_sep s 0) (parse_len_checked s)
+  parse_frame_checked_sep s (find_sep s 0)
+
+parse_frame_checked_sep s sep =
+  parse_frame_checked_values s sep (parse_len_checked_start s sep)
 
 parse_frame_checked_values s sep declared =
   if frame_valid_bounds s sep declared then
