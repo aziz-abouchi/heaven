@@ -402,7 +402,7 @@ sandbox fs.
 
 Trois opérations doivent être distinguées :
 
-- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle utilise `std.process.hasEnvVar` et ne matérialise pas la valeur. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
+- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle délègue à `std.process.hasEnvVar` et ne transfère aucune valeur possédée à l'appelant. L'implémentation standard peut utiliser un stockage temporaire interne, mais la durée de vie reste bornée à l'appel. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
 - `platform.getenvOwned(allocator, key) -> !?[]u8` lit la valeur et en transfère explicitement la propriété à l'appelant. Le résultat doit être libéré avec le même allocator. Sur Windows, il utilise `std.process.getEnvVarOwned`; sur POSIX, il copie la vue empruntée retournée par `std.posix.getenv`. Les cibles WASI/freestanding retournent `null`.
 - L'ancienne API `platform.getenv(key)` a été supprimée après migration des consommateurs. Elle mélangeait vue empruntée POSIX et allocation process-lifetime Windows, sans contrat de libération exprimable.
 
