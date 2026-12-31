@@ -88,7 +88,7 @@ status_header updated =
   (status_cat3
     "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : "
     updated
-    "\n\nCe document est **genere** depuis docs/status.json par\ntools/status_gen.hvn. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir ROADMAP.md)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n")
+    "\n\nCe document est **genere** depuis docs/status.json par\ntools/status_gen.hvn. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n")
 
 status_trim_end value index =
   if (< index 0) then 0
