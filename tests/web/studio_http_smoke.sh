@@ -86,6 +86,19 @@ if [[ "$headers" != *"200"* || "$headers" != *"text/css"* ]]; then
 fi
 printf 'HTTP OK /common.css (text/css)\n'
 
+for path in '/..%2f..%2fetc%2fpasswd' '/%2e%2e/%2e%2e/etc/passwd' '/../etc/passwd' '/hab/../common.css' '/common.css/../../src/main.zig' '/build.zig'; do
+  traversal_body="$(mktemp)"
+  traversal_status="$(curl --silent --show-error --path-as-is -o "$traversal_body" -w '%{http_code}' "$base$path")"
+  if [[ "$traversal_status" != "404" || "$(cat "$traversal_body")" != "not found" ]]; then
+    echo "Non-allowlisted path must return HTTP 404: $path (got $traversal_status)" >&2
+    cat "$traversal_body" >&2
+    rm -f "$traversal_body"
+    exit 1
+  fi
+  rm -f "$traversal_body"
+done
+printf 'HTTP OK static path traversal and non-allowlisted path rejection\\n'
+
 api_get="$(curl --silent --show-error --fail "$base/api/test")"
 if [[ -n "$api_get" ]]; then
   echo "Unexpected /api/test GET response body: $api_get" >&2
