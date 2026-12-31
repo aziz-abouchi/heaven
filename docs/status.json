@@ -963,9 +963,9 @@
         },
         {
           "name": "Profiler plateforme",
-          "tier": "stable",
-          "proof": "`platform/profiler_*.zig` ; `getChildrenUsage`, `readEnergyUj`, `readTempMc`",
-          "limit": "Linux : RAPL + thermal_zone ; macOS/Windows : stubs"
+          "tier": "partiel",
+          "proof": "`src/core/profiler.zig`, `src/platform/profiler_linux.zig`, `profiler_darwin.zig`, `profiler_windows.zig`",
+          "limit": "Linux : measureCPU/perf_event inachevé ; RAPL sans domaine ni max_energy_range_uj. macOS/Windows : métriques énergie/CPU avancées non implémentées ou stubs."
         },
         {
           "name": "RAPL sans sudo",
