@@ -312,6 +312,8 @@ silencieuse.
 
 # Modules FP / conceptuels (ajout 2026-10-20, recon R1)
 
+
+API étendue : filtres `filter_obj`, `filter_sp`, `filter_po`, `filter_exact`, `kb_objects`, `kb_subjects` et `kb_lookup`. `kb_lookup` renvoie `KbFound value` ou `KbMissing`, ce qui distingue une valeur vide d'une absence. Les requêtes préservent l'ordre d'insertion et les doublons ; elles restent des parcours linéaires sur une liste immuable, sans index ni garantie de provenance.
 ## `stdlib/fantasy_land.hvn`
 
 10 classes McKenna (Functor, Applicative, Monad, etc.) via HKT V1b.
