@@ -240,6 +240,12 @@ fn rootHasInfixAfterParen(src: []const u8) bool {
 
 pub fn parseRoot(heaven: *heaven_expr.Heaven, parser: *parse.Parser, src: []const u8) !expr.Id {
     if (rootHasInfixAfterParen(src)) return heaven.parseExpression(src);
+    // F1-mir (spec _lambda_parser_bug) : le vrai parseur d'abord —
+    // parseSExpr re-parse curryfie ((lambda x x) 5) et perd le let-in en
+    // position d'argument. Fallback parseSExpr : les acquis restent verts.
+    if (heaven.parseExpression(src)) |id| {
+        return id;
+    } else |_| {}
     return parser.parseSExpr(src);
 }
 
