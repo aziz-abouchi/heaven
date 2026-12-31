@@ -55,6 +55,12 @@ pub fn getenvEquals(key: []const u8, expected: []const u8) bool {
     }
 }
 
+/// Pure interpretation shared by the platform adapters and its tests.
+fn envFlagValueEnabled(value: ?[]const u8) bool {
+    const raw = value orelse return false;
+    return raw.len > 0 and !std.mem.eql(u8, raw, "0");
+}
+
 /// Interpret a conventional environment flag: present, non-empty and not "0".
 /// POSIX reads its borrowed value directly. Windows bounds short values to
 /// stack storage and releases any fallback allocation before returning.
@@ -64,11 +70,19 @@ pub fn getenvFlagEnabled(key: []const u8) bool {
         const allocator = fallback.get();
         const value = std.process.getEnvVarOwned(allocator, key) catch return false;
         defer allocator.free(value);
-        return value.len > 0 and !std.mem.eql(u8, value, "0");
+        return envFlagValueEnabled(value);
     } else {
-        const value = std.posix.getenv(key) orelse return false;
-        return value.len > 0 and !std.mem.eql(u8, value, "0");
+        return envFlagValueEnabled(std.posix.getenv(key));
     }
+}
+
+test "environment flag interpretation preserves empty and zero semantics" {
+    try std.testing.expect(!envFlagValueEnabled(null));
+    try std.testing.expect(!envFlagValueEnabled(""));
+    try std.testing.expect(!envFlagValueEnabled("0"));
+    try std.testing.expect(envFlagValueEnabled("1"));
+    try std.testing.expect(envFlagValueEnabled("true"));
+    try std.testing.expect(envFlagValueEnabled("00"));
 }
 
 // --- RAW MODE (clavier caractere par caractere) ---
