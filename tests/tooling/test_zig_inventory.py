@@ -117,6 +117,79 @@ const options = @import("build_options");
         self.assertEqual(("build_injected_dynamic_module", "dynamic:src/platform/{s}_{s}.zig"), (by_name["platform"]["kind"], by_name["platform"]["target"]))
         self.assertEqual(0, data["unresolved_import_count"])
 
+    def test_resolves_conditional_build_module_alias(self):
+        files = {
+            "build.zig": '''
+const tls_mod = if (needs_stub) b.createModule(.{
+    .root_source_file = b.path("src/platform/tls_stub.zig"),
+}) else blk: {
+    const m = b.createModule(.{
+        .root_source_file = b.path("src/platform/tls.zig"),
+    });
+    break :blk m;
+};
+const platform_mod = b.createModule(.{
+    .root_source_file = b.path("src/platform/platform.zig"),
+    .imports = &.{ .{ .name = "tls", .module = tls_mod } },
+});
+''',
+            "src/core/engine.zig": 'const tls = @import("tls");\\n',
+        }
+        data = INVENTORY.build_inventory(files)
+        self.assertEqual(
+            ("build_injected_conditional_module",
+             "conditional:src/platform/tls_stub.zig|src/platform/tls.zig"),
+            (data["imports"][0]["kind"], data["imports"][0]["target"]),
+        )
+
+    def test_resolves_build_aliases_with_zig_suffix_and_vendor_externals(self):
+        files = {
+            "build.zig": '''
+const egraph_mod = b.createModule(.{
+    .root_source_file = b.path("src/inference/eqsat/egraph.zig"),
+});
+''',
+            "src/logic/rewrite.zig": 'const egraph = @import("egraph.zig");\\n',
+            "vendor/tree-sitter-heaven/bindings/zig/test.zig": 'const ts = @import("tree-sitter");\\n',
+        }
+        data = INVENTORY.build_inventory(files)
+        by_source = {item["source"]: item for item in data["imports"]}
+        self.assertEqual(("build_injected_module_suffix_alias", "src/inference/eqsat/egraph.zig"),
+                         (by_source["src/logic/rewrite.zig"]["kind"], by_source["src/logic/rewrite.zig"]["target"]))
+        self.assertEqual("vendored_external_module", by_source["vendor/tree-sitter-heaven/bindings/zig/test.zig"]["kind"])
+        self.assertEqual(0, data["unresolved_import_count"])
+
+    def test_missing_zig_paths_are_reported_as_unresolved_local_imports(self):
+        data = INVENTORY.build_inventory({
+            "tests/test_logic.zig": 'const matrix = @import("./core/matrix.zig");\\n'
+        })
+        self.assertEqual("unresolved_local_import", data["imports"][0]["kind"])
+        self.assertEqual("tests/core/matrix.zig", data["imports"][0]["target"])
+        self.assertEqual(1, data["unresolved_import_count"])
+
+    def test_ignores_imports_inside_line_comments(self):
+        data = INVENTORY.build_inventory({
+            "src/kernel/kernel.zig": """// const strategy = @import("strategy.zig");
+const url = "https://example.invalid/path";
+const std = @import("std");
+"""
+        })
+        self.assertEqual(["std"], [item["module"] for item in data["imports"]])
+        self.assertEqual(0, data["unresolved_import_count"])
+
+    def test_reports_static_build_root_reachability_without_calling_files_dead(self):
+        data = INVENTORY.build_inventory({
+            "build.zig": 'const exe = b.addExecutable(.{ .root_source_file = b.path("src/main.zig") });\\n',
+            "src/main.zig": 'const lib = @import("lib.zig");\\n',
+            "src/lib.zig": 'pub const value = 1;\\n',
+            "src/orphan.zig": 'pub const value = 2;\\n',
+        })
+        self.assertEqual(["src/main.zig"], data["build_root_sources"])
+        self.assertEqual(["src/lib.zig", "src/main.zig"], data["reachable_sources"])
+        self.assertEqual(["src/orphan.zig"], data["unreachable_sources"])
+        report = INVENTORY.render_markdown(data)
+        self.assertIn("not proof that a file is dead", report)
+
     def test_scans_multiline_imports_and_absolute_zig_commands(self):
         files = {
             "src/multiline.zig": 'const parser = @import(\n    "parse.zig"\n);\\n',
