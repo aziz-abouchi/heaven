@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
-<title>Cartographie du corpus de benchmarks Heaven</title>
-<desc>Trois ensembles de benchmarks : microbenchmarks et CLBG, workloads applicatifs, workloads système et distribués. Chaque famille est évaluée sur temps, mémoire, CPU, énergie, latence, débit et fidélité sémantique selon la pertinence.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+<title id="title">Cartographie du corpus de benchmarks Heaven</title>
+<desc id="desc">Trois ensembles de benchmarks : microbenchmarks et CLBG, workloads applicatifs, workloads système et distribués. Chaque famille est évaluée sur temps, mémoire, CPU, énergie, latence, débit et fidélité sémantique selon la pertinence.</desc>
 <defs><style>
 .h{font:700 28px sans-serif;fill:#0f172a}.t{font:600 19px sans-serif;fill:#0f172a}.s{font:15px sans-serif;fill:#334155}.n{fill:#f8fafc;stroke:#334155;stroke-width:2;rx:18}.m{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:18}.a{fill:#f0fdf4;stroke:#15803d;stroke-width:2;rx:18}.d{fill:#fff7ed;stroke:#c2410c;stroke-width:2;rx:18}
 </style></defs>
