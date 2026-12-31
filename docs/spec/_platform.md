@@ -396,3 +396,15 @@ sandbox fs.
 - Écriture fs, réseau, threads
 - WASI preview2 / component model (wasmtime 49 supporte, stub
   non)
+
+
+## Variables d'environnement : présence et lecture de valeur
+
+Deux opérations doivent être distinguées :
+
+- `platform.hasEnvVar(key) -> bool` répond uniquement à la présence. Sur POSIX, elle interroge `getenv` sans allocation ; sur Windows, elle utilise `std.process.hasEnvVar` avec libération interne de son tampon temporaire. Sur WASI et freestanding, elle retourne `false`, conformément à l'indisponibilité de l'environnement.
+- `platform.getenv(key) -> ?[]const u8` lit la valeur. Son contrat d'ownership historique n'est pas encore uniforme : POSIX retourne une vue empruntée, tandis que le chemin Windows utilise actuellement une allocation dont la durée de vie est celle du processus.
+
+Toute condition qui ne teste que la présence doit utiliser `hasEnvVar`, jamais `getenv(key) != null`. Les chemins de diagnostic, de trace et de sélection de backend ont été migrés vers cette API afin d'éviter les allocations répétées lors des évaluations et compilations.
+
+**Dette explicite :** les lectures qui consomment réellement la valeur (par exemple `HEAVEN_PATH` ou les options dont `0` et la chaîne vide ont une sémantique distincte) conservent `getenv`. Leur migration vers une API possédant explicitement le résultat et sa libération reste nécessaire avant de déclarer le contrat d'environnement entièrement frugal. Aucun gain de latence ou d'énergie n'est revendiqué ici.
