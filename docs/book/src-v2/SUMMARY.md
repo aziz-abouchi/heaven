@@ -2,7 +2,7 @@
 
 > **⚠ BÊTA publiée** — édition accessible sous https://aziz-abouchi.github.io/heaven/v2/, encore en cours d'enrichissement. Elle remplace progressivement le livre v1, qui reste consultable.
 >
-> **État éditorial : 2026-12-29.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
+> **État éditorial : 2026-12-31.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
 > Les titres sont pédagogiques et ne garantissent pas qu'une fonctionnalité soit livrée : chaque chapitre doit préciser son statut (implémenté, partiel, prototype, spécifié ou recherche). Pour l'état réel du runtime, consulter `docs/STATUS.md` et `docs/spec/_runtime_gaps.md` ; l'annexe G recense les pièges historiques.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
@@ -66,6 +66,7 @@
 - [Mesurer le travail utile](interlude-benchmark-work-units.md) — unités sémantiques, débit, répétitions effectives et comparabilité.
 - [Mesurer et optimiser Heaven : état du 30 décembre 2026](interlude-green-fast-2026-12-30.md) — photographie mainline, décisions TCO/SCC et diagnostic du backend.
 - [Mesurer avant d'optimiser : suivi GREEN & FAST du 30 décembre 2026](interlude-green-fast-optimization-followup-2026-12-30.md) — provenance, priorités TCO/SCC et protocole d'optimisation vérifiable.
+- [GREEN & FAST : smoke CI du 31 décembre 2026](interlude-green-fast-2026-12-31.md) — chiffres observés, limites de comparabilité et premières cibles de profilage.
 
 ## Guides et parcours de recherche
 
