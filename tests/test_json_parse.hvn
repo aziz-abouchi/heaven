@@ -17,6 +17,8 @@ slash = (mk_bytes 47 1)
 quote = (mk_bytes 34 1)
 backslash = (mk_bytes 92 1)
 parse_string s = (JP.json_as_str_finish (JP.json_parse s 0))
+json_error JP.JErr = true
+json_error (JP.JOk _ _) = false
 
 test "num 42": (JP.json_as_int_s "42") == 42
 test "num 123": (JP.json_as_int_s "123") == 123
@@ -35,12 +37,12 @@ test "json string decodes solidus": (parse_string (q + bs + "/" + q)) == slash
 test "json string decodes escaped quote": (parse_string (q + bs + quote + q)) == quote
 test "json string decodes escaped backslash": (parse_string (q + bs + bs + q)) == backslash
 test "json string decodes BMP unicode": (parse_string (q + bs + "u00E9" + q)) == (@char_string 233)
-test "json string rejects unknown escape": (JP.json_parse (q + bs + "x" + q) 0) == JP.JErr
-test "json string rejects malformed unicode": (JP.json_parse (q + bs + "u00G0" + q) 0) == JP.JErr
-test "json string rejects surrogate code point": (JP.json_parse (q + bs + "uD800" + q) 0) == JP.JErr
-test "json string rejects trailing escape": (JP.json_parse (q + bs) 0) == JP.JErr
-test "json string rejects missing closing quote": (JP.json_parse (q + "unterminated") 0) == JP.JErr
-test "json string rejects raw control byte": (JP.json_parse (q + newline + q) 0) == JP.JErr
+test "json string rejects unknown escape": (json_error (JP.json_parse (q + bs + "x" + q) 0)) == true
+test "json string rejects malformed unicode": (json_error (JP.json_parse (q + bs + "u00G0" + q) 0)) == true
+test "json string rejects surrogate code point": (json_error (JP.json_parse (q + bs + "uD800" + q) 0)) == true
+test "json string rejects trailing escape": (json_error (JP.json_parse (q + bs) 0)) == true
+test "json string rejects missing closing quote": (json_error (JP.json_parse (q + "unterminated") 0)) == true
+test "json string rejects raw control byte": (json_error (JP.json_parse (q + newline + q) 0)) == true
 test "json scanner finds plain closing quote": JP.json_str_end (q + "a" + q) 1 == 2
 test "json scanner skips escaped byte": JP.json_str_end (q + bs + "n" + q) 1 == 3
 test "json decoder preserves plain string": parse_string (q + "a" + q) == "a"
