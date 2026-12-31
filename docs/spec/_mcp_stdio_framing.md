@@ -28,9 +28,11 @@ fixed 64 KiB read buffer. It scans for LF, processes complete borrowed slices,
 then compacts the unconsumed suffix once per read. This avoids allocating a new
 buffer for each frame and avoids repeatedly shifting bytes for each line.
 
-The 1 MiB limit bounds retained incomplete input. A complete 64 KiB read is
-appended before frame validation, so transient capacity can exceed the frame
-limit by at most one read chunk. No per-frame heap copy is required.
+The 1 MiB limit bounds retained incomplete payload. A complete 64 KiB read is
+appended before frame validation, so the temporary pending byte length can
+exceed the limit by at most one read chunk before rejection. The allocator's
+capacity-growth policy may reserve more than the current payload length; the
+exact capacity is allocator-dependent. No per-frame heap copy is required.
 
 ## Validation
 
