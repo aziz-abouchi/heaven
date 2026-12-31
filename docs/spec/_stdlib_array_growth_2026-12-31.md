@@ -222,3 +222,24 @@ qui ne change pas la représentation.
 Un test vérifie que le pointeur reste identique. Il s'agit d'une propriété
 structurelle du code, pas d'une mesure de performance. Aucun gain chiffré
 n'est revendiqué.
+
+
+## Durcissement de `raw_alloc` / `raw_free` (2026-12-31)
+
+### Défauts observés dans l'implémentation interprétée
+
+Avant cette correction, `raw_free` convertissait directement la taille signée en `usize`, retirait éventuellement l'adresse de `raw_buffers`, puis appelait `Allocator.free` avec l'adresse et la taille fournies par le programme. Une adresse inconnue, une double libération ou une taille différente de celle de l'allocation pouvait donc atteindre l'allocateur. Une taille négative pouvait échouer pendant la conversion entière plutôt que produire un diagnostic contrôlé. `raw_alloc` avait le même problème de conversion pour les tailles négatives.
+
+### Correction
+
+- `raw_alloc` refuse une taille négative avec `InvalidInput` avant la conversion.
+- `raw_free` refuse une taille négative avec `InvalidInput`.
+- `raw_free` exige que l'adresse existe dans le registre de l'Engine et que la taille corresponde exactement à la taille enregistrée.
+- Le registre n'est modifié qu'après validation ; une libération invalide ne retire donc pas l'allocation valide.
+- Les adresses inconnues, tailles discordantes et doubles libérations retournent `InvalidFree`.
+
+### Tests et limites
+
+Deux tests couvrent les tailles négatives, les adresses inconnues, la discordance de taille, la double libération et la conservation du registre après refus. Le contrat concerne le chemin interprété Zig : les backends QBE/WASM conservent leurs primitives bump/no-op distinctes. Cette correction ne résout donc pas encore l'équivalence de durée de vie entre backends, ni l'absence de `Result` dans l'API Heaven `Array`. Elle ne prouve pas non plus la sûreté d'un pointeur arbitraire avant sa conversion : l'autorité est le registre local de l'Engine.
+
+Aucun gain de performance n'est revendiqué. La CI doit exécuter les nouveaux tests sur le HEAD exact avant toute fusion.
