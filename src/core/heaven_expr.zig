@@ -6798,7 +6798,7 @@ test "evalTypeExpr infers REPL functions with nine parameters" {
     var heaven = try Heaven.init(allocator);
     defer heaven.deinit();
 
-    const registered = try heaven.eval("many a b c d e f g h i = a + 1");
+    const registered = try heaven.eval("many a b c d e f g h i = a + b + c + d + e + f + g + h + i");
     defer allocator.free(registered);
     try std.testing.expect(std.mem.startsWith(u8, registered, "✓"));
 
