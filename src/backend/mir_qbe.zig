@@ -506,14 +506,31 @@ pub fn emitQbeLoop(
 /// Validate every block index before any emitter pass indexes the CFG.
 /// In particular, phi lowering and tail-call lowering index block arrays
 /// directly; malformed MIR must fail closed rather than panic.
+fn cfgHasEdge(source: BasicBlock, target: BlockId) bool {
+    return switch (source.terminator) {
+        .jump => |destination| destination == target,
+        .branch => |branch| branch.then_block == target or branch.else_block == target,
+        .ret, .fallthrough => false,
+    };
+}
+
+/// Validate block references and the predecessor identity of every phi input.
+/// Empty phi nodes remain accepted for the legacy orphan-merge lowering below;
+/// non-empty nodes may only name real CFG predecessors, exactly once.
 fn validateCfgBlockReferences(f: *const MirFunction) !void {
     const block_count = f.blocks.items.len;
-    for (f.blocks.items) |*blk| {
+    for (f.blocks.items, 0..) |*blk, block_index| {
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => |p| {
-                    for (p.incoming) |incoming| {
+                    for (p.incoming, 0..) |incoming, incoming_index| {
                         if (incoming.block >= block_count) return error.InvalidBlockReference;
+                        if (!cfgHasEdge(f.blocks.items[incoming.block], @intCast(block_index)))
+                            return error.InvalidPhiPredecessor;
+                        for (p.incoming[0..incoming_index]) |previous| {
+                            if (previous.block == incoming.block)
+                                return error.DuplicatePhiPredecessor;
+                        }
                     }
                 },
                 else => {},
@@ -920,6 +937,49 @@ test "QBE rejects out-of-range CFG terminator targets before emission" {
         .else_block = 9,
     } };
     try std.testing.expectError(error.InvalidBlockReference, emitQbe(allocator, &mf));
+}
+
+test "QBE rejects phi entries that are not CFG predecessors" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    const incoming = try allocator.alloc(mir.PhiEntry, 1);
+    incoming[0] = .{ .value = 0, .block = 0 };
+    try mf.blocks.items[1].instrs.append(allocator, .{
+        .phi = .{ .dest = 1, .incoming = incoming },
+    });
+    mf.blocks.items[0].terminator = .{ .ret = 0 };
+    mf.blocks.items[1].terminator = .{ .ret = 1 };
+
+    try std.testing.expectError(error.InvalidPhiPredecessor, emitQbe(allocator, &mf));
+}
+
+test "QBE rejects duplicate phi predecessor entries" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    const incoming = try allocator.alloc(mir.PhiEntry, 2);
+    incoming[0] = .{ .value = 0, .block = 0 };
+    incoming[1] = .{ .value = 1, .block = 0 };
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .const_int = .{ .dest = 0, .value = 10 },
+    });
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .const_int = .{ .dest = 1, .value = 20 },
+    });
+    try mf.blocks.items[1].instrs.append(allocator, .{
+        .phi = .{ .dest = 2, .incoming = incoming },
+    });
+    mf.blocks.items[0].terminator = .{ .jump = 1 };
+    mf.blocks.items[1].terminator = .{ .ret = 2 };
+
+    try std.testing.expectError(error.DuplicatePhiPredecessor, emitQbe(allocator, &mf));
 }
 
 test "QBE rejects out-of-range phi predecessor before emission" {
