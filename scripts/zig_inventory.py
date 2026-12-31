@@ -14,6 +14,9 @@ from pathlib import Path
 IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
 MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*.*?\bb\.(addModule|createModule)\((.*?)\);", re.S)
 ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
+DYNAMIC_ROOT_SOURCE_RE = re.compile(r"\.root_source_file\s*=\s*b\.path\(\s*(\w+)\s*\)")
+FMT_PATH_RE = re.compile(r'const\s+(\w+)\s*=\s*b\.fmt\(\s*"([^"]+)"')
+MODULE_ADD_OPTIONS_RE = re.compile(r'\w+\.addOptions\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
 MODULE_ADD_IMPORT_RE = re.compile(r'\w+\.addImport\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
 MODULE_STRUCT_IMPORT_RE = re.compile(r'\.name\s*=\s*"([^"]+)"\s*,\s*\.module\s*=\s*(\w+)')
 OPTIONS_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.addOptions\(")
@@ -67,15 +70,21 @@ def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str
     aliases: dict[str, str] = {}
     variables: dict[str, str] = {}
     options: set[str] = set()
+    dynamic_paths: dict[str, str] = {}
     for path, content in files.items():
         if posixpath.basename(path) != "build.zig":
             continue
+        dynamic_paths.update({name: path for name, path in FMT_PATH_RE.findall(content)})
         for match in MODULE_DECL_RE.finditer(content):
             variable, declaration_kind, body = match.groups()
             root = ROOT_SOURCE_RE.search(body)
-            if not root:
+            dynamic_root = DYNAMIC_ROOT_SOURCE_RE.search(body)
+            if root:
+                source_path = root.group(1)
+            elif dynamic_root and dynamic_root.group(1) in dynamic_paths:
+                source_path = dynamic_paths[dynamic_root.group(1)]
+            else:
                 continue
-            source_path = root.group(1)
             variables[variable] = source_path
             if declaration_kind == "addModule":
                 name = re.match(r'\s*"([^"]+)"', body)
@@ -91,7 +100,9 @@ def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str
             name, variable = match.groups()
             if variable in variables:
                 aliases[name] = variables[variable]
-        options.update(OPTIONS_DECL_RE.findall(content))
+        declared_options = set(OPTIONS_DECL_RE.findall(content))
+        options.update(declared_options)
+        options.update(name for name, variable in MODULE_ADD_OPTIONS_RE.findall(content) if variable in declared_options)
     return dict(sorted(aliases.items())), options
 
 def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[str, str], options: set[str]) -> tuple[str, str | None]:
@@ -100,7 +111,8 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
     if module.startswith("@"):
         return "external_module", None
     if module in aliases:
-        return "build_injected_module", aliases[module]
+        target = aliases[module]
+        return ("build_injected_dynamic_module" if "{s}" in target else "build_injected_module"), target
     if module in options:
         return "build_generated_options", None
     relative = posixpath.normpath(posixpath.join(posixpath.dirname(source), module))
@@ -150,6 +162,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         "build_options_modules": sorted(option_modules),
         "import_count": len(imports),
         "import_kinds": dict(sorted(Counter(item["kind"] for item in imports).items())),
+        "unresolved_import_count": sum(1 for item in imports if item["kind"] == "build_injected_or_unresolved_module"),
         "reference_count": len(references),
         "reference_categories": dict(sorted(reference_categories.items())),
         "sources": sources,
@@ -173,6 +186,7 @@ def render_markdown(data: dict) -> str:
         "> migration decisions. This report does not certify Zig independence.", "",
         f"- Tracked Zig source files: **{data['zig_source_count']}**",
         f"- Zig import edges: **{data['import_count']}**",
+        f"- Unresolved import edges: **{data['unresolved_import_count']}**",
         f"- Non-source Zig references: **{data['reference_count']}**", "",
         "## Source categories", "", "| Category | Files |", "|---|---:|",
     ]
