@@ -687,6 +687,8 @@ pub const Infer = struct {
             next_child: usize = 0,
         };
         var stack = std.ArrayListUnmanaged(Frame){};
+        var active = std.AutoHashMapUnmanaged(Id, void){};
+        defer active.deinit(self.env.allocator);
         defer {
             for (stack.items) |*frame| {
                 if (frame.args.len != 0) self.env.allocator.free(frame.args);
@@ -699,9 +701,13 @@ pub const Infer = struct {
             fn call(
                 engine: *Infer,
                 frames: *std.ArrayListUnmanaged(Frame),
+                active_nodes: *std.AutoHashMapUnmanaged(Id, void),
                 id: Id,
             ) TypeError!void {
                 const resolved = try engine.resolveType(id);
+                if (active_nodes.contains(resolved)) return error.CyclicType;
+                try active_nodes.put(engine.env.allocator, resolved, {});
+                errdefer _ = active_nodes.remove(resolved);
                 const node = engine.store.get(resolved);
                 const args = if (node.tag == .apply)
                     try engine.store.snapshotArgs(engine.env.allocator, try engine.validatedApplyArgs(node))
@@ -715,7 +721,7 @@ pub const Infer = struct {
             }
         }.call;
 
-        try pushFrame(self, &stack, ty);
+        try pushFrame(self, &stack, &active, ty);
         while (stack.items.len != 0) {
             const frame_index = stack.items.len - 1;
             const is_apply = self.store.get(stack.items[frame_index].resolved).tag == .apply;
@@ -723,6 +729,7 @@ pub const Infer = struct {
 
             if (!is_apply or stack.items[frame_index].next_child == child_count) {
                 const completed = stack.pop().?;
+                _ = active.remove(completed.resolved);
                 var result = completed.resolved;
                 if (is_apply) {
                     const node = self.store.get(completed.resolved);
@@ -759,7 +766,7 @@ pub const Infer = struct {
                 self.store.get(stack.items[frame_index].resolved).payload
             else
                 stack.items[frame_index].args[child_index - 1];
-            try pushFrame(self, &stack, child);
+            try pushFrame(self, &stack, &active, child);
         }
         unreachable;
     }
@@ -817,6 +824,8 @@ pub const Infer = struct {
             next_child: usize = 0,
         };
         var stack = std.ArrayListUnmanaged(Frame){};
+        var active = std.AutoHashMapUnmanaged(Id, void){};
+        defer active.deinit(self.env.allocator);
         defer {
             for (stack.items) |*frame| {
                 if (frame.args.len != 0) self.env.allocator.free(frame.args);
@@ -829,10 +838,14 @@ pub const Infer = struct {
             fn call(
                 engine: *Infer,
                 frames: *std.ArrayListUnmanaged(Frame),
+                active_nodes: *std.AutoHashMapUnmanaged(Id, void),
                 id: Id,
                 map: *const std.StringHashMap(Id),
             ) TypeError!void {
                 const resolved = try engine.resolveType(id);
+                if (active_nodes.contains(resolved)) return error.CyclicType;
+                try active_nodes.put(engine.env.allocator, resolved, {});
+                errdefer _ = active_nodes.remove(resolved);
                 const node = engine.store.get(resolved);
                 const replacement = if (node.tag == .sym)
                     map.get(try engine.symbolName(node.payload))
@@ -851,7 +864,7 @@ pub const Infer = struct {
             }
         }.call;
 
-        try pushFrame(self, &stack, ty, replacements);
+        try pushFrame(self, &stack, &active, ty, replacements);
         while (stack.items.len != 0) {
             const frame_index = stack.items.len - 1;
             const node = self.store.get(stack.items[frame_index].resolved);
@@ -862,6 +875,7 @@ pub const Infer = struct {
                 !is_apply or stack.items[frame_index].next_child == child_count)
             {
                 const completed = stack.pop().?;
+                _ = active.remove(completed.resolved);
                 var result = completed.replacement orelse completed.resolved;
                 if (is_apply) {
                     const source = self.store.get(completed.resolved);
@@ -898,7 +912,7 @@ pub const Infer = struct {
                 node.payload
             else
                 stack.items[frame_index].args[child_index - 1];
-            try pushFrame(self, &stack, child, replacements);
+            try pushFrame(self, &stack, &active, child, replacements);
         }
         unreachable;
     }
