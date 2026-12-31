@@ -1,6 +1,6 @@
 # MIR → QBE : matrice de couverture exhaustive
 
-> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, Code inspecté au commit `4f0a605d13a708bc7c0022a8cb54fa4842603f44`.
+> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, Code inspecté au commit `095eb98bd7b1dba62c8fdb10881331a78c4661d5`.
 > Cette matrice décrit les variantes de `src/core/mir/types.zig` et les responsabilités de `src/backend/mir_qbe.zig`. Une capacité n'est « couverte » que si le pont la transporte sans perte, Heaven l'émet, QBE la valide et un test différentiel vérifie son comportement.
 
 ## Inventaire MIR
@@ -38,13 +38,15 @@
 - Les expansions de closure actuelles ne sont pas équivalentes au contrat de `fn_ref`/`call_indirect` du MIR : elles ne doivent pas être considérées comme une implémentation valide.
 
 
-## Premier corpus commun (en cours)
+## Premier corpus commun (C01)
 
-| Cas | Programme | État
-|---|---|---|
-| C01 | `x = 40; y = 2; result = x + y; ret result` | Heaven construit l'AST via le Thin Bridge et vérifie les instructions QBE i64 ; exécution QBE et comparaison native avec Zig encore à ajouter |
+Fixture partagée : `tests/backend/mir_qbe_common.tsv`.
 
-Le test Zig `test_mir_qbe.zig` possède déjà un chemin d'exécution QBE → assembleur → binaire et compare le résultat à `MirFunction.execute`. La prochaine intégration doit faire consommer à ce chemin le même corpus C01 par les deux émetteurs, puis comparer les résultats natifs. Ne pas mélanger cette validation fonctionnelle avec les benchmarks.
+| Cas | Programme | Zig | Heaven |
+|---|---|---|---|
+| C01 | `x = 40; y = 2; result = x + y; ret result` | Construit le MIR depuis la fixture, vérifie `MirFunction.execute`, puis compile et exécute le QBE natif. | Construit les ADT Heaven depuis la même fixture, vérifie les formes i64 et fait valider l'IL par le parseur QBE réel. |
+
+**Limite actuelle :** le côté Heaven n'est pas encore lié ni exécuté. Les deux tests consomment bien la même fixture, mais l'égalité du résultat natif entre émetteurs reste à démontrer. Pas de mesure FAST/GREEN avant cette validation fonctionnelle.
 
 ## Conditions de couverture totale
 
