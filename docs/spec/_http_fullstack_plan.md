@@ -1,3 +1,7 @@
+> **Archive historique — mise à jour 2026-12-31.** Ce plan décrivait la transition depuis l'ancien serveur web. La suppression du bridge historique est engagée dans la branche `refactor/remove-vessel-runtime` : `src/main.zig` n'importe plus le bridge, `src/vessel/` a été retiré et le serveur canonique est `core/http_server.hvn`. Les étapes E4-final de ce document sont supersédées ; ne pas les reprendre comme tâches ouvertes. Validation CI et intégration sur `main` restent requises.
+
+---
+
 <!-- HEAVEN:http-fullstack-plan -->
 # HTTP fullstack Heaven — remplace D9 (plan 2026-10-19)
 
@@ -8,7 +12,7 @@ entièrement Heaven**, sans bridge.zig sur le chemin HTTP.
 
 ## Constat réel (vérifié 2026-10-19)
 
-`_vessel_decouple.md` (inventaire D9) sous-estimé :
+`archive de découplage historique` (inventaire D9) sous-estimé :
 - 14/16 routes Vessel : aucune dépendance Astra.
 - 2 routes couplées : /telemetry (Matrix + net2.known_peers) et
   LSP didSave (syncMatrixWithFile).
@@ -19,7 +23,7 @@ entièrement Heaven**, sans bridge.zig sur le chemin HTTP.
 ## 5 étapes
 
 ### E1 — telemetry_store (1-2h)
-`src/vessel/telemetry_store.zig` : génère JSON depuis `expr.Store`
+`src/core/telemetry_store.zig` : génère JSON depuis `expr.Store`
 au lieu de `matrix`. Champs : node_count, symbol_count, nodes
 (tag/payload/aux). Peers via `net2.known_peers` conservés.
 Testable isolément.
@@ -56,7 +60,7 @@ D1 complète (Astra hors du chemin runtime).
 
 ## Etat 2026-10-19
 
-- **E1** : DONE. `src/vessel/telemetry_store.zig` livre, cable au CI
+- **E1** : DONE. `src/core/telemetry_store.zig` livre, cable au CI
   (`test_telemetry_store`). Commit `e65dc66`.
 - **E2** : DONE (implicite). Le helper `heavenIngestSource` n'a pas
   ete extrait en fonction nommee : le pattern est repris inline
@@ -80,7 +84,7 @@ D1 complète (Astra hors du chemin runtime).
   3. `@embedFile` n'existe pas en `.hvn`. Decision a poser : soit
      statiques en Zig (seul `/api/*` porte en `.hvn`), soit
      `fs.read_file` + manifest.
-  Voir `_vessel_decouple.md` pour le decoupage E4a/E4b.
+  Voir `archive de découplage historique` pour le decoupage E4a/E4b.
 - **E5** : TODO. matrix/autofab/matrix_bridge -> `src/legacy/`.
   6 usages residuels de `self.matrix` dans `bridge.zig` (`/graph`,
   `/rules`, `/bob`...). Apres E4.
