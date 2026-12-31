@@ -84,21 +84,22 @@ json_write_scalar buf out cp =
           (let _ = (poke_byte buf (+ out 3) (+ 128 (% cp 64))) in (+ out 4)))))
 
 json_str_decode s i end acc =
-  (json_str_decode_alloc s i end acc (if (> (- end i) 0) (- end i) 1))
+  (json_str_decode_alloc s i end acc
+    (+ (string_length acc) (if (> (- end i) 0) (- end i) 1)))
 
 json_str_decode_alloc s i end acc capacity =
   (let buf = (raw_alloc capacity) in
     (let prefix_len = (string_length acc) in
       (let prefix_end = (json_copy_bytes acc 0 prefix_len buf 0) in
         (let out = (json_str_decode_into s i end buf prefix_end) in
-          (json_str_decode_finish buf capacity out)))))
+          (json_str_decode_finish buf capacity out (+ end 1))))))
 
-json_str_decode_finish buf capacity out =
+json_str_decode_finish buf capacity out next =
   if (< out 0) then
     (let _ = (raw_free buf capacity) in JErr)
   else
     (let value = (string_of_bytes buf out) in
-      (let _ = (raw_free buf capacity) in (JOk (JStr value) 0)))
+      (let _ = (raw_free buf capacity) in (JOk (JStr value) next)))
 
 json_str_decode_into s i end buf out =
   if (>= i end) then out
