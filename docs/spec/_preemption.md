@@ -351,7 +351,7 @@ directement car wasm_entry accepte une seule expression (pas de
 ### Validation WASI (2026-10-26)
 
 `wasi_main.zig` supporte désormais `--eval-file <path>` et `--fuel <n>`.
-Le point d'entrée WASI est `src/vessel/wasi_main.zig` (pas `wasm_entry.zig`,
+Le point d'entrée WASI est `src/wasm/wasi_main.zig` (pas `wasm_entry.zig`,
 qui sert à wasm32-freestanding).
 
 Test :
