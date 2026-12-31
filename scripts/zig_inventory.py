@@ -277,6 +277,10 @@ def render_markdown(data: dict) -> str:
         f"- Tracked Zig source files: **{data['zig_source_count']}**",
         f"- Zig import edges: **{data['import_count']}**",
         f"- Unresolved import edges: **{data['unresolved_import_count']}**",
+        f"- Unresolved imports from reachable sources: **{data['unresolved_imports_from_reachable_sources']}**",
+        f"- Unresolved imports from unreachable sources: **{data['unresolved_imports_from_unreachable_sources']}**",
+        f"- Sources reachable from declared build roots: **{data['reachable_source_count']}**",
+        f"- Tracked sources not reachable from declared build roots: **{data['unreachable_source_count']}**",
         f"- Non-source Zig references: **{data['reference_count']}**", "",
         "## Source categories", "", "| Category | Files |", "|---|---:|",
     ]
