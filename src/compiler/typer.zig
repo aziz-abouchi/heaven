@@ -219,7 +219,10 @@ pub const Typer = struct {
     pub fn checkAll(self: *Typer) void {
         const count = self.store.len();
         var i: u32 = 0;
-        while (i < count) : (i += 1) {
+        // Once an allocation failure makes the result incomplete, further
+        // inference cannot restore soundness. Stop instead of spending more
+        // work and potentially generating more incomplete diagnostics.
+        while (i < count and !self.allocation_failed and !self.diags.allocation_failed) : (i += 1) {
             _ = self.infer(i);
         }
     }
