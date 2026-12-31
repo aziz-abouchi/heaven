@@ -42,6 +42,15 @@ Use `bash tests/diff/run.sh` for the repository's differential suite when approp
 
 The current bootstrap requires Zig 0.15.2 and `bash build.sh`; Heaven is not yet fully self-hosted.
 
+## MCP discovery
+
+When an MCP client is available, connect the local Heaven executable with
+command `heaven` and argument `mcp` (use an absolute executable path in
+client configuration). Discover tools with `tools/list`; do not assume the
+tool set from memory. Respect lifecycle metadata: `experimental` is
+provisional, `disabled` must not be callable, and `validated` is not a
+formal proof.
+
 ## Error handling and claims
 
 Preserve full diagnostics and identify the failing compiler phase. Minimize failures, inspect the implementation and regression tests, then rerun targeted and relevant broader tests.
