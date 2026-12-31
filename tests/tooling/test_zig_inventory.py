@@ -34,7 +34,7 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertEqual(1, categories["legacy_vessel_subsystem"])
         self.assertEqual(1, categories["vendored_dependency"])
         self.assertIn(
-            {"source": "src/core/mir.zig", "line": 2, "module": "parse.zig", "kind": "tracked_source", "target": "src/parse.zig"},
+            {"source": "src/core/mir.zig", "line": 2, "module": "../parse.zig", "kind": "tracked_source", "target": "src/parse.zig"},
             data["imports"],
         )
 
