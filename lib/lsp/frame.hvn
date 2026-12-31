@@ -19,24 +19,30 @@ parse_len_step s i acc =
 -- Strict Content-Length parser. Returns -1 for a missing/malformed
 -- header, an empty value, a missing delimiter, or a body over 16 MiB.
 parse_len_checked s =
-  if !(string_matches_at s 0 "Content-Length: ") then 0 - 1
-  else if (find_sep s 0) < 0 then 0 - 1
-  else parse_len_checked_digits s 16 0 0
+  if (string_matches_at s 0 "Content-Length: ")
+    (parse_len_checked_start s (find_sep s 0))
+  else 0 - 1
 
-parse_len_checked_digits s i acc count =
-  if i >= (find_sep s 0) then
+parse_len_checked_start s sep =
+  if sep < 0 then 0 - 1
+  else parse_len_checked_digits s 16 sep 0 0
+
+parse_len_checked_digits s i sep acc count =
+  if i >= sep then
     if count == 0 then 0 - 1
     else if acc > 16777216 then 0 - 1
     else acc
   else
-    let b = peek_byte (string_ptr s) i in
-    if b < 48 then
-      if (b == 13) && (count > 0) then
-        if acc > 16777216 then 0 - 1 else acc
-      else 0 - 1
-    else if b > 57 then 0 - 1
-    else if acc > 1677721 then 0 - 1
-    else parse_len_checked_digits s (i + 1) (acc * 10 + (b - 48)) (count + 1)
+    parse_len_checked_step s i sep acc count
+
+parse_len_checked_step s i sep acc count =
+  if (peek_byte (string_ptr s) i) < 48 then
+    if ((peek_byte (string_ptr s) i) == 13) && (count > 0)
+      (if acc > 16777216 then 0 - 1 else acc)
+      (0 - 1)
+  else if (peek_byte (string_ptr s) i) > 57 then 0 - 1
+  else if acc > 1677721 then 0 - 1
+  else parse_len_checked_digits s (i + 1) sep (acc * 10 + ((peek_byte (string_ptr s) i) - 48)) (count + 1)
 
 parse_len s = parse_len_checked s
 
