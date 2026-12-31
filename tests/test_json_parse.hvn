@@ -66,4 +66,9 @@ test "json BMP encoder handles two-byte upper boundary": JP.json_utf8_bmp 2047 =
 test "json BMP encoder handles three-byte lower boundary": JP.json_utf8_bmp 2048 == utf8_0800
 test "json string decodes two-byte upper boundary": parse_string (q + bs + "u07FF" + q) == utf8_07ff
 test "json string decodes three-byte lower boundary": parse_string (q + bs + "u0800" + q) == utf8_0800
-test "json string explicitly rejects UTF-16 surrogate pair until supported": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "uDE00" + q) 0)) == true
+utf8_grinning = (string_concat (string_concat (@char_string 240) (@char_string 159)) (string_concat (@char_string 152) (@char_string 128)))
+test "json string decodes UTF-16 surrogate pair to four-byte UTF-8": (parse_string (q + bs + "uD83D" + bs + "uDE00" + q)) == utf8_grinning
+test "json string rejects unpaired high surrogate": (json_error (JP.json_parse (q + bs + "uD83D" + q) 0)) == true
+test "json string rejects unpaired low surrogate": (json_error (JP.json_parse (q + bs + "uDE00" + q) 0)) == true
+test "json string rejects high surrogate followed by non-low surrogate": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "u0041" + q) 0)) == true
+test "json string rejects truncated surrogate pair": (json_error (JP.json_parse (q + bs + "uD83D" + bs + "uDE0" + q) 0)) == true
