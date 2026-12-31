@@ -195,3 +195,17 @@ encore être exécuté sur le HEAD exact.
 - `bench/compare/README.md`, `bench/compare/manifest.json`
 - Issue #638 (mesures de performance) et #1012 (GREEN / ressources)
 - PR #1068 (Thin Bridge)
+
+
+## 6. MIR CFG — nouvelle revue des producteurs (2027-01-01)
+
+Deux défauts de construction CFG ont été corrigés dans cette branche :
+
+- `compileWhile` attache désormais le branchement de condition et la valeur de sortie normale au bloc final produit par `compileExpr`, plutôt qu'au bloc de condition initial ;
+- `compilePow` utilise le bloc final après compilation de la base et de l'exposant pour l'initialisation, le saut d'entrée et les incoming initiaux des deux phi.
+
+Les tests de régression correspondants sont présents dans `src/core/test_mir_soundness.zig`. Le test `compilePow` a été renforcé pour cibler exactement le phi du registre retourné et son prédécesseur initial. **Aucun de ces tests n'a été exécuté sur le HEAD actuel.**
+
+Un troisième défaut reste ouvert : si les deux branches d'un `compileIf` terminent le contrôle (par exemple deux `break`), le compilateur conserve un merge sans incoming et le traite comme une continuation fallthrough. Le corps d'un `while` peut alors ajouter une arête de retour depuis ce bloc inaccessible. Le validateur SSA doit rejeter ce graphe (`UnreachableBlock`). La correction exige un état explicite « pas de continuation » propagé par le compilateur, ou un terminator `unreachable` pris en charge de bout en bout ; il ne faut ni inventer un `ret` ni affaiblir la validation.
+
+Conséquence : la correction des deux premiers défauts n'établit pas l'exhaustivité CFG/SSA. Le contrat de contrôle terminé doit être résolu avant de déclarer les producteurs `compileIf`/`compileWhile` certifiés.
