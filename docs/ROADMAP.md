@@ -13,7 +13,7 @@ Ordre de livraison, à ne pas confondre avec l'ordre des sections historiques ci
 5. **Architecture d'exécution** : faire converger `run` vers MIR sans conserver durablement deux chemins concurrents (#1013).
 6. **Vérité documentaire et retrait VESSEL** : claims sourcés, livres/illustrations audités, migration des derniers contrôles VESSEL avant suppression (#1020, #1019, #990).
 
-**Preuve de référence (instantané du 2026-12-31)** : main `c500116c7f8590290a870616e5b5cbc2f58ef05f`. Déploiement Book/WASM REPL réussi (`52998042173`) ; CI principale terminée avec succès (`52998042163`, `build-and-test`, `static-contracts`, `vfs-manifest`). Zig reste requis. Les smoke tests à trois échantillons ne prouvent pas la supériorité FAST/GREEN ; les trois fixtures contrôlées restent plus lentes que Zig. Consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` pour les limites.
+**Preuve de référence (instantané du 2026-12-31)** : main `c500116c7f8590290a870616e5b5cbc2f58ef05f`. Déploiement Book/WASM REPL réussi (`52998042173`) ; CI principale terminéee avec succès (`52998042163`, `build-and-test`, `static-contracts`, `vfs-manifest`). Zig reste requis. Les smoke tests à trois échantillons ne prouvent pas la supériorité FAST/GREEN ; les trois fixtures contrôlées restent plus lentes que Zig. Consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` pour les limites.
 
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
