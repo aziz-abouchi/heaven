@@ -193,11 +193,22 @@ pub fn main() !void {
     // No-op sur Unix.
     platform.initConsole();
 
+    // Values are explicitly owned and released at function exit. Presence-only
+    // checks use platform.hasEnvVar and never allocate a returned value.
+    const env_allocator = std.heap.page_allocator;
+    const debug_env = try platform.getenvOwned(env_allocator, "HEAVEN_DEBUG");
+    defer if (debug_env) |value| env_allocator.free(value);
+    const no_leak_check_env = try platform.getenvOwned(env_allocator, "HEAVEN_NO_LEAK_CHECK");
+    defer if (no_leak_check_env) |value| env_allocator.free(value);
+    const alloc_stats_env = try platform.getenvOwned(env_allocator, "HEAVEN_ALLOC_STATS");
+    defer if (alloc_stats_env) |value| env_allocator.free(value);
+    const no_repl_env = try platform.getenvOwned(env_allocator, "HEAVEN_NO_REPL");
+    defer if (no_repl_env) |value| env_allocator.free(value);
+
     // Debug actif si HEAVEN_DEBUG est definie, non-vide et != "0".
-    // Une variable vide (HEAVEN_DEBUG=) ne suffit pas - voir go.sh
-    // qui passe HEAVEN_DEBUG="${HEAVEN_DEBUG:-}" (vide si non defini).
-    platform.io_console.debug_enabled = if (platform.getenv("HEAVEN_DEBUG")) |v|
-        v.len > 0 and !std.mem.eql(u8, v, "0")
+    // Une variable vide ne suffit pas.
+    platform.io_console.debug_enabled = if (debug_env) |value|
+        value.len > 0 and !std.mem.eql(u8, value, "0")
     else
         false;
 
@@ -230,7 +241,7 @@ pub fn main() !void {
         .never_unmap = true,
         .retain_metadata = false,
     }){};
-    const no_leak_check = if (platform.getenv("HEAVEN_NO_LEAK_CHECK")) |value|
+    const no_leak_check = if (no_leak_check_env) |value|
         value.len > 0 and !std.mem.eql(u8, value, "0")
     else
         false;
@@ -248,7 +259,7 @@ pub fn main() !void {
     // Opt-in process-wide accounting. Keep the normal allocator path untouched
     // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
     // generic allocator cannot observe semantic copy operations.
-    const allocation_stats_enabled = if (platform.getenv("HEAVEN_ALLOC_STATS")) |value|
+    const allocation_stats_enabled = if (alloc_stats_env) |value|
         std.mem.eql(u8, value, "1")
     else
         false;
@@ -839,7 +850,6 @@ pub fn main() !void {
     // HEAVEN_NO_REPL=1 (ou stdin non-TTY) -> skip REPL. Evite SIGTTOU
     // quand lance en arriere-plan (bash &, docker -d, systemd).
     // Le REPL interactif necessite un TTY foreground.
-    const no_repl_env = platform.getenv("HEAVEN_NO_REPL");
     const is_tty = platform.isatty();
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
     // (used by scripts/doctest.py to pipe commands). =1 or any other
