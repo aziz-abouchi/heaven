@@ -3887,6 +3887,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         try checkCap(engine, @intCast(cap_lit.int), .net_socket_udp, "");
         const fd = platform.net.socketUdp();
+        if (fd < 0) return try store.lit(.{ .int = -1 });
         return try store.lit(.{ .int = fd });
     }
 
@@ -3944,7 +3945,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
         const n = platform.net.recvfromUdp(fd, &buf);
-        if (n < 0) return try store.unitLit();
+        if (n < 0) {
+            const empty_sym = try store.interner.intern("");
+            return try store.lit(.{ .str = empty_sym });
+        }
         const s_sym = try store.interner.intern(buf[0..@intCast(n)]);
         return try store.lit(.{ .str = s_sym });
     }
