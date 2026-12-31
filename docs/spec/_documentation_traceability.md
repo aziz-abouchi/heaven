@@ -1,6 +1,14 @@
 # Contrat de traçabilité documentaire
 
-**Statut :** contrat de gouvernance proposé. Il ne certifie ni la vérité des contenus ni la correction sémantique des illustrations.
+**Statut au 2026-12-31 :** contrat de gouvernance partiellement outillé.
+Les contrôles de liens, de build des deux livres, de rendu Mermaid/MathJax,
+de numérotation et de structure XML SVG sont exécutés en CI via
+`.github/workflows/book-links.yml`, `check_book_links.py` et
+`check_book_render.py`. Sur 173 SVG inventoriés, 30 ont désormais reçu title/desc/accessible-name, dont 10 nouveaux dans cette révision. Le build du HEAD précédent avait compté 90 SVG incomplets ; le budget est abaissé à 80 après cette tranche. Le nouveau compte doit être confirmé par le build CI du HEAD courant.
+La provenance des affirmations, l'exécutabilité de tous les exemples, la
+fidélité sémantique des diagrammes et la fraîcheur des statuts ne sont pas
+encore garanties automatiquement. Ce contrat ne certifie ni la vérité des
+contenus ni la correction sémantique des illustrations.
 
 ## 1. Objectif
 
@@ -16,7 +24,7 @@ Un document peut expliquer une fonctionnalité sans qu'elle soit implémentée. 
 
 ## 2. Sources de vérité
 
-Chaque sujet doit désigner explicitement sa source de vérité. Les documents dérivés doivent pointer vers elle plutôt que recopier des contrats susceptibles de diverger.
+Chaque sujet doit désigner explicitement sa source de vérité. Les documents dérivés doivent pointer vers elle plutôt que recopier des contrats susceptibles de diverger. Pour les statuts courants, le code/tests/CI du commit visé font foi ; les snapshots historiques restent consultables mais ne sont pas promus en état actuel par une simple date de génération.
 
 Ordre de référence :
 
@@ -75,15 +83,15 @@ Chaque illustration doit être classée comme :
 
 Pour chaque asset, conserver autant que possible : chemin, format, rôle, document consommateur, provenance/licence, texte alternatif ou description accessible, et statut de vérification.
 
-Les contrôles automatisés peuvent vérifier l'existence des références, le parsing SVG, les dimensions/viewBox, les métadonnées et les assets orphelins. Ils ne démontrent pas à eux seuls que le dessin est sémantiquement fidèle. Les diagrammes normatifs nécessitent une revue par rapport au contrat source.
+Les contrôles automatisés vérifient actuellement le parsing XML, le viewBox, la présence conjointe de title/desc/accessible-name sous un budget de dette, ainsi que les liens et le rendu des livres. Le budget de 80 SVG incomplets est une dette mesurée, pas une conformité d'accessibilité. Ils ne démontrent pas à eux seuls que le dessin est sémantiquement fidèle. Les diagrammes normatifs nécessitent une revue par rapport au contrat source.
 
 ## 7. Contrôles automatisés
 
 La CI doit progresser par contrôles déterministes et bornés :
 
-1. liens internes et références de fichiers ;
-2. index et chemins d'assets ;
-3. SVG valides, métadonnées accessibles et détection d'orphelins ;
+1. liens internes et références de fichiers — contrôlés en CI ;
+2. index et chemins d'assets — couverture partielle ;
+3. SVG valides/viewBox et budget de métadonnées accessibles — contrôlés en CI ; budget abaissé de 90 à 80 après dix nouvelles descriptions ; détection d'orphelins et audit sémantique à compléter ;
 4. fraîcheur des contenus générés ;
 5. doctests et exemples exécutables ;
 6. cohérence des statuts et des identifiants de traçabilité.
@@ -106,10 +114,10 @@ Toute correction documentaire doit indiquer si elle corrige une erreur factuelle
 
 ## 10. Déploiement progressif
 
-- **D0** : inventaire et baseline, sans blocage CI.
-- **D1** : liens, index et existence des assets.
-- **D2** : validation structurelle SVG, accessibilité de base et détection d'orphelins.
-- **D3** : métadonnées et traçabilité des exemples.
+- **D0** : inventaire et baseline — engagé ; le livre v2 possède une carte éditoriale, la stdlib un inventaire machine-readable.
+- **D1** : liens, index et existence des assets — contrôles CI actifs.
+- **D2** : validation structurelle SVG et budget de métadonnées accessibles — contrôle CI actif, budget 80 après 30 remédiations sur 173 assets ; compte final en attente du nouveau build ; détection d'orphelins à compléter.
+- **D3** : métadonnées et traçabilité des exemples — partiel ; #935 suit la référence stdlib et les exemples.
 - **D4** : doctests, fraîcheur et rapports machine-readable.
 - **D5** : revue de fidélité des diagrammes normatifs et mesure continue des coûts.
 

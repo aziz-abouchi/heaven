@@ -1,10 +1,15 @@
 # Chapitre 23 — MPST : des protocoles qui parlent d'eux-mêmes
 
-> **Version 2 (2026-11-04)** — intro from scratch + §2-6 repris
-> de `29-mpst.md` (v1, 47 l. — étoffé). V2a (multipartite +
-> `project_mult`) livré le 2026-11-04 (`stdlib/mpst.hvn`,
-> 14 tests).
-> Référentiel de style : `05-recursion.md` (v2, pilote).
+> **État au 2026-12-30.** La bibliothèque contient une algèbre binaire
+> et des helpers de projection multipartite (`STMulti`, `project_mult`)
+> avec tests ciblés. La vérification des traces reste post-hoc : les
+> messages ne sont pas admis par un checker MPST en ligne, et les tests
+> ne démontrent ni progression, ni absence de deadlock, ni dualité globale.
+> Le runtime d'acteurs, les protocoles et la distribution ne forment pas
+> encore une pile MPST intégrée.
+>
+> **Historique éditorial :** refonte v2 du 2026-11-04 à partir de
+> `29-mpst.md` (v1).
 
 > *« Un protocole, c'est une promesse sur le futur. »*
 > — Robin Milner, *Communication and Mobile Systems*
@@ -18,8 +23,8 @@ message qui ne viendra jamais. **Deadlock silencieux.**
 **MPST** (Multiparty Session Types, Honda-Yoshida-Carbone 2008)
 est la réponse théorique. Un **protocole** décrit les messages
 autorisés, dans l'ordre. Chaque participant a une **projection
-locale** — ce qu'il voit du protocole. Et le runtime **vérifie**
-que la trace correspond.
+locale** — ce qu'il voit du protocole. Un contrôle compare ensuite
+la trace observée au protocole ; ce contrôle est post-hoc dans la version actuelle.
 
 Heaven implémente MPST en deux couches (`stdlib/mpst.hvn`) :
 1. **Protocole binaire** (V0) : `STSend`/`STRecv`, dualité,
@@ -27,8 +32,9 @@ Heaven implémente MPST en deux couches (`stdlib/mpst.hvn`) :
 2. **Multipartite** (V2a, 2026-11-04) : `STMulti`, `project_mult`
    vers le binaire, exemples 3-party.
 
-Le chapitre explique les deux, avec le **runtime** (trace) et la
-**théorie** (dualité).
+Le chapitre explique les deux : la trace est comparée par un contrôle
+post-hoc ; ce n'est pas encore une vérification en ligne qui bloque
+chaque message avant son admission.
 
 ## 1. Le problème : un message peut se perdre sans erreur
 
@@ -46,8 +52,8 @@ correspond pas, `check` renvoie `false` — l'erreur est **explicite**.
 
 ## Deux couches coexistent
 
-- stdlib/mpst.hvn : algèbre binaire (STSend, STRecv, dual, check).
-  9 tests verts. Prédécesseur (Honda 1993).
+- stdlib/mpst.hvn : algèbre binaire (STSend, STRecv, dual, check),
+  avec des tests ciblés. Prédécesseur (Honda 1993).
 - core/std/otp/protocol.hvn : helpers OTP-spécifiques sur
   mpst_trace(pid) — check_no_trace, check_has_trace,
   check_protocol, check_dual.
@@ -110,17 +116,19 @@ sémantique). On déclare les deux specs :
 >   extraire le point de vue local, puis `check` sur la **trace
 >   locale** de ce rôle.
 >
-> **Cas vécu** : `tests/test_mpst_multipartite.hvn` (14 tests,
-> 2026-11-04) teste exactement cette distinction. `proj_unknown`
-> vérifie qu'un rôle inconnu retourne `STEnd` (pas une erreur).
+> **Cas vécu** : `tests/test_mpst_multipartite.hvn` (snapshot de
+> tests livré le 2026-11-04) teste exactement cette distinction. `proj_unknown`
+> `proj_unknown` vérifie qu'un rôle inconnu retourne `STInvalid`, distinct de `STEnd`.
 > `proj_A` / `proj_B` / `proj_C` vérifient les 3 projections du même
 > protocole. C'est ce qui rend le multipartite **utilisable** — sans
 > `project_mult`, `dual` serait inutile dès 3 parties.
 >
-> **Limite V0** : `project_mult` ne gère **que** `STMulti` (pas de
-> récursion `μX`, pas de choix paramétré). Pour les protocoles
-> récursifs (`μX. ... X`), c'est le chantier V2c (roadmap, non
-> implémenté).
+> **Limites actuelles** : `project_mult` prend en charge les interactions
+> `STMulti` et les choix globaux polarisés `MTSelect`, avec un merge
+> conservateur des projections. Il rejette les choix globaux non polarisés et
+> les rôles absents via `STInvalid`. Il ne couvre pas encore toute l'algèbre
+> de merge MPST, les choix externes généraux, les messages typés, la récursion
+> `μX`, les sessions imbriquées ni la progression. Voir `docs/spec/_mpst_plan.md`.
 
 > **Sous le capot** — `check` est **post-hoc**, pas en ligne.
 >
@@ -155,19 +163,21 @@ sémantique). On déclare les deux specs :
 > **Ce qui manque pour de l'en-ligne** : hook dans `tell`/`recv` qui
 > vérifie le label **avant** l'ajout. C'est le chantier V2b
 > (`_mpst_v2_plan.md`, bloqué par `_concurrency.md` C1-C5). V2a
-> (multipartite + projection) est livré, V2b (en ligne + rôles
-> runtime) est la prochaine étape.
+> (multipartite + projection) est livré **dans la bibliothèque** ;
+> cela ne signifie ni validation en ligne, ni vérification globale des rôles.
+> V2b (admission en ligne + rôles runtime) reste à implémenter.
 >
-> **Théorèmes prouvés** (tests) : `dual_involution` (binaire),
-> `check_server_ok` (binaire), `proj_*` (multipartite). Ce sont les
-> **propriétés de base** — pas la soundness complète (qui exigerait
-> le chantier en-ligne).
+> **Propriétés couvertes par les tests** : `dual_involution` (binaire),
+> `check_server_ok` (binaire), `proj_*` (multipartite). Ces tests vérifient
+> des cas finis ; ils ne constituent pas des théorèmes formellement prouvés
+> et ne démontrent pas la soundness complète (qui exigerait notamment le
+> checker en ligne).
 >
 > **Lien avec les chapitres 19-21** : les acteurs (19) envoient,
 > OTP (20) supervise, MPST (22) **vérifie**. Les trois sont
 > **indépendants** — tu peux utiliser les acteurs sans MPST, et
-> MPST sans OTP. Mais ensemble, ils forment une pile complète :
-> `spawn` → `tell` → `check` → `supervise`.
+> MPST sans OTP. Leur composition dans un même exemple ne constitue pas une pile
+> runtime intégrée ni une garantie de conformité de bout en bout.
 
 ## Pourquoi runtime ?
 
@@ -199,7 +209,7 @@ Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
    `dual_involution` sur `proto_client`. Généralise à 2 autres.
 
 4. **Le piège du rôle inconnu.** Que fait `(project_mult "D" proto_3)`
-   ? *Piège* : V0 retourne `STEnd` (tolérance), pas une erreur.
+    ? *Piège* : la version actuelle retourne `STInvalid`, pas `STEnd` ; l'échec est explicite et ne doit pas être confondu avec une session terminée.
    Est-ce le bon choix ? Propose une alternative (`InvalidRole`,
    `None`, exception). Argumente en 3 paragraphes. *Indice* :
    `tests/test_mpst_multipartite.hvn` `proj_unknown` teste

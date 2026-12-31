@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 360" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 360" font-family="Georgia, serif" role="img" aria-labelledby="proof-tree-title proof-tree-desc">
+  <title id="proof-tree-title">Arbre de transformations symboliques</title>
+  <desc id="proof-tree-desc">Une expression x + 0 passe par une étape de simplification puis une transformation vers x ; le dessin illustre une chaîne de transformations, pas à lui seul une preuve formelle.</desc>
   <rect width="500" height="360" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Exemple de transformations symboliques

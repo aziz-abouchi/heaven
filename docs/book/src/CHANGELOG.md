@@ -1,3 +1,34 @@
+## 2026-12-30 — Sécurité du parsing et des frontières d'exécution
+
+- Le parseur CLI rejette explicitement les erreurs de parsing et de syntaxe au lieu de poursuivre avec un état partiel.
+- Le backend WASM échoue fermé lorsque des imports hôtes ne sont pas résolus.
+- La lecture VFS applique une limite d'allocation explicite.
+- Le serveur HTTP historique non sûr est retiré ; les garanties filesystem sont documentées sans présenter les grants de lecture comme une sandbox complète.
+
+## 2026-12-30 — Validation MIR et diagnostics du test runner
+
+- Branche une validation SSA opt-in au lowering MIR pour vérifier la disponibilité et la dominance des registres ; ce contrôle ne constitue pas une preuve de typage ou de correction globale.
+- Le test runner attribue les échecs des processus enfants et rend ses sorties terminal ASCII, avec échappement réversible des octets non ASCII.
+- La documentation des variables d'environnement et des contrats d'observabilité runtime est actualisée.
+
+## 2026-12-30 — Hab Studio natif et vérification navigateur
+
+- Remplace la page IDE héritée par une coque Studio native servie par Hab, sans iframe.
+- Ajoute des smoke tests HTTP et Chromium pour les routes Hab, l'édition locale, le responsive et les erreurs JavaScript.
+- Les services workspace, sauvegarde, build, test, run et preuve restent explicitement indisponibles tant que leurs API natives et leurs contrôles de sécurité ne sont pas livrés.
+
+## 2026-12-30 — Campagne GREEN & FAST #96
+
+- Publie une campagne auditée avec 101 échantillons effectifs, trois warmups exclus et validation des sorties.
+- Les ratios médians Heaven/C observés sont 1,794x, 1,153x et 1,669x sur les trois charges publiées ; ils ne démontrent donc pas une supériorité générale de Heaven.
+- Aucun coût énergie, allocation ou copie n'est revendiqué comme mesuré ; les campagnes sur des hôtes différents ne sont pas comparées comme une évolution temporelle.
+
+## 2026-12-30 — Parcours développeur vérifiable
+
+- Spécifie une boucle de travail traçable reliant intention, changement, validation, provenance et résultat.
+- Distingue les recettes reproductibles, les mesures, les tests et les garanties formelles ; la spécification ne signifie pas que toutes les intégrations Studio sont déjà disponibles.
+
+
 ## 2026-12-29 — Durcissement du prototype de noyau
 
 - Retire la proof irrelevance de l'égalité définitionnelle : deux habitants distincts de `Prop` ne sont plus fusionnés arbitrairement.
@@ -1815,3 +1846,12 @@ sont déjà intégrées dans les chapitres :
 - Classe des consommateurs supplémentaires de slices Store selon leurs effets transitifs : parcours strictement en lecture, snapshots avant réécriture, ou copie d'IDs scalaires avant mutation.
 - Couvre notamment canonisation, égalité structurelle, règles, preuves Peano, diff AST, formatage, transformations et simplification.
 - Cette classification ciblée ne clôt pas l'audit S0 #38 ; les sites restants et les changements futurs de call graph exigent toujours une revue.
+
+
+## 2026-12-30 — Sortie ASCII du test runner
+
+- Ajout de `asciiTerminalText` dans `src/runtime/test_runner.zig`.
+- Marqueurs de statut et séparateurs ASCII.
+- Échappement réversible des octets non ASCII des chemins, noms et résultats (`\\xHH`), y compris UTF-8 invalide.
+- Tests unitaires sur glyphes, accents/emoji et octet invalide.
+- L'audit global CLI/REPL/daemon reste ouvert (#873) ; cette tranche ne justifie pas une clôture globale.

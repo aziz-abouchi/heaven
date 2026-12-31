@@ -40,15 +40,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libtree-sitter-dev tcc
 
-      - name: Install mdBook
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          URL="https://github.com/rust-lang/mdBook/releases/download/v0.4.40/mdbook-v0.4.40-x86_64-unknown-linux-gnu.tar.gz"
-          curl -fL --retry 3 --retry-all-errors "$URL" -o /tmp/mdbook.tar.gz
-          echo "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b  /tmp/mdbook.tar.gz" | sha256sum --check -
-          tar -xzf /tmp/mdbook.tar.gz -C "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          mdbook --version
+      - name: Install pinned documentation toolchain
+        run: bash scripts/install_docs_toolchain.sh
 
       - name: Build WASM
         run: |
@@ -59,6 +52,10 @@ jobs:
         run: |
           mdbook build docs/book
           mdbook build docs/book-v2
+          test -s docs/book/book/LEARNING_GUIDE.html
+          test -s docs/book/book/spec/pattern-dispatch.html
+          test -s docs/book-v2/book/LEARNING_GUIDE.html
+          python3 scripts/check_book_render.py
 
       - name: Assemble site
         run: |

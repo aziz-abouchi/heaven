@@ -51,3 +51,26 @@ purement locales.
 `tests/test_http.hvn` couvre les helpers de compatibilité conservés.
 `tests/web/test_legacy_http_retired.mjs` vérifie que le module ne réintroduit
 pas les syscalls, primitives IO ou fonctions d'écoute du serveur historique.
+
+## Addendum — Studio natif et tests navigateur (2026-12-30)
+
+Le serveur `core/http_server.hvn` sert maintenant `/hab/ide` comme page
+Studio native responsive, sans iframe legacy. La page expose un éditeur
+local scratch-only, des panneaux Workspace/Diagnostics/Runtime et un
+compteur de caractères. L'édition et l'insertion Tab sont locales au
+navigateur.
+
+Les actions `Open`, `Save`, `Build`, `Test`, `Run` et `Proof`
+restent désactivées. Le serveur n'expose pas encore de service natif de
+workspace, de jobs compilateur, de diagnostics LSP ni de preuve. Les
+panneaux vides ne sont pas une preuve d'intégration.
+
+La CI exécute :
+- `tests/web/studio_http_smoke.sh` : routes Hab, query routing, 404,
+  CSS, GET/POST `/api/test` ;
+- `tests/web/studio_browser_smoke.mjs` : page native sans iframe,
+  édition scratch, Tab, compteur, viewport mobile, navigation Docs et
+  absence d'erreur JavaScript non capturée.
+
+Ces smoke tests ne valident pas encore le framing HTTP incrémental,
+Content-Length, timeouts, authentification, ni un workspace persistant.

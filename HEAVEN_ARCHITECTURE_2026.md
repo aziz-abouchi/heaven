@@ -1,5 +1,14 @@
 # Heaven Architecture 2026
 
+> **Archive historique — ne pas utiliser comme architecture de référence.**
+> Ce document conserve un état exploratoire ancien, notamment son affirmation
+> qu'Expr est l'IR unique et ses pourcentages de maturité non reproductibles.
+> Il est supersédé par [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) pour les
+> frontières globales, [docs/MIR_CONTRACT.md](docs/MIR_CONTRACT.md) pour les
+> représentations et contrats MIR, et [docs/BACKENDS.md](docs/BACKENDS.md)
+> pour les backends. Les schémas, nombres de lignes et estimations ci-dessous
+> sont historiques et ne décrivent pas le HEAD courant.
+>
 > **Statut : document de vision (2026).**
 > Décrit l'architecture cible. Pour l'état réel, voir `docs/STATUS.md`.
 > Certaines sections (expr, elab, maturité) ont évolué depuis la rédaction :

@@ -13,8 +13,21 @@ Exemples de notation descriptive utilisée ici :
 
 # Plateforme Heaven — conception
 
-**Date** : 2026-09-30
-**Statut** : spécification. Aucune implémentation.
+> **Révision de statut : 2026-12-30.** Cette spécification décrit le
+> contrat cible, pas l'état d'implémentation. La phrase historique
+> « Aucune implémentation » est remplacée par la distinction suivante :
+> `src/platform/` contient des adaptateurs et wrappers Zig opérationnels
+> pour certaines plateformes, mais le modèle complet de capabilities
+> explicites, d'erreurs normalisées et de précision typée décrit ici
+> n'est pas démontré comme intégré de bout en bout.
+> Les inventaires chiffrés et constats de septembre 2026 sont historiques
+> et doivent être revalidés avant d'être utilisés comme état courant.
+> Voir aussi [ARCHITECTURE.md](../ARCHITECTURE.md),
+> [BACKENDS.md](../BACKENDS.md) et
+> [le plan de refactor plateforme](./_platform_refactor_plan.md).
+
+**Date de conception initiale** : 2026-09-30  
+**Statut** : spécification cible, implémentation partielle dans `src/platform/`.  
 **But** : figer les invariants de la frontière Heaven ↔ OS / browser / WASI.
 `src/platform/` est le point d'application, pas le point de conception.
 

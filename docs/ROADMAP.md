@@ -1,5 +1,15 @@
 # Roadmap technique et specs
 
+> **Archive de planification — mise à jour éditoriale 2026-12-30.** Ce fichier
+> conserve des décisions, propositions et instantanés datés des sessions
+> précédentes. Ses cases cochées, priorités, durées estimées et formulations
+> « livré/fermé » ne constituent pas un registre d'état courant. Pour l'état
+> implémenté, consulter le code, les tests et la CI du HEAD visé ; pour les
+> chantiers actifs, consulter [`docs/spec/_workstreams.md`](spec/_workstreams.md),
+> [`docs/STATUS.md`](STATUS.md) (snapshot daté) et les spécifications
+> spécialisées. Les sections historiques ne doivent pas être relues comme
+> une roadmap séquentielle qui suspendrait les autres axes.
+>
 > La feuille de route produit (versions, utilisateurs, promesses et critères de sortie) est désormais séparée dans [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Le parcours pédagogique et les lignées de référence sont décrits dans [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md). Ce document conserve les chantiers techniques détaillés et leur historique ; ses entrées datées ne constituent pas automatiquement l'état courant.
 
 ## Jalon Reseau (Oct 2026)
@@ -144,9 +154,12 @@ auto-hebergement avant interface et produit.
 11. **Audit `Store.getInt`** (30 min).
 12. **Panic DebugAllocator** (session a froid).
 
-**Infrastructure selfhost** : décision MIR chemin unique
-(MIR `execute()` câblé sur `heaven run`, 130 magics absorbés,
-2 `compileRoot` unifiés). Voir `_leibniz_mir_plan.md` (2026-11-30).
+**Infrastructure MIR** : le plan de convergence vers un moteur d'exécution
+unique est documenté dans `docs/spec/_leibniz_mir_plan.md`. Sur le snapshot
+`main` du 2026-12-30, `heaven run` et `heaven run-mir` restent deux chemins
+distincts ; la bascule de `run` vers MIR est proposée dans la PR #967,
+non intégrée à ce snapshot. Les chiffres historiques « 130 magics » et
+« 2 compileRoot unifiés » ne prouvent pas la convergence de tous les consommateurs.
 
 Les items 1-4 sont les bloqueurs du self-hosting. Les items 5-12
 sont valables mais non bloquants.
@@ -174,7 +187,7 @@ performance annonces par le projet (non verifies ici).
 
 ## Exigences long terme (Aziz, 2026-11-28) — a cadrer, non engagees
 
-### E1. Un seul chemin d'execution : l'interpreteur passe par MIR
+### E1. Décision historique : un seul chemin d'exécution via MIR (proposition du 2026-11-28)
 Motivation mesuree : chaque ecart interp / QBE / WAT trouve en novembre est un
 defaut de la double implementation (nested ctor litteral, garde sur variable de
 champ, `=` sur chaines, comparaisons 32 bits QBE, `str_eq` inconnu de
@@ -1372,15 +1385,6 @@ Ordre obligatoire :
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
 
 
-## GREEN & FAST — campagne #96 (2026-12-30)
+## CLI / test runner — sortie terminal ASCII
 
-- Run : [52800261984](https://github.com/aziz-abouchi/heaven/actions/runs/52800261984), artefact 18260838708, archive SHA-256 `37765d4c6b3fee73e326d0177c83bc0171b01800f9b51ccfd0f4d4810c3ed504`.
-- Tree mesuré : `10a91b52a6d7ea1bcd6229de2ad68d5b82018bbd`, commit synthétique `80da898509a809244da9b93338e04a2d2c2d461d`, dirty=false avant/après, snapshots vides.
-- 101 échantillons effectifs, 3 warmups exclus, seed 96, 4 000 bootstrap resamples, 95 % ; sorties 100 % conformes.
-- Médianes Heaven : somme 4,7170 ms ; mémoire 8,1281 ms ; Fibonacci 7,9957 ms. Ratios Heaven/C : 1,794× ; 1,153× ; 1,669×.
-- Toolchain QBE 1.3 et SHA-256 binaire enregistrés ; checksums des huit captures codegen et toolchain vérifiés.
-- Les callsites memory_touch ne contiennent pas d'appels aux helpers peek/poke ; cela confirme la structure du lowering, pas une accélération causale.
-- #96 est sur Azure, #86 sur AWS : aucune comparaison temporelle entre campagnes n'est interprétable comme gain/régression.
-- Prochaines actions : A/B apparié #946 pour QBE inline ; profilage Fibonacci ; variantes Heaven récursive/itérative et mémoire alignée #926. Aucun coût énergie/allocation/copie mesuré.
-
-Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-96.md`.
+Le commit main `11046600cdd839e6ab61123164d07024cb657359` apporte une première tranche dans `src/runtime/test_runner.zig` : statuts ASCII, séparateurs ASCII et échappement réversible des octets non ASCII dans les chemins/noms/résultats. Les tests unitaires couvrent glyphes, UTF-8 accentué/emoji et octet invalide. **Partiel, pas clôturé :** l'audit doit couvrir tous les flux CLI/REPL/daemon, les diagnostics indirects, stdout/stderr et les scripts. Suivi #873 ; gate CI avec allowlist explicite. L'UTF-8 du langage reste accepté.

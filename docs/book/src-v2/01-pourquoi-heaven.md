@@ -3,9 +3,10 @@
 > **⚠ BÊTA** — Ce livre est en cours d'écriture. Il remplace progressivement
 > le livre v1. Les sections « cible » sont marquées comme telles.
 >
-> **Version 2 (2026-11-04)** — refonte style LYAH/LYSE.
-> Version publiée : `00-pourquoi-heaven.md` (v1).
-> Référentiel de style : `05-recursion.md` (v2, pilote).
+> **Version 2 (2026-11-04)** — refonte stylistique LYAH/LYSE.
+> Ce chapitre philosophique ne contient pas de code. Les statuts techniques
+> et limites décrits ici doivent être lus avec l'état éditorial global du
+> livre et les preuves du dépôt au 2026-12-30.
 > Chapitre philosophique (pas de code) — les encadrés sont adaptés
 > en conséquence.
 
@@ -52,9 +53,10 @@ laissées à l'usage social.
 Heaven est un jeu de langage. C'est un ensemble de règles pour
 décrire des calculs, des raisonnements, des communications. Ces
 règles ne sont pas arbitraires — elles ont été choisies pour
-permettre quelque chose que les autres jeux de langage ne
-permettent pas : **prouver qu'un programme fait ce qu'il prétend
-faire**.
+viser quelque chose d'exigeant : rendre les programmes et leurs
+propriétés **explicites, testables et, pour certains fragments,
+vérifiables formellement**. La vérification générale de tout programme
+reste un objectif, pas une capacité acquise.
 
 ## Le problème : opinion vraie et savoir
 
@@ -71,14 +73,19 @@ Un programme qui passe tous ses tests ressemble à l'esclave du
 *prouver* qu'il fait toujours ce qu'il prétend ? C'est une autre
 question.
 
-Heaven essaie de répondre à cette question. Il permet d'écrire
-des programmes qu'on peut non seulement **exécuter**, mais
-**prouver** corrects. Ce n'est pas un slogan marketing — c'est un
-noyau mathématique qui vérifie chaque affirmation.
+Heaven essaie de répondre à cette question. Son ambition est de réunir
+programmation exécutable et raisonnement vérifiable. Aujourd'hui, le dépôt
+contient des mécanismes de preuve et un noyau expérimental de portée
+limitée ; ils ne vérifient pas encore arbitrairement la correction de tout
+programme. Les tests, les vérifications locales et une preuve acceptée
+par un noyau formel sont des niveaux d'évidence différents.
 
-Heaven réunit dans le **même langage** deux gestes habituellement
-séparés : *programmer pour exécuter*, et *démontrer pour garantir*.
-Les preuves y sont des programmes comme les autres.
+![Tests, propriétés, comparaison différentielle et preuve vérifiée](images/01-evidence-levels.svg)
+
+Heaven vise à réunir dans le **même environnement** deux gestes
+habituellement séparés : *programmer pour exécuter* et *construire des
+arguments formels*. Les deux sont liés, mais une expression, un test ou
+un résultat de solveur ne devient pas automatiquement une preuve certifiée.
 
 > **Piège** — Confondre « ça marche » et « c'est vrai ».
 >
@@ -89,10 +96,10 @@ Les preuves y sont des programmes comme les autres.
 > n'est pas moins utile que le savoir, mais elle est instable — elle
 > s'envole dès qu'on la questionne.
 >
-> Heaven est construit sur cette distinction : un programme qui
-> *prouve* `fib 10 = 55` tient le savoir ; un programme qui *teste*
-> `fib 10` tient l'opinion. Les deux sont utiles, mais l'un est
-> fragile, l'autre non. La suite du livre est une longue réponse à
+> Heaven est construit sur cette distinction : une preuve de
+> `fib 10 = 55` acceptée par le noyau formel serait un niveau de garantie
+> différent d'un test de `fib 10`. Le dépôt ne fournit pas encore ce type
+> de certification générale pour tout programme. La suite du livre est une longue réponse à
 > la question : *comment faire tenir le savoir ?*
 
 ## Trois idées fondatrices
@@ -102,21 +109,25 @@ Les preuves y sont des programmes comme les autres.
 Un langage moderne contient beaucoup de mécanismes : types,
 effets, concurrence, entrées-sorties. Chacun peut être implémenté
 de plusieurs façons. Heaven prend un parti : le **noyau
-mathématique** (un système formel appelé *Calcul des Constructions
-Inductives*) fournit le **cadre rigoureux** dans lequel toutes
-les preuves sont vérifiées. Tout le reste — les
-types, les fonctions, les listes, les protocoles de communication —
-n'est que du **sucre** posé au-dessus, qui disparaît à l'exécution.
+mathématique** s'inspire de systèmes comme le *Calcul des Constructions
+Inductives* (CIC). Le noyau de preuve actuellement présent dans le dépôt
+est expérimental et plus limité qu'une implémentation complète de CIC :
+il ne vérifie pas encore toutes les constructions du langage ni toutes
+les preuves annoncées par la syntaxe. Les types, fonctions, collections
+et protocoles ont leurs propres implémentations et ne sont pas tous du
+sucre qui disparaît à l'exécution.
 
 C'est une idée ancienne : dans *Les Mots et les Choses*, Michel
 Foucault montre comment les classifications savantes reposent sur
 un petit nombre de distinctions fondatrices. Heaven fait pareil :
 six primitives, pas une de plus. Le reste se dérive.
 
-Ces six primitives sont : `lit` (un littéral), `sym` (un nom),
-`apply` (une application), `bind` (une liaison), `lambda` (une
-abstraction), `relation` (une égalité). Toute autre construction
-se désucre vers ces six formes avant évaluation.
+Le modèle de noyau présenté ici distingue six formes : `lit` (un
+littéral), `sym` (un nom), `apply` (une application), `bind` (une
+liaison), `lambda` (une abstraction) et `relation` (une égalité).
+C'est un modèle de représentation et de conception, pas l'affirmation
+que chaque syntaxe, effet ou instruction du runtime est déjà réduite
+à ces six formes dans tous les backends.
 
 ### 2. L'esthétique comme critère
 
@@ -174,9 +185,8 @@ une méthode philosophique : *comprendre, c'est savoir décomposer*.
 - **Ce n'est pas un langage pour remplacer Python ou JavaScript.**
   Il est expérimental, jeune, rugueux par endroits.
 - **Ce n'est pas un assistant de preuve pur** comme Coq ou Agda.
-  Le noyau est le même (Calcul des Constructions Inductives), mais
-  là où Coq sépare le mode *calcul* du mode *preuve*, Heaven
-  utilise la même syntaxe et les mêmes concepts pour les deux.
+  Heaven explore un rapprochement entre calcul et preuve, mais ne possède
+  pas encore un noyau CIC complet équivalent à celui de Coq ou Agda.
   C'est un *langage de programmation*, pas un outil réservé aux
   mathématiciens.
 - **Ce n'est pas fini.** Beaucoup de choses manquent. Le livre le
@@ -187,16 +197,18 @@ une méthode philosophique : *comprendre, c'est savoir décomposer*.
 Trois manières :
 
 **Si tu es développeur** — tu peux sauter ce chapitre et le
-glossaire ci-dessous. Commence au chapitre 1.
+glossaire ci-dessous. Commence au chapitre 2.
 
 **Si tu n'es pas développeur** — lis ce chapitre, puis le
-glossaire. Ensuite, aborde le chapitre 1 sans crainte : les
+glossaire. Ensuite, aborde le chapitre 2 sans crainte : les
 exemples sont expliqués comme des phrases, pas comme du code.
 
 **Si tu veux juste voir Heaven en action** — essaie le REPL web
 à `https://aziz-abouchi.github.io/heaven/repl`. Tape
-`(+ 1 2)`, regarde ce qui se passe, puis reviens lire le
-chapitre 1.
+`1 + 2`, regarde ce qui se passe, puis reviens lire le
+chapitre 1. Les formes préfixées restent utiles dans les représentations
+internes et certains outils, mais l'infixe est la syntaxe de surface
+recommandée.
 
 ## Glossaire pour non-initiés
 
@@ -233,8 +245,9 @@ représentée comme un arbre. L'expression `1 + 2` devient un nœud
 l'ordinateur « comprend » ce que tu as écrit.
 
 **Théorème** — Une affirmation qu'on essaie de *prouver* à partir
-d'axiomes et de règles. Dans Heaven, un théorème n'est pas juste
-une note pour soi — le langage vérifie la preuve.
+d'axiomes et de règles. Heaven possède des commandes et mécanismes de
+preuve de portée limitée ; seule une preuve effectivement acceptée par
+le vérificateur concerné bénéficie de cette garantie.
 
 **Effet (algébrique)** — Une manière de décrire ce qu'un programme
 *veut faire* (écrire dans un fichier, envoyer un message) sans le
@@ -250,9 +263,9 @@ Pas forcément en parallèle (sur plusieurs processeurs) — parfois
 juste en alternance, comme un serveur qui répond à plusieurs
 clients.
 
-**CIC** — *Calcul des Constructions Inductives*. Le système formel
-qui sert de noyau mathématique à Heaven. C'est lui qui garantit
-qu'une preuve est correcte.
+**CIC** — *Calcul des Constructions Inductives*. Un système formel de
+référence pour les assistants de preuve. Il inspire une partie de la
+recherche Heaven ; le dépôt ne fournit pas encore un noyau CIC complet.
 
 **QTT** — *Quantitative Type Theory*. Un système de types qui suit
 *combien de fois* une variable est utilisée. Utile pour la gestion

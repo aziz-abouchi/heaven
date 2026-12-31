@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
+> **État éditorial du README : 2026-12-31.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -52,32 +52,41 @@ fib 25
 ```
 
 Le fichier est disponible dans [`examples/fib.hvn`](examples/fib.hvn).
-Exécuter les deux moteurs :
+Sur `main` au 2026-12-30, deux chemins distincts coexistent encore :
+`run` utilise l'évaluateur AST historique ; `run-mir` abaisse vers MIR
+puis utilise l'interpréteur MIR. La convergence vers MIR comme moteur unique
+est en cours, mais n'est pas encore intégrée à `main`. Voir
+[`_leibniz_mir_plan.md`](docs/spec/_leibniz_mir_plan.md) et la [PR #967](https://github.com/aziz-abouchi/heaven/pull/967)
+avant de considérer ces commandes comme équivalentes.
+
+Commandes disponibles sur ce snapshot :
 
 ```sh
 ./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-Résultat attendu : `75025`. Les clauses de base sont essayées avant
-la clause générale. Le parcours AST et le parcours MIR n'ont pas une
-couverture identique pour toutes les constructions du langage.
+Sur cette fixture, `run` échoue actuellement avec
+`RecursionLimitExceeded`, tandis que `run-mir` renvoie `75025`.
+Les clauses de base sont essayées avant la clause générale ; ce résultat
+ne démontre pas la parité des moteurs pour les autres constructions.
 
 ### Premier binaire natif
 
-Le sous-ensemble MIR/QBE ne compile pas encore toutes les fonctions à
-clauses paramétrées. Pour découvrir le chemin natif, un exemple distinct
-et volontairement compatible avec ce sous-ensemble est fourni :
+Le backend QBE accepte également la fixture pédagogique à clauses
+`examples/fib.hvn` :
 
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
 ./fib
 ```
 
-Cet exemple utilise `if` pour rester dans le sous-ensemble QBE actuel.
-Il ne remplace pas les équations comme forme de branchement privilégiée
-dans le parcours du langage. Un rejet explicite d'une construction par
-QBE indique une limite du backend, pas une compilation réussie.
+Résultat observé : `75025`. Cette fixture prouve la prise en charge de
+ce cas précis, pas celle de toutes les formes de fonctions à clauses,
+patterns ou gardes. `examples/fib_qbe.hvn` reste un exemple alternatif
+à base de `if`, mais n'est pas nécessaire pour compiler Fibonacci en QBE.
+Un rejet explicite d'une construction par QBE indique une limite du
+backend, pas une compilation réussie.
 
 L'outillage développeur et ses contrats sont décrits dans
 [`docs/TOOLING.md`](docs/TOOLING.md). Le diagnostic initial s'exécute avec
@@ -105,9 +114,10 @@ compilable, pas qu'elle a été compilée avec succès.
 | HoTT cubique et univalence | Objectifs de recherche, pas des capacités actuellement livrées. |
 | Transpilation universelle | Ambition à long terme ; aucun support général de Python, C, Rust ou JavaScript n'est revendiqué. |
 
-Le dernier instantané éditorial de statut dans
-[`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json` est daté du
-**2026-12-25**. Il synthétise les jalons récents, mais ne remplace pas
+Le registre `docs/STATUS.md` / `docs/status.json` a été rafraîchi le
+**2026-12-31** pour dater explicitement le snapshot et ajouter les jalons
+fusionnés récents. Ses tableaux détaillés restent une photographie du
+2026-12-25, non un inventaire exhaustif vérifié sur le HEAD courant. Il synthétise les jalons récents, mais ne remplace pas
 la vérification du code, des tests et de la CI avant une décision ou une annonce. Les limites connues
 sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
@@ -150,10 +160,10 @@ python3 scripts/docgen.py --check
 python3 scripts/status_gen.py --check
 ```
 
-- Tests Zig : <!-- DOCGEN:tests_zig -->1036<!-- /DOCGEN -->.
-- Tests Heaven : <!-- DOCGEN:tests_heaven -->1775<!-- /DOCGEN --> au total.
+- Tests Zig : <!-- DOCGEN:tests_zig -->1078<!-- /DOCGEN -->.
+- Tests Heaven : <!-- DOCGEN:tests_heaven -->1783<!-- /DOCGEN --> au total.
 - Suite de régression : <!-- DOCGEN:test_regression -->97/97<!-- /DOCGEN -->.
-- Fichiers de tests : <!-- DOCGEN:test_files_count -->160<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1678/1678<!-- /DOCGEN -->.
+- Fichiers de tests : <!-- DOCGEN:test_files_count -->161<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1686/1686<!-- /DOCGEN -->.
 - Mesure générée le : <!-- DOCGEN:date -->2026-12-30<!-- /DOCGEN -->.
 
 Ces nombres sont des résultats d'exécution datés, pas une garantie de
@@ -161,8 +171,10 @@ correction, de couverture exhaustive ou de soundness formelle. Une suite
 rouge doit empêcher la publication de nouveaux chiffres verts.
 
 La suite différentielle AST/MIR/QBE/WASM se trouve dans
-`tests/diff/` ; son périmètre et ses rejets explicites sont définis par
-les fixtures et le script `tests/diff/run.sh`.
+`tests/diff/` sur ce snapshot de `main` ; son périmètre et ses rejets
+explicites sont définis par les fixtures et le script `tests/diff/run.sh`.
+La migration vers MIR comme oracle unique est liée à la convergence de
+l'exécution et doit être reflétée ici après son intégration.
 
 ## Documentation
 
@@ -196,6 +208,7 @@ les fixtures et le script `tests/diff/run.sh`.
 - [Décisions d'architecture](docs/DECISIONS.md) : décisions et constats
   historiques à relire avec leur date.
 - [Spécifications](docs/spec/) : contrats et limites par sous-système.
+- [Inventaire de chaîne d'approvisionnement](docs/architecture/SUPPLY_CHAIN_INVENTORY.md) : toolchains, composants natifs, variantes de build et limites de preuve ; inventaire statique préliminaire, pas encore SBOM par artefact.
 - [Exemples](examples/) : petits programmes et parcours reproductibles.
 
 ## Priorités de conception : infix, Green & Fast
@@ -288,27 +301,3 @@ avec une fidélité déclarée : Exact, Normalized, Partial ou Lossy. Voir
 Apache-2.0.
 
 ---
-
-## 🏆 Jalons Récents (Session 49 - Décembre 2026)
-
-Le projet Heaven a franchi des étapes majeures vers le self-hosting et la théorie des types :
-
-### ✅ Fonctionnalités Validées
-- **Types Dépendants** : Support opérationnel pour les types dépendants (ex: `data Vec n`, `append : Vec n -> Vec m -> Vec (add n m)`). Le typechecker (`elab.zig`) gère déjà `Pi`, `Sigma` et l'unification arithmétique.
-- **Compilation QBE** : Le binaire possède une commande `compile-qbe` mature qui génère des exécutables natifs via le backend QBE.
-- **Self-Hosting (Voie C)** : 
-  - Émetteur QBE textuel écrit *en Heaven* (B3.1/B3.2), capable de générer des fonctions, appels, sauts (`jmp`, `jnz`) et allocations.
-  - Micro-parser S-expr fonctionnel en Heaven (B3.1-f) pour transformer des `TokenList` en AST MIR.
-  - Règles de design documentées (`docs/HEAVEN_DESIGN_PATTERNS.md`) pour garantir la robustesse du pattern matching sur les ADT.
-
-### 🗺️ Roadmap Self-Hosting (Status)
-- [x] **Phase A** : Closures MIR, TCO, limites de récursion, leak check strict.
-- [x] **Phase B0** : Dump S-expr canonique.
-- [x] **Phase B3.1** : Émission QBE de base en Heaven (Reg, Instr, Block).
-- [x] **Phase B3.2** : Compilateur MIR étendu (Const, Binop, Call, Jmp, Ret) avec types séparés pour la robustesse.
-- [x] **Phase B3.3** : Fondations du lexer (TokenList) et intégration au pipeline `tests/diff`.
-- [ ] **Phase B4** : Point fixe du bootstrap (compiler Heaven avec Heaven).
-
-### 🔬 Horizons Théoriques
-- **HoTT** : Modélisation exécutable des Quotients, Path Types et Proof Irrelevance.
-- **π-calcul** : Modélisation des Acteurs, Canaux et Messages pour la concurrence distribuée.

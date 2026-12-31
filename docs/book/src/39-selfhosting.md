@@ -141,3 +141,10 @@ Périmètre du patch :
 Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. La CI doit encore confirmer ce lot.
 
 **Ce snapshot ne ferme pas B0 à lui seul.** B0.2 (complétude sémantique) et B0.3 (diagnostic) restent distincts. Le dump actuel est un contrat d'interchange pour le sous-ensemble d'expressions Core représentables, pas un sérialiseur complet de modules Heaven.
+
+
+## Sortie du test runner et portabilité des terminaux
+
+Le test runner applique désormais une conversion de présentation dédiée : les marqueurs de statut sont `[PASS]`, `[FAIL]` et `[INFO]`, les séparateurs sont ASCII, et les octets non ASCII des chemins, noms de tests et résultats sont affichés sous forme réversible `\\xHH`. Les séquences UTF-8 invalides sont donc affichables sans modifier les données sources.
+
+Cette première tranche est implémentée dans `src/runtime/test_runner.zig` (commit `11046600cdd839e6ab61123164d07024cb657359`) et couverte par un test unitaire. Elle ne prouve pas que toutes les commandes et tous les serveurs respectent déjà le contrat ASCII ; l'audit global reste ouvert dans [#873](https://github.com/aziz-abouchi/heaven/issues/873). La règle est de préserver UTF-8 dans le langage et les protocoles, et de n'échapper que la couche terminal.

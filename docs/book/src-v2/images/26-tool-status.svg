@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" font-family="monospace" font-size="13">
-  <text x="450" y="28" text-anchor="middle" font-size="17" font-weight="bold">16 outils déclarés → 16 exposés → 12 fiables</text>
-  <text x="450" y="50" text-anchor="middle" font-size="12" fill="#666">Audit 2026-11-09 · mis à jour B2/B3 (2026-11-10)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" role="img" aria-labelledby="title desc" font-family="monospace" font-size="13">
+  <title id="title">Instantané historique du registre MCP, novembre 2026</title>
+  <desc id="desc">Audit historique du 9 et 10 novembre 2026 : 16 outils déclarés, 16 exposés et 12 jugés fiables à cette date. Ce diagramme ne décrit pas le registre actuel.</desc>
+  <text x="450" y="28" text-anchor="middle" font-size="17" font-weight="bold">INSTANTANÉ HISTORIQUE — 16 outils déclarés</text>
+  <text x="450" y="50" text-anchor="middle" font-size="12" fill="#666">Audit 2026-11-09 / 2026-11-10 · ne décrit pas le registre actuel</text>
 
   <text x="30" y="85" font-size="11" fill="#333">Déclaré au registre</text>
   <text x="30" y="102" font-size="14" font-weight="bold">16</text>

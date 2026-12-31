@@ -1,9 +1,18 @@
 # Heaven — Bibliothèque standard
 
-**État au 2026-10-19.** Document de référence pour `stdlib/`.
-Organisé par domaine. Chaque module a une responsabilité unique.
+> **Snapshot historique au 2026-10-19 — ne pas utiliser comme contrat courant.**
+> Ce catalogue n'a pas encore été réconcilié exhaustivement avec le HEAD du
+> 2026-12-30. Les statuts, signatures, nombres de tests et limites ci-dessous
+> peuvent être périmés ; ils ne prouvent ni l'état actuel d'un module ni sa
+> stabilité. Vérifier les sources `stdlib/`, les tests et les capacités
+> réellement enregistrées avant tout usage. L'audit complet, module par
+> module, est suivi dans [#935](https://github.com/aziz-abouchi/heaven/issues/935).
 
-Légende : ✅ stable (testé) · ⚠️ V0 (limites documentées) · 🚧 en chantier.
+Cette page conserve les notes historiques par domaine en attendant la
+référence exhaustive et vérifiable. Les labels historiques « stable »,
+« V0 » et « en chantier » ne sont pas des statuts actuels.
+
+**Inventaire de fichiers courant :** [docs/stdlib/INVENTORY.md](stdlib/INVENTORY.md) recense les 56 fichiers `stdlib/`, `core/std/` et `lib/std/` au 2026-12-30. Ce recensement ne constitue pas encore une référence API exhaustive.
 
 ---
 
@@ -38,9 +47,8 @@ Accès fichier avec handles de capabilities. ⚠️ Protection de scope V0 uniqu
 
 ## `stdlib/json/`
 
-### `build.hvn` — construction JSON ✅
-`json_obj pairs`, `json_arr items`, `json_str s`, `json_int n`, `json_pair k v`.
-Aucun test dédié (couvert via usages).
+### `legacy/build.hvn` — construction JSON historique
+Le constructeur historique se trouve dans `stdlib/legacy/build.hvn`, pas dans `stdlib/json/`. Il fournit notamment `json_obj`, `json_arr`, `json_str`, `json_int` et `json_pair`. Son statut legacy doit être conservé jusqu'à l'audit de ses consommateurs ; cette section n'affirme pas que l'API est stable.
 
 ### `parse.hvn` — parseur JSON ✅ V0+V1
 - ✅ V0 : `num`, `bool`, `null`, `ws` (`json_parse`, `json_as_int_s`, `json_as_bool_s`, `json_as_null_s`).

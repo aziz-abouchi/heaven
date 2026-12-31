@@ -146,11 +146,12 @@ logHandler` fonctionnent tels quels dans le REPL.*
 > continuations **multi-shot** — c'est le chantier `_continuations.md`
 > (`captureCont`, 3a-3b).
 >
-> **Cas vécu** : `test_continuations.hvn` (5 tests) teste `@prompt`/
-> `@throw` **one-shot**. `test_effects_rec_nested.hvn` (18 tests)
+> **Cas vécu** : `test_continuations.hvn` teste `@prompt`/
+> `@throw` **one-shot**. `test_effects_rec_nested.hvn`
 > teste l'imbrication de `handle_rec`, mais **pas** la reprise
-> multiple. C'est un trou assumé — 80 % des cas d'usage (logging,
-> état, I/O) sont couverts, les 20 % restants attendent le noyau.
+> multiple. C'est un trou assumé — les cas simples de logging, d'état et d'I/O
+> sont couverts par les handlers disponibles ; aucune proportion globale
+> de couverture n'a été mesurée.
 
 ## 5. L'effet comme valeur
 
@@ -290,8 +291,8 @@ chapitre fonctionnent tels quels dans le REPL.*
 
 ## 8. `handle_rec` — implémentation actuelle
 
-`handle_rec` est l'**implémentation testée** (4/4,
-`tests/test_effects_rec.hvn`). Signature :
+`handle_rec` est l'**implémentation testée** dans
+`tests/test_effects_rec.hvn`. Signature :
 
     handle_rec thunk handler init
 
@@ -408,7 +409,7 @@ c'est une cible.
 | Feature | État | Test |
 |---|---|---|
 | `perform "label" val` | ✅ | `test_effects_rec.hvn` |
-| `handle_rec thunk handler init` | ✅ | `test_effects_rec.hvn` (4/4) |
+| `handle_rec thunk handler init` | ✅ | `test_effects_rec.hvn` |
 | `yield` (scheduler) | ✅ | `test_scheduler.hvn` |
 | `@prompt` / `@throw` | ✅ | `test_continuations.hvn` (15/15) |
 | `@prompt_depth` | ✅ | `test_prompt_depth.hvn` (13/13) |

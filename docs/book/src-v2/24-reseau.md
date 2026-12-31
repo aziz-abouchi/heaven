@@ -4,8 +4,8 @@
 > string, trois espaces, un retour chariot — et derrière, un socket.
 > Heaven traite ces trois couches séparément, et **ce chapitre montre
 > ce qui est testé, ce qui marche, et ce qui est encore une cible**.
-> La tentation, quand on lit les specs (`_network_osi.md`,
-> `25-stdlib-net-http.md`), c'est de croire que tout tourne. Ce n'est
+> La tentation, quand on lit les spécifications (`docs/spec/_http.md`,
+> `docs/spec/_network_transport.md`, `docs/spec/_network_ownership.md`), c'est de croire que tout tourne. Ce n'est
 > pas le cas. Voici la frontière exacte.
 
 ## 1. Trois couches, une seule est magique
@@ -14,9 +14,9 @@ Un serveur HTTP en Heaven, ça tient en trois couches empilées :
 
 | Couche | Rôle | État |
 |---|---|---|
-| **Parser** | string → status, headers, body, path | testé (pur, sans socket) |
-| **Construire** | request/response → string | testé |
-| **Servir** | string ↔ socket réel | testé en natif, v0 en Heaven pur |
+| **Parser** | réponses client, ligne de requête et path helpers | tests ciblés sur chaînes |
+| **Construire** | requête GET et réponse HTTP → string | helpers testés, couverture partielle |
+| **Servir** | socket + routage Hab + fichiers | prototype séquentiel, framing incomplet |
 
 La première et la deuxième sont **pures** — elles prennent une string,
 rendent une string (ou un entier). Pas de socket, pas d'effet, pas
@@ -29,7 +29,9 @@ l'environnement. Vous verrez.
 
 ## 2. Parser HTTP (testé, pur)
 
-Trois modules, trois responsabilités. Tous dans `stdlib/`.
+Trois familles de helpers, trois responsabilités : client HTTP dans
+`stdlib/net/`, parsing de formulaire dans `stdlib/`, et quelques helpers
+de compatibilité dans `core/http.hvn`.
 
 ### `http_parse_status` — la ligne de statut
 
@@ -74,25 +76,27 @@ qu'un socket pourrait envoyer. La sortie est **déterministe** — c'est
 ce qui permet de la tester sans réseau (`tests/test_http_client.hvn`,
 test `build_get`).
 
-### `extract_path` et `http_normalize_path` — côté serveur
+### `extract_path` et `http_normalize_path` — fixtures de compatibilité
 
 ```heaven
-extract_path "GET /egraph-viz/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
-# => "/egraph-viz/"
+extract_path "GET /hab/ide HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+# => "/hab/ide"
 (http_normalize_path "/")      # => "/index.html"
 (http_normalize_path "/foo/")   # => "/foo/index.html"
 (http_normalize_path "/foo.html") # => "/foo.html"
 ```
 
-`extract_path` fait le travail inverse de `build_get` : à partir d'une
-requête brute (string), il extrait le path. `normalize_path` applique
-la règle du web : `/` devient `/index.html`, `/foo/` devient
-`/foo/index.html`, un path avec extension reste inchangé.
+`extract_path` est défini dans `tests/test_http.hvn` pour les fixtures ;
+ce n'est pas une API serveur exportée. `http_normalize_path` est un
+helper de compatibilité conservé dans `core/http.hvn` : il ajoute
+`index.html` à un chemin non vide qui se termine par `/`. Il ne réalise
+ni canonicalisation générale, ni résolution de `.` / `..`, ni contrôle
+de confinement filesystem. Il ne constitue donc pas une barrière de
+sécurité pour ouvrir un fichier.
 
-**Ensemble, ces deux fonctions font le boulot d'un serveur statique
-minimal** : lire une requête, décider quoi servir. Sans toucher à un
-socket. C'est `tests/test_http.hvn` — 32 lignes, et les 5 tests visibles
-couvrent `extract_path` (2) et `normalize_path` (3).
+Les tests de `tests/test_http.hvn` vérifient ces helpers mémoire et
+quelques fixtures de réponse. Ils ne testent pas un serveur réseau ;
+le serveur courant est décrit à la section 4.
 
 ### `body_parse` et `body_get` — POST form-encoded
 
@@ -111,11 +115,11 @@ cas le plus courant (formulaire simple) fonctionne. Les valeurs sont
 rendues **telles quelles** — `ip=8.8.8.8` donne `"8.8.8.8"`, pas une
 IP décodée.
 
-**Bilan de la couche 1** : ~21 tests couvrent le parsing pur. On sait
-lire un statut, un corps, un path, un formulaire, et construire une
-requête. On ne sait **pas** gérer un header individuel, ni un corps
-chunked, ni un POST multipart. Pour un serveur statique + un client
-minimal, ça suffit.
+**Bilan de la couche 1** : les suites client, formulaire et helpers
+compatibilité couvrent des fixtures de chaînes. Elles ne constituent
+pas un parseur HTTP complet : les headers ne sont pas analysés
+individuellement, le body parser ne vérifie pas Content-Length, le
+chunked encoding et le multipart ne sont pas pris en charge.
 
 ## 3. Piège : parser ≠ servir
 
@@ -146,26 +150,43 @@ les bugs apparaissent.
 > pas dans `http_parse_status` ni `http_parse_body`. Vérifiez d’abord
 > que le socket a rendu *toute* la requête avant de parser.
 
-## 4. Servir : le serveur natif `--http-serve`
+## 4. Servir : le prototype natif `--http-serve`
 
-Heaven embarque un serveur HTTP natif, piloté par un flag :
+Le point d'entrée actuel est le binaire principal :
 
-    $ ./zig-out/bin/heaven run serve.hvn
-    # attendre ~8 secondes (chargement des modules std)
-    # puis dans un autre terminal :
-    $ curl http://localhost:8080/egraph-viz/
+```sh
+zig build
+./zig-out/bin/heaven --http-serve 8080
+```
 
-Le « ~8 secondes » n’est pas une blague — c’est le temps de chargement
-des modules std au démarrage. **Le serveur est en Heaven pur** : il lit
-des fichiers, construit des réponses, écrit sur un socket. Pas de libc,
-pas de Zig std, pas de Python. Juste les **magics IO natives**
-(`raw_syscall6`, `io_read`, `io_write`, `io_open`).
+Le serveur Heaven est défini dans `core/http_server.hvn`. Il assemble
+les helpers HTTP, le routage Hab et le service de fichiers statiques.
+Les routes Hab documentées dans cette version comprennent `/hab`,
+`/hab/ide`, `/hab/repl`, `/hab/dashboard` et `/hab/docs`.
 
-Pourquoi c’est important ? Parce que c’est **la preuve** que la
-discipline « zéro dépendance Zig dans le code portable » (D-SH4) tient
-sur un cas réel. Un jour, ces magics seront portés en Heaven pur à
-leur tour — et le serveur sera auto-hébergé. En attendant, il rend des
-fichiers, et c’est suffisant pour un site statique.
+Le code de routage et de réponse est écrit en Heaven, mais les opérations
+de socket et de fichiers passent par des primitives hôtes protégées par
+capabilities (`net_listen`, `net_accept`, `net_read`, `net_write`,
+`net_close`, `fs_read_public`). Cela ne signifie ni que l'I/O système
+est implémentée en Heaven, ni que le serveur constitue une preuve de
+self-hosting du compilateur.
+
+**Limites importantes :** le serveur traite les clients séquentiellement
+et effectue une lecture par client. La spécification actuelle décrit une
+lecture limitée à un bloc de 4096 octets ; le framing Content-Length,
+les lectures incrémentales, les timeouts de requête et l'authentification
+des sessions Studio ne sont pas terminés. Ce prototype ne doit pas être
+exposé comme un serveur HTTP de production. Depuis le 2026-12-30, la CI
+exécute aussi des smoke tests curl et Playwright sur les routes Hab, le
+scratch editor natif, le viewport mobile, le 404, les réponses GET/POST
+et les erreurs JavaScript. Ces tests valident le shell et ses réponses,
+pas le framing HTTP complet ni les services workspace/build/proof.
+
+L'ancien serveur de `core/http.hvn`, qui utilisait des syscalls bruts
+et des chemins dérivés directement des URL, a été retiré. Ce module ne
+conserve que des helpers et fixtures de compatibilité. La spécification
+de retrait et les limites du serveur courant sont décrites dans
+[`docs/spec/_http.md`](../../spec/_http.md).
 
 ## 5. La couche basse : TCP, UDP, bitstrings
 
@@ -232,8 +253,9 @@ sur des cas simples ; ici, c’est la version industrielle.
 ## 6. Ce qui n'est pas prêt (et qu'il faut savoir)
 
 Ce chapitre ne serait pas honnête sans une liste de ce qui **ne marche
-pas encore**. Voici l'état au moment de l'écriture, tiré de
-`docs/spec/_string_escape_gap.md` et de `_runtime_gaps.md` :
+pas encore**. Les limites HTTP du serveur courant sont précisées dans
+`docs/spec/_http.md` ; les autres limites ci-dessous proviennent des
+spécifications réseau et des tests associés :
 
 | Chose | État | Impact |
 |---|---|---|
@@ -292,11 +314,12 @@ Implémentez `normalize_path` : `/` → `/index.html`, `/foo/` →
 `tests/test_http.hvn` (5 cas visibles). **Question** : que fait votre
 implémentation pour `/foo//` (deux slashes) ? Pour `//` ?
 
-### Ex. 4 — Le serveur statique minimal (casse)
+### Ex. 4 — Explorer le serveur Hab natif (casse)
 
-Écrivez un serveur en Heaven qui écoute sur `localhost:8080` et sert
-`index.html` à `/` et `/index.html`. Utilisez
-`stdlib/http_server.hvn` v0 (voir `25-stdlib-net-http.md` §3bis).
+Construisez le binaire puis lancez le prototype avec
+`./zig-out/bin/heaven --http-serve 8080`. Explorez `/hab`, `/hab/ide`
+et `/hab/repl`. Le routage actuel est dans `core/http_server.hvn` ;
+`stdlib/http_server.hvn` n'existe pas et ne doit pas être utilisé.
 
 **Attendu** :
 - `curl http://localhost:8080/` rend le contenu de `index.html`
@@ -313,10 +336,11 @@ string ».)
 
 1. **HTTP = trois couches** — parser (pur), construire (pur), servir
    (effet). Ne les confondez pas.
-2. **Le parser est testé ~21 fois** ; le pont avec le socket l'est
-   beaucoup moins. C'est là que ça casse.
-3. **Le serveur natif est en Heaven pur** — preuve que D-SH4 tient
-   sur un cas réel.
+2. **Les helpers de parsing sont testés sur des chaînes** ; le pont avec
+   le socket et le framing HTTP restent incomplets.
+3. **Le routage serveur est écrit en Heaven**, mais l'I/O passe par des
+   primitives hôtes à capabilities ; ce prototype n'est pas un serveur
+   HTTP de production.
 4. **Ce qui n'est pas prêt** est listé §6. C'est aussi important que
    ce qui l'est.
 5. **La couche basse (TCP, UDP, bitstrings)** fonctionne, mais la
@@ -348,7 +372,7 @@ joindre les threads, puis vider les files et libérer les ressources.
 La synchronisation de la longueur et des mutations protège les accès
 concurrents, mais ne remplace pas cet ordre de destruction.
 
-### Pont WebRTC : ce qui est réellement établi
+### Pont WebRTC : signalisation présente, P2P non validé
 
 Le callback de réception décode une enveloppe binaire : 16 octets
 d'identifiant de pair, un octet de type, huit octets de timestamp
@@ -356,16 +380,22 @@ little-endian, puis le payload. Les types acceptés vont de 1 à 6.
 Une enveloppe trop courte ou un type inconnu est rejeté. Le payload est
 copié avant son insertion dans la file.
 
-Il faut distinguer ce pont du transport lui-même. Le backend C++
-libdatachannel et l'ABI native `heaven_rtc_*` sont présents et leur
-linkage optionnel est validé, mais le runtime appelle encore l'API
-historique : son `rtc_send` est inerte et le bridge n'initialise pas
-`NativeWebRTC`. Les callbacks modernes SDP/ICE/DataChannel ne sont pas
-encore raccordés à la signalisation TCP ni à la file applicative.
-L'échange entre deux processus Heaven n'est donc pas opérationnel ni
-validé. La prochaine tranche doit relier le cycle de vie moderne,
-la signalisation et les callbacks, puis tester offre/réponse, ICE,
-messages bidirectionnels, fermeture et reconnexion. Sans
+La signalisation TCP modulaire existe maintenant : framing, sessions,
+registre des pairs et routage des messages peer-list, offer, answer,
+candidats ICE et peer-left disposent de tests locaux. Le serveur écoute
+sur loopback par défaut et borne le nombre de workers. Ce transport de
+signalisation n'apporte toutefois ni TLS ni authentification cryptographique
+des pairs à lui seul ; ne l'exposez pas comme un service public sécurisé.
+
+Il faut distinguer cette signalisation du transport WebRTC lui-même.
+Le backend C++ libdatachannel et l'ABI native `heaven_rtc_*` sont présents,
+mais le runtime appelle encore l'API historique : `rtc_send` reste un
+shim inerte et le bridge ne raccorde pas `NativeWebRTC` au cycle de vie
+applicatif. Les callbacks modernes SDP/ICE/DataChannel ne sont donc pas
+encore reliés à la signalisation TCP et à la file applicative. L'échange
+réel entre deux processus Heaven n'est pas validé. La prochaine tranche
+doit relier ces couches, puis tester offre/réponse, ICE, ouverture du
+DataChannel, messages bidirectionnels, fermeture et reconnexion. Sans
 `-Dwebrtc-native=true`, le build conserve le stub. Les chemins WASM/JS
 qui décodent déjà l'enveloppe ne doivent pas la décoder une seconde fois.
 

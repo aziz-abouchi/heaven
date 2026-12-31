@@ -11,13 +11,18 @@ particulier d'exécution ou de compilation.
 
 | Fichier | Syntaxe | Parcours documenté | Statut |
 |---|---|---|---|
-| `examples/fib.hvn` | équations ordonnées, clauses de base puis cas général | `run`, `run-mir` | exemple pédagogique principal |
-| `examples/fib_qbe.hvn` | fonction conditionnelle `if` | `compile-qbe`, exécutable natif | fixture de compatibilité QBE |
+| `examples/fib.hvn` | équations ordonnées, clauses de base puis cas général | `run-mir` → 75025 ; `compile-qbe` → binaire natif 75025 ; `run` AST → `RecursionLimitExceeded` sur ce snapshot | exemple pédagogique et fixture QBE principale |
+| `examples/fib_qbe.hvn` | fonction conditionnelle `if` | `compile-qbe`, exécutable natif | exemple alternatif, non requis pour Fibonacci |
 
-Le second fichier n'est pas une recommandation syntaxique. Il existe parce que
-le backend MIR/QBE ne compile pas encore toutes les fonctions à clauses
-paramétrées. La couverture exacte doit être vérifiée dans
+Le backend MIR/QBE accepte donc cette fixture à équations ; l'ancienne
+documentation qui imposait `fib_qbe.hvn` était trop restrictive. Cela ne
+prouve pas que toutes les fonctions à clauses, gardes ou patterns sont
+compilables. La couverture exacte doit être vérifiée dans
 [`docs/MIR_CONTRACT.md`](../MIR_CONTRACT.md) et dans les tests backend.
+
+La commande publique `run` reste distincte de `run-mir` sur `main` à ce
+snapshot. La convergence vers MIR est suivie dans la PR #967 ; ne pas
+présenter la migration comme intégrée avant son merge et sa CI verte.
 
 ## Règles éditoriales
 

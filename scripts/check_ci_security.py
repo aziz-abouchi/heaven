@@ -87,8 +87,20 @@ if "pages: write" not in deploy_job or "id-token: write" not in deploy_job:
     errors.append("Deploy: only the isolated deployment job may receive Pages and OIDC write permissions")
 if zig_sha not in deploy or "sha256sum --check -" not in deploy:
     errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
-if "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b" not in deploy:
-    errors.append("Deploy: mdBook archive must be SHA256-pinned")
+docs_toolchain = Path("scripts/install_docs_toolchain.sh").read_text(encoding="utf-8")
+if 'MDBOOK_VERSION="0.5.0"' not in docs_toolchain:
+    errors.append("Docs toolchain: mdBook must be pinned to the reviewed v0.5.0 protocol-compatible release")
+if "4a00aa3fc44cee2721efb7b9b7b599877f28360967f8dfaa61ee2990f2736f77" not in docs_toolchain:
+    errors.append("Docs toolchain: mdBook archive must use its reviewed SHA256")
+if 'MERMAID_VERSION="0.17.1"' not in docs_toolchain:
+    errors.append("Docs toolchain: mdBook Mermaid must be pinned to v0.17.1")
+if "9afcfa5b8463afe606d48595a7ae338564302903e626ea5b6edb8007d29393a5" not in docs_toolchain:
+    errors.append("Docs toolchain: Mermaid archive must use its reviewed SHA256")
+if "sha256sum --check -" not in docs_toolchain or "mdbook-mermaid install docs/book" not in docs_toolchain:
+    errors.append("Docs toolchain: downloads must be verified and Mermaid assets installed")
+for workflow in (Path(".github/workflows/book-links.yml"), Path(".github/workflows/deploy.yml")):
+    if "bash scripts/install_docs_toolchain.sh" not in workflow.read_text(encoding="utf-8"):
+        errors.append(f"{workflow}: must use the shared pinned documentation toolchain")
 build = Path("build.sh").read_text(encoding="utf-8")
 if "QBE_SHA256=\"d587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320\"" not in build:
     errors.append("Build: QBE 1.3 archive must have a pinned SHA256")

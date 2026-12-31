@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360" role="img" aria-labelledby="evidence-title evidence-desc">
+  <title id="evidence-title">Différents niveaux de preuve et d'évidence</title>
+  <desc id="evidence-desc">Quatre approches complémentaires : tests d'exemples, tests de propriétés sur des échantillons, tests différentiels entre implémentations et preuve vérifiée par un noyau formel. Seule la dernière certifie la proposition précise acceptée par le vérificateur, sous ses hypothèses.</desc>
+  <defs>
+    <style>
+      .card{fill:#f8fafc;stroke:#47647c;stroke-width:2;rx:12}
+      .proof{fill:#f3f0fa;stroke:#75549a;stroke-width:2;rx:12}
+      .head{font:600 17px sans-serif;fill:#172b3a;text-anchor:middle}
+      .body{font:14px sans-serif;fill:#34495e;text-anchor:middle}
+      .note{font:14px sans-serif;fill:#263746;text-anchor:middle}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="358" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <text x="500" y="32" class="head">Quatre formes d'évidence, des garanties différentes</text>
+
+  <rect class="card" x="25" y="70" width="220" height="170"/>
+  <text class="head" x="135" y="108">Tests d'exemples</text>
+  <text class="body" x="135" y="143">Cas choisis</text>
+  <text class="body" x="135" y="166">Résultat observé</text>
+  <text class="body" x="135" y="205">Ne couvre pas les</text>
+  <text class="body" x="135" y="224">entrées non testées</text>
+
+  <rect class="card" x="265" y="70" width="220" height="170"/>
+  <text class="head" x="375" y="108">Tests de propriétés</text>
+  <text class="body" x="375" y="143">Échantillons générés</text>
+  <text class="body" x="375" y="166">Seed reproductible</text>
+  <text class="body" x="375" y="205">Trouve des contre-</text>
+  <text class="body" x="375" y="224">exemples, pas un théorème</text>
+
+  <rect class="card" x="505" y="70" width="220" height="170"/>
+  <text class="head" x="615" y="108">Tests différentiels</text>
+  <text class="body" x="615" y="143">Deux implémentations</text>
+  <text class="body" x="615" y="166">Même corpus borné</text>
+  <text class="body" x="615" y="205">Accord sur le corpus</text>
+  <text class="body" x="615" y="224">et le sous-ensemble testé</text>
+
+  <rect class="proof" x="745" y="70" width="230" height="170"/>
+  <text class="head" x="860" y="108">Preuve vérifiée</text>
+  <text class="body" x="860" y="143">Proposition + hypothèses</text>
+  <text class="body" x="860" y="166">Noyau / checker défini</text>
+  <text class="body" x="860" y="205">Certifie cette proposition</text>
+  <text class="body" x="860" y="224">dans ce système formel</text>
+
+  <text class="note" x="500" y="286">Ces approches sont complémentaires, pas une échelle automatique de correction globale.</text>
+  <text class="note" x="500" y="316">Une preuve ne garantit que l'énoncé effectivement vérifié, sous ses hypothèses et dans son noyau.</text>
+</svg>

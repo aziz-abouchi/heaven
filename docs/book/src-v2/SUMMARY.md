@@ -2,8 +2,8 @@
 
 > **⚠ BÊTA publiée** — édition accessible sous https://aziz-abouchi.github.io/heaven/v2/, encore en cours d'enrichissement. Elle remplace progressivement le livre v1, qui reste consultable.
 >
-> **État éditorial : 2026-12-29.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
-> Les titres sont pédagogiques et ne garantissent pas qu'une fonctionnalité soit livrée : chaque chapitre doit préciser son statut (implémenté, partiel, prototype, spécifié ou recherche). Pour l'état réel du runtime, consulter `docs/STATUS.md` et `docs/spec/_runtime_gaps.md` ; l'annexe G recense les pièges historiques.
+> **État éditorial : 2026-12-31.** Le sommaire contient **36 chapitres publiés**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
+> Les titres sont pédagogiques et ne garantissent pas qu'une fonctionnalité soit livrée : chaque chapitre doit préciser son statut (implémenté, partiel, prototype, spécifié ou recherche). La référence stdlib n'est pas une API stable tant que sa PR d'implémentation n'est pas intégrée et que les tests ne sont pas verts. Pour l'état du runtime, consulter `docs/STATUS.md` et `docs/spec/_runtime_gaps.md` ; attention, `docs/STATUS.md` est encore un snapshot du 2026-12-25, suivi par [#858](https://github.com/aziz-abouchi/heaven/issues/858), et ne doit pas être pris pour un audit du HEAD du 2026-12-31. L'annexe G recense les pièges historiques.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 
@@ -19,7 +19,7 @@
 ## Partie II — Structures et abstractions
 
 - [Chapitre 8 — Définir ses types : le monde qu'on crée](08-definir-types.md)
-- [Chapitre 9 — Typeclasses : des contrats avec des lois](09-typeclasses.md)
+- [Chapitre 9 — Classes et algèbres : contrats, dispatch et lois](09-typeclasses.md)
 - [Chapitre 10 — Structures récursives : se contenir soi-même](10-structures-recursives.md)
 - [Chapitre 11 — Streams : calculer à la demande](11-streams.md)
 - [Chapitre 12 — BigInt : calculer au-delà du fini](12-bigint.md)
@@ -30,7 +30,7 @@
 
 ## Partie III — Systèmes et runtime
 
-- [Chapitre 17 — Effets algébriques](17-effects.md) <!-- conflit numérotation, cf. note haut -->
+- [Chapitre 17 — Effets algébriques](17-effects.md)
 - [Chapitre 18 — Plusieurs handlers, un abandon](18-handlers.md)
 - [Chapitre 19 — Validation : accumuler les erreurs](19-errors.md)
 - [Chapitre 19b — Cinq outils de test, tous en Heaven pur](19b-tools.md)
@@ -42,15 +42,20 @@
 - [Chapitre 23 — MPST : des protocoles qui parlent d'eux-mêmes](23-mpst.md)
 - [Chapitre 24 — HTTP et réseau : trois couches](24-reseau.md)
 - [Chapitre 25 — Hab : le Web natif en Heaven](25-hab.md)
-- [Chapitre 26 — Outils : Heaven parle à lui-même](26-outils.md)
-- [Chapitre 27 — Selfhost : la preuve de concept, pas le compilateur](27-selfhost.md)
-- [Chapitre 28 — `heaven_eval` : un interpréteur en 96 lignes](28-eval.md)
+- [Chapitre 26 — Outils : du code Heaven aux adaptateurs hôtes](26-outils.md)
+- [Chapitre 27 — Self-hosting : distinguer les briques du compilateur](27-selfhost.md)
+- [Chapitre 28 — `heaven_eval` : un interpréteur métacirculaire](28-eval.md)
 - [Chapitre 28b — Algèbre symbolique : expand, integrate, solve](28b-magics.md)
 ## Partie IV — Mémoire, lignées et synthèse
 
 - [Chapitre 29 — Mémoire : multiplicités et état réel de QTT](29-memoire.md)
 - [Chapitre 30 — SICP, quarante ans plus tard](30-sicp.md)
 - [Chapitre 31 — Conclusion : un langage qui tend](31-conclusion.md)
+
+## Référence de la bibliothèque standard
+
+- [Première référence — collections et chemins](interlude-stdlib-collections-path.md) — préversion de l'API proposée par la PR #927, pas encore disponible sur `main`.
+- [Inventaire des modules stdlib](https://github.com/aziz-abouchi/heaven/blob/main/docs/stdlib/INVENTORY.md) — recensement des 56 fichiers `stdlib/`, `core/std/` et `lib/std/`, pas encore une référence API complète.
 
 ## Interlude technique
 
@@ -69,7 +74,7 @@
 
 ## Guides et parcours de recherche
 
-- [Guide comparatif des lignées](../../LEARNING_GUIDE.md) — Haskell, Erlang/OTP, Idris 2, Lys, Rattle/AnTT et Cubical Agda.
+- [Guide comparatif des lignées](LEARNING_GUIDE.md) — Haskell, Erlang/OTP, Idris 2, Lys, Rattle/AnTT et Cubical Agda.
 - [Chapitre cible 37 — HoTT et Cubical Agda](37-hott-cubical-agda.md) — manuscrit de travail, non compté dans les chapitres publiés de cette bêta.
 
 ## Annexes

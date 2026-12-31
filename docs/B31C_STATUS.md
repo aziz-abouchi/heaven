@@ -1,5 +1,8 @@
 # B3.1-c Status: QBE Function Emission in Heaven
 
+> **Archive de travail historique — ne pas utiliser comme statut courant.** Les résultats 13/16 et les limitations parser ci-dessous appartiennent à une campagne B3.1-c ancienne. Ils ne sont pas revalidés sur le `main` 2026-12-30. Consulter `docs/STATUS.md`, les tests actuels et la CI du HEAD visé avant toute décision. Ce fichier est conservé pour la traçabilité du jalon.
+
+
 ## Validated Components ✅
 
 1. **Data Types**: `Reg`, `Instr`, `InstrList`, `Block`, `MirFn`

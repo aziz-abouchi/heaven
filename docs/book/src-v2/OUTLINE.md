@@ -15,9 +15,11 @@
 | III — Systèmes et runtime | Effets, handlers, erreurs, outils de test, acteurs, OTP, concurrence, MPST, réseau, Hab, tooling, selfhost, évaluation et algèbre symbolique | 17–28b |
 | IV — Mémoire, lignées et synthèse | QTT et ressources, SICP, conclusion | 29–31 |
 
-Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` désignent des chapitres distincts, pas des sous-sections implicites.
+Le sommaire compte **36 entrées de chapitre publiées** : les suffixes `b` et `a/b/c` désignent des chapitres distincts, pas des sous-sections implicites.
 
 ## Manuscrits et compléments hors décompte
+
+- **Référence stdlib — collections et chemins** : première tranche documentant les fonctions Heaven pures, leur coût et la frontière de sécurité filesystem. Le catalogue complet est suivi par [#935](https://github.com/aziz-abouchi/heaven/issues/935).
 
 - **Interlude — Mesurer Heaven : Green & Fast sans classement artificiel** : guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel.
 - **Interlude — Mesurer et optimiser Heaven : état du 30 décembre 2026** : photographie de benchmark mainline, limites de provenance, décisions TCO/SCC et boucle d'optimisation vérifiable ; résultats diagnostiques, pas baseline propre.
@@ -45,6 +47,8 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 - Les numéros de chapitre ne doivent pas être confondus avec les numéros de version du langage.
 
 ## Historique de cette carte
+
+- **2026-12-30** — réconciliation des chapitres sur preuves, classes/Fantasy Land et self-hosting ; ajout de la référence stdlib ; corrections des statuts CIC/HoTT, OTP, MPST, Hab, HTTP/WebRTC et MIR ; alignement des parcours Fibonacci AST/MIR/QBE sur les résultats observés ; dix SVG historiques rendus accessibles et réduction du budget de dette SVG de 110 à 100.
 
 - **2026-12-24** — synchronisation avec le sommaire : décompte corrigé, chapitre SICP déplacé avant la conclusion, chapitre cible 37 et interlude distingués des chapitres publiés.
 - **2026-11-04 → 2026-11-09** — décisions de conception historiques conservées dans Git ; elles ne décrivent plus le plan de publication courant.

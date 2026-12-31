@@ -3,7 +3,7 @@
 Ce guide permet de suivre le premier cycle de développement : écrire un fichier
 `.hvn`, l'exécuter, l'abaisser en MIR, puis produire un exécutable natif avec QBE.
 
-**État au 29 décembre 2026 :** le compilateur de ce dépôt est encore construit
+**État au 30 décembre 2026 :** le compilateur de ce dépôt est encore construit
 avec Zig 0.15.2. La commande `compile-qbe` produit un binaire natif en s'appuyant
 sur QBE et le compilateur système `cc`. L'indépendance vis-à-vis de Zig est un
 objectif distinct, non atteint.
@@ -73,25 +73,30 @@ Depuis la racine du dépôt :
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-- `run` utilise l'interpréteur AST de référence.
-- `run-mir` abaisse le programme en MIR et l'exécute avec l'interpréteur MIR.
-- Les deux chemins ont des couvertures distinctes ; un succès dans l'un ne
-  garantit pas que toute construction soit prise en charge par l'autre.
+- `run` utilise encore l'évaluateur AST historique sur `main` ; sur cette
+  fixture `fib 25`, il échoue actuellement avec `RecursionLimitExceeded`.
+- `run-mir` abaisse le programme en MIR et l'exécute avec l'interpréteur MIR ;
+  il renvoie `75025`.
+- Ces chemins ne sont pas équivalents. La migration de la commande `run`
+  vers MIR est suivie dans la [PR #967](https://github.com/aziz-abouchi/heaven/pull/967),
+  qui n'est pas encore intégrée à ce snapshot.
 
-Résultat attendu : `75025`.
+Pour exécuter Fibonacci avec le moteur actuellement fonctionnel, utiliser
+`run-mir`. Ne pas interpréter un échec AST comme un échec du programme MIR.
 
 ## 5. Compiler et exécuter en natif
 
-Le backend MIR/QBE ne compile pas encore toutes les fonctions à clauses
-paramétrées. L'exemple `examples/fib_qbe.hvn` utilise volontairement une
-forme conditionnelle appartenant au sous-ensemble natif actuel :
+Le backend MIR/QBE ne compile pas encore toutes les formes du langage,
+mais il accepte directement la fixture à équations `examples/fib.hvn` :
 
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
 ./fib
 ```
 
-Résultat attendu : `75025`.
+Résultat observé : `75025`. Cela valide ce cas précis, pas toutes les
+fonctions à clauses, gardes ou patterns. `examples/fib_qbe.hvn` reste un
+exemple alternatif à base de `if`, mais n'est pas nécessaire pour Fibonacci.
 
 La commande compile la dernière expression non vide du fichier : parse,
 construction Core, lowering MIR, émission QBE IL, puis invocation de QBE et
@@ -101,8 +106,8 @@ exemple pédagogique ; il ne définit pas la syntaxe recommandée du langage.
 ## 6. Mesurer
 
 ```sh
-./zig-out/bin/heaven bench-qbe examples/fib_qbe.hvn 10
-./zig-out/bin/heaven cost-run examples/fib_qbe.hvn
+./zig-out/bin/heaven bench-qbe examples/fib.hvn 10
+./zig-out/bin/heaven cost-run examples/fib.hvn
 ```
 
 - `bench-qbe` compile puis mesure plusieurs exécutions du binaire natif.
@@ -158,9 +163,9 @@ compilateur ne doit pas produire un résultat fictif.
 ## 9. Cycle de travail conseillé
 
 1. Modifier un fichier `.hvn`.
-2. L'exécuter avec `run`.
-3. Le passer avec `run-mir`.
-4. Le compiler avec `compile-qbe`.
+2. L'exécuter avec `run-mir` (moteur canonique visé ; `run` reste AST sur ce snapshot).
+3. Comparer avec `run` uniquement pour diagnostiquer les écarts AST/MIR.
+4. Le compiler avec `compile-qbe` si la forme appartient au sous-ensemble QBE.
 5. Comparer les résultats et ajouter une fixture de régression si un écart apparaît.
 
 Pour vérifier le corpus différentiel :

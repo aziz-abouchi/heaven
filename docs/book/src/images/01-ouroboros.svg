@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" font-family="Georgia, serif" role="img" aria-labelledby="recursion-title recursion-desc">
+  <title id="recursion-title">Récursion et cas de base de la factorielle</title>
+  <desc id="recursion-desc">Le cercle illustre les appels fac 5, fac 4 et les appels suivants jusqu'au cas de base fac 0 = 1.</desc>
   <rect width="400" height="400" fill="#faf7f2"/>
   <g transform="translate(200,200)">
     <circle r="120" fill="none" stroke="#2c2c2c" stroke-width="14" stroke-dasharray="700 30" stroke-dashoffset="0"/>

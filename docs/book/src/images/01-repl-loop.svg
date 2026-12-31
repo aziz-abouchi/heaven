@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" font-family="Georgia, serif" role="img" aria-labelledby="repl-title repl-desc">
+  <title id="repl-title">Cycle Read Eval Print Loop du REPL</title>
+  <desc id="repl-desc">Diagramme circulaire en quatre étapes : lire une entrée, l'évaluer, afficher le résultat, puis recommencer.</desc>
   <rect width="400" height="400" fill="#faf7f2"/>
   <circle cx="200" cy="200" r="130" fill="none" stroke="#2c2c2c" stroke-width="1.5" stroke-dasharray="4 4"/>
   <g font-size="13" fill="#2c2c2c" text-anchor="middle">

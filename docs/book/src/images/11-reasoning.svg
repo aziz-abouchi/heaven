@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif">
+<svg role="img" aria-labelledby="illustration-title illustration-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif">
+  <title id="illustration-title">Transitivité d'une relation de sous-classe</title>
+  <desc id="illustration-desc">Le schéma représente la chaîne A sous-classe de B et B sous-classe de C, permettant de déduire la relation transitive entre A et C.</desc>
   <rect width="500" height="260" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Transitivite : A sous-classe de B, B sous-classe de C

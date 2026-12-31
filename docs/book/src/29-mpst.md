@@ -41,8 +41,7 @@ sémantique). On déclare les deux specs :
 ## Pourquoi runtime ?
 
 Un typechecker MPST statique (Scribble, FuSe) est un projet à part.
-Heaven choisit le runtime — cohérent avec QTT, effects, préemption
-runtime. Moins fort qu'Agda, plus direct.
+Heaven dispose actuellement d'un contrôle runtime de traces sur un sous-ensemble. Il ne prouve ni progression, ni absence de deadlock, ni dualité multipartite globale. Ce contrôle n'est pas une préemption du scheduler et ne démontre pas l'intégration de QTT ou des effects au système de types.
 
 Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
 
@@ -58,3 +57,10 @@ La projection d'une interaction binaire fournit un test de dualité concret : po
 
 
 Les utilitaires d'inspection de `stdlib/mpst.hvn` couvrent eux aussi les deux branches de `STSelect` et `STOffer`. L'agrégation des labels possibles ne signifie pas que les deux branches sont exécutées successivement. Le choix multipartite global reste non polarisé tant que le rôle décideur et le merge des projections ne sont pas représentés explicitement.
+
+
+## État d'implémentation au 2026-12-30
+
+Les tests présents valident des traces observées et certaines propriétés de dualité/projection sur un sous-ensemble. Ils ne constituent pas encore un checker MPST statique complet ni une preuve de progression. Le contrôle de trace n'est pas automatiquement intégré à chaque send/receive du runtime distribué. Les garanties de progression, merge des projections multipartites, cancellation, timeouts, failure et reconnexion restent à spécifier et tester. Ne pas déduire une garantie de sécurité réseau du seul fait qu'une trace locale correspond à une chaîne attendue.
+
+Les session types sont distincts de QTT : MPST contraint les séquences de communication ; QTT contraint l'usage/ownership des ressources. Leur composition dans les contextes, continuations et migrations reste un chantier.

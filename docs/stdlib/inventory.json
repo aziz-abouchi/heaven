@@ -1,0 +1,348 @@
+{
+  "schema_version": 2,
+  "generated_on": "2026-12-30",
+  "source_globs": [
+    "core/std/**/*.hvn",
+    "lib/std/**/*.hvn",
+    "stdlib/**/*.hvn"
+  ],
+  "scope_note": "This first complete file inventory covers stdlib/, core/std/, and lib/std/. It is not a per-function API reference or a stability certification.",
+  "modules": [
+    {
+      "path": "core/std/array.hvn",
+      "family": "collections",
+      "status": "audit-pending",
+      "note": "Array mutable via raw allocation ; vérifier ownership, bounds, resize et libération."
+    },
+    {
+      "path": "core/std/base.hvn",
+      "family": "core",
+      "status": "audit-pending",
+      "note": "Primitives et définitions de base ; identifier les exports réellement publics."
+    },
+    {
+      "path": "core/std/bool.hvn",
+      "family": "core",
+      "status": "audit-pending",
+      "note": "Opérations booléennes ; vérifier conventions et lois."
+    },
+    {
+      "path": "core/std/eq.hvn",
+      "family": "core",
+      "status": "audit-pending",
+      "note": "Égalité ; vérifier cohérence avec types et représentations."
+    },
+    {
+      "path": "core/std/free.hvn",
+      "family": "abstractions",
+      "status": "audit-pending",
+      "note": "Encodage Free ; vérifier paramétrisation, interprétation et limites."
+    },
+    {
+      "path": "core/std/fuzzer.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Fuzzing de trajectoires ; vérifier génération, bornes et reproductibilité."
+    },
+    {
+      "path": "core/std/hashmap.hvn",
+      "family": "collections",
+      "status": "audit-pending",
+      "note": "HashMap mutable Int→Int ; vérifier tombstones, resize, ownership et sentinelles."
+    },
+    {
+      "path": "core/std/lawcheck.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Vérification de lois ; documenter les propriétés réellement exercées."
+    },
+    {
+      "path": "core/std/lens.hvn",
+      "family": "abstractions",
+      "status": "audit-pending",
+      "note": "Optiques Lens ; vérifier lois et encodage."
+    },
+    {
+      "path": "core/std/list.hvn",
+      "family": "collections",
+      "status": "audit-pending",
+      "note": "Type List et algorithmes ; vérifier conventions Peano/littéraux, complexité et pile."
+    },
+    {
+      "path": "core/std/loadtest.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Tests de charge in-process ; vérifier mesures et limites."
+    },
+    {
+      "path": "core/std/match.hvn",
+      "family": "patterns",
+      "status": "audit-pending",
+      "note": "Helpers de pattern matching ; vérifier comportement et erreurs."
+    },
+    {
+      "path": "core/std/memory.hvn",
+      "family": "memory",
+      "status": "audit-pending",
+      "note": "Primitives mémoire ; documenter capacités, ownership, tailles et risques."
+    },
+    {
+      "path": "core/std/mocker.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Mocks simples ; vérifier état et sémantique."
+    },
+    {
+      "path": "core/std/option.hvn",
+      "family": "data",
+      "status": "audit-pending",
+      "note": "Option polymorphe ; vérifier conversions et conventions none/some."
+    },
+    {
+      "path": "core/std/ord.hvn",
+      "family": "core",
+      "status": "audit-pending",
+      "note": "Ordre ; vérifier comparaison et lois."
+    },
+    {
+      "path": "core/std/otp/gen_server.hvn",
+      "family": "concurrency",
+      "status": "audit-pending",
+      "note": "Helpers GenServer ; vérifier appels synchrones, lifecycle et intégration scheduler."
+    },
+    {
+      "path": "core/std/otp/protocol.hvn",
+      "family": "concurrency",
+      "status": "audit-pending",
+      "note": "Helpers de vérification de traces MPST ; distinguer post-hoc et en-ligne."
+    },
+    {
+      "path": "core/std/otp/supervisor.hvn",
+      "family": "concurrency",
+      "status": "audit-pending",
+      "note": "Supervision ; vérifier restart, links, trap_exit et cycle de vie."
+    },
+    {
+      "path": "core/std/pair.hvn",
+      "family": "core",
+      "status": "audit-pending",
+      "note": "Paires et accesseurs ; vérifier conventions de représentation."
+    },
+    {
+      "path": "core/std/quickcheck.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Property testing ; vérifier générateurs, seeds, shrinking et budgets."
+    },
+    {
+      "path": "core/std/recursion.hvn",
+      "family": "abstractions",
+      "status": "audit-pending",
+      "note": "Schémas de récursion ; vérifier signatures et lois."
+    },
+    {
+      "path": "core/std/result.hvn",
+      "family": "data",
+      "status": "audit-pending",
+      "note": "Result polymorphe ; vérifier erreurs, map/bind et conversions."
+    },
+    {
+      "path": "core/std/smocker.hvn",
+      "family": "testing",
+      "status": "audit-pending",
+      "note": "Spies et vérification d'appels ; vérifier ordre et état."
+    },
+    {
+      "path": "core/std/stdio.hvn",
+      "family": "io",
+      "status": "audit-pending",
+      "note": "Entrées/sorties standard ; vérifier permissions et erreurs."
+    },
+    {
+      "path": "core/std/string.hvn",
+      "family": "strings",
+      "status": "audit-pending",
+      "note": "Helpers chaînes bas niveau ; vérifier indexation, UTF-8 et allocations."
+    },
+    {
+      "path": "core/std/tdd.hvn",
+      "family": "development",
+      "status": "audit-pending",
+      "note": "Helpers de développement piloté par les types ; vérifier statut et contrats."
+    },
+    {
+      "path": "lib/std/channel.hvn",
+      "family": "concurrency",
+      "status": "audit-pending",
+      "note": "Canaux ; vérifier blocage, capacité, fermeture et scheduler."
+    },
+    {
+      "path": "lib/std/io.hvn",
+      "family": "io",
+      "status": "audit-pending",
+      "note": "Abstractions I/O ; vérifier effets, capabilities et erreurs."
+    },
+    {
+      "path": "lib/std/log.hvn",
+      "family": "observability",
+      "status": "audit-pending",
+      "note": "Journalisation ; vérifier niveaux, format et coût."
+    },
+    {
+      "path": "lib/std/result.hvn",
+      "family": "data",
+      "status": "audit-pending",
+      "note": "Result de la couche lib ; vérifier relation avec core/std et stdlib."
+    },
+    {
+      "path": "lib/std/stream.hvn",
+      "family": "streams",
+      "status": "audit-pending",
+      "note": "Streams ; vérifier paresse, backpressure et ressources."
+    },
+    {
+      "path": "stdlib/effects.hvn",
+      "family": "effects",
+      "status": "audit-pending",
+      "note": "Facade des primitives d'effets ; vérifier signatures, capture et sémantique actuelle."
+    },
+    {
+      "path": "stdlib/fantasy_land.hvn",
+      "family": "abstractions",
+      "status": "audit-pending",
+      "note": "Dispatch explicite Fantasy Land ; vérifier instances, lois et limites HKT."
+    },
+    {
+      "path": "stdlib/fs.hvn",
+      "family": "filesystem",
+      "status": "audit-pending",
+      "note": "Wrappers filesystem capability-gated ; vérifier kinds, scopes et confinement."
+    },
+    {
+      "path": "stdlib/http_body.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Parseur de corps form-urlencoded ; vérifier encodage, valeurs vides et limites."
+    },
+    {
+      "path": "stdlib/json/parse.hvn",
+      "family": "json",
+      "status": "audit-pending",
+      "note": "Parseur JSON ; vérifier grammaire, valeurs supportées, erreurs et tests."
+    },
+    {
+      "path": "stdlib/legacy/build.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Construction JSON historique ; vérifier consommateurs avant suppression."
+    },
+    {
+      "path": "stdlib/legacy/free.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Encodage Free historique et limité par le dispatch explicite."
+    },
+    {
+      "path": "stdlib/legacy/optics.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Encodage d'optiques historique ; limites HKT/profunctor documentées dans le source."
+    },
+    {
+      "path": "stdlib/legacy/profunctor.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Profunctor partiel historique ; restrictions de closures documentées dans le source."
+    },
+    {
+      "path": "stdlib/legacy/transformers.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Transformers encodés par tags ; compatibilité et consommateurs à auditer."
+    },
+    {
+      "path": "stdlib/mpst.hvn",
+      "family": "protocols",
+      "status": "audit-pending",
+      "note": "Algèbre de sessions, projection et checker ; distinguer validation post-hoc et preuve."
+    },
+    {
+      "path": "stdlib/mpst_runtime.hvn",
+      "family": "protocols",
+      "status": "audit-pending",
+      "note": "Métadonnées d'endpoints et sessions typées ; vérifier les garanties réellement runtime."
+    },
+    {
+      "path": "stdlib/net/dns.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Client DNS sur UDP ; vérifier configuration réseau, erreurs et tests."
+    },
+    {
+      "path": "stdlib/net/dns_parse.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Parseur DNS pur ; vérifier bornes, compression et types de réponses."
+    },
+    {
+      "path": "stdlib/net/http.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Helpers HTTP côté serveur ; vérifier parsing, framing et sécurité."
+    },
+    {
+      "path": "stdlib/net/http_client.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Client HTTP ; vérifier méthodes, framing, timeouts, redirects et TLS."
+    },
+    {
+      "path": "stdlib/net/https.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Helpers HTTPS via TLS natif ; vérifier résolution, certificats et limites plateforme."
+    },
+    {
+      "path": "stdlib/net/ip.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Utilitaires IPv4 ; vérifier conversion et domaines d'entrée."
+    },
+    {
+      "path": "stdlib/net/tcp.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Wrappers TCP avec capabilities et handles opaques ; vérifier cycle de vie."
+    },
+    {
+      "path": "stdlib/net/udp.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Wrappers UDP capability-gated ; vérifier tailles, timeouts et erreurs."
+    },
+    {
+      "path": "stdlib/net/urlencode.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Encodage URL ; vérifier conformité RFC 3986 et absence de confusion avec decode."
+    },
+    {
+      "path": "stdlib/ontology.hvn",
+      "family": "ontology",
+      "status": "audit-pending",
+      "note": "RDF/KB en Heaven pur ; vérifier modèle, requêtes et couverture de tests."
+    },
+    {
+      "path": "stdlib/option.hvn",
+      "family": "data",
+      "status": "audit-pending",
+      "note": "Maybe et helpers ; vérifier payload non paramétrique et conventions."
+    },
+    {
+      "path": "stdlib/string.hvn",
+      "family": "strings",
+      "status": "audit-pending",
+      "note": "Helpers chaînes ; vérifier indexation, octets, allocations et UTF-8."
+    }
+  ]
+}

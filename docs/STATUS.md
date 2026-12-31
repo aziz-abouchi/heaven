@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-12-25
+Dernière mise à jour : 2026-12-31
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -14,6 +14,9 @@ Légende :
 ---
 
 ## Progrès récents
+
+- **2026-12-31** : `main` atteint `12bad348` (#981). Ajout de compteurs d'allocations du processus activables explicitement ; le contrat distingue compteurs cumulatifs et jauges de mémoire vivante/pic. Les changements récents incluent aussi la réduction des locals TCO WASM (#979), l'amélioration de la mesure par pidfd (#980) et la clarification des métriques d'allocations/copies indisponibles (#977). Ces éléments sont des jalons fusionnés, pas une validation globale des garanties GREEN & FAST.
+> **Attention — photographie historique :** le tableau détaillé ci-dessous a été établi au 2026-12-25. Il n'a pas été revalidé fonctionnalité par fonctionnalité sur le `main` du 2026-12-31 ; les statuts `stable/partiel/roadmap/absent` ne sont pas un registre courant. Les évolutions fusionnées depuis comprennent notamment les corrections d'inférence (#968), les contrôles de provenance GREEN & FAST (#958, #980), l'optimisation TCO/WASM (#979) et les compteurs d'allocations optionnels (#981). Consulter les contrats, tests et CI du HEAD exact. Le registre complet doit encore être régénéré depuis des preuves machine-readable.
 
 - **2026-12-25** : Consolidation runtime et backends : signatures typées/quantifiées préservées dans Core (`aa8be39`), `DataStack` MIR borné (`4957927`), région bump QBE (`6c1ed17`) et durcissement de la région WASM (`653b557`). Mailboxes d'acteurs bornées en nombre et en octets (`ecca1b2`). Machine d'évaluation R1 à petits pas avec reprise du sous-ensemble arithmétique/conditionnel et comparaisons partielles (`77d3eb3` et évolutions associées). Pont navigateur Hab durci, copie servie synchronisée et documentation des limites (`6563fc6` à `2118eff`). La CI du dernier HEAD doit encore confirmer l'ensemble.
 - **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.
@@ -158,10 +161,10 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `prove by eval` | ✅ | `verifyByEval` | — |
 | `prove by simplify` | ✅ | `verifyBySimplify` (fixpoint) | — |
 | perf `prove by simplify` | ✅ | t_distrib 1416ms -> 66ms (a0a8485/9c90969) | convergence structurelle du pipeline -- comparaison d'Id jamais valide sur arbres ré-alloués |
-| `prove by induction x` | ⏸️ | `verifyByInduction` désactivé | Ancien prototype invalidait le théorème demandé ; statut `proposed`, aucun effet de bord, aucune certification |
+| `prove by induction x` | 🚧 | `verifyByInduction` désactivé (prototype non fiable) | retourne proposed ; réactivation conditionnée à une preuve construite et typée pour le théorème courant |
 | `prove by rewrite` | ⚠️ | `verifyByRewrite` | dépend de `canonEqStr` (appelle structuralEql, canon.zig:234) |
 | `prove t by { ... }` (tactics) | ✅ | `runTacticsBlock` | simplify/refl/exact/induction/rewrite/apply/seq/try/repeat |
-| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
+| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | fragment testé, non formellement vérifié ; Eq/refl universe-polymorphes, élimination eq_rect_nat limitée à Nat ; axiomes et réductions dans le TCB |
 | Types quotients | ⚠️ | `src/kernel/test_quotient.zig` | kernel prêt, exposition .hvn reste à faire |
 | Proof irrelevance | ⚠️ | `src/kernel/test_proof_irrelevance.zig` | kernel prêt, non exposé en .hvn |
 | Skills (`:skill`) | ✅ | `skill.zig` + `ProofSession` | refactor v2 : `body: []const u8` unifié |

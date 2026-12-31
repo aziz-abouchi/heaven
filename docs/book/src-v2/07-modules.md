@@ -237,6 +237,15 @@ peut encore tout voir de l'extérieur si on veut.
 > aux magics pour l'instant — les fonctions user ne sont pas
 > protégées).
 
+## Bibliothèque standard : du module aux API
+
+Les imports donnent accès aux modules de la bibliothèque standard. La
+référence [collections et chemins](interlude-stdlib-collections-path.md)
+présente une première tranche d'API écrites en Heaven : listes génériques
+et manipulation lexicale des chemins. Elle distingue les fonctions
+pures des opérations filesystem protégées par capabilities. Le catalogue
+complet et sa traçabilité vers les tests sont suivis dans [#935](https://github.com/aziz-abouchi/heaven/issues/935).
+
 ## Ce qu'on a appris
 
 - Un **module** est une unité par forme (Aristote) : ses parties

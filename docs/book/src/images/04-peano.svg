@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif" role="img" aria-labelledby="peano-title peano-desc">
+  <title id="peano-title">Construction des entiers par les successeurs de Peano</title>
+  <desc id="peano-desc">Une chaîne de cercles représente Zero, puis Succ 0, Succ 1 et la suite des successeurs reliés par des flèches.</desc>
   <rect width="500" height="300" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     L'infini à partir du fini (Peano, 1889)

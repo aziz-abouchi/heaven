@@ -1,6 +1,19 @@
 # Chapitre 21 — OTP : des superviseurs qui réparent
 
-> **Version 2 (2026-11-04)** — refonte style LYAH/LYSE.
+> **État réel au 2026-12-30.** Ce chapitre présente des patterns et une
+> bibliothèque OTP expérimentale en Heaven pur. Ils ne constituent pas
+> un runtime OTP intégré : le scheduler reste mono-coordinateur, les
+> mailboxes ne sont pas MPSC/MPMC, la reprise d'un évaluateur complet
+> n'est pas disponible et les garanties de supervision ne sont pas
+> raccordées à un cycle d'exécution unifié. La PR #959 apporte une
+> première tranche de synchronisation du cycle de vie des acteurs ; elle
+> ne suffit pas à activer le parallélisme multi-worker.
+>
+> **Historique éditorial :** **Version 2 (2026-11-04)**. Les comportements et limites
+> de chaque prototype doivent être lus avec `docs/spec/_otp.md` et
+> `docs/spec/_parallelism_roadmap.md`.
+>
+> — refonte style LYAH/LYSE.
 > Version publiée : `28-otp.md` (v1, 65 l. — étoffé).
 > Référentiel de style : `05-recursion.md` (v2, pilote).
 
@@ -46,10 +59,13 @@ trois briques : GenServer (protocole standard), links (les acteurs
 meurent ensemble ou pas), superviseurs (restart automatique des
 enfants morts).
 
-Heaven porte ces briques **nativement**, sur le même niveau que les
-effets algébriques.
+Heaven fournit des primitives d'acteurs et certains mécanismes de liens,
+mais l'OTP présenté ici reste un **prototype de bibliothèque et de patterns
+en Heaven pur**. Ce n'est pas un runtime OTP intégré : l'unification du cycle
+de vie, du scheduler reprenable et des garanties de crash/restart reste à
+démontrer. Voir `docs/spec/_otp.md` et `docs/spec/_runtime_execution_audit.md`.
 
-## GenServer — protocole standard
+## GenServer — wrapper de bibliothèque, pas comportement OTP complet
 
 ![Arbre superviseur : enfant crashé + restart](images/28-otp-supervisor.svg)
 
@@ -119,20 +135,27 @@ pid reçoit "EXIT" dans sa mailbox au lieu de mourir. Base du superviseur.
 > (2/2) vérifie que le `Pid` change — pas que l'état survit. C'est
 > un choix assumé : V0 ne promet pas la persistance d'état.
 
-## Théorèmes prouvés (par tests)
+## Propriétés de conception (non certifiées formellement)
 
-1. HKT : Strategy : ∀h. (h, Children) → Children (uniforme en h)
-2. Endofunctor : S : End(Children)
-3. Préservation : |S(c)| = |c|
-4. Idempotence : S ∘ S = S
-5. Optique : fst/snd = Lens(State, Children)
-6. Dualité MPST : ?Exit. !Restart* (chapitre 30)
+Les formules ci-dessous sont des invariants et analogies de conception.
+Elles ne sont ni des théorèmes démontrés par les tests, ni des preuves
+acceptées par le noyau formel. Les tests du superviseur vérifient
+uniquement des scénarios finis décrits plus loin.
+
+1. **Uniformité visée** : Strategy : ∀h. (h, Children) → Children.
+2. **Modèle** : S : End(Children), une transformation de l'ensemble des enfants.
+3. **Préservation visée** : |S(c)| = |c| pour les transformations qui ne créent ni ne retirent d'enfants.
+4. **Idempotence visée** : S ∘ S = S lorsque la stratégie et l'état sont inchangés.
+5. **Analogie optique** : fst/snd peuvent être étudiés comme une Lens(State, Children).
+6. **Lien MPST** : la dualité des messages Exit/Restart est une propriété de protocole à spécifier séparément.
 
 > **Sous le capot** — L'arbre de supervision est une **structure
 > de données** dans le Store.
 >
-> Un superviseur est un **acteur** comme les autres (ch19) : il a
-> une mailbox, un handler, un état. Son état contient :
+> Le superviseur du prototype est modélisé comme un **acteur** (ch19) : il a
+> une mailbox, un handler et un état. Cette modélisation et les tests finis ne
+> suffisent pas à établir une intégration complète au scheduler ou une garantie
+> de reprise après crash. Son état contient :
 >
 >     data SupervisorState = MkSupervisor (
 >       children : List (Pid, RestartStrategy, ChildSpec),
@@ -171,15 +194,17 @@ pid reçoit "EXIT" dans sa mailbox au lieu de mourir. Base du superviseur.
 >   V0 redémarre **toujours** (pas de limite, pas de backoff). Un
 >   enfant qui crash en boucle crash le superviseur.
 >
-> **Théorèmes prouvés** (chapitre 4, tests) : `restart_one`,
-> `restart_all`, `trap_exit`, `link` bidirectionnel. Ce sont les
-> **propriétés de base** — pas la stabilité sous charge (pas testée).
-> Voir `tests/otp2_*.hvn` (26 tests) pour les détails.
+> **Scénarios exercés par les tests** (chapitre 4) : `restart_one`,
+> `restart_all`, `trap_exit`, `link` bidirectionnel. Ce sont des tests
+> de comportement, pas des théorèmes formellement prouvés. Ils ne
+> démontrent pas la stabilité sous charge, qui reste à tester.
+> Voir `tests/otp2_*.hvn` pour le corpus correspondant.
 >
 > **Lien avec `_concurrency.md` C4** : la spec C4 (structured
 > concurrency) est **tranchée** — superviseurs + acteurs + links.
-> L'implémentation V0 est **conforme** à la spec pour les
-> propriétés testées, mais pas pour `Registry`/`DynamicSupervisor`/
+> L'implémentation V0 satisfait les propriétés de la spec qui sont
+> effectivement testées ; cela ne démontre pas la conformité complète
+> à la spec. `Registry`/`DynamicSupervisor`/
 > `ChildSpec` (chantiers futurs).
 
 ## Limites

@@ -1,34 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" font-family="monospace">
-  <rect width="800" height="300" fill="#0a0a0a"/>
-  <text x="400" y="40" text-anchor="middle" fill="#00ff41" font-size="20">Hierarchie Fantasy Land</text>
-
-  <rect x="20"  y="100" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="80"  y="130" text-anchor="middle" fill="#00ff41" font-size="14">Setoid</text>
-
-  <rect x="180" y="100" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="240" y="130" text-anchor="middle" fill="#00ff41" font-size="14">Ord</text>
-
-  <rect x="360" y="100" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="420" y="130" text-anchor="middle" fill="#00ff41" font-size="14">Semigroup</text>
-
-  <rect x="520" y="100" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="580" y="130" text-anchor="middle" fill="#00ff41" font-size="14">Monoid</text>
-
-  <line x1="140" y1="125" x2="180" y2="125" stroke="#00ff41" stroke-width="2"/>
-  <line x1="300" y1="125" x2="360" y2="125" stroke="#00ff41" stroke-width="2"/>
-  <line x1="480" y1="125" x2="520" y2="125" stroke="#00ff41" stroke-width="2"/>
-
-  <rect x="100" y="200" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="160" y="230" text-anchor="middle" fill="#00ff41" font-size="14">Functor</text>
-
-  <rect x="280" y="200" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="340" y="230" text-anchor="middle" fill="#00ff41" font-size="14">Applicative</text>
-
-  <rect x="460" y="200" width="120" height="50" fill="none" stroke="#00ff41" stroke-width="2"/>
-  <text x="520" y="230" text-anchor="middle" fill="#00ff41" font-size="14">Monad</text>
-
-  <line x1="220" y1="225" x2="280" y2="225" stroke="#00ff41" stroke-width="2"/>
-  <line x1="400" y1="225" x2="460" y2="225" stroke="#00ff41" stroke-width="2"/>
-
-  <text x="400" y="285" text-anchor="middle" fill="#888" font-size="12">34/34 tests verts (test_laws.hvn)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" role="img" aria-labelledby="t d">
+  <title id="t">Relations de dépendance des algèbres Fantasy Land</title>
+  <desc id="d">Deux relations indépendantes Setoid vers Ord et Semigroup vers Monoid. La branche fonctionnelle va de Functor vers Apply, puis se divise vers Applicative et Chain. Monad combine les contrats Applicative et Chain. Les flèches représentent l'héritage des interfaces, pas une hiérarchie totale.</desc>
+  <defs>
+    <style>
+      .node{fill:#f8fafc;stroke:#355b78;stroke-width:2;rx:10}
+      .terminal{fill:#eef7f0;stroke:#39734a;stroke-width:2;rx:10}
+      .h{font:600 16px sans-serif;fill:#172b3a;text-anchor:middle}
+      .s{font:13px sans-serif;fill:#405465;text-anchor:middle}
+      .edge{stroke:#355b78;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#355b78"/></marker>
+  </defs>
+  <rect x="1" y="1" width="898" height="388" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <text x="450" y="30" class="h">Fantasy Land : dépendances entre contrats</text>
+  <text x="18" y="66" class="s" text-anchor="start">Égalité et ordre</text>
+  <rect class="node" x="30" y="82" width="150" height="54"/><text class="h" x="105" y="114">Setoid</text>
+  <path class="edge" d="M180 109 H270"/>
+  <rect class="terminal" x="275" y="82" width="150" height="54"/><text class="h" x="350" y="114">Ord</text>
+  <rect class="node" x="490" y="82" width="150" height="54"/><text class="h" x="565" y="114">Semigroup</text>
+  <path class="edge" d="M640 109 H730"/>
+  <rect class="terminal" x="735" y="82" width="135" height="54"/><text class="h" x="802" y="114">Monoid</text>
+  <text x="18" y="174" class="s" text-anchor="start">Calcul fonctionnel</text>
+  <rect class="node" x="30" y="190" width="145" height="54"/><text class="h" x="102" y="222">Functor</text>
+  <path class="edge" d="M175 217 H255"/>
+  <rect class="node" x="260" y="190" width="145" height="54"/><text class="h" x="332" y="222">Apply</text>
+  <path class="edge" d="M405 217 H470 V190 H535"/>
+  <path class="edge" d="M405 217 H470 V285 H535"/>
+  <rect class="node" x="540" y="163" width="165" height="54"/><text class="h" x="622" y="195">Applicative</text>
+  <rect class="node" x="540" y="258" width="165" height="54"/><text class="h" x="622" y="290">Chain</text>
+  <path class="edge" d="M705 190 H755 V237 H790"/>
+  <path class="edge" d="M705 285 H755 V237 H790"/>
+  <rect class="terminal" x="795" y="210" width="90" height="54"/><text class="h" x="840" y="242">Monad</text>
+  <text class="s" x="450" y="354">Monad combine Applicative et Chain ; il n'existe pas une chaîne linéaire unique.</text>
+  <text class="s" x="450" y="375">Les flèches indiquent l'héritage des contrats, pas une preuve des lois d'une instance.</text>
 </svg>

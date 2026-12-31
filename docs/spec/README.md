@@ -2,6 +2,21 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
+## Règles de lecture et sources courantes
+
+- **État du code :** le code, les tests et la CI du SHA considéré font foi ; les pages de statut et les snapshots datés ne remplacent pas cette vérification.
+- **Chantiers actifs et dépendances :** [`_workstreams.md`](./_workstreams.md), synchronisé avec les PR/CI observées le 2026-12-31 ; les états sont des instantanés du SHA indiqué dans `_workstreams.md`, pas des garanties transférables aux HEAD ultérieurs.
+- **Traçabilité specs → code → tests → livres → illustrations :** [`_documentation_traceability.md`](./_documentation_traceability.md). Les contrôles automatisés restent partiels et ne certifient pas la vérité sémantique.
+- **Statut généré :** [`../STATUS.md`](../STATUS.md) est un snapshot daté du 2026-12-25 ; ne pas le présenter comme une photographie du HEAD du 2026-12-31.
+- **Livre actif :** `docs/book/src-v2/` ; `docs/book/src/` est conservé comme édition historique. Le sommaire de chaque édition est sa source de vérité pour l'ordre des chapitres.
+
+
+## Chantiers transversaux
+
+- [#989 — Registre de capacités et provenance des affirmations](https://github.com/aziz-abouchi/heaven/issues/989) — traçabilité automatisée specs/code/tests/CI/benchmarks.
+- [#990 — Accessibilité et fidélité sémantique des SVG](https://github.com/aziz-abouchi/heaven/issues/990) — dette d'accessibilité, descriptions et contrôles ARIA.
+- [#885 — Réduction de la latence CI](https://github.com/aziz-abouchi/heaven/issues/885) — optimisation du chemin critique sans réduire la couverture.
+
 ## Architecture et pilotage
 
 - [`../ENVIRONMENT.md`](../ENVIRONMENT.md) — reference des variables d'environnement, valeurs par defaut, portees, risques et limites de portabilite.
@@ -23,13 +38,15 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 - [`_foreign_source_translation.md`](./_foreign_source_translation.md) : contrat de traduction du code externe vers Heaven lorsque les gains FAST/GREEN sont mesurés ; FFI conservée en fallback sûr, plan/proposition non encore implémenté.
+- [`_stdlib_core_additions.md`](./_stdlib_core_additions.md) — première tranche de référence collections/paths ; statut expérimental et couverture à compléter.
+- [`../stdlib/INVENTORY.md`](../stdlib/INVENTORY.md) — inventaire vérifié des fichiers `stdlib/`, `core/std/` et `lib/std/` (56 modules au 2026-12-30), sans prétendre à une référence API complète.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
+- [`_developer_experience.md`](./_developer_experience.md) — boucle de développement vérifiable, provenance, commandes autorisées, impact sémantique, recipes, capsules de panne et garde-fous ; spécification proposée, non implémentation complète.
 
 - [`_qbe_loop_contract.md`](./_qbe_loop_contract.md) — contrat descriptif du wrapper QBE, compte effectif, stdout et code de sortie.
 
@@ -90,7 +107,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
-## Bugs actifs (documentés, non corrigés)
+## Bugs signalés dans des audits historiques — à revalider
+
+> Cette liste contient des constats datés, dont certains peuvent avoir été corrigés depuis. Elle n'est pas un registre fiable des bugs actifs au HEAD courant. Vérifier issues, code et CI avant de présenter un élément comme encore ouvert.
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
   faux positifs sur fichiers valides. Contournement : `--run-test`.
 - `_module_value_ref_bug.md` — référence qualifiée à une valeur de

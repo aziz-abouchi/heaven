@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" font-family="monospace" font-size="12">
+<svg role="img" aria-labelledby="illustration-title illustration-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" font-family="monospace" font-size="12">
+  <title id="illustration-title">Interruption best-effort et reprise par état</title>
+  <desc id="illustration-desc">Le diagramme montre l'armement d'une préemption, le polling à un safepoint et la demande de suspension. Il distingue explicitement cette interruption best-effort d'une continuation d'évaluateur réellement reprenable.</desc>
   <style>
     .box { fill:#fff; stroke:#333; stroke-width:1.5; rx:5; }
     .arm { fill:#fff8df; stroke:#b77900; stroke-width:2; }

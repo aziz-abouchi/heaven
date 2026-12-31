@@ -5,6 +5,8 @@
 **Nature :** inventaire statique ciblé du dépôt, pas une validation d'exécution.  
 **Règle :** les constats ci-dessous décrivent les fichiers lus sur cette révision. Ils ne transforment ni les prototypes en fonctionnalités complètes, ni les tests en preuves formelles.
 
+> **Fraîcheur :** cet audit est un instantané statique de la révision `3eca10ccff744e6a4f5c328dfdcd8533ce0554b1`, et non un audit du `main` courant. `main` a depuis avancé jusqu'à `d3c72bf9f21a1d76a166731d07517bb65b8811a6` (2026-12-30), notamment avec le contrat et le chapitre Developer Experience. Les constats restent utiles pour cette base précise, mais doivent être revalidés avant d'être cités comme état courant.
+
 ## 1. Résumé exécutif
 
 Le dépôt possède déjà une surface fonctionnelle étendue : frontend, Core, MIR, backends QBE/WASM, noyau Peano vérifiable, prototypes CIC, preuves symboliques, e-graphs, base de connaissances, acteurs, scheduler, OTP/MPST, Hab, self-hosting partiel et instrumentation.

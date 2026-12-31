@@ -1,6 +1,6 @@
 # Réseau — propriété des messages et cycle de vie
 
-État : implémentation en cours, 17 décembre 2026.
+État : implémentation en cours ; addendum vérifié le 2026-12-30.
 
 ## Contrat de propriété
 
@@ -32,6 +32,29 @@ L'arrêt doit respecter cet ordre :
 
 Une file ne doit pas être détruite pendant qu'un producteur peut encore
 y publier un message.
+
+## Addendum d'implémentation — 2026-12-30
+
+Depuis le snapshot initial, le serveur de signalisation TCP modulaire est
+présent dans `src/runtime/signaling/` :
+
+- protocole JSON versionné avec PeerId hexadécimal de 32 caractères ;
+- framing TCP à longueur préfixée et taille maximale de trame de 1 MiB ;
+- file sortante bornée à 256 messages et 4 MiB ;
+- listener loopback par défaut, plafond de 128 workers ;
+- routage testé pour l'inscription, peer-list, heartbeat, offer, answer,
+  candidat ICE et peer-left.
+
+Ce service est un **transport de signalisation**, pas le transport WebRTC
+lui-même. Il ne fournit pas TLS ni authentification cryptographique des
+pairs et ne doit pas être exposé directement sur un réseau non fiable.
+
+`src/runtime/webrtc_signaling.zig` encode/décode SDP et candidats ICE ;
+`src/runtime/webrtc_bridge.zig` valide les enveloppes et l'identité de pair.
+L'ABI native `heaven_rtc_*` et le backend libdatachannel sont disponibles
+en opt-in, mais l'intégration du cycle de vie moderne dans le runtime reste
+incomplète. Aucun échange P2P complet entre deux processus Heaven n'est
+encore validé. Voir aussi `docs/spec/_network_transport.md`.
 
 ## Pont WebRTC
 
@@ -180,9 +203,9 @@ pas présenter le transport P2P comme opérationnel.
    Heaven indépendants : offre/réponse, ICE, DataChannel ouvert,
    payloads dans les deux sens, fermeture et reconnexion.
 
-## Vérifications
+## Vérifications — snapshot historique 2026-12-18
 
-Le build natif avec `zig build -Dwebrtc-native=true` et le build
+Les résultats chiffrés ci-dessous décrivent une campagne datée du 18 décembre ; ils ne représentent pas le HEAD du 30 décembre. Le build natif avec `zig build -Dwebrtc-native=true` et le build
 par défaut `zig build` ont été validés le 18 décembre 2026. Le binaire
 natif a démarré et chargé ses dépendances ; le build par défaut conserve
 le stub. La suite `zig build test --summary all` a réussi avec 652 tests

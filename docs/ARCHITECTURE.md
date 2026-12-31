@@ -158,6 +158,8 @@ En parallèle :
 
 Ce schéma est logique, pas une affirmation que tous les chemins sont actuellement implémentés. HVM/HBC reste une cible d'exécution/VM et ne remplace ni Core/MIR ni River. Les backends ne sont pas réputés corrects par simple présence d'un certificat sur une passe amont.
 
+La provenance des toolchains, composants vendoriés, bibliothèques système et artefacts fait l'objet de l'[inventaire préliminaire de chaîne d'approvisionnement](architecture/SUPPLY_CHAIN_INVENTORY.md). Cet inventaire est statique et ne vaut pas SBOM d'un binaire ; les composants réellement embarqués doivent être établis par cible et configuration.
+
 ## 7. Modèle de coût : zéro coût lorsque non utilisé
 
 - Les capacités optionnelles ne doivent pas imposer de coût runtime permanent lorsqu'elles ne sont pas utilisées.

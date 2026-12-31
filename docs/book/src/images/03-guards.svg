@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif" role="img" aria-labelledby="guards-title guards-desc">
+  <title id="guards-title">Arbre de décision par gardes</title>
+  <desc id="guards-desc">Un signe x est distribué en trois branches de garde : x inférieur à zéro, x égal à zéro et x supérieur à zéro.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Diviser pour définir
