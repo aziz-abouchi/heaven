@@ -1,8 +1,7 @@
 # Chapitre 20 — Les acteurs : des processus qui parlent
 
 > **Version 2 (2026-11-04)** — intro from scratch + §2 repris de
-> `09-real-world.md` (v1, §4). Les sections I/O, HTTP, ABI C,
-> vessel de v1 iront au chapitre `23-réseau` (fusion
+> `09-real-world.md` (v1, §4). Les sections I/O, HTTP, ABI C et ancien serveur Web de v1 iront au chapitre `23-réseau` (fusion
 > `24-reseau` + `25-stdlib-net-http`).
 > Référentiel de style : `05-recursion.md` (v2, pilote).
 
