@@ -1,0 +1,16 @@
+-- C87 : corps lambda/let en position d'argument de print
+-- Filet pour docs/spec/_lambda_parser_bug.md (famille "position argument",
+-- seule restante apres le reroutage eval 783d3d7 + 40ba5f6 + F1 (#1008).
+-- Renumerote 86 -> 87 : 86 pris par 86-root-let-string (#1008).
+-- Fix (F1-mir) : src/commands/qbe_cmd.zig parseRoot — le vrai parseur
+-- d'abord, parseSExpr re-parse curryfie ((lambda x x) 5) et perd le
+-- let-in en position d'argument ; et src/core/mir/compile.zig — case
+-- perform "Print" (stdio natif : __int_to_string + strlen +
+-- __raw_syscall6, fail-closed, rend ~unit comme le handler interp).
+-- WASM : skip documente (run.sh, pas de cible raw_syscall).
+-- UNE expression racine parenthesee (seq) : la convention du harnais
+-- veut que run-mir/compile-qbe compilent la derniere expression et que
+-- l'echo de la valeur finale soit identique sur toutes les jambes —
+-- d'ou le 0 final (un print rend unit, non rendable en MIR {d}).
+-- Controles binding/closure : 14/44/45/49/50.
+(seq (print ((lambda x x) 5)) (seq (print ((lambda x x + 1) 5)) (seq (print (let x = 5 in x + 1)) 0)))
