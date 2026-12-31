@@ -117,3 +117,10 @@ La matrice exhaustive des variantes MIR, des capacités transverses et des crit�
 - Feuille de route d'indépendance Zig : [_zig_independence_roadmap.md](_zig_independence_roadmap.md).
 - Registre des affirmations : [_claims_vs_reality.md](_claims_vs_reality.md).
 - PR : https://github.com/aziz-abouchi/heaven/pull/1068
+
+
+### Corpus C04 — comparaisons
+
+C04 conserve C03 et ajoute `cmp_lt` puis `cmp_eq`. L'emission Heaven utilise les opcodes QBE `csltl` et `ceql` (comparaison i64 signee / egalite), qui produisent un resultat `w`; elle l'etend ensuite en `l` avec `extsw` pour respecter la representation des registres MIR. Le temporaire QBE est derive du registre destination afin d'eviter les collisions entre comparaisons dans une fonction.
+
+Le scenario choisit `100 < 2` (faux), puis `2 == 2` (vrai), et retourne donc `1`. Le test Zig construit les variantes MIR `cmp_lt` et `cmp_eq`; le Thin Bridge construit les ADT `CmpInstr` / `MkCmp` et verifie les deux sequences QBE. Cette couverture reste une preuve de construction/emission attendue, pas une preuve d'execution native Heaven. Les cas limites signes et les comparaisons dans un CFG multi-blocs restent a couvrir. Aucun test C04 n'a ete execute dans cette session.
