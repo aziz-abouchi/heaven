@@ -19,6 +19,7 @@ sur stderr. Le processus est borné par un timeout (30 secondes par défaut).
 Le manifeste inclut :
 
 - `schemaVersion` : version du format de manifeste ;
+- `server` : nom, version et version de protocole annoncés par le serveur MCP ;
 - `source` : protocole, méthode et registre source ;
 - `summary` : nombre d'outils et décompte des niveaux de cycle de vie ;
 - `tools` : définitions et JSON Schemas exacts retournés par le registre actif.
