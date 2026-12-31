@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
-MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*.*?\bb\.(addModule|createModule)\((.*?)\);", re.S)
+MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.(addModule|createModule)\((.*?)\);", re.S)
 ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
 DYNAMIC_ROOT_SOURCE_RE = re.compile(r"\.root_source_file\s*=\s*b\.path\(\s*(\w+)\s*\)")
 FMT_PATH_RE = re.compile(r'const\s+(\w+)\s*=\s*b\.fmt\(\s*"([^"]+)"')
