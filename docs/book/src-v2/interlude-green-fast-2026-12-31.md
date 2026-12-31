@@ -55,3 +55,15 @@ sémantiques et de sécurité passent, et si les mesures appariées montrent un
 bénéfice reproductible. Publier séparément durée, CPU, RSS du processus complet,
 allocations, copies, taille binaire et énergie lorsque chaque compteur est
 réellement disponible.
+
+## Campagne de référence #96 — 101 processus (2026-12-30)
+
+Le smoke ci-dessus reste un instantané historique à trois répétitions. Une campagne plus complète est disponible dans [le rapport détaillé #96](../../benchmarks/green-fast-2026-12-30-campaign-96.md) : 101 processus effectifs par implémentation et workload, trois warmups, ordre randomisé, seed 96, sorties vérifiées 101/101 et IC bootstrap 95 %.
+
+| Charge | Heaven | Zig | Ratio Heaven/Zig |
+|---|---:|---:|---:|
+| `sum_squares_3m` | 4,7170 ms | 2,6826 ms | 1,758× |
+| `memory_touch_1m` | 8,1281 ms | 5,9538 ms | 1,365× |
+| `fib_recursive_30` | 7,9957 ms | 4,8071 ms | 1,663× |
+
+**Limite essentielle :** la campagne mesure le tree synthétique du merge PR #950 (`80da8985`, tree `10a91b52`), pas `main`, et l'ordre randomisé n'est pas un A/B apparié. Ces valeurs sont descriptives, pas une preuve causale. Énergie, allocations et octets copiés restent non mesurés ; le RSS est celui du processus direct. Ne pas attribuer les ratios à un changement précis ni comparer directement cette campagne à #86 (machine différente).
