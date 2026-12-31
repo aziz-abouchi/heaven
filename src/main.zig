@@ -269,6 +269,13 @@ pub fn main() !void {
     }
     const args = std.process.argsAlloc(allocator) catch return error.OutOfMemory;
 
+    // Version is a first-class CLI command, never a network port. Keep this
+    // routing before runtime/network initialization so it is side-effect free.
+    if (args.len > 1 and (std.mem.eql(u8, args[1], "version") or std.mem.eql(u8, args[1], "--version") or std.mem.eql(u8, args[1], "-V"))) {
+        platform.debug.print("Heaven Programming Language v0.1.0\\n", .{});
+        return;
+    }
+
     if (platform.getenv("HEAVEN_DEBUG_ARGS") != null) {
         std.debug.print("[args] len={d}\n", .{args.len});
         for (args, 0..) |a, i| std.debug.print("[args {d}]={s}\n", .{i, a});
