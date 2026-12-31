@@ -200,6 +200,26 @@ jobs:
     def test_imported_policy_module_has_no_workflow_side_effects(self):
         self.assertTrue(callable(POLICY.permission_policy_errors))
 
+    def test_book_only_pages_deploy_does_not_require_zig(self):
+        workflow = """name: Deploy Heaven Books
+jobs:
+  build:
+    steps:
+      - run: mdbook build docs/book
+  deploy:
+    needs: build
+"""
+        self.assertFalse(POLICY.requires_zig_toolchain_verification(workflow))
+
+    def test_wasm_deploy_requires_zig_archive_verification(self):
+        workflow = """jobs:
+  build:
+    steps:
+      - name: Build WASM
+        run: zig build -Dtarget=wasm32-freestanding
+"""
+        self.assertTrue(POLICY.requires_zig_toolchain_verification(workflow))
+
 
 if __name__ == "__main__":
     unittest.main()
