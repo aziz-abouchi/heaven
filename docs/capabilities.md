@@ -87,6 +87,7 @@ décrit plus haut.
 - Les scopes de ressource sont exacts par défaut. Un suffixe `*` demande
   explicitement une correspondance par préfixe. Pour les adresses réseau,
   un scope IP peut aussi couvrir le suffixe `:port`.
+- `@net_close_udp` ferme explicitement un descripteur UDP brut sous le kind dédié `net:close_udp`. Les descripteurs UDP ne sont pas encore suivis dans la table de handles Engine.
 - `@fs_read` vérifie maintenant le handle, le kind et le scope ; les
   segments `..` et les octets NUL sont refusés. La résolution des symlinks,
   la canonicalisation réelle et la protection contre les courses TOCTOU
