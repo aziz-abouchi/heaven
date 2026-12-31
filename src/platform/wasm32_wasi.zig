@@ -196,7 +196,6 @@ pub const js_env = struct {
     pub fn js_rtc_connect(_: [*]const u8, _: usize) i32 { return -1; }
     pub fn js_rtc_send(_: [*]const u8, _: usize) i32 { return -1; }
     pub fn js_broadcast_proof_request(_: [*]const u8, _: usize) void {}
-    pub fn hostLogWrite(_: [*]const u8, _: usize) void {}
 };
 
 // ─── net : WASI preview1 n'a pas de sockets ────────────────────
