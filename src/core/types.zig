@@ -2965,6 +2965,12 @@ test "HM occurs-check and generalization reject cyclic Core type graphs" {
 
     try std.testing.expectError(error.CyclicType, infer.occurs("_t0", malformed));
     try std.testing.expectError(error.CyclicType, infer.generalize(malformed));
+    try std.testing.expectError(error.CyclicType, infer.resolveDeep(malformed));
+
+    var replacements = std.StringHashMap(Id).init(allocator);
+    defer replacements.deinit();
+    try replacements.put("_t0", integer);
+    try std.testing.expectError(error.CyclicType, infer.substituteSchemeType(malformed, &replacements));
 }
 
 test "HM generalization rejects non-type Core terms" {
