@@ -50,28 +50,37 @@ dns_build_query host =
   let qtc = (dns_qtype_class 0) in
   (string_concat (string_concat hdr qn) qtc)
 
--- ─── Envoie + recoit + retourne la reponse brute ───
+-- ─── Envoie + reçoit + retourne la réponse brute ───
 dns_resolve_a_com host server =
+  let query = (dns_build_query host) in
+  (dns_resolve_a_com_query query server)
+
+-- Reuse an already-built query so the parsed path does not allocate and
+-- encode the same QNAME twice.
+dns_resolve_a_com_query query server =
   let cap_sock = (cap_acquire "net:socket_udp") in
   let cap_send = (cap_acquire "net:sendto") in
   let cap_recv = (cap_acquire "net:recvfrom") in
   let cap_timeout = (cap_acquire "net:set_timeout") in
   let fd = (udp.udp_socket cap_sock) in
   let _ = (udp.udp_set_timeout cap_timeout fd 3) in
-  let q = (dns_build_query host) in
-  let _sent = (udp.udp_sendto cap_send fd server 53 q) in
+  let _sent = (udp.udp_sendto cap_send fd server 53 query) in
   let resp = (udp.udp_recvfrom cap_recv fd) in
   resp
 
--- ─── N2 : resolve + parse en une fonction ───
--- Combine dns_resolve_a_com (V0, envoi/recv) et dns_v1 (parsing).
--- Retourne l'IP de la 1ere answer A, en string "93.184.216.34".
--- Note : requiert reseau. Test manuel uniquement (sandbox bloque).
+-- ─── Résolution et validation de la réponse ───
 dns_resolve_a_com_parsed host server =
-  let resp = (dns_resolve_a_com host server) in
-  if (dns_v1.dns_response_matches_id resp 4660)
-    then (dns_resolve_a_com_parsed_ip (dns_v1.dns_first_a_ip resp))
-    else ""
+  let query = (dns_build_query host) in
+  let resp = (dns_resolve_a_com_query query server) in
+  (dns_resolve_a_com_parsed_result resp query)
+
+dns_resolve_a_com_parsed_result resp query =
+  dns_resolve_a_com_parsed_checked resp query
+    (dns_v1.dns_response_matches_query resp query)
+
+dns_resolve_a_com_parsed_checked resp query true =
+  (dns_resolve_a_com_parsed_ip (dns_v1.dns_first_a_ip resp))
+dns_resolve_a_com_parsed_checked _ _ false = ""
 
 dns_resolve_a_com_parsed_ip value =
   if value < 0 then ""
