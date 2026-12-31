@@ -26,6 +26,31 @@ class SvgAccessibilityAuditTests(unittest.TestCase):
         svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'
         self.assertEqual("needs_review", AUDIT.inspect_svg("diagram.svg", svg)["status"])
 
+
+    def test_duplicate_ids_are_reported(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t"><title id="t">Graph</title><desc id="t">Duplicate id.</desc></svg>'
+        result = AUDIT.inspect_svg("duplicate.svg", svg)
+        self.assertEqual("duplicate_id_or_metadata", result["status"])
+        self.assertEqual(["t"], result["duplicate_ids"])
+
+    def test_title_must_be_referenced_by_accessible_name(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" role="img"><title id="t">Graph</title></svg>'
+        self.assertEqual("unreferenced_title", AUDIT.inspect_svg("graph.svg", svg)["status"])
+
+    def test_description_must_be_referenced(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t"><title id="t">Graph</title><desc id="d">A graph.</desc></svg>'
+        self.assertEqual("unreferenced_description", AUDIT.inspect_svg("graph.svg", svg)["status"])
+
+    def test_aria_describedby_is_validated(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t" aria-describedby="missing"><title id="t">Graph</title><desc id="d">A graph.</desc></svg>'
+        result = AUDIT.inspect_svg("graph.svg", svg)
+        self.assertEqual("broken_label_reference", result["status"])
+        self.assertEqual(["missing"], result["missing_description_ids"])
+
+    def test_unescaped_ampersand_is_invalid_xml(self):
+        result = AUDIT.inspect_svg("broken.svg", '<svg><title>GREEN & FAST</title></svg>')
+        self.assertEqual("invalid_xml", result["status"])
+
     def test_malformed_xml_is_reported_without_crashing(self):
         result = AUDIT.inspect_svg("broken.svg", "<svg><title>")
         self.assertEqual("invalid_xml", result["status"])
