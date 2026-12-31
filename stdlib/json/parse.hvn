@@ -101,17 +101,30 @@ json_str_decode_unicode_checked _ _ _ _ false = JErr
 -- @char_string is byte-oriented (low 8 bits), not a Unicode scalar
 -- encoder. Encode BMP scalar values explicitly as UTF-8.
 json_utf8_bmp cp =
-  if (< cp 128) then (@char_string cp)
+  if (< cp 128) then
+    (json_utf8_bmp_ascii cp)
   else if (< cp 2048) then
-    (string_concat
-      (@char_string (+ 192 (/ cp 64)))
-      (@char_string (+ 128 (% cp 64))))
+    (json_utf8_bmp_two cp)
   else
-    (string_concat
-      (string_concat
-        (@char_string (+ 224 (/ cp 4096)))
-        (@char_string (+ 128 (% (/ cp 64) 64))))
-      (@char_string (+ 128 (% cp 64))))
+    (json_utf8_bmp_three cp)
+
+json_utf8_bmp_ascii cp =
+  (let b (raw_alloc 1) in
+    (let _ (poke_byte b 0 cp) in
+      (string_of_bytes b 1)))
+
+json_utf8_bmp_two cp =
+  (let b (raw_alloc 2) in
+    (let _ (poke_byte b 0 (+ 192 (/ cp 64))) in
+      (let _ (poke_byte b 1 (+ 128 (% cp 64))) in
+        (string_of_bytes b 2))))
+
+json_utf8_bmp_three cp =
+  (let b (raw_alloc 3) in
+    (let _ (poke_byte b 0 (+ 224 (/ cp 4096))) in
+      (let _ (poke_byte b 1 (+ 128 (% (/ cp 64) 64))) in
+        (let _ (poke_byte b 2 (+ 128 (% cp 64))) in
+          (string_of_bytes b 3)))))
 
 json_str_decode_unicode_value s i end acc cp =
   if (and (>= cp 55296) (<= cp 57343)) then JErr
