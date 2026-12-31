@@ -74,7 +74,7 @@ fn writeAllWith(context: anytype, data: []const u8, write_fn: anytype) !usize {
 fn socketWrite(fd_i: i64, data: []const u8) !usize {
     const fd = handleFromI64(fd_i);
     if (comptime target.is_windows) {
-        const chunk_len = @min(data.len, std.math.maxInt(c_int));
+        const chunk_len = @min(data.len, @as(usize, std.math.maxInt(c_int)));
         const r = std.os.windows.ws2_32.send(fd, data.ptr, @intCast(chunk_len), 0);
         if (r == std.os.windows.ws2_32.SOCKET_ERROR) return error.InvalidInput;
         return @intCast(r);
