@@ -193,3 +193,17 @@ Ne pas inférer une ABI depuis le seul nom du symbole externe, depuis le nombre 
 7. Garder temporairement le cas historique `strcmp` explicitement isolé et documenté ; ne pas le présenter comme couverture générale de l'ABI C.
 
 **État : audit source uniquement.** Aucun changement de code ABI ni aucune preuve de parse/link/run n'est revendiqué par cette section. La prochaine modification doit commencer par la définition du contrat partagé et l'inventaire de tous les producteurs/consommateurs de `extern_call` et `call_indirect`.
+
+
+### Précision sur les closures et les externes multi-cibles
+
+Le contrat de `docs/MIR_CONTRACT.md §6bis` précise que `ftab` contient des trampolines `__clo_<F>(env, p…)`, et que `args[0]` est l'environnement. La lowering de `compileIndirectCall` construit effectivement cette liste avec la closure en premier, puis les arguments utilisateur. Ainsi, la comparaison QBE entre `c.args.len` et `FnDef.param_regs.len` est une comparaison d'arité du trampoline (environnement inclus), et non une comparaison directe de l'arité source. Cette convention doit être portée explicitement par le futur contrat de fonction indirecte, au lieu de dépendre d'une convention implicite de lowering.
+
+L'audit des consommateurs de `extern_call` confirme également une divergence cible :
+- QBE : tous les arguments sont transmis en `long`; seul `strcmp` bénéficie d'un retour C `int` étendu en signé. Les autres résultats sont lus comme `long`.
+- WAT : `strcmp` et quelques helpers connus sont traités spécialement ; les autres externes sont rejetés/trappés en attendant les imports WASI.
+- Le producteur Core compile le préfixe `@nom` en `extern_call` sans exiger une déclaration ABI externe complète.
+
+Les symboles comme `puts` et `printf` ont un résultat C `int`, tandis que `getenv` retourne un pointeur. Leur émission actuelle par la règle QBE générique `long` ne constitue pas une garantie de conformité ABI. Les arguments de `write` et d'autres fonctions ne peuvent pas non plus être considérés comme universellement des `long` sans un contrat explicite. Ce constat est un défaut de spécification et de lowering à corriger ; il ne signifie pas que chaque appel existant échoue sur chaque ABI.
+
+**Règle provisoire de sûreté :** tant que le contrat externe explicite n'est pas implémenté, la couverture ABI de `extern_call` reste PARTIELLE. Ne pas ajouter de nouvelles exceptions fondées sur le nom du symbole. Les fonctions externes sans contrat connu doivent être rejetées dans le profil strict à venir ; le profil historique doit rester clairement identifié comme compatibilité non certifiée.
