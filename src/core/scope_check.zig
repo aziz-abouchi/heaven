@@ -367,3 +367,27 @@ test "scope checker diagnostics expose allocation failure" {
     try std.testing.expect(diagnostics.allocation_failed);
     try std.testing.expectEqual(@as(usize, 0), diagnostics.count());
 }
+
+
+test "unbound walker rejects AST nesting beyond its recursion budget" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var root = try store.int(0);
+    for (0..502) |i| {
+        const name = try std.fmt.allocPrint(allocator, "nested_{d}", .{i});
+        defer allocator.free(name);
+        root = try store.bind(name, root);
+    }
+
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    try std.testing.expectError(
+        error.NestingTooDeep,
+        checkUnboundV2(allocator, &store, &.{root}, &.{}, &positions, &diagnostics),
+    );
+}
