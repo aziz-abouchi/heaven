@@ -3,7 +3,7 @@
 > **Référence d'architecture :** [docs/ARCHITECTURE.md](../ARCHITECTURE.md) définit désormais les six composants propriétaires et les quatre programmes de convergence. Les axes A–F ci-dessous restent une vue de pilotage et de livraison, pas six architectures concurrentes. Les PR #743–#754 sont des lots rattachés à ces composants, pas douze sous-systèmes.
 
 
-**Synchronisation :** 2026-12-31 (snapshot main `ac087f4982577b95623211820b6cd948de086989`).  
+**Synchronisation :** 2026-12-31 (snapshot main `c500116c7f8590290a870616e5b5cbc2f58ef05f`).  
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -11,8 +11,10 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 
 ## Priorité et état de preuve — 2026-12-31
 
+Depuis le snapshot précédent, #1050 a durci le décodage/encodage Unicode JSON (validation des octets UTF-8, rejet des scalaires invalides) ; CI et déploiement Book/WASM REPL verts sur `c500116c`.
+
 - **P0 Zig (#992)** : toujours requis par la CI ; inventaire Z0 (#1010) et migration vers un bootstrap autonome restent ouverts. Aucun jalon Z3/Z4 n'est démontré.
-- **FAST/GREEN (#638, #1011, #1012)** : la CI main (`52993566624`) et le déploiement Book/WASM REPL sont terminés avec succès. Les benchmarks de référence sont des smoke tests à trois échantillons ; Heaven est plus lent que Zig sur les trois fixtures et énergie/allocations restent indisponibles. Aucun gain global n'est revendiqué.
+- **FAST/GREEN (#638, #1011, #1012)** : la CI main (`52998042163`) et le déploiement Book/WASM REPL sont terminés avec succès. Les benchmarks de référence sont des smoke tests à trois échantillons ; Heaven est plus lent que Zig sur les trois fixtures et énergie/allocations restent indisponibles. Aucun gain global n'est revendiqué.
 - **Forge (#1022)** : les poids internes ne sont pas des scores de performance ; correction Sparsemax et validation des variantes requises.
 - **MIR (#1013)** : `run` n'utilise pas encore MIR par défaut.
 - **VESSEL (#1019)** : migration en cours ; le contrôle CI de sécurité postMessage est encore présent et doit être remplacé avant suppression.
