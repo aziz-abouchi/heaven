@@ -396,44 +396,51 @@ pub const LinearChecker = struct {
     }
 
     pub fn formatErrors(self: *LinearChecker, allocator: std.mem.Allocator) ![]u8 {
-        var output = std.ArrayListUnmanaged(u8){};
-        errdefer output.deinit(allocator);
-        var it = self.declared.iterator();
-        while (it.next()) |entry| {
-            const name = entry.key_ptr.*;
-            const expected = entry.value_ptr.*;
-            const actual = self.usage.get(name) orelse .zero;
-            const satisfied = switch (expected) {
-                .zero => actual == .zero,
-                .one => actual == .one,
-                .many => true,
-            };
-            if (satisfied) continue;
-            const line = try std.fmt.allocPrint(
-                allocator,
-                "  linearity violation: {s} expects {s} use(s), observed {s}\n",
-                .{ name, expected.format(), actual.format() },
-            );
-            defer allocator.free(line);
-            try output.appendSlice(allocator, line);
-        }
+        var names = std.ArrayListUnmanaged([]const u8){};
+        defer names.deinit(allocator);
+        try names.ensureTotalCapacity(allocator, self.declared.count() + self.usage.count());
+
+        var declared = self.declared.iterator();
+        while (declared.next()) |entry| names.appendAssumeCapacity(entry.key_ptr.*);
+
         var used = self.usage.iterator();
         while (used.next()) |entry| {
             const name = entry.key_ptr.*;
-            if (self.declared.contains(name)) continue;
-            const line = try std.fmt.allocPrint(
-                allocator,
-                "  linearity violation: {s} is used but not declared\n",
-                .{name},
-            );
-            defer allocator.free(line);
-            try output.appendSlice(allocator, line);
+            if (!self.declared.contains(name)) names.appendAssumeCapacity(name);
         }
-        // An empty diagnostic buffer means the context is valid.
-        // Do not fabricate an error message for a successful check.
+
+        std.mem.sort([]const u8, names.items, {}, struct {
+            fn lessThan(_: void, lhs: []const u8, rhs: []const u8) bool {
+                return std.mem.lessThan(u8, lhs, rhs);
+            }
+        }.lessThan);
+
+        var output = std.ArrayListUnmanaged(u8){};
+        errdefer output.deinit(allocator);
+        for (names.items) |name| {
+            const actual = self.usage.get(name) orelse .zero;
+            if (self.declared.get(name)) |expected| {
+                const satisfied = switch (expected) {
+                    .zero => actual == .zero,
+                    .one => actual == .one,
+                    .many => true,
+                };
+                if (satisfied) continue;
+                try output.appendSlice(allocator, try std.fmt.allocPrint(
+                    allocator,
+                    "  linearity violation: {s} expects {s} use(s), observed {s}\\n",
+                    .{ name, expected.format(), actual.format() },
+                ));
+            } else {
+                try output.appendSlice(allocator, try std.fmt.allocPrint(
+                    allocator,
+                    "  linearity violation: {s} is used but not declared\\n",
+                    .{name},
+                ));
+            }
+        }
         return try output.toOwnedSlice(allocator);
-    }
-};
+    }};
 
 pub const TypeError = error{
     InvalidExprId,
@@ -2625,6 +2632,36 @@ test "LinearChecker enforces zero one and many usage quantities" {
     try checker.use("many");
     try checker.use("many");
     try checker.check();
+}
+
+test "LinearChecker diagnostics are deterministic across insertion order" {
+    var first = LinearChecker.init(std.testing.allocator);
+    defer first.deinit();
+    var second = LinearChecker.init(std.testing.allocator);
+    defer second.deinit();
+
+    try first.declare("zeta", .one);
+    try first.declare("alpha", .one);
+    try first.use("zeta");
+    try first.use("zeta");
+    try first.use("orphan");
+
+    try second.declare("alpha", .one);
+    try second.declare("zeta", .one);
+    try second.use("orphan");
+    try second.use("zeta");
+    try second.use("zeta");
+
+    const first_diagnostics = try first.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(first_diagnostics);
+    const second_diagnostics = try second.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(second_diagnostics);
+
+    try std.testing.expectEqualStrings(first_diagnostics, second_diagnostics);
+    const alpha_pos = std.mem.indexOf(u8, first_diagnostics, "alpha");
+    const orphan_pos = std.mem.indexOf(u8, first_diagnostics, "orphan");
+    try std.testing.expect(alpha_pos != null and orphan_pos != null);
+    try std.testing.expect(alpha_pos.? < orphan_pos.?);
 }
 
 test "LinearChecker formats a valid context as empty diagnostics" {
