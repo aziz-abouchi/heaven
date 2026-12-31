@@ -11,12 +11,6 @@ const std = @import("std");
 const platform = @import("platform");
 const builtin = @import("builtin");
 
-const u8) bool {
-    if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) return false;
-    if (comptime builtin.os.tag == .windows)
-        return std.process.hasEnvVar(allocator, key) catch false;
-    return std.posix.getenv(key) != null;
-}
 const expr = @import("expr");
 const parse = @import("parse");
 const heaven_expr = @import("heaven_expr");
