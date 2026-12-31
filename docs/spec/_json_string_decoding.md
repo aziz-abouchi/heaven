@@ -12,7 +12,9 @@ Implemented behavior:
   surrogate pairs, encoding the resulting Unicode scalar as UTF-8 (not as a
   truncated byte);
 - rejects unknown escapes, malformed hexadecimal escapes, raw control
-  characters and unterminated strings;
+  characters, malformed UTF-8 byte sequences (including overlong encodings,
+  surrogate encodings, truncated sequences and values above U+10FFFF), and
+  unterminated strings;
 - calls `raw_free` after `string_of_bytes` copies each temporary UTF-8 byte buffer; reclamation is backend-dependent: QBE frees the allocation, while the current WASM bump allocator implements `raw_free` as a no-op.
 
 ## Deliberate limitation
@@ -25,10 +27,11 @@ not a claim of full RFC 8259 compliance.
 ## Validation
 
 Regression cases cover two-, three- and four-byte UTF-8 output, valid
-surrogate-pair decoding, unpaired/malformed surrogate rejection, ASCII
+surrogate-pair decoding, unpaired/malformed surrogate rejection, valid raw
+four-byte UTF-8 preservation, malformed raw UTF-8 rejection, ASCII
 preservation and invalid hexadecimal digits in `tests/test_json_parse.hvn`.
-CI and compiler
-execution are still required before treating the behavior as validated.
+The new raw UTF-8 checks and fixtures require exact-head CI and compiler
+execution before treating the behavior as validated.
 The UTF-8 encoder uses one temporary allocation per decoded Unicode escape;
 those buffers are released by backends with reclaiming allocators; on WASM,
 `raw_free` is currently a no-op and the bump region is not reclaimed. The
