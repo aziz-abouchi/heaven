@@ -157,7 +157,7 @@ pub const fs = struct {
 }
 
 /// Environment variables are unavailable on this target.
-pub fn hasEnvVar(_: []const u8) bool { return false; };
+pub fn hasEnvVar(_: []const u8) bool { return false; }
 
 pub fn readFileAllocCwd(a: std.mem.Allocator, p: []const u8, m: usize) ![]u8 {
     return fs.cwd().readFileAlloc(a, p, m);
