@@ -50,7 +50,7 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertIn(("docs/guide.md", "zig_build_file", 1), found)
         self.assertIn(("build-local.sh", "zig_variable_command", 2), found)
         self.assertIn(("build-local.sh", "zig_env_assignment", 1), found)
-        self.assertIn(("build.sh", "tree_sitter_zig_grammar", 2), found)
+        self.assertIn(("vendor/tree-sitter-zig/README.md", "tree_sitter_zig_grammar", 1), found)
         self.assertEqual("historical_or_normative_documentation", next(x for x in data["references"] if x["path"] == "docs/guide.md")["category"])
         self.assertEqual("syntax_tooling_not_compiler", next(x for x in data["references"] if x["kind"] == "tree_sitter_zig_grammar")["category"])
 
