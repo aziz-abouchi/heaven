@@ -419,14 +419,23 @@ def paired_wall_comparison(left_runs, right_runs, bootstrap_iterations=4000, see
     """
     def valid_samples(samples):
         indexed = {}
+        duplicates = set()
         for sample in samples:
             index = sample.get("index")
             wall = sample.get("wall_seconds")
             if (isinstance(index, int) and not isinstance(index, bool) and
                     sample.get("status") == "success" and
                     sample.get("output_matches") is True and
-                    isinstance(wall, (int, float)) and math.isfinite(wall) and wall > 0):
-                indexed[index] = float(wall)
+                    isinstance(wall, (int, float)) and not isinstance(wall, bool) and
+                    math.isfinite(wall) and wall > 0):
+                if index in indexed:
+                    duplicates.add(index)
+                else:
+                    indexed[index] = float(wall)
+        # Duplicate round IDs are ambiguous; discard the round instead of
+        # silently making the last row win and biasing the paired estimate.
+        for index in duplicates:
+            indexed.pop(index, None)
         return indexed
 
     left = valid_samples(left_runs)
