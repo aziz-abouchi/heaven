@@ -30,7 +30,8 @@ pub const McpError = error{
     ToolExecutionFailed,
     OutOfMemory,
     IoError,
-};
+    FrameTooLarge,
+}
 
 // ═══════════════════════════════════════════════════════════
 // MCP Protocol Types (JSON-RPC 2.0 over stdio)
