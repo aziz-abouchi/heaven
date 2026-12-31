@@ -64,6 +64,33 @@ Pour un programme compatible avec le sous-ensemble QBE documenté :
 
 Ne pas supposer que les trois moteurs acceptent le même programme. Le backend QBE est partiel ; consulter son contrat avant de choisir une construction. Le build actuel dépend de Zig 0.15.2 et de dépendances épinglées préparées par `build.sh`. Le self-hosting complet n'est pas atteint.
 
+## Connecter un agent via MCP
+
+Le dépôt fournit déjà un serveur MCP stdio lancé par la commande `heaven mcp`.
+Après compilation, un client MCP compatible peut le démarrer avec le chemin
+absolu du binaire :
+
+```json
+{
+  "mcpServers": {
+    "heaven": {
+      "command": "/absolute/path/to/heaven",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Le client découvre les outils par `tools/list` et les invoque par
+`tools/call`. Le registre distingue les outils `stable`, `experimental`
+et `disabled`. Un outil expérimental reste provisoire ; un outil désactivé
+ne doit pas être proposé. Le champ `validated` des métadonnées MCP indique
+uniquement qu'un discriminateur bloquant existe en CI, pas une preuve formelle.
+
+Ne pas exposer un serveur MCP à un réseau non fiable sans authentification,
+isolation et politique d'autorisation adaptées. Le transport stdio local ne
+constitue pas, à lui seul, un bac à sable pour le code évalué.
+
 ## Gestion des erreurs
 
 Lorsqu'une commande échoue :
