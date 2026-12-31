@@ -12,6 +12,7 @@ Ce document est la gouvernance active. Les anciens tableaux de PR et les états 
 ## Priorités transversales
 
 - **P0 Zig** : l'indépendance complète du compilateur, du build, des tests et de la CI est non négociable ; état actuel : non atteint. Z0–Z5 sont suivis par [#992](https://github.com/aziz-abouchi/heaven/issues/992) et l'inventaire automatisé [#1010](https://github.com/aziz-abouchi/heaven/issues/1010).
+- **MIR chemin unique** : basculer `heaven run` sur MIR, puis déprécier/retirer `run-mir` ; AST reste actuellement le chemin par défaut. Suivi [#1013](https://github.com/aziz-abouchi/heaven/issues/1013) et plan `_leibniz_mir_plan.md`.
 - **FAST/GREEN** : toute optimisation commence par la mesure ; durée/latence et ressources/énergie sont rapportées séparément. Métrologie [#1012](https://github.com/aziz-abouchi/heaven/issues/1012), campagnes contrôlées [#926](https://github.com/aziz-abouchi/heaven/issues/926).
 - **Optimisation récursive** : compiler, runtime, outils, services et code utilisateur peuvent être candidats, avec validation sémantique, preuves/tests, traçabilité et rollback ([#1011](https://github.com/aziz-abouchi/heaven/issues/1011)).
 - **Style du langage** : patterns pour le dispatch structurel ; `if` pour prédicats booléens, gardes, early returns et boucles ([#991](https://github.com/aziz-abouchi/heaven/issues/991)).
