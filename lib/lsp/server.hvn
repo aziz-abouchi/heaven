@@ -57,6 +57,8 @@ serve_once n =
   serve_once_buffer (IO.read_stdin n)
 
 serve_once_buffer raw =
-  if F.frame_valid raw then
-    IO.write_stdout (F.frame (handle (F.parse_body_checked raw)))
+  serve_once_result (F.parse_frame_checked raw)
+
+serve_once_result (pair valid body) =
+  if valid then IO.write_stdout (F.frame (handle body))
   else unit
