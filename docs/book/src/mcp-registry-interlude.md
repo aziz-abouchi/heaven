@@ -43,7 +43,7 @@ insuffisante, et non que leur résultat est nécessairement incorrect.
 ## Limites assumées
 
 Le registre Heaven est la source de vérité des 16 outils déclarés ; les
-oùtils désactivés ne sont pas exposés. Le transport MCP reste Zig, mais
+outils désactivés ne sont pas exposés. Le transport MCP reste Zig, mais
 l'ancien catalogue statique du serveur a été retiré : le serveur sérialise
 le registre et appelle les outils Heaven-native via `TT.run_tool`.
 
