@@ -194,7 +194,7 @@ test "Thin Bridge: lower complete function" {
 // ============================================================
 const heaven_expr = @import("heaven_expr");
 
-test "Thin Bridge E2E C03: MIR arithmetic and bit corpus to QBE via Heaven emitter" {
+test "Thin Bridge E2E C04: MIR arithmetic, bit and comparison corpus to QBE via Heaven emitter" {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
@@ -325,5 +325,9 @@ test "Thin Bridge E2E C03: MIR arithmetic and bit corpus to QBE via Heaven emitt
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l or %tmp3, %y") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp =l shl %tmp2, %y") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sar %tmp, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_tmp3 =w csltl %x, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l extsw %t_cmp_tmp3") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%t_cmp_result =w ceql %y, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l extsw %t_cmp_result") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
 }
