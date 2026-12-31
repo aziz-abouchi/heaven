@@ -50,26 +50,26 @@ pub const CountingAllocator = struct {
         };
     }
 
-    fn saturatingAdd(counter: *AtomicUsize, amount: usize) void {
+    fn saturatingAdd(counter: *AtomicUsize, amount: usize) usize {
         var current = counter.load(.monotonic);
         while (true) {
             const next = std.math.add(usize, current, amount) catch std.math.maxInt(usize);
             if (counter.cmpxchgWeak(current, next, .monotonic, .monotonic)) |observed| {
                 current = observed;
             } else {
-                return;
+                return next;
             }
         }
     }
 
-    fn saturatingSub(counter: *AtomicUsize, amount: usize) void {
+    fn saturatingSub(counter: *AtomicUsize, amount: usize) usize {
         var current = counter.load(.monotonic);
         while (true) {
             const next = if (amount > current) 0 else current - amount;
             if (counter.cmpxchgWeak(current, next, .monotonic, .monotonic)) |observed| {
                 current = observed;
             } else {
-                return;
+                return next;
             }
         }
     }
@@ -86,23 +86,25 @@ pub const CountingAllocator = struct {
     }
 
     fn adjustLive(self: *Self, old_len: usize, new_len: usize) void {
-        if (new_len >= old_len) {
-            saturatingAdd(&self.live_bytes, new_len - old_len);
-        } else {
+        const live = if (new_len >= old_len)
+            saturatingAdd(&self.live_bytes, new_len - old_len)
+        else
             saturatingSub(&self.live_bytes, old_len - new_len);
-        }
-        self.updatePeak(self.live_bytes.load(.monotonic));
+        // Use the value returned by the atomic update. A concurrent free may
+        // happen before this thread runs again; reloading live_bytes could miss
+        // the transient high-water mark created by this allocation.
+        self.updatePeak(live);
     }
 
     fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret_addr: usize) ?[*]u8 {
         const self: *Self = @ptrCast(@alignCast(ctx));
         const result = self.child.rawAlloc(len, alignment, ret_addr);
         if (result) |_| {
-            saturatingAdd(&self.allocation_count, 1);
-            saturatingAdd(&self.allocated_bytes, len);
+            _ = saturatingAdd(&self.allocation_count, 1);
+            _ = saturatingAdd(&self.allocated_bytes, len);
             self.adjustLive(0, len);
         } else {
-            saturatingAdd(&self.allocation_failures, 1);
+            _ = saturatingAdd(&self.allocation_failures, 1);
         }
         return result;
     }
@@ -124,7 +126,7 @@ pub const CountingAllocator = struct {
     fn free(ctx: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ret_addr: usize) void {
         const self: *Self = @ptrCast(@alignCast(ctx));
         self.child.rawFree(memory, alignment, ret_addr);
-        saturatingSub(&self.live_bytes, memory.len);
+        _ = saturatingSub(&self.live_bytes, memory.len);
     }
 };
 
@@ -152,9 +154,9 @@ test "counting allocator records allocations, resize and frees" {
 
 test "counting allocator saturating counters do not wrap" {
     var counter = AtomicUsize.init(std.math.maxInt(usize) - 1);
-    CountingAllocator.saturatingAdd(&counter, 4);
+    _ = CountingAllocator.saturatingAdd(&counter, 4);
     try std.testing.expectEqual(std.math.maxInt(usize), counter.load(.monotonic));
-    CountingAllocator.saturatingSub(&counter, std.math.maxInt(usize));
+    _ = CountingAllocator.saturatingSub(&counter, std.math.maxInt(usize));
     try std.testing.expectEqual(@as(usize, 0), counter.load(.monotonic));
 }
 
