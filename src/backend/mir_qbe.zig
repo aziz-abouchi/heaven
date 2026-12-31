@@ -5,9 +5,14 @@
 //! (exit code = 8 bits, insuffisant pour un i64).
 
 const std = @import("std");
-const platform = @import("platform");
 const builtin = @import("builtin");
 
+/// getenv portable : en freestanding (wasm), retourne null.
+fn getenvSafe(key: []const u8) ?[]const u8 {
+    if (comptime builtin.os.tag == .freestanding) return null;
+    // 2026-10-27 (E4 Windows) : cross-platform.
+    return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
+}
 const mir = @import("mir");
 
 const MirFunction = mir.MirFunction;
@@ -69,7 +74,7 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
-    const no_libc = platform.hasEnvVar("HEAVEN_NO_LIBC");
+    const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
     try validateLoopCount(loop_count, no_libc);
 
     // Fail-fast : verifier tous les call_user AVANT d'ecrire un seul
@@ -124,7 +129,7 @@ pub fn emitQbeLoop(
         try fn_names.append(allocator, k.*);
     }
 
-    if (platform.hasEnvVar("HEAVEN_SCC_DUMP")) {
+    if (getenvSafe("HEAVEN_SCC_DUMP") != null) {
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
@@ -788,6 +793,28 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
             const st = store orelse return error.NoStoreForExternCall;
             const name_z = st.interner.resolve(c.name);
             const name = if (name_z.len > 0 and name_z[0] == '@') name_z[1..] else name_z;
+
+            // Intrinsics mémoire indexées : abaisser directement en IL QBE
+            // plutôt que d'appeler un helper par accès. Les arguments sont
+            // déjà évalués par MIR dans leur ordre source ; on conserve
+            // index * 8, l'addition de pointeur et le load/store 64 bits.
+            // Le helper reste disponible pour les appels externes explicites.
+            if (std.mem.eql(u8, name, "__peek_int64") and c.args.len == 2) {
+                try w.print("    %t{d} =l mul %r{d}, 8\n", .{ tmp.*, c.args[1] });
+                try w.print("    %t{d} =l add %r{d}, %t{d}\n", .{ tmp.* + 1, c.args[0], tmp.* });
+                try w.print("    %r{d} =l loadl %t{d}\n", .{ c.dest, tmp.* + 1 });
+                tmp.* += 2;
+                return;
+            }
+            if (std.mem.eql(u8, name, "__poke_int64") and c.args.len == 3) {
+                try w.print("    %t{d} =l mul %r{d}, 8\n", .{ tmp.*, c.args[1] });
+                try w.print("    %t{d} =l add %r{d}, %t{d}\n", .{ tmp.* + 1, c.args[0], tmp.* });
+                try w.print("    storel %r{d}, %t{d}\n", .{ c.args[2], tmp.* + 1 });
+                try w.print("    %r{d} =l copy 0\n", .{c.dest});
+                tmp.* += 2;
+                return;
+            }
+
             // strcmp rend un `int` (eax) : les 32 bits hauts de rax sont
             // indefinis selon l'ABI, et les comparaisons MIR sont sur 64 bits.
             const rets_int = std.mem.eql(u8, name, "strcmp");
@@ -897,4 +924,67 @@ test "QBE no-libc wrapper rejects unsupported repeated execution" {
     try validateLoopCount(1, false);
     try validateLoopCount(2, false);
     try validateLoopCount(1000, false);
+}
+
+
+test "QBE inlines indexed i64 memory intrinsics" {
+    const allocator = std.testing.allocator;
+    const FakeInterner = struct {
+        name: []const u8,
+        fn resolve(self: *@This(), _: u32) []const u8 {
+            return self.name;
+        }
+    };
+    const FakeStore = struct { interner: FakeInterner };
+
+    var output: std.ArrayList(u8) = .empty;
+    defer output.deinit(allocator);
+    const writer = output.writer(allocator);
+    var tmp: Reg = 10;
+    var fake_store = FakeStore{ .interner = .{ .name = "__peek_int64" } };
+
+    const peek_args = [_]Reg{ 2, 3 };
+    const peek: Instr = .{ .extern_call = .{ .dest = 7, .name = 1, .args = &peek_args } };
+    try emitInstr(writer, peek, &tmp, @as(?*FakeStore, &fake_store));
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "mul %r3, 8") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "add %r2, %t10") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "%r7 =l loadl %t11") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__peek_int64") == null);
+    try std.testing.expectEqual(@as(Reg, 12), tmp);
+
+    output.clearRetainingCapacity();
+    fake_store.interner.name = "__poke_int64";
+    const poke_args = [_]Reg{ 4, 5, 6 };
+    const poke: Instr = .{ .extern_call = .{ .dest = 8, .name = 1, .args = &poke_args } };
+    try emitInstr(writer, poke, &tmp, @as(?*FakeStore, &fake_store));
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "mul %r5, 8") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "add %r4, %t12") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "storel %r6, %t13") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "%r8 =l copy 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__poke_int64") == null);
+    try std.testing.expectEqual(@as(Reg, 14), tmp);
+}
+
+
+test "QBE keeps indexed i64 calls generic when arity is invalid" {
+    const allocator = std.testing.allocator;
+    const FakeInterner = struct {
+        name: []const u8,
+        fn resolve(self: *@This(), _: u32) []const u8 {
+            return self.name;
+        }
+    };
+    const FakeStore = struct { interner: FakeInterner };
+
+    var output: std.ArrayList(u8) = .empty;
+    defer output.deinit(allocator);
+    const writer = output.writer(allocator);
+    var tmp: Reg = 20;
+    var fake_store = FakeStore{ .interner = .{ .name = "__peek_int64" } };
+    const args = [_]Reg{ 2 };
+    const call: Instr = .{ .extern_call = .{ .dest = 7, .name = 1, .args = &args } };
+
+    try emitInstr(writer, call, &tmp, @as(?*FakeStore, &fake_store));
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__peek_int64(l %r2)") != null);
+    try std.testing.expectEqual(@as(Reg, 20), tmp);
 }

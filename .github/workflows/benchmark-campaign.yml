@@ -23,6 +23,10 @@ on:
       - "bench/compare/manifest.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
+      # Backend/MIR changes alter generated code and must trigger a fresh campaign.
+      - "src/backend/mir_qbe.zig"
+      - "src/core/mir/compile.zig"
+      - "src/core/mir/types.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
@@ -123,6 +127,51 @@ jobs:
                   assert impl["invocations_effective"] >= 101
                   assert impl["wall_median_bootstrap_ci95_seconds"] is not None
           PY
+      - name: Capture QBE codegen evidence
+        run: |
+          set -euo pipefail
+          CODEGEN_DIR="$RUNNER_TEMP/heaven-benchmark/codegen"
+          mkdir -p "$CODEGEN_DIR" .zig-qbe-tmp
+          QBE_BIN="vendor/qbe-1.3/qbe"
+          test -x "$QBE_BIN"
+          for workload in fib_recursive memory_touch; do
+            source="bench/compare/programs/$workload.hvn"
+            output=".zig-qbe-tmp/$workload-capture.bin"
+            rm -f "$output" .zig-qbe-tmp/prog.ssa .zig-qbe-tmp/prog.s .zig-qbe-tmp/prog
+            ./zig-out/bin/heaven compile-qbe "$source" -o "$output"
+            test -s .zig-qbe-tmp/prog.ssa
+            test -s .zig-qbe-tmp/prog.s
+            test -s "$output"
+            cp .zig-qbe-tmp/prog.ssa "$CODEGEN_DIR/$workload.ssa"
+            cp .zig-qbe-tmp/prog.s "$CODEGEN_DIR/$workload.qbe.s"
+            cp "$output" "$CODEGEN_DIR/$workload.bin"
+            objdump -dr "$output" > "$CODEGEN_DIR/$workload.objdump.txt"
+          done
+          # Assert the complete indexed i64 lowering, not only helper-call absence.
+          for pattern in '=l mul .*?, 8' '=l add ' '=l loadl ' 'storel '; do
+            if ! grep -Eq "$pattern" "$CODEGEN_DIR/memory_touch.ssa"; then
+              echo "missing expected indexed i64 QBE operation: $pattern" >&2
+              exit 1
+            fi
+          done
+          # The indexed i64 lowering must leave no helper call in memory_touch.
+          if grep -Eq 'call[[:space:]]+\$(__peek_int64|__poke_int64)' "$CODEGEN_DIR/memory_touch.ssa"; then
+            echo "unexpected __peek_int64/__poke_int64 helper call remains" >&2
+            exit 1
+          fi
+          {
+            echo "repository_commit=$(git rev-parse HEAD)"
+            echo "repository_tree_sha=$(git rev-parse HEAD^{tree})"
+            echo "qbe_binary_sha256=$(sha256sum "$QBE_BIN" | cut -d' ' -f1)"
+            echo "zig=$(zig version)"
+            echo "cc=$(cc --version | head -n1)"
+            echo "objdump=$(objdump --version | head -n1)"
+          } > "$CODEGEN_DIR/toolchain.txt"
+          (
+            cd "$RUNNER_TEMP/heaven-benchmark"
+            find codegen -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
       - name: Capture host metadata
         if: always()
         run: |
