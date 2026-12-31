@@ -261,7 +261,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
-    bridge.buildFile(root) catch {};
+    try bridge.buildFile(root);
 
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
