@@ -874,3 +874,21 @@ L'API historique typeSize conserve sa signature u32 et son fallback 1 pour les a
 La flèche fonctionnelle exige exactement deux arguments. Une application malformée n'est plus interprétée en prenant arbitrairement ses deux derniers arguments. Les tests vérifient les erreurs typées, la compatibilité du wrapper historique, les cycles et un type fonctionnel de 4096 niveaux. La taille calculée reste structurelle et ne constitue pas une disposition ABI.
 
 Le test de span hors bornes complète les cas de corruption couverts par typeSizeChecked : un span dont le début dépasse la pool doit produire InvalidExprId avant toute lecture. Le wrapper typeSize conserve son fallback 1 pour compatibilité.
+
+
+## Fermeture du contrôle linéaire sur les usages non déclarés
+
+### Problème observé
+
+LinearChecker.check parcourait les ressources déclarées, mais ne parcourait pas les usages. Un nom passé à use sans déclaration pouvait donc rester hors du contrôle et ne pas provoquer LinearViolation. Le diagnostic formatErrors omettait également ce cas.
+
+### Correction
+
+- Le contrôle vérifie désormais d'abord que chaque nom utilisé appartient au contexte déclaré.
+- Un usage non déclaré produit LinearViolation ; il n'est plus ignoré.
+- formatErrors émet une ligne explicite « is used but not declared » pour chaque usage hors contexte.
+- Un test couvre check, hasErrors et le diagnostic formaté.
+
+### Portée et limites
+
+Cette correction ferme l'oubli des noms non déclarés dans ce checker. Elle ne définit pas encore les portées lexicales, les branches conditionnelles, les captures de continuation, ni la sémantique complète de QTT. Aucune propriété globale de linéarité n'est revendiquée.
