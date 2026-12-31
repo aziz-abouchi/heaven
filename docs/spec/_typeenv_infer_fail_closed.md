@@ -937,3 +937,25 @@ locale du nœud ; la liaison locale est donc désormais déclarée `const`.
 La correction est strictement limitée au test et ne change ni l'algorithme
 ni le comportement de production. La validation doit être refaite sur le
 nouveau HEAD, y compris la compilation `wasm32-freestanding`.
+
+
+## Cycles dans les graphes de types Core
+
+L'audit a identifié un risque de non-terminaison dans les parcours HM itératifs
+`occurs` et `collectTypeVariablesExcept` : une application Core malformée
+pouvait se référencer elle-même via son span. Le passage à une worklist évitait
+la récursion native, mais ne suffisait pas à garantir la terminaison sur un
+graphe cyclique.
+
+Ces deux parcours maintiennent maintenant un ensemble des nœuds actifs sur le
+chemin DFS. Une réapparition avant la sortie du nœud est rejetée avec
+`error.CyclicType`. Les nœuds partagés dans un DAG restent autorisés, car
+ils sont retirés de l'ensemble actif à la fin de chaque branche.
+
+Le test de régression construit volontairement une application Core cyclique
+et vérifie le refus par l'occurs-check et la généralisation. Ce changement ne
+prouve pas l'absence de cycles dans tous les parcours HM : `resolveDeep` et
+`substituteSchemeType` restent à auditer séparément.
+
+Validation : tests ajoutés ; CI sur le HEAD exact requise. Aucune affirmation
+de performance n'est faite.
