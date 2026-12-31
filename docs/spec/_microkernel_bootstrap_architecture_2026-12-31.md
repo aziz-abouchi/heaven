@@ -156,3 +156,49 @@ Tests requis par tranche :
 ## Prochaine tranche d'implémentation
 
 Auditer et cartographier les primitives et mécanismes existants (`cap_acquire`, `@net_*`, mémoire, handles, acteurs, continuations, budgets, imports WASM), puis choisir un premier service vertical de bout en bout. Le candidat privilégié est l'horloge monotone, si une capability et une primitive portable existent déjà ; sinon, commencer par l'IPC local et ses règles d'ownership. Ne pas créer une seconde infrastructure de capacités.
+
+
+## Audit initial des mécanismes existants (2026-12-31)
+
+Cette section corrige le risque de réinventer des mécanismes déjà présents. Elle s'appuie sur l'inspection de la branche de travail actuelle, pas sur une validation d'exécution.
+
+### Capacités déjà présentes
+
+- `src/platform/abi/capability.zig` contient déjà `FileCap`, `NetCap` et `EnergyCap`, avec des opérations de restriction pour plusieurs familles. La dérivation est conçue pour restreindre le pouvoir, pas l'étendre.
+- Les programmes Heaven utilisent déjà `cap_acquire` et passent les capacités aux magics réseau et fichiers, par exemple dans les wrappers `stdlib/net` et `stdlib/fs.hvn`.
+- La spécification `docs/spec/_platform.md` fixe déjà les principes « capabilities d'abord », absence d'autorité ambiante, erreurs différenciées et précision des mesures.
+
+**Conséquence :** ne pas introduire un deuxième système `Capability`, une nouvelle fonction générale `cap_acquire` ou un nouveau modèle de délégation. Le micro-noyau doit réutiliser les contrats existants et combler les écarts identifiés.
+
+**Limite observée :** l'implémentation actuelle de `FileCap` / `NetCap` est une représentation structurée de contraintes ; l'audit doit encore établir comment les valeurs sont créées, transportées, authentifiées et contrôlées à chaque frontière. Leur seule existence ne prouve pas qu'elles soient des handles opaques non forgeables.
+
+### Ordonnancement et continuations
+
+- `src/runtime/scheduler/scheduler.zig` fournit sélection de tâches, comptabilité CPU, horloge logique et enregistrement/restauration de leases de continuation.
+- Le scheduler ne capture pas lui-même l'état d'exécution : il enregistre un identifiant opaque et délègue la restauration au runtime.
+- `docs/spec/_preemptive_continuations_qtt.md` décrit explicitement les limites actuelles : la capture symbolique ne constitue pas encore une continuation d'évaluateur sûre et reprenable ; l'épuisement d'un budget n'est pas une préemption reprenable.
+
+**Conséquence :** le micro-noyau ne doit pas revendiquer un ordonnanceur préemptif opérationnel en réutilisant simplement le scheduler actuel. P1 de la feuille de route doit d'abord produire une continuation d'évaluateur réellement reprenable, one-shot et avec transfert d'ownership vérifié.
+
+### Primitives système et adaptateurs
+
+- Les magics `@net_*`, `@fs_read` et `raw_syscall` existent déjà dans plusieurs chemins du langage et des backends.
+- `src/platform/intrinsics.zig` fournit des adaptateurs Zig Linux pour certains appels bas niveau ; les imports WASM et les autres systèmes ont des contrats distincts.
+- `core/std/memory.hvn` enveloppe `raw_alloc` / `raw_free`, mais l'allocation et la restitution ne sont pas sémantiquement identiques entre interpréteur, QBE et WASM.
+
+**Conséquence :** l'interface du micro-noyau doit être une façade au-dessus de ces mécanismes pendant le bootstrap, et non une duplication immédiate. Chaque façade doit annoncer les capacités et garanties réellement disponibles sur chaque backend.
+
+### Choix du premier vertical
+
+L'horloge monotone est un candidat intéressant uniquement après vérification d'une capability temporelle existante et du contrat de précision par backend. À défaut, ne pas inventer une capability temporelle en parallèle : choisir un cas IPC local, ou un wrapper d'une opération déjà capability-gated, et documenter les limites.
+
+### Preuves encore requises
+
+L'audit initial n'établit pas encore :
+- que toutes les opérations de fichier/réseau vérifient les contraintes complètes de la capability au point d'exécution ;
+- que les capacités sont opaques, non forgeables et révocables ;
+- que les budgets sont appliqués de façon atomique à chaque frontière ;
+- que les continuations capturées possèdent les ressources QTT qu'elles retiennent ;
+- qu'une exécution freestanding ou un noyau Heaven a déjà démarré.
+
+Ces points restent des gates explicites, pas des garanties acquises.
