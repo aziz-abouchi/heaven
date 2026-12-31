@@ -108,60 +108,117 @@ test "typeSize counts only actual applied type arguments" {
 }
 
 pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32 {
-    const node = store.get(ty);
-    switch (node.tag) {
-        .sym => {
-            const name = store.interner.resolve(node.payload);
-            if (std.mem.eql(u8, name, "Int")) return 8;
-            if (std.mem.eql(u8, name, "Bool")) return 1;
-            if (std.mem.eql(u8, name, "Float")) return 8;
-            if (std.mem.eql(u8, name, "Unit")) return 0;
-            if (std.mem.eql(u8, name, "String")) return 16;
-            // Les types comme "List", "Tuple", "->" sont des applications, pas des symboles seuls.
-            return 1; // fallback pour les symboles inconnus
-        },
-        .apply => {
-            const func_node = store.get(node.payload);
-            if (func_node.tag != .sym) return 1;
-            const func_name = store.interner.resolve(func_node.payload);
-            const args = store.applyArgs(node);
+    const Work = struct {
+        id: Id,
+        exit: bool = false,
+    };
+    var pending = std.ArrayListUnmanaged(Work){};
+    defer pending.deinit(allocator);
+    var active = std.AutoHashMapUnmanaged(Id, void){};
+    defer active.deinit(allocator);
 
-            // Liste : (List elem)
-            if (std.mem.eql(u8, func_name, "List")) {
-                if (args.len == 1) {
-                    const elem_size = typeSize(allocator, store, args[0]);
-                    return 8 + elem_size; // estimation : 8 octets pour le pointeur + taille de l'élément
+    pending.append(allocator, .{ .id = ty }) catch return 1;
+    var total: u32 = 0;
+
+    while (pending.items.len != 0) {
+        const work = pending.pop().?;
+        if (work.exit) {
+            _ = active.remove(work.id);
+            continue;
+        }
+
+        // Invalid references and cycles are malformed Core, not valid layouts.
+        // Preserve the legacy non-failing API with its conservative fallback.
+        if (work.id == expr.NULL or work.id >= store.len()) {
+            total = saturatingSizeAdd(total, 1);
+            continue;
+        }
+        if (active.contains(work.id)) {
+            total = saturatingSizeAdd(total, 1);
+            continue;
+        }
+
+        const node = store.get(work.id);
+        switch (node.tag) {
+            .sym => {
+                if (node.payload >= store.interner.list.items.len) {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
                 }
-                return 1;
-            }
-
-            // Tuple : (Tuple field1 field2 ...)
-            if (std.mem.eql(u8, func_name, "Tuple")) {
-                var total: u32 = 0;
-                for (args) |arg| {
-                    total += typeSize(allocator, store, arg);
+                const name = store.interner.resolve(node.payload);
+                const size: u32 = if (std.mem.eql(u8, name, "Int")) 8 else if (std.mem.eql(u8, name, "Bool")) 1 else if (std.mem.eql(u8, name, "Float")) 8 else if (std.mem.eql(u8, name, "Unit")) 0 else if (std.mem.eql(u8, name, "String")) 16 else 1;
+                total = saturatingSizeAdd(total, size);
+            },
+            .apply => {
+                if (node.payload == expr.NULL or node.payload >= store.len()) {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
                 }
-                return total;
-            }
-
-            // Flèche : (-> arg ret) ou (-> param arg ret) selon l'encodage
-            if (std.mem.eql(u8, func_name, "->")) {
-                // En général, une flèche a 2 ou 3 arguments : paramètre de type, domaine, codomaine
-                // On ne prend que le domaine et le codomaine pour la taille
-                if (args.len >= 2) {
-                    const dom = args[args.len - 2]; // avant-dernier
-                    const cod = args[args.len - 1]; // dernier
-                    return typeSize(allocator, store, dom) + typeSize(allocator, store, cod);
+                const func_node = store.get(node.payload);
+                if (func_node.tag != .sym or func_node.payload >= store.interner.list.items.len) {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
                 }
-                return 16; // fallback
-            }
+                const span_start: usize = node.span_a.start;
+                const span_len: usize = node.span_a.len;
+                if (span_start > store.pool.items.len or span_len > store.pool.items.len - span_start) {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
+                }
+                const all_args = store.pool.items[span_start .. span_start + span_len];
+                const args = if (all_args.len != 0 and all_args[0] == node.payload) all_args[1..] else all_args;
+                const func_name = store.interner.resolve(func_node.payload);
 
-            // Autres applications inconnues
-            return 1;
-        },
-        // Autres tags (bind, lambda, etc.) → fallback
-        else => return 1,
+                var children: []const Id = &.{};
+                var overhead: u32 = 0;
+                if (std.mem.eql(u8, func_name, "List")) {
+                    if (args.len != 1) {
+                        total = saturatingSizeAdd(total, 1);
+                        continue;
+                    }
+                    children = args;
+                    overhead = 8;
+                } else if (std.mem.eql(u8, func_name, "Tuple")) {
+                    children = args;
+                } else if (std.mem.eql(u8, func_name, "->")) {
+                    if (args.len < 2) {
+                        total = saturatingSizeAdd(total, 16);
+                        continue;
+                    }
+                    children = args[args.len - 2 ..];
+                } else {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
+                }
+
+                var valid = true;
+                for (children) |child| {
+                    if (child == expr.NULL or child >= store.len()) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (!valid) {
+                    total = saturatingSizeAdd(total, 1);
+                    continue;
+                }
+                total = saturatingSizeAdd(total, overhead);
+                active.put(allocator, work.id, {}) catch return 1;
+                pending.append(allocator, .{ .id = work.id, .exit = true }) catch return 1;
+                var i = children.len;
+                while (i > 0) {
+                    i -= 1;
+                    pending.append(allocator, .{ .id = children[i] }) catch return 1;
+                }
+            },
+            else => total = saturatingSizeAdd(total, 1),
+        }
     }
+    return total;
+}
+
+fn saturatingSizeAdd(left: u32, right: u32) u32 {
+    return if (right > std.math.maxInt(u32) - left) std.math.maxInt(u32) else left + right;
 }
 
 pub const LinearChecker = struct {
