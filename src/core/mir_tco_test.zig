@@ -70,6 +70,28 @@ fn registerParityFn(mf: *MirFunction, alloc: std.mem.Allocator, sym: u32, other:
     try mf.fnDefsMut().put(sym, .{ .fn_mir = fn_mir, .param_names = param_names, .param_regs = param_regs });
 }
 
+fn registerTailFnEdges(mf: *MirFunction, alloc: std.mem.Allocator, sym: u32, targets: []const u32) !void {
+    var fn_mir = MirFunction.init(alloc);
+    fn_mir.next_value = 1;
+    for (targets) |target| {
+        const block = try fn_mir.newBlock();
+        const call_result = fn_mir.newReg();
+        const args = try alloc.alloc(Reg, 1);
+        args[0] = 0;
+        try fn_mir.blocks.items[block].instrs.append(alloc, .{
+            .call_user = .{ .dest = call_result, .name = target, .args = args },
+        });
+        fn_mir.blocks.items[block].terminator = .{ .ret = call_result };
+    }
+    const param_regs = try alloc.dupe(Reg, &.{0});
+    const param_names = try alloc.dupe(Sym, &.{0});
+    try mf.fnDefsMut().put(sym, .{
+        .fn_mir = fn_mir,
+        .param_names = param_names,
+        .param_regs = param_regs,
+    });
+}
+
 test "tco_mutual — findTailSCCs regroupe {even, odd}" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -84,6 +106,111 @@ test "tco_mutual — findTailSCCs regroupe {even, odd}" {
     var saw_0 = false; var saw_1 = false;
     for (sccs[0]) |s| { if (s == 0) saw_0 = true; if (s == 1) saw_1 = true; }
     try std.testing.expect(saw_0 and saw_1);
+}
+
+test "tco_mutual — sparse SCC matches Floyd-Warshall on generated graphs" {
+    const n = 16;
+    var seed: u64 = 0x9e3779b97f4a7c15;
+    for (0..12) |case_index| {
+        var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var graph: [n][n]bool = undefined;
+        for (0..n) |i| for (0..n) |j| {
+            seed = seed *% 6364136223846793005 +% 1442695040888963407;
+            graph[i][j] = i != j and (seed >> 61) < (case_index % 7 + 1);
+        };
+        // Guarantee a non-trivial SCC in every generated case.
+        graph[0][1] = true;
+        graph[1][2] = true;
+        graph[2][0] = true;
+
+        var mf = MirFunction.init(a);
+        for (0..n) |i| {
+            var targets: std.ArrayListUnmanaged(u32) = .{};
+            defer targets.deinit(a);
+            for (0..n) |j| if (graph[i][j]) {
+                try targets.append(a, @as(u32, 100) + @as(u32, @intCast(j)));
+            };
+            try registerTailFnEdges(&mf, a, @as(u32, 100) + @as(u32, @intCast(i)), targets.items);
+        }
+
+        // Test-only dense oracle retained independently of the production
+        // implementation. The fixture graph excludes self edges by policy.
+        var reach = graph;
+        for (0..n) |k| for (0..n) |i| {
+            if (!reach[i][k]) continue;
+            for (0..n) |j| if (reach[k][j]) {
+                reach[i][j] = true;
+            };
+        };
+        var assigned = [_]bool{false} ** n;
+        var expected_count: usize = 0;
+        const actual = try mf.findTailSCCs(a);
+        defer { for (actual) |component| a.free(component); a.free(actual); }
+        for (0..n) |i| {
+            if (assigned[i]) continue;
+            var members: [n]u32 = undefined;
+            var count: usize = 0;
+            for (0..n) |j| {
+                if (reach[i][j] and reach[j][i]) {
+                    members[count] = @as(u32, 100) + @as(u32, @intCast(j));
+                    count += 1;
+                    assigned[j] = true;
+                }
+            }
+            if (count >= 2) {
+                try std.testing.expect(expected_count < actual.len);
+                try std.testing.expectEqualSlices(u32, members[0..count], actual[expected_count]);
+                expected_count += 1;
+            }
+        }
+        try std.testing.expectEqual(expected_count, actual.len);
+    }
+}
+
+test "tco_mutual — sparse SCC discovery is stable and groups disjoint cycles" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var mf = MirFunction.init(a);
+
+    // Deliberately insert symbols out of order: output must be deterministic.
+    try registerTailFnEdges(&mf, a, 22, &.{ 20, 20 });
+    try registerTailFn(&mf, a, 11, 10);
+    try registerTailFn(&mf, a, 20, 21);
+    try registerTailFn(&mf, a, 10, 11);
+    try registerTailFn(&mf, a, 21, 22);
+    try registerTailFn(&mf, a, 30, 99); // Unknown target is ignored.
+
+    const first = try mf.findTailSCCs(a);
+    defer { for (first) |members| a.free(members); a.free(first); }
+    const second = try mf.findTailSCCs(a);
+    defer { for (second) |members| a.free(members); a.free(second); }
+
+    try std.testing.expectEqual(@as(usize, 2), first.len);
+    try std.testing.expectEqualSlices(u32, &.{ 10, 11 }, first[0]);
+    try std.testing.expectEqualSlices(u32, &.{ 20, 21, 22 }, first[1]);
+    try std.testing.expectEqual(first.len, second.len);
+    for (first, 0..) |members, i| try std.testing.expectEqualSlices(u32, members, second[i]);
+}
+
+test "tco_mutual — iterative sparse SCC handles a deep acyclic graph" {
+    const n = 1024;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var mf = MirFunction.init(a);
+    for (0..n) |i| {
+        if (i + 1 < n) {
+            try registerTailFn(&mf, a, @as(u32, @intCast(i)), @as(u32, @intCast(i + 1)));
+        } else {
+            try registerTailFnEdges(&mf, a, @as(u32, @intCast(i)), &.{});
+        }
+    }
+    const sccs = try mf.findTailSCCs(a);
+    defer { for (sccs) |members| a.free(members); a.free(sccs); }
+    try std.testing.expectEqual(@as(usize, 0), sccs.len);
 }
 
 test "tco_mutual — fuseTailSCCs produit un scc_sym unique" {

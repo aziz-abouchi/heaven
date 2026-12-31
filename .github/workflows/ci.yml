@@ -275,7 +275,7 @@ jobs:
       - name: CLI source read failures are explicit
         run: bash tests/cli_source_errors.sh
 
-      - name: Run unit tests (no network)
+      - name: Run unit tests (no network, includes MIR SCC differential regressions)
         env:
           HEAVEN_STRICT_QBE: "1"
         run: zig build -Dnetwork=false test
