@@ -1,7 +1,6 @@
 # Applications en ligne
 
-Toutes ces applications sont compilées en WebAssembly et tournent
-directement dans votre navigateur. Aucune installation requise.
+Les routes Hab sont servies par le serveur HTTP natif de Heaven. Le Studio actuel est un éditeur scratch ; les services workspace, REPL et observabilité restent en cours de réalisation. Le runtime WASM Hab est un prototype distinct, non connecté à ces routes.
 
 | Application | Description |
 |---|---|
