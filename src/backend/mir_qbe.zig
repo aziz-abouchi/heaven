@@ -953,6 +953,36 @@ test "QBE rejects out-of-range string pool references" {
     try std.testing.expectError(error.InvalidStringPoolReference, emitQbe(allocator, &mf));
 }
 
+test "QBE emits secondary function definitions and namespaced string pools" {
+    const allocator = std.testing.allocator;
+    var root = MirFunction.init(allocator);
+    defer root.deinit();
+
+    _ = try root.newBlock();
+    root.blocks.items[0].terminator = .{ .ret = 0 };
+
+    var secondary = MirFunction.init(allocator);
+    const entry = try secondary.newBlock();
+    try secondary.str_pool.append(allocator, "secondary");
+    try secondary.blocks.items[entry].instrs.append(allocator, .{
+        .const_str = .{ .dest = 0, .sym = 0 },
+    });
+    secondary.blocks.items[entry].terminator = .{ .ret = 0 };
+
+    try root.fn_defs.put(1234, .{
+        .fn_mir = secondary,
+        .param_names = try allocator.alloc(u32, 0),
+        .param_regs = try allocator.alloc(Reg, 0),
+    });
+
+    const qbe = try emitQbe(allocator, &root);
+    defer allocator.free(qbe);
+
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "function l $f1234()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r0 =l copy $str_f1234_0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "data $str_f1234_0 = { b 115, b 101") != null);
+}
+
 test "QBE backend rejects unresolved fallthrough" {
     const allocator = std.testing.allocator;
     var mf = MirFunction.init(allocator);
