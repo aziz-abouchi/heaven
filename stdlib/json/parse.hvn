@@ -62,9 +62,61 @@ json_str_decode s i end acc =
 
 json_str_decode_char s i end acc 92 =
   (json_str_decode_escape s (+ i 1) end acc)
+-- Validate raw UTF-8 bytes before preserving them in a JSON string.
+-- end is the byte offset of the closing quote, so all reads stay in [i,end).
+json_utf8_continuation c = (and (>= c 128) (<= c 191))
+
+json_utf8_raw_two s i end =
+  if (> (+ i 2) end) then 0
+  else if (json_utf8_continuation (string_char_at s (+ i 1))) then 2
+  else 0
+
+json_utf8_raw_three_second lead second =
+  if (= lead 224) then (and (>= second 160) (<= second 191))
+  else if (= lead 237) then (and (>= second 128) (<= second 159))
+  else (json_utf8_continuation second)
+
+json_utf8_raw_three s i end lead =
+  if (> (+ i 3) end) then 0
+  else if (json_utf8_raw_three_second lead (string_char_at s (+ i 1))) then
+    (json_utf8_raw_three_tail s i)
+  else 0
+
+json_utf8_raw_three_tail s i =
+  if (json_utf8_continuation (string_char_at s (+ i 2))) then 3
+  else 0
+
+json_utf8_raw_four_second lead second =
+  if (= lead 240) then (and (>= second 144) (<= second 191))
+  else if (= lead 244) then (and (>= second 128) (<= second 143))
+  else (json_utf8_continuation second)
+
+json_utf8_raw_four s i end lead =
+  if (> (+ i 4) end) then 0
+  else if (json_utf8_raw_four_second lead (string_char_at s (+ i 1))) then
+    (json_utf8_raw_four_tail s i)
+  else 0
+
+json_utf8_raw_four_tail s i =
+  if (and (json_utf8_continuation (string_char_at s (+ i 2)))
+      (json_utf8_continuation (string_char_at s (+ i 3)))) then 4
+  else 0
+
+json_utf8_raw_width s i end lead =
+  if (<= lead 127) then 1
+  else if (and (>= lead 194) (<= lead 223)) then (json_utf8_raw_two s i end)
+  else if (and (>= lead 224) (<= lead 239)) then (json_utf8_raw_three s i end lead)
+  else if (and (>= lead 240) (<= lead 244)) then (json_utf8_raw_four s i end lead)
+  else 0
+
+json_str_decode_raw s i end acc 0 = JErr
+json_str_decode_raw s i end acc width =
+  (json_str_decode s (+ i width) end
+    (string_concat acc (string_substring s i width)))
+
 json_str_decode_char s i end acc ch =
   if (< ch 32) then JErr
-  else (json_str_decode s (+ i 1) end (string_concat acc (string_substring s i 1)))
+  else (json_str_decode_raw s i end acc (json_utf8_raw_width s i end ch))
 
 json_str_decode_escape s i end acc =
   if (>= i end) then JErr
