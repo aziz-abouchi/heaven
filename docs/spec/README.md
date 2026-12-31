@@ -5,9 +5,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Règles de lecture et sources courantes
 
 - **État du code :** le code, les tests et la CI du SHA considéré font foi ; les pages de statut et les snapshots datés ne remplacent pas cette vérification.
-- **Chantiers actifs et dépendances :** [`_workstreams.md`](./_workstreams.md), synchronisé avec les PR/CI observées le 2026-12-30.
+- **Chantiers actifs et dépendances :** [`_workstreams.md`](./_workstreams.md), synchronisé avec les PR/CI observées le 2026-12-31 ; les états sont des instantanés du SHA indiqué dans `_workstreams.md`, pas des garanties transférables aux HEAD ultérieurs.
 - **Traçabilité specs → code → tests → livres → illustrations :** [`_documentation_traceability.md`](./_documentation_traceability.md). Les contrôles automatisés restent partiels et ne certifient pas la vérité sémantique.
-- **Statut généré :** [`../STATUS.md`](../STATUS.md) est un snapshot daté du 2026-12-25 ; ne pas le présenter comme une photographie du HEAD du 2026-12-30.
+- **Statut généré :** [`../STATUS.md`](../STATUS.md) est un snapshot daté du 2026-12-25 ; ne pas le présenter comme une photographie du HEAD du 2026-12-31.
 - **Livre actif :** `docs/book/src-v2/` ; `docs/book/src/` est conservé comme édition historique. Le sommaire de chaque édition est sa source de vérité pour l'ordre des chapitres.
 
 
