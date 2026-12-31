@@ -25,6 +25,7 @@ pub const target = @import("target.zig");
 pub const io_console = @import("io_console.zig");
 pub const dbg = io_console.dbg;
 pub const getenv = io_console.getenv;
+pub const hasEnvVar = io_console.hasEnvVar;
 pub const ConsoleRawMode = io_console.ConsoleRawMode;
 pub const enableRawMode = io_console.enableRawMode;
 pub const disableRawMode = io_console.disableRawMode;
