@@ -10,22 +10,20 @@
 ## Quatre chemins d'exécution, deux familles
 
 `heaven_eval` évalue directement l'AST. Depuis `2682109` (2026-11-30),
-une autre voie existe : `run-mir` exécute une `MirFunction` via
-`src/core/mir/interp.zig`, sans passer par QBE ni WASM.
+`run-mir` fournit la voie d'exécution MIR et devient la commande publique
+canonique, destinée à remplacer l'ancienne commande AST `run`. Elle exécute
+une `MirFunction` via `src/core/mir/interp.zig`, sans passer par QBE ni WASM.
 
 ![Trois voies vers le même résultat](images/28c-mir-pipeline.svg)
 
 | Commande | Chemin | Usage |
 |---|---|---|
-| `heaven run <f>` | AST → `engine_expr.eval` | interpréteur de référence |
-| `heaven run-mir <f>` | AST → `mir_lower.zig` → `interp.zig` | oracle MIR |
+| `heaven run-mir <f>` | AST → `mir_lower.zig` → `interp.zig` | commande publique canonique (MIR) |
+| `heaven run <f>` | AST → `engine_expr.eval` | ancienne route AST, encore présente sur le main audité ; à retirer du CLI |
 | `heaven compile-qbe <f>` | AST → `mir_lower.zig` → `mir_qbe.zig` → ELF | compilation native |
 | `heaven compile-wasm <f>` | AST → `mir_lower.zig` → `mir_wat.zig` → WAT | compilation WASM |
 
-`run` conserve son interpréteur AST (`engine_expr.eval`). `run-mir`,
-`compile-qbe` et `compile-wasm` utilisent le lowering partagé
-(`src/commands/mir_lower.zig`, `3eef653`), puis divergent vers l'interpréteur
-MIR, QBE et WASM. `tests/diff` compare les quatre résultats sur chaque fixture.
+Sur le `main` audité, `run` conserve encore l'interpréteur AST (`engine_expr.eval`), tandis que `run-mir`, `compile-qbe` et `compile-wasm` utilisent le lowering partagé (`src/commands/mir_lower.zig`, `3eef653`). La décision cible est de retirer `run` du CLI et de conserver l'AST uniquement comme oracle interne temporaire. `tests/diff` compare encore ces chemins ; ses résultats doivent être interprétés comme une validation différentielle, pas comme la preuve d'une parité générale.
 Au 2026-12-11, les 68 fixtures passent sur QBE, MIR et Wasmtime, avec
 l'interpréteur AST comme référence. Cette mesure ne prouve pas l'équivalence
 générale de tout le langage.
@@ -48,10 +46,10 @@ retenue ; une clause gardée ne s'applique pas à une référence nue.
 Cette prise en charge est testée en différentiel, mais ne rend pas les
 définitions à arités mixtes ni tous les motifs compilables.
 
-**Pourquoi c'est important** : si `run` accepte un programme et
-`compile-qbe` le refuse, c'est un gap d'abaissement MIR (cf.
-`_mir_let_gap.md`). `run-mir` rend ces gaps mesurables sans avoir à
-comparer deux interpréteurs.
+**Pourquoi c'est important** : si l'oracle AST accepte un programme et
+`run-mir` ou `compile-qbe` le refuse, c'est un gap d'abaissement MIR (cf.
+`_mir_let_gap.md`). L'oracle AST reste interne et temporaire ; il ne doit
+pas devenir un second chemin public ni un fallback silencieux.
 
 ## 1. L'architecture : trois types, une fonction
 

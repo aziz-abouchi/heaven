@@ -29,10 +29,9 @@ fib n = fib (n - 1) + fib (n - 2)
 fib 25
 ```
 
-Depuis la racine du dépôt :
+Depuis la racine du dépôt (commande MIR canonique ; sous-ensemble pris en charge) :
 
 ```sh
-./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 

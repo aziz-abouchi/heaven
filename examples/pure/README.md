@@ -23,6 +23,6 @@ architecturale (features manquantes documentées).
 
 ## Tester
 
-    ./zig-out/bin/heaven run examples/pure/demo.hvn
+    ./zig-out/bin/heaven run-mir examples/pure/demo.hvn
 
 Doit afficher `1` (syscall WRITE sur Linux x86_64).

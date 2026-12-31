@@ -9,9 +9,11 @@
 ## B3.1 — Heaven lit et reconstruit correctement le Core Zig
 ✅ **Validé indirectement** via B0.1 (dump-sexpr canonique stable et complet).
 
-## B3.2 — Heaven produit un MIR équivalent (structurellement)
+## B3.2 — Historique des tests différentiels AST/MIR
+
+> Résultat historique, limité aux 65 fixtures de la campagne initiale ; ce n'est pas une preuve de parité complète ni un statut courant. Le CLI AST `run` est destiné à être retiré, l'AST restant un oracle interne temporaire.
 ✅ **Validé**  
-- Le script `tests/diff/run.sh` compare la sortie de `heaven run` (interpréteur) avec `heaven run-mir`.
+- Le script `tests/diff/run.sh` a historiquement comparé la sortie de `heaven run` (oracle AST) avec `heaven run-mir`. Le résultat doit être revalidé sur le HEAD courant et n'autorise pas deux commandes publiques permanentes.
 - Sur les 65 tests de la suite différentielle, 100% des sorties MIR correspondent fonctionnellement à l'interpréteur.
 - Aucune régression détectée sur les closures, ADT, ou gardes.
 

@@ -43,7 +43,7 @@ Les magics sont utilisables dans un fichier .hvn normal :
     fn roots _ = (solve (^ x 2) - 4)
     (roots 0)
 
-`heaven --eval-file fichier.hvn` ou `heaven run fichier.hvn`.
+`heaven --eval-file fichier.hvn` ou `heaven run-mir fichier.hvn`.
 
 ## Combiner avec d'autres operations
 

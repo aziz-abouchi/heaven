@@ -75,7 +75,7 @@ aucun test.
 | `fmt` | `fmt.zig` | 196 | ⚠️ partiel | Tree-sitter, formate basique |
 | `doc` | `doc.zig` | 258 | ⚠️ partiel | Tree-sitter, extraction de doc |
 | `lsp` | `lsp_cmd.zig` | 6 | ✅ délègue | `lsp/server.zig` |
-| `run` | `run.zig` | 11 | ⚠️ basique | `spawnProcess(args)` — pas de JIT |
+| `run` | `run.zig` | 11 | ⚠️ legacy AST | route transitoire ; à retirer après migration vers `run-mir` |
 | `test` | `test_cmd.zig` | 11 | ⚠️ basique | `spawnProcess(args)` — pas de runner |
 
 **Verdict** : sur 9 commandes, **1 réelle et complète** (`transpile`),
@@ -153,9 +153,9 @@ parlent pas, et 2 stubs/partiels (1, 4).
 
 ## 5. Incohérences
 
-1. **Deux commandes `run`** :
-   - `heaven run <file.hvn>` (src/main.zig) → `commands/run.zig` → `spawnProcess`
-   - `hvn run <file.hvn>` (src/cli/main.zig) → build WASM + `node`
+1. **Deux frontends historiques distincts** (à ne pas confondre) :
+   - `heaven run-mir <file.hvn>` (src/main.zig) → lowering MIR → interpréteur MIR ; commande canonique cible, actuellement limitée à un résultat i64.
+   - `hvn run <file.hvn>` (src/cli/main.zig) → build WASM + `node` ; interface distincte à auditer séparément.
 
 2. **Deux parsers** :
    - Tree-sitter (`shell_parser_types`) pour Univers B/C
@@ -210,7 +210,7 @@ Cible proposée :
 | `heaven fmt` | C | ✅ garder (tree-sitter utile) |
 | `heaven doc` | C | ✅ garder |
 | `heaven lsp` | C | ✅ garder |
-| `heaven run <file>` | A | 🚧 à faire = compile + exécution |
+| `heaven run-mir <file>` | A | 🟡 chemin MIR livré pour un sous-ensemble (résultat i64) ; parité valeurs/effets et retrait de la route AST `run` restent à faire |
 | `heaven test <file>` | A | 🚧 à faire = runner natif |
 | `hvn build/run/pkg` | B | ❌ **déprécier** (WASM-first non prioritaire) |
 | Guppy (pkg) | B | ❌ déprécier ou déplacer hors scope |
@@ -240,7 +240,7 @@ Tree-sitter ne sert qu'à l'outillage (fmt, lsp, doc). Il faut :
 | Chantier | Effort | Priorité |
 |---|---|---|
 | Construire `heaven compile` Univers A (parser natif → MIR → x86_64) | 2-3 sessions | Haute |
-| Construire `heaven run` / `test` natifs (sans spawnProcess) | 1 session | Haute |
+| Retirer la route AST publique `heaven run`, migrer les consommateurs et garder un oracle AST interne temporaire | chantier MIR #676 | Haute |
 | Décider du sort de `hvn` (WASM-first) : garder, déprécier, fusionner | 0 (décision) | Moyenne |
 | Migrer `parse`/`check` vers parser natif | 1-2 sessions | Moyenne |
 | Package manager Guppy MVP | 3-5 sessions | Basse |

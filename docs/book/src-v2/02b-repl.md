@@ -72,10 +72,14 @@ Les définitions restent disponibles pendant la session.
 
 **Attention :** le REPL natif nécessite un terminal interactif (TTY).
 Lorsqu'il est lancé depuis un pipe ou un script, le mode interactif
-est désactivé. Pour exécuter un fichier de manière déterministe,
+est désactivé. Pour exécuter un fichier du sous-ensemble MIR pris en charge,
 utilise plutôt :
 
-    ./zig-out/bin/heaven run programme.hvn
+    ./zig-out/bin/heaven run-mir programme.hvn
+
+La commande MIR actuelle retourne un entier et ne couvre pas encore tous
+les effets et valeurs du langage ; voir le chapitre 28 pour les limites et
+la migration depuis l'ancien évaluateur AST.
 
 Le REPL natif est adapté à l'exploration depuis un terminal ; le REPL
 web permet d'essayer le moteur sans installer le binaire localement.

@@ -1,6 +1,6 @@
 # Heaven — CLI reference
 
-Version courante : `heaven --help` (v0.1.0).
+Version affichée par le CLI : `heaven --help` (v0.1.0 ; métadonnées de build/version dédiées suivies dans #740).
 Binaire : `./zig-out/bin/heaven` (jamais dans le PATH).
 
 ## Frontend
@@ -16,9 +16,33 @@ Binaire : `./zig-out/bin/heaven` (jamais dans le PATH).
 
 ## Execution
 
-- `heaven run <file.hvn>` — compile et exécute.
+- `heaven run-mir <file.hvn>` — abaisse en MIR et exécute avec l'interpréteur MIR (commande canonique).
 - `heaven test <file.hvn>` — exécute les blocs `test "..."`.
 - `heaven repl` — REPL interactif.
+
+## Migration MIR (2026-12-30)
+
+`run-mir` est la commande publique cible et doit remplacer l'ancienne
+commande AST `run`. Le retrait de `run` n'est pas encore livré sur le
+`main` audité : la migration reste bloquée par les écarts de couverture
+du moteur MIR.
+
+Limite actuelle vérifiée dans `src/commands/qbe_cmd.zig` :
+`runRunMir` abaisse la racine en MIR, appelle `MirFunction.run` et
+affiche un résultat entier (`i64`). Cela ne démontre pas la prise en
+charge de toutes les valeurs Heaven, des sorties texte, des effets,
+des imports ou des scripts historiques. Ne migre pas un consommateur
+AST vers MIR sans vérifier ses constructions et ses effets.
+
+Règles de transition :
+- nouveaux exemples et nouveaux tests du sous-ensemble pris en charge :
+  utiliser `heaven run-mir` ;
+- ancien `heaven run` : route AST transitoire, à supprimer après migration
+  et validation de tous ses consommateurs ;
+- tests différentiels : oracle AST interne temporaire, jamais fallback
+  de production ;
+- toute construction MIR non prise en charge doit échouer explicitement,
+  sans exécution AST cachée.
 
 ## Backends
 
@@ -57,7 +81,7 @@ Binaire : `./zig-out/bin/heaven` (jamais dans le PATH).
   via `fn_arity`, mais pas l'unification complète.
 - `heaven check` : ignore les `MISSING ;` de tree-sitter (artefacts grammar
   cosmétiques). Seuls les nœuds `ERROR` réels sont signalés.
-- `heaven run` / `heaven test` : les top-level binds `xyz = 3` sont évalués
+- `heaven run-mir` / `heaven test` : les top-level binds `xyz = 3` sont évalués
   correctement (fix 2026-11-05). Les workarounds `f _ = ...` documentés
   antérieurement ne sont plus nécessaires.
 - Edge case curry : `(((f a) b) c)` (double partielle) échoue encore.

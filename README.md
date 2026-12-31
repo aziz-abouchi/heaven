@@ -55,7 +55,6 @@ Le fichier est disponible dans [`examples/fib.hvn`](examples/fib.hvn).
 Exécuter les deux moteurs :
 
 ```sh
-./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 

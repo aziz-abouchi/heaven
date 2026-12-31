@@ -150,6 +150,8 @@ les bugs apparaissent.
 
 Heaven embarque un serveur HTTP natif, piloté par un flag :
 
+> **Statut de l'exemple (2026-12-30)** : `run` désigne ici l'ancienne route AST. `run-mir` est la commande cible, mais les effets réseau ne sont pas encore validés dans l'interpréteur MIR.
+
     $ ./zig-out/bin/heaven run serve.hvn
     # attendre ~8 secondes (chargement des modules std)
     # puis dans un autre terminal :

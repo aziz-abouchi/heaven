@@ -74,10 +74,12 @@ Sélection **explicite** : flag compile-time + profil runtime.
 **État du chantier MIR** : le lowering racine partagé est livré dans
 `src/commands/mir_lower.zig` et sert à `compile-qbe`, `compile-wasm`
 et `run-mir`. L'interpréteur MIR autonome est dans
-`src/core/mir/interp.zig`. En revanche, `heaven run` conserve encore
-l'interpréteur AST : l'unification de toutes les voies d'exécution
-reste un objectif, pas un état achevé. Les générateurs C/JS/LaTeX
-restent des chemins distincts depuis Expr.
+`src/core/mir/interp.zig`. `run-mir` est la commande publique canonique
+cible et doit remplacer `run`. Sur le `main` audité, `run` existe encore
+comme route AST historique ; son retrait CLI et la migration de ses
+consommateurs restent à faire. L'AST ne doit subsister que comme frontend
+et oracle de test temporaire, jamais comme fallback de production.
+Les générateurs C/JS/LaTeX restent des chemins distincts depuis Expr.
 
 ## 6. Matrice de couverture MIR
 
@@ -119,10 +121,7 @@ matrice est la mesure réelle.
 ## 8. Coordination et limites
 
 Les jalons historiques ci-dessus documentent les étapes déjà réalisées.
-Le plan Leibniz-MIR du 2026-11-30 fixe la convergence progressive vers
-un chemin d'exécution commun. P1 (lowering racine partagé) et
-l'interpréteur `run-mir` sont livrés ; les étapes suivantes restent
-à vérifier dans `docs/spec/_leibniz_mir_plan.md`.
+Le plan Leibniz-MIR fixe `run-mir` comme unique commande publique d'exécution cible ; P1 (lowering racine partagé) et l'interpréteur MIR sont livrés. Le retrait de la route AST `run`, la migration des consommateurs et la parité complète restent à vérifier dans `docs/spec/_leibniz_mir_plan.md`.
 
 Frontière du fuel Engine (2026-12-11) : `Heaven.evaluateExpr()` entre
 désormais dans l'évaluation via `Engine.eval()`, ce qui conserve le fuel

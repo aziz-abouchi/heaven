@@ -138,9 +138,13 @@ Workaround : `dispatch_from` (pur). Dette STATUS.md:303.
 
 ## C. Test runner
 
-### G.16 — `heaven run` exécute UN test
+### G.16 — Ancienne route AST `heaven run` (historique)
 
-    $ heaven run tests/foo.hvn   # 1 test
+> Cette astuce décrit l'ancien évaluateur AST. La migration vers `run-mir`
+> n'est pas terminée pour les blocs de tests ; utiliser `heaven test` pour
+> exécuter la suite de tests.
+
+    $ heaven run tests/foo.hvn   # comportement historique : 1 test
     $ heaven test tests/foo.hvn  # tous
 
 ### G.17 — Un fichier par test quand ils interagissent
