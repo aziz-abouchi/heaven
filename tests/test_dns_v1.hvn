@@ -54,3 +54,45 @@ test "dns_ancount": (D.dns_ancount (dns_fake 0)) == 1
 test "dns_question_end": (D.dns_question_end (dns_fake 0)) == 23
 test "dns_first_a_ip": (D.dns_first_a_ip (dns_fake 0)) == 1572395042
 
+
+-- Malformed packet fixtures. The parser must reject before any out-of-bounds read.
+dns_short _ = (string_substring (dns_fake 0) 0 8)
+
+dns_bad_qname _ =
+  let buf = (raw_alloc 13) in
+  let _ = (poke_byte buf 4 0) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 12 64) in
+  (string_of_bytes buf 13)
+
+dns_no_answers _ =
+  let buf = (raw_alloc 39) in
+  let _ = (poke_byte buf 0 18) in
+  let _ = (poke_byte buf 1 52) in
+  let _ = (poke_byte buf 2 129) in
+  let _ = (poke_byte buf 3 128) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 7 0) in
+  let _ = (poke_byte buf 12 1) in
+  let _ = (poke_byte buf 13 97) in
+  let _ = (poke_byte buf 14 3) in
+  let _ = (poke_byte buf 15 99) in
+  let _ = (poke_byte buf 16 111) in
+  let _ = (poke_byte buf 17 109) in
+  let _ = (poke_byte buf 18 0) in
+  let _ = (poke_byte buf 20 1) in
+  let _ = (poke_byte buf 22 1) in
+  (string_of_bytes buf 39)
+
+dns_wrong_type _ =
+  let buf = (raw_alloc 39) in
+  let src = (string_ptr (dns_fake 0)) in
+  let _ = (mem_copy buf src 39) in
+  let _ = (poke_byte buf 26 28) in
+  (string_of_bytes buf 39)
+
+test "dns rejects short header": D.dns_first_a_ip (dns_short 0) == (0 - 1)
+test "dns rejects oversized qname label": D.dns_first_a_ip (dns_bad_qname 0) == (0 - 1)
+test "dns rejects zero answers": D.dns_first_a_ip (dns_no_answers 0) == (0 - 1)
+test "dns rejects non A answer": D.dns_first_a_ip (dns_wrong_type 0) == (0 - 1)
+test "dns rejects truncated A rdata": D.dns_first_a_ip (string_substring (dns_fake 0) 0 36) == (0 - 1)
