@@ -17,6 +17,9 @@ pub const Actor = struct {
     lifecycle: Lifecycle,
     mailbox: Mailbox,
     priority: u8 = 128,
+    /// Serializes lifecycle transitions with mailbox admission. Actor methods are
+    /// safe to call concurrently; direct access to the public mailbox is not.
+    mutex: std.Thread.Mutex = .{},
 
     pub fn init(
         allocator: std.mem.Allocator,
@@ -38,35 +41,53 @@ pub const Actor = struct {
         };
     }
 
+    /// The caller must stop and join all users before deinit. A mutex cannot
+    /// make reclamation safe while other threads still hold an Actor pointer.
     pub fn deinit(self: *Actor) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         self.mailbox.deinit();
     }
 
-    pub fn state(self: *const Actor) ActorState {
+    pub fn state(self: *Actor) ActorState {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return self.lifecycle.state;
     }
 
     pub fn start(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.start();
     }
 
     pub fn run(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.run();
     }
 
     pub fn block(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.block();
     }
 
     pub fn resumeActor(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.resumeActor();
     }
 
     pub fn stop(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.stop();
     }
 
     pub fn fail(self: *Actor) !void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         try self.lifecycle.fail();
     }
 
@@ -75,6 +96,8 @@ pub const Actor = struct {
         sender: ?ActorId,
         payload: []const u8,
     ) !mailbox_mod.MessageId {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         if (self.lifecycle.isTerminal()) return error.ActorTerminated;
         return self.mailbox.send(sender, payload);
     }
@@ -91,31 +114,45 @@ pub const Actor = struct {
         sender: ?ActorId,
         payload: []u8,
     ) !mailbox_mod.MessageId {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         if (self.lifecycle.isTerminal()) return error.ActorTerminated;
         return self.mailbox.sendOwned(sender, payload);
     }
 
-    pub fn hasWork(self: *const Actor) bool {
+    pub fn receive(self: *Actor) !mailbox_mod.Message {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        return self.mailbox.receive();
+    }
+
+    pub fn hasWork(self: *Actor) bool {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return !self.mailbox.isEmpty();
     }
 
-    pub fn mailboxLen(self: *const Actor) usize {
+    pub fn mailboxLen(self: *Actor) usize {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return self.mailbox.len();
     }
 
     pub fn makeTask(
-        self: *const Actor,
+        self: *Actor,
         task_id: u64,
     ) Task {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return .{
             .id = task_id,
             .actor_id = self.id,
             .priority = self.priority,
             .state = switch (self.lifecycle.state) {
                 .created => .blocked,
-                .ready => if (self.hasWork()) .ready else .blocked,
+                .ready => if (!self.mailbox.isEmpty()) .ready else .blocked,
                 .running => .running,
-                .blocked => if (self.hasWork()) .ready else .blocked,
+                .blocked => if (!self.mailbox.isEmpty()) .ready else .blocked,
                 .stopped => .finished,
                 .failed => .cancelled,
             },
@@ -216,7 +253,7 @@ test "actor — sendOwned transfers payload ownership without copying" {
     _ = try actor.sendOwned(3, payload);
 
     try std.testing.expectEqual(@as(usize, 1), actor.mailboxLen());
-    const message = try actor.mailbox.receive();
+    const message = try actor.receive();
     defer std.testing.allocator.free(message.payload);
     try std.testing.expectEqualStrings("owned-payload", message.payload);
     try std.testing.expect(message.payload.ptr == original_ptr);
