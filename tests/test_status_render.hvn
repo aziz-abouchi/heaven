@@ -88,3 +88,57 @@ test "status schema helper accepts valid fields":
   SR.status_document_valid_updated
     (J.JStr "2026-12-31")
     (J.JArr J.JVNil) == true
+
+status_raw_valid =
+  (J.JObj
+    (J.JPCons (J.JPair "level" (J.JNum 2))
+      (J.JPCons (J.JPair "kind" (J.JStr "raw"))
+        (J.JPCons (J.JPair "title" (J.JStr "Raw"))
+          (J.JPCons (J.JPair "content" (J.JStr "text")) J.JPNil)))))
+
+status_raw_missing_content =
+  (J.JObj
+    (J.JPCons (J.JPair "level" (J.JNum 2))
+      (J.JPCons (J.JPair "kind" (J.JStr "raw"))
+        (J.JPCons (J.JPair "title" (J.JStr "Raw")) J.JPNil))))
+
+status_table_valid =
+  (J.JObj
+    (J.JPCons (J.JPair "level" (J.JNum 2))
+      (J.JPCons (J.JPair "kind" (J.JStr "table"))
+        (J.JPCons (J.JPair "title" (J.JStr "Table"))
+          (J.JPCons (J.JPair "n_cols" (J.JNum 4))
+            (J.JPCons (J.JPair "features"
+              (J.JArr
+                (J.JVCons
+                  (J.JObj
+                    (J.JPCons (J.JPair "name" (J.JStr "Feature"))
+                      (J.JPCons (J.JPair "tier" (J.JStr "stable"))
+                        (J.JPCons (J.JPair "proof" (J.JStr "test"))
+                          (J.JPCons (J.JPair "limit" (J.JStr "none")) J.JPNil)))))
+                  J.JVNil))) J.JPNil))))))
+
+status_table_bad_feature =
+  (J.JObj
+    (J.JPCons (J.JPair "level" (J.JNum 2))
+      (J.JPCons (J.JPair "kind" (J.JStr "table"))
+        (J.JPCons (J.JPair "title" (J.JStr "Table"))
+          (J.JPCons (J.JPair "n_cols" (J.JNum 4))
+            (J.JPCons (J.JPair "features"
+              (J.JArr
+                (J.JVCons
+                  (J.JObj
+                    (J.JPCons (J.JPair "tier" (J.JStr "stable"))
+                      (J.JPCons (J.JPair "proof" (J.JStr "test"))
+                        (J.JPCons (J.JPair "limit" (J.JStr "none")) J.JPNil))))
+                  J.JVNil))) J.JPNil))))))
+
+test "status nested validator accepts valid raw section": SR.status_section_valid status_raw_valid == true
+test "status nested validator rejects raw section without content": SR.status_section_valid status_raw_missing_content == false
+test "status nested validator accepts valid table feature": SR.status_section_valid status_table_valid == true
+test "status nested validator rejects malformed table feature": SR.status_section_valid status_table_bad_feature == false
+test "status document rejects malformed nested section":
+  SR.status_document_valid
+    (J.JObj
+      (J.JPCons (J.JPair "updated" (J.JStr "2026-12-31"))
+        (J.JPCons (J.JPair "sections" (J.JArr (J.JVCons status_raw_missing_content J.JVNil))) J.JPNil))) == false
