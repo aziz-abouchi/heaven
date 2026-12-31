@@ -676,6 +676,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "mir", .module = mir_mod },
+            .{ .name = "platform", .module = platform_mod },
         },
     });
 
