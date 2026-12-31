@@ -57,9 +57,6 @@ fn collectUnresolvedCalls(root: *const MirFunction, out: *std.AutoHashMap(u32, v
     }
 }
 
-/// C1 : table des fonctions referencees (indices de `fn_ref`), posee par emitQbeLoop pour emitInstr.
-threadlocal var qbe_ftab: []const u32 = &.{};
-
 pub fn emitQbe(allocator: std.mem.Allocator, root: *const MirFunction) ![]u8 {
     return emitQbeLoop(allocator, root, 1);
 }
@@ -87,8 +84,6 @@ pub fn emitQbeLoop(
 
     const ftab = try @constCast(root).collectFtab(allocator);
     defer allocator.free(ftab);
-    qbe_ftab = ftab;
-    defer qbe_ftab = &.{};
 
     var buf: std.ArrayList(u8) = .empty;
     errdefer buf.deinit(allocator);
@@ -140,7 +135,7 @@ pub fn emitQbeLoop(
 
 
 
-        try emitBody(w, &def.fn_mir, def.param_regs, sym);
+        try emitBody(w, &def.fn_mir, def.param_regs, sym, ftab);
         try w.writeAll("}\n");
     }
 
@@ -445,7 +440,7 @@ pub fn emitQbeLoop(
         );
     }
     try w.writeAll("function l $heaven_main() {\n");
-    try emitBody(w, root, null, null);
+    try emitBody(w, root, null, null, ftab);
     try w.writeAll("}\n");
 
     // G.33 fix : @argv peut être dans une fn user. Scanner fn_defs.
@@ -700,7 +695,7 @@ fn detectTailPairs(root: *const MirFunction, alloc: std.mem.Allocator) ![]TailPa
     return pairs.toOwnedSlice(alloc);
 }
 
-fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym: ?u32) !void {
+fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym: ?u32, ftab: []const u32) !void {
     if (f.blocks.items.len == 0) {
         try w.writeAll("    ret 0\n");
         return;
@@ -810,7 +805,7 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
     }
 }
 
-fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype, string_owner: ?u32) !void {
+fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype, string_owner: ?u32, ftab: []const u32) !void {
     switch (inst) {
         .const_int => |c| try w.print("    %r{d} =l copy {d}\n", .{ c.dest, c.value }),
         .const_str => |c| {
@@ -862,7 +857,7 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype, string_owner: ?
             try w.writeAll(")\n");
         },
         .fn_ref => |c| {
-            const idx = std.mem.indexOfScalar(u32, qbe_ftab, c.name) orelse return error.UnsupportedCall;
+            const idx = std.mem.indexOfScalar(u32, ftab, c.name) orelse return error.UnsupportedCall;
             try w.print("    %r{d} =l copy {d}\n", .{ c.dest, idx });
         },
         .call_indirect => |c| {
