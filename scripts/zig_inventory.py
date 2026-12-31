@@ -14,6 +14,9 @@ IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)')
 REFERENCE_PATTERNS = (
     ("zig_command", re.compile(r"(?<![\w./-])(?:zig|zig\.exe)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_setup", re.compile(r"(?:setup-zig|ZIG_VERSION|ZIG_SHA256|ziglang/zig)")),
+    ("zig_variable_command", re.compile(r"(?:\$\{?ZIG\}?|%ZIG%)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\\b")),
+    ("zig_env_assignment", re.compile(r"\bZIG\s*=\s*(?:zig|[^\s]+/zig)(?:\.exe)?\b")),
+    ("tree_sitter_zig_grammar", re.compile(r"tree[-_]sitter[-_]zig")),
     ("zig_build_file", re.compile(r"(?<![\w.-])build\.zig(?:\.zon)?")),
     ("zig_cache_or_output", re.compile(r"(?:\.zig-cache|zig-out|zig-cache)")),
     ("zig_source_path", re.compile(r"(?<![\w./-])[\w./-]+\.zig\b")),
@@ -38,6 +41,8 @@ def classify_source(path: str) -> str:
     return "other_zig"
 
 def classify_reference(path: str) -> str:
+    if "tree-sitter-zig" in path or "tree_sitter_zig" in path:
+        return "syntax_tooling_not_compiler"
     if path.startswith("docs/") or path.lower().endswith((".md", ".rst", ".txt")):
         return "historical_or_normative_documentation"
     if path.startswith(".github/workflows/"):
