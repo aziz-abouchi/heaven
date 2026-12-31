@@ -151,7 +151,9 @@ La distribution OTP reste différée selon D15. Le transport P2P ne signifie pas
 
 Cette architecture décrit les invariants et les contrats à atteindre. Les issues ne sont pas des preuves d'implémentation.
 
-| Domaine | État de référence au 2026-12-29 | Suivi |
+**Borne temporelle :** le tableau ci-dessous est un instantané historique audité au 2026-12-29, conservé pour la traçabilité. Il ne constitue pas un état courant au 2026-12-31. Pour décider si une capacité est disponible aujourd'hui, vérifier `docs/STATUS.md`, les sources et les tests sur le HEAD visé. Les lignes mentionnant VESSEL décrivent le démarrage historique et ne valident pas son maintien : son retrait reste suivi par #1019.
+
+| Domaine | État de référence au 2026-12-29 (historique) | Suivi |
 |---|---|---|
 | Hab / Web IDE | Framework et prototype navigateur partiels ; renderer et imports WASM limités | #660, #704 |
 | Service natif | Chemin `--http-serve` existe ; VESSEL encore utilisé dans le démarrage historique | #654, #663, #664 |
