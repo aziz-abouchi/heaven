@@ -8,7 +8,7 @@
 
 Cet instantané complète les entrées historiques ci-dessous ; il ne les réécrit pas rétroactivement. Les preuves sont attachées aux SHA et workflows cités.
 
-- **Main contrôlé** : `9d9a8b32d4498a6e080f7531bd73865b000d1d6b` (merge de #1024). La CI principale (run `52976764896`, workflow #6327 : `build-and-test`, `static-contracts`, `vfs-manifest`) est verte ; les workflows Book/WASM REPL (`52976764977`) et intégrité des liens (`52976764915`) sont également verts sur le HEAD contrôlé.
+- **Main contrôlé** : `c500116c7f8590290a870616e5b5cbc2f58ef05f` (merge de #1050). Au contrôle : CI principale `52998042163` encore en cours (`static-contracts` et `vfs-manifest` réussis, `build-and-test` en cours) ; déploiement Book/WASM REPL `52998042173` réussi. Ne pas présenter la CI complète comme verte avant la fin du run.
 - **Zig** : toujours requis. La CI installe le toolchain Zig et s'en sert pour les builds natif/WASM. Le désengagement n'est pas réalisé ; #992 reste P0, Z0–Z5 ne sont pas clos.
 - **Exécution MIR** : le CLI `heaven run` conserve le chemin AST ; `--mir-interp` et `run-mir` utilisent le chemin MIR. Le chemin MIR unique par défaut n'est pas livré (#1013).
 - **Self-hosting** : les prototypes Heaven-native/QBE ne constituent pas encore un compilateur complet capable de reconstruire la toolchain depuis un bootstrap Stage 0 puis Stage 1/2.
