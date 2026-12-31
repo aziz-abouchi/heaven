@@ -63,6 +63,9 @@ try {
   assert.equal(await editor.inputValue(), localSource, 'local import must populate only the scratch editor');
   assert.match(await page.locator('#editor-state').innerText(), /Imported locally: imported.hvn/);
   assert.doesNotMatch(await page.locator('#editor-state').innerText(), /Modified locally/, 'a successful import establishes a clean scratch baseline');
+  const modifiedSource = localSource + '-- unsaved edit\n';
+  await editor.fill(modifiedSource);
+  assert.match(await page.locator('#editor-state').innerText(), /Modified locally/);
 
   await page.locator('#local-file').setInputFiles({
     name: 'invalid.hvn',
@@ -70,7 +73,8 @@ try {
     buffer: Buffer.from([0xff, 0xfe]),
   });
   assert.match(await page.locator('#editor-state').innerText(), /valid UTF-8/, 'invalid UTF-8 must be rejected');
-  assert.equal(await editor.inputValue(), localSource, 'failed import must not destroy the current scratch buffer');
+  assert.equal(await editor.inputValue(), modifiedSource, 'failed import must not destroy the current scratch buffer');
+  assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'failed import must preserve the dirty-state warning');
 
   await page.locator('#local-file').setInputFiles({
     name: 'oversized.hvn',
@@ -78,7 +82,8 @@ try {
     buffer: Buffer.alloc(1048577, 0x61),
   });
   assert.match(await page.locator('#editor-state').innerText(), /maximum local file size is 1 MiB/, 'oversized local files must be rejected');
-  assert.equal(await editor.inputValue(), localSource, 'oversized import must not destroy the current scratch buffer');
+  assert.equal(await editor.inputValue(), modifiedSource, 'oversized import must not destroy the current scratch buffer');
+  assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'oversized import must preserve the dirty-state warning');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export scratch' }).click();
@@ -86,9 +91,9 @@ try {
   assert.equal(download.suggestedFilename(), 'scratch.hvn');
   const downloadPath = await download.path();
   assert.ok(downloadPath);
-  assert.equal(await readFile(downloadPath, 'utf8'), localSource, 'export must preserve the exact scratch contents');
+  assert.equal(await readFile(downloadPath, 'utf8'), modifiedSource, 'export must preserve the exact scratch contents');
   assert.match(await page.locator('#editor-state').innerText(), /Exported locally/, 'successful export must clear the modified status');
-  await editor.fill(localSource + '-- edited after export\n');
+  await editor.fill(modifiedSource + '-- edited after export\n');
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'editing after export must mark the new baseline as modified');
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
