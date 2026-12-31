@@ -56,9 +56,11 @@ array_resize_valid old_ptr len old_cap new_cap =
   (MkArray new_ptr new_len new_cap)
 
 array_resize (MkArray old_ptr len old_cap) new_cap =
-  (if (array_capacity_valid new_cap)
-    (array_resize_valid old_ptr len old_cap new_cap)
-    (MkArray old_ptr len old_cap))
+  (if (= new_cap old_cap)
+    (MkArray old_ptr len old_cap)
+    (if (array_capacity_valid new_cap)
+      (array_resize_valid old_ptr len old_cap new_cap)
+      (MkArray old_ptr len old_cap)))
 
 -- push_do : ecrit v en position len (assume len < cap).
 array_push_do (MkArray ptr len cap) v =
