@@ -43,6 +43,8 @@ jobs:
         run: node --test tests/web/test_legacy_http_retired.mjs
       - name: Check WASM host ABI inventory against Zig externs
         run: node tests/wasm_host_abi_contract.js
+      - name: Test WASM VFS empty-file and missing-path distinction
+        run: node --test tests/wasm_vfs_empty_file.js
       - name: Test fail-closed Heaven browser runner
         run: node --test tests/web/test_heaven_runner.mjs
       - name: Check Hab Web Components adapter contract

@@ -31,7 +31,11 @@ wasm_entry_process_input est également déclaré extern dans le fichier, mais s
 
 Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`, mais retournent immédiatement 0 sauf si l'hôte embarquant définit explicitement `globalThis.heavenHostCapabilities.localLlmQuery = true` avant l'initialisation du runtime. Le manifeste classe cette opération en `network.local_llm.query` et impose l'opt-in hôte ; l'API synchrone reste legacy et devra être remplacée par une API asynchrone/annulable. `send_proof_response` est implémenté dans `repl.html` mais reste un stub dans `repl-frame.html`. `send_work_steal_response` est déclaré dans `handlers.zig`, sans adaptateur identifié dans ces deux hôtes. Le statut est donc attaché à chaque hôte, et non réduit à un booléen global. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
 
-## 3. Écart entre hôtes existants
+## 3. Encodage VFS des fichiers vides
+
+The browser VFS host import `js_vfs_read_file` returns `0` only when a path is absent. A present file is encoded as `byte_length + 1`, so an empty file returns `1` and is not confused with a missing path. The Zig side decodes this representation before allocation and applies the caller's maximum-size bound in both `fs.readFileAlloc` and `Dir.readFileAlloc`. `js_vfs_copy_buffer` still receives the actual byte length, not the encoded value.
+
+## 4. Écart entre hôtes existants
 
 Les hôtes ne présentent pas le même contrat :
 
@@ -46,7 +50,7 @@ Le fallback évite parfois un LinkError mais masque les imports manquants et peu
 Le fichier hab_runtime.js est actuellement un pont vers l'évaluateur Heaven embarqué en WASM : il écrit des expressions et les fait évaluer par le moteur. Il ne doit pas être présenté comme un runtime d'application compilée depuis une MIR JavaScript.
 Deux fonctions locales du namespace js_env méritent une distinction : js_env.js_performance_now retourne 0.0, et js_env.js_broadcast_proof_request est un no-op. Elles ne sont pas des déclarations extern supplémentaires du catalogue, mais elles peuvent diverger des adaptateurs JS explicites et ne doivent pas être décrites comme des capabilities navigateur effectives.
 
-## 4. Contrat cible
+## 5. Contrat cible
 
 Chaque import hôte doit déclarer :
 - nom exact et module WASM ;
@@ -60,7 +64,7 @@ Chaque import hôte doit déclarer :
 
 Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jamais être confondu avec une implémentation réelle. Une fonction absente doit faire échouer l'instanciation ou produire un diagnostic explicite, jamais être inventée par un Proxy permissif.
 
-## 5. Sécurité et propriété
+## 6. Sécurité et propriété
 
 - Vérifier ptr + len sans overflow et contre memory.buffer.byteLength avant toute vue typée.
 - Borner les tailles de messages, fichiers, files et chaînes.
@@ -72,7 +76,7 @@ Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jama
 - Distinguer une fonction no-op d'une capability effectivement disponible.
 - Révoquer les callbacks et fermer les canaux lorsque le scope ou le composant est détruit.
 
-## 6. Jalons
+## 7. Jalons
 
 | Jalon | Sortie | Critère de sortie |
 |---|---|---|
@@ -83,7 +87,7 @@ Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jama
 | ABI-4 | capabilities et cancellation | permissions minimales, fermeture et erreurs testées |
 | ABI-5 | convergence Hab/River | scopes, métriques, traces, tests navigateur et budgets |
 
-## 7. Vérification actuellement ajoutée
+## 8. Vérification actuellement ajoutée
 
 tests/wasm_host_abi_contract.js compare l'ensemble des déclarations extern de wasm32_freestanding.zig avec le manifeste JSON, vérifie les modules, les adaptateurs REPL explicites et le symbole de linkage interne. tests/wasm_host_abi_artifact.js inspecte ensuite WebAssembly.Module.imports() sur zig-out/bin/heaven-freestanding.wasm après build.sh et refuse tout import de fonction ou import non-fonction non catalogué.
 
