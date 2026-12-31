@@ -63,6 +63,47 @@ try {
   assert.equal(await editor.inputValue(), localSource, 'local import must populate only the scratch editor');
   assert.match(await page.locator('#editor-state').innerText(), /Imported locally: imported.hvn/);
   assert.doesNotMatch(await page.locator('#editor-state').innerText(), /Modified locally/, 'a successful import establishes a clean scratch baseline');
+
+  await page.evaluate(() => {
+    const original = File.prototype.arrayBuffer;
+    const pending = new Map();
+    File.prototype.arrayBuffer = function () {
+      const name = this.name;
+      return new Promise((resolve, reject) => pending.set(name, async () => {
+        try { resolve(await original.call(this)); } catch (error) { reject(error); }
+      }));
+    };
+    window.__studioPendingImports = pending;
+    window.__studioRestoreArrayBuffer = () => { File.prototype.arrayBuffer = original; };
+  });
+  await page.locator('#local-file').setInputFiles({
+    name: 'older.hvn',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('fn older = 1', 'utf8'),
+  });
+  await page.waitForFunction(() => window.__studioPendingImports?.has('older.hvn'));
+  await page.locator('#local-file').setInputFiles({
+    name: 'newer.hvn',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('fn newer = 2', 'utf8'),
+  });
+  await page.waitForFunction(() => window.__studioPendingImports?.has('newer.hvn'));
+  await page.evaluate(async () => window.__studioPendingImports.get('newer.hvn')());
+  await page.waitForFunction(() => document.querySelector('#source').value === 'fn newer = 2');
+  await page.evaluate(async () => window.__studioPendingImports.get('older.hvn')());
+  assert.equal(await editor.inputValue(), 'fn newer = 2', 'a slower earlier import must not overwrite the latest selected file');
+  assert.match(await page.locator('#editor-state').innerText(), /Imported locally: newer.hvn/, 'the latest import must retain its status message');
+  await page.evaluate(() => {
+    window.__studioRestoreArrayBuffer();
+    delete window.__studioPendingImports;
+    delete window.__studioRestoreArrayBuffer;
+  });
+  await page.locator('#local-file').setInputFiles({
+    name: 'imported.hvn',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(localSource, 'utf8'),
+  });
+  assert.equal(await editor.inputValue(), localSource, 'the scratch baseline must be restored after the import race test');
   const modifiedSource = localSource + '-- unsaved edit\n';
   await editor.fill(modifiedSource);
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/);
