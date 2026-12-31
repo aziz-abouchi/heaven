@@ -61,19 +61,24 @@ render_feature_table_width section _ =
 render_raw_section section = (cat3 (field_str section "content") "\n" "")
 
 render_table_section section =
-  (render_table_leading section (field_str section "leading_text"))
-render_table_leading section leading =
-  (cat5
-    (if (= leading "") then "" else (cat3 leading "\n\n" ""))
-    (render_table_body section)
-    (if (= (J.jv_len (J.json_as_arr_finish (J.JOk (field section "features") 0))) 0) then "\n" else "")
-    (field_str section "trailing_text")
-    (if (= (field_str section "trailing_text") "") then "" else "\n\n"))
-
-render_table_body section =
   (if (= (J.jv_len (J.json_as_arr_finish (J.JOk (field section "features") 0))) 0)
     "(pas de tableau)\n"
-    (render_feature_table section))
+    (render_table_nonempty section))
+
+render_table_nonempty section =
+  (cat4
+    (render_table_leading section (field_str section "leading_text"))
+    (render_feature_table section)
+    "\n"
+    (render_table_trailing section))
+
+render_table_leading section leading =
+  (if (= leading "") then "" else (cat3 leading "\n\n" ""))
+
+render_table_trailing section =
+  (if (= (field_str section "trailing_text") "")
+    ""
+    (cat3 (field_str section "trailing_text") "\n\n" ""))
 
 render_section section =
   (cat4
