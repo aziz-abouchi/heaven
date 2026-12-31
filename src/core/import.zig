@@ -59,21 +59,30 @@ pub fn resolveImportPath(allocator: std.mem.Allocator, path: []const u8) error{N
         } else |_| {}
 
         // 2. HEAVEN_PATH
-        const env_val = try platform.getenvOwned(allocator, "HEAVEN_PATH") orelse return error.NotFound;
-        defer allocator.free(env_val);
-        var it = std.mem.splitScalar(u8, env_val, ':');
-        while (it.next()) |dir| {
-            if (dir.len == 0) continue;
-            const candidate = try platform.fs.path.join(allocator, &.{ dir, path });
-            if (platform.fs.cwd().openFile(candidate, .{})) |f| {
-                f.close();
-                return candidate;
-            } else |_| {
-                allocator.free(candidate);
-            }
-        }
-        return error.NotFound;
+        const env_val = try platform.getenvOwned(allocator, "HEAVEN_PATH");
+        defer if (env_val) |value| allocator.free(value);
+        return resolveImportPathFromEnv(allocator, path, env_val);
     }
+
+fn resolveImportPathFromEnv(
+    allocator: std.mem.Allocator,
+    path: []const u8,
+    env_val: ?[]const u8,
+) error{NotFound, OutOfMemory}![]u8 {
+    const search_path = env_val orelse return error.NotFound;
+    var it = std.mem.splitScalar(u8, search_path, ':');
+    while (it.next()) |dir| {
+        if (dir.len == 0) continue;
+        const candidate = try platform.fs.path.join(allocator, &.{ dir, path });
+        if (platform.fs.cwd().openFile(candidate, .{})) |f| {
+            f.close();
+            return candidate;
+        } else |_| {
+            allocator.free(candidate);
+        }
+    }
+    return error.NotFound;
+}
 
 
 pub fn evalImport(heaven: anytype, src: []const u8) ImportError![]u8 {
@@ -445,4 +454,27 @@ test "resolveImportPath -- returns NotFound when the relative path is absent" {
         error.NotFound,
         resolveImportPath(allocator, "definitely_missing_heaven_module_xyz.hvn"),
     );
+}
+
+test "resolveImportPath -- searches explicit HEAVEN_PATH without mutating process environment" {
+    const allocator = std.testing.allocator;
+    const tmp_dir_name = ".tmp_import_heaven_path_test";
+    platform.fs.cwd().makePath(tmp_dir_name) catch |err| switch (err) {
+        error.PathAlreadyExists => {},
+        else => return err,
+    };
+    defer platform.fs.cwd().deleteTree(tmp_dir_name) catch {};
+
+    const mod_rel = "sample_mod.hvn";
+    const mod_full = try platform.fs.path.join(allocator, &.{ tmp_dir_name, mod_rel });
+    defer allocator.free(mod_full);
+    {
+        const file = try platform.fs.cwd().createFile(mod_full, .{});
+        defer file.close();
+        try file.writeAll("fn id(x) = x\n");
+    }
+
+    const resolved = try resolveImportPathFromEnv(allocator, mod_rel, tmp_dir_name);
+    defer allocator.free(resolved);
+    try std.testing.expectEqualStrings(mod_full, resolved);
 }
