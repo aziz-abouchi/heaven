@@ -174,64 +174,163 @@ pub const MirFunction = struct {
         return &self.fn_defs;
     }
 
+    fn sccSymbolLessThan(_: void, a: u32, b: u32) bool {
+        return a < b;
+    }
+
+    fn sccMembersLessThan(_: void, a: []const u32, b: []const u32) bool {
+        return a[0] < b[0];
+    }
+
+    const SccDfsFrame = struct {
+        vertex: usize,
+        next_edge: usize,
+    };
+
+    /// Retourne les composantes fortement connexes de taille >= 2 dans
+    /// le graphe des appels terminaux eligibles.
+    ///
+    /// Construction sparse en un passage des blocs MIR, puis Kosaraju
+    /// iteratif: O(B + V log V + E) en temps attendu, O(V + E) en espace.
+    /// B est le nombre de blocs MIR inspectes. Le tri des symboles et des
+    /// resultats garantit une sortie stable; les aretes restent non triees.
+    /// Aucun tri par sommet ni matrice V*V n'est necessaire.
     pub fn findTailSCCs(self: *MirFunction, allocator: std.mem.Allocator) ![]const []const u32 {
         var syms: std.ArrayListUnmanaged(u32) = .{};
         defer syms.deinit(allocator);
         var it = self.fn_defs.keyIterator();
         while (it.next()) |k| try syms.append(allocator, k.*);
+        std.mem.sort(u32, syms.items, {}, sccSymbolLessThan);
+
         const n = syms.items.len;
         if (n == 0) return allocator.alloc([]const u32, 0);
 
-        const edge = try allocator.alloc(bool, n * n);
-        defer allocator.free(edge);
-        @memset(edge, false);
-        for (syms.items, 0..) |a, i| {
-            const def_a = self.fn_defs.get(a) orelse continue;
-            for (syms.items, 0..) |b, j| {
-                if (i == j) continue;
-                if (hasTailCallTo(&def_a.fn_mir, b)) edge[i * n + j] = true;
+        var symbol_index = std.AutoHashMap(u32, usize).init(allocator);
+        defer symbol_index.deinit();
+        try symbol_index.ensureTotalCapacity(@intCast(n));
+        for (syms.items, 0..) |sym, index| try symbol_index.put(sym, index);
+
+        const adjacency = try allocator.alloc(std.ArrayListUnmanaged(usize), n);
+        defer {
+            for (adjacency) |*edges| edges.deinit(allocator);
+            allocator.free(adjacency);
+        }
+        @memset(adjacency, .{});
+
+        // Preserve hasTailCallTo's exact eligibility rule, but scan each
+        // function once instead of rescanning it once per possible target.
+        for (syms.items, 0..) |sym, source| {
+            const def = self.fn_defs.get(sym) orelse continue;
+            for (def.fn_mir.blocks.items) |*block| {
+                if (block.instrs.items.len == 0) continue;
+                const call = switch (block.instrs.items[block.instrs.items.len - 1]) {
+                    .call_user => |value| value,
+                    else => continue,
+                };
+                const target = symbol_index.get(call.name) orelse continue;
+                if (target == source) continue; // Existing policy excludes self edges.
+                const eligible = switch (block.terminator) {
+                    .ret => |result| result == call.dest,
+                    .jump => |target_block| blk: {
+                        if (target_block >= def.fn_mir.blocks.items.len) break :blk false;
+                        const destination = &def.fn_mir.blocks.items[target_block];
+                        var only_phi = true;
+                        for (destination.instrs.items) |instruction| {
+                            if (instruction != .phi) {
+                                only_phi = false;
+                                break;
+                            }
+                        }
+                        break :blk only_phi and destination.terminator == .ret;
+                    },
+                    else => false,
+                };
+                if (eligible) try adjacency[source].append(allocator, target);
             }
+            // Duplicate edges are harmless for Kosaraju and avoid a per-node sort.
         }
 
-        for (0..n) |k| {
-            for (0..n) |i| {
-                if (!edge[i * n + k]) continue;
-                for (0..n) |j| {
-                    if (edge[k * n + j]) edge[i * n + j] = true;
+        const reverse = try allocator.alloc(std.ArrayListUnmanaged(usize), n);
+        defer {
+            for (reverse) |*edges| edges.deinit(allocator);
+            allocator.free(reverse);
+        }
+        @memset(reverse, .{});
+        for (adjacency, 0..) |edges, source| {
+            for (edges.items) |target| try reverse[target].append(allocator, source);
+        }
+        const visited = try allocator.alloc(bool, n);
+        defer allocator.free(visited);
+        @memset(visited, false);
+        const frames = try allocator.alloc(SccDfsFrame, n);
+        defer allocator.free(frames);
+        const finish_order = try allocator.alloc(usize, n);
+        defer allocator.free(finish_order);
+        var finish_len: usize = 0;
+
+        // First Kosaraju pass: iterative post-order DFS on the forward graph.
+        for (0..n) |root| {
+            if (visited[root]) continue;
+            var depth: usize = 1;
+            visited[root] = true;
+            frames[0] = .{ .vertex = root, .next_edge = 0 };
+            while (depth != 0) {
+                const frame = &frames[depth - 1];
+                const edges = adjacency[frame.vertex].items;
+                if (frame.next_edge < edges.len) {
+                    const child = edges[frame.next_edge];
+                    frame.next_edge += 1;
+                    if (!visited[child]) {
+                        visited[child] = true;
+                        frames[depth] = .{ .vertex = child, .next_edge = 0 };
+                        depth += 1;
+                    }
+                } else {
+                    finish_order[finish_len] = frame.vertex;
+                    finish_len += 1;
+                    depth -= 1;
                 }
             }
         }
 
-        const assigned = try allocator.alloc(bool, n);
-        defer allocator.free(assigned);
-        @memset(assigned, false);
-
+        // Second pass on the reverse graph. The explicit stack avoids
+        // recursion-depth failures for generated or adversarial call graphs.
+        @memset(visited, false);
+        var stack: std.ArrayListUnmanaged(usize) = .{};
+        defer stack.deinit(allocator);
         var sccs: std.ArrayListUnmanaged([]const u32) = .{};
         errdefer {
-            for (sccs.items) |sl| allocator.free(sl);
+            for (sccs.items) |members| allocator.free(members);
             sccs.deinit(allocator);
         }
-
-        for (0..n) |i| {
-            if (assigned[i]) continue;
+        var position = finish_len;
+        while (position != 0) {
+            position -= 1;
+            const root = finish_order[position];
+            if (visited[root]) continue;
+            stack.clearRetainingCapacity();
+            try stack.append(allocator, root);
+            visited[root] = true;
             var members: std.ArrayListUnmanaged(u32) = .{};
             defer members.deinit(allocator);
-            try members.append(allocator, syms.items[i]);
-            for (i + 1..n) |j| {
-                if (assigned[j]) continue;
-                if (edge[i * n + j] and edge[j * n + i]) {
-                    try members.append(allocator, syms.items[j]);
-                    assigned[j] = true;
+            while (stack.pop()) |vertex| {
+                try members.append(allocator, syms.items[vertex]);
+                for (reverse[vertex].items) |child| {
+                    if (visited[child]) continue;
+                    visited[child] = true;
+                    try stack.append(allocator, child);
                 }
             }
-            assigned[i] = true;
-            if (members.items.len >= 2) {
-                const copy = try allocator.alloc(u32, members.items.len);
-                @memcpy(copy, members.items);
-                try sccs.append(allocator, copy);
-            }
+            if (members.items.len < 2) continue;
+            std.mem.sort(u32, members.items, {}, sccSymbolLessThan);
+            const owned = try allocator.dupe(u32, members.items);
+            sccs.append(allocator, owned) catch |err| {
+                allocator.free(owned);
+                return err;
+            };
         }
 
+        std.mem.sort([]const u32, sccs.items, {}, sccMembersLessThan);
         return sccs.toOwnedSlice(allocator);
     }
 
