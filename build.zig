@@ -1944,6 +1944,16 @@ pub fn build(b: *std.Build) void {
         },
     }) });
 
+    const test_scope = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/compiler/scope.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "expr", .module = expr_mod }},
+    }) });
+    const run_test_scope = b.addRunArtifact(test_scope);
+    const test_scope_step = b.step("test-scope", "Run compiler scope tests");
+    test_scope_step.dependOn(&run_test_scope.step);
+
     // The legacy CLI/LSP Typer is imported by active command paths. Keep its
     // focused allocator-failure and arity regressions in the regular test graph.
     const test_typer = b.addTest(.{ .root_module = b.createModule(.{
@@ -2551,6 +2561,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_heaven_expr).step);
     test_step.dependOn(&b.addRunArtifact(test_types).step);
     test_step.dependOn(&run_test_typer.step);
+    test_step.dependOn(&run_test_scope.step);
     test_step.dependOn(&b.addRunArtifact(test_proof).step);
     test_step.dependOn(&b.addRunArtifact(test_skill).step);
     test_step.dependOn(&b.addRunArtifact(test_canon).step);
