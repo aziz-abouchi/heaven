@@ -328,3 +328,38 @@ encore l'ensemble de la réconciliation de la couche plateforme de main :
 les accès qui ont besoin de la valeur elle-même doivent migrer séparément vers
 un contrat explicite de propriété/allocateur. Compilation et tests croisés
 restent à exécuter ; ce changement n'est pas certifié par CI à ce stade.
+
+
+## Réconciliation effective de l'API plateforme (2026-12-31)
+
+La migration ne se limite plus à `hasEnvVar`. Les fichiers plateforme et les
+callsites non modifiés par la PR ont été portés depuis `main` afin de récupérer
+le contrat complet :
+
+- `getenvOwned(allocator, key) !?[]u8` pour une valeur dont l'appelant possède
+  explicitement la mémoire ;
+- `hasEnvVar(key) bool` pour les tests de présence ;
+- `getenvEquals(key, expected) !bool` pour les comparaisons sans exposer de
+  tampon temporaire ;
+- `getenvFlagEnabled(key) !bool` pour les drapeaux booléens.
+
+Les adaptateurs macOS, Linux et Windows exportent les quatre opérations ; les
+adaptateurs WASI et freestanding fournissent des stubs cohérents. Les callsites
+de `src/core/mir/compile.zig` et `src/core/mir_lower.zig` ont été alignés sur
+l'API de main. Les callsites de debug de `engine_expr.zig` et
+`expr_parser.zig` conservent les protections freestanding et les corrections
+propres à la branche, tout en utilisant `hasEnvVar`.
+
+Contrôle textuel post-migration : aucun appel `platform.getenv(...)` ne reste
+dans les fichiers contrôlés (`mir_qbe`, `mir/compile`, `mir_lower`,
+`engine_expr`, `expr_parser`). Ce contrôle n'est pas une compilation : les
+cibles Zig native, Windows, macOS, WASI et freestanding doivent encore être
+construites et testées.
+
+La frontière ABI reste un gap bloquant distinct : `extern_call` ne porte que
+nom, destination et registres d'arguments ; QBE traite encore les arguments
+comme des mots machine et spécialise seulement `strcmp` en retour C `int`.
+Les signatures externes et la signature attendue de `call_indirect` doivent
+être ajoutées au modèle MIR et propagées à travers clone, lifting, fusion,
+validation, interprète et tous les backends avant de prétendre à une parité
+complète. Aucun type ABI ne doit être deviné dans l'émetteur QBE.
