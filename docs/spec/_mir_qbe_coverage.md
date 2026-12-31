@@ -1,6 +1,6 @@
 # MIR → QBE : matrice de couverture exhaustive
 
-> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, audit source effectué au HEAD `1bd3f42d5919e7fd6878e0d30749dfe1eacfe53d` (31 décembre 2026).
+> État de référence : branche `chore/dismantle-vessel-phase3-2026-12-31`, dernière relecture source au HEAD `b3af7a0f77ffd397353855d9a4b102de6d4f3072` (31 décembre 2026). Les statuts d'exécution et de CI doivent être vérifiés séparément sur ce HEAD.
 > Cette matrice décrit les variantes de `src/core/mir/types.zig` et les responsabilités de `src/backend/mir_qbe.zig`. Une capacité n'est « couverte » que si le pont la transporte sans perte, Heaven l'émet, QBE la valide et un test différentiel vérifie son comportement.
 
 ## Inventaire MIR
@@ -167,3 +167,29 @@ Les commits `7341a6bd` et `3f2e7f3d` retirent la variable `threadlocal qbe_ftab`
 Cela supprime un état implicite partagé entre invocations sur un même thread et évite qu'une émission imbriquée/réentrante remplace la table utilisée par l'émission en cours. Cela améliore aussi l'isolation entre threads, sous réserve que les objets MIR fournis soient eux-mêmes immuables pendant l'émission. La table est triée et dédupliquée par `collectFtab`, puis utilisée pour encoder les indices de `fn_ref`.
 
 Le contrôle dynamique de l'adresse de closure (minimum 24 octets dans le heap Heaven), de la borne de table et de l'arité est désormais émis par QBE. La validation par le parseur QBE et l'exécution native restent à démontrer.
+
+
+## Audit complémentaire des contrats de types et de l'ABI au HEAD b3af7a0f
+
+La relecture de `src/core/mir/types.zig`, `src/core/mir/typed.zig`, `src/core/mir.zig` et `src/backend/mir_qbe.zig` établit une distinction importante :
+
+- `FnDef.signature` est une liaison vers une signature Core stockée dans `Store.function_signatures`. Elle décrit notamment les paramètres, leurs quantités QTT et leurs types logiques.
+- `ValueMetadata` transporte un type logique, une quantité et des champs optionnels de représentation, layout et provenance. Le module typed précise que cette migration est additive et que le profil MIR historique reste i64 tant que les producteurs, transformations, validateurs et backends n'ont pas migré ensemble.
+- Ces informations ne constituent donc pas encore un contrat ABI cible complet : aucun mapping validé vers les classes QBE/C (`w`, `l`, `s`, `d`), les attributs d'extension, les pointeurs, le résultat void, la convention d'appel ou les règles d'alignement n'est établi par les seules liaisons Core observées.
+- Le backend QBE émet actuellement les paramètres de fonctions utilisateur en `long`. Pour `extern_call`, il traite spécialement `strcmp` comme résultat C `int` signé étendu, puis émet les autres retours comme `long`. Les arguments sont tous émis en `long`. Ce traitement par nom n'est pas une ABI générique et ne doit pas être étendu par heuristique.
+- `call_indirect` vérifie actuellement l'index de table et compare le nombre d'arguments avec `FnDef.param_regs.len`. Cette vérification d'arité ne valide ni les types des arguments, ni le type de retour, ni une convention d'appel. Le commentaire de la table `$__fmeta` ne doit pas être interprété comme une métadonnée de signature complète.
+- Les tests actuels de métadonnées MIR vérifient surtout les contrats Core des appels directs et le transport des types/QTT. Ils ne démontrent pas la sélection d'une représentation machine ni la conformité ABI.
+
+### Décision d'architecture
+
+Ne pas inférer une ABI depuis le seul nom du symbole externe, depuis le nombre d'arguments, ni depuis un type logique Core non résolu. La prochaine évolution doit introduire un contrat d'appel explicite et target-independent, puis une passe de lowering ABI vérifiable :
+
+1. Distinguer les signatures de fonctions Heaven, les déclarations externes importées et les signatures de pointeurs/fonctions indirectes.
+2. Représenter explicitement convention d'appel, types et attributs de chaque paramètre, type de résultat (y compris void), variadicité et contraintes de sécurité pertinentes.
+3. Résoudre chaque type logique vers une représentation machine/layout cible avant émission ; rejeter les types incomplets ou non représentables.
+4. Transporter ces contrats à travers lifting, fusion SCC, clonage, sérialisation et pont MIR → Heaven sans perte.
+5. Émettre les classes QBE à partir du contrat abaissé, et non à partir de cas particuliers de noms.
+6. Ajouter des tests positifs et négatifs pour retours entiers de largeur différente, void, pointeurs/chaînes, plusieurs paramètres, flottants si pris en charge, variadiques si pris en charge, symbole non autorisé, signature absente et incompatibilité entre callee et callsite.
+7. Garder temporairement le cas historique `strcmp` explicitement isolé et documenté ; ne pas le présenter comme couverture générale de l'ABI C.
+
+**État : audit source uniquement.** Aucun changement de code ABI ni aucune preuve de parse/link/run n'est revendiqué par cette section. La prochaine modification doit commencer par la définition du contrat partagé et l'inventaire de tous les producteurs/consommateurs de `extern_call` et `call_indirect`.
