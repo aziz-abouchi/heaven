@@ -1,8 +1,13 @@
 const std = @import("std");
 const expr = @import("expr");
 
+fn mkString(store: *expr.Store, value: []const u8) !expr.Id {
+    const symbol = try store.interner.intern(value);
+    return try store.lit(.{ .str = symbol });
+}
+
 pub fn mkReg(store: *expr.Store, name: []const u8) !expr.Id {
-    return try store.apply(try store.sym("Reg"), &.{try store.sym(name)});
+    return try store.apply(try store.sym("Reg"), &.{try mkString(store, name)});
 }
 
 pub fn mkAlloc(store: *expr.Store, dst: []const u8, size: usize) !expr.Id {
@@ -45,64 +50,17 @@ pub fn mkMirFn(store: *expr.Store, name: []const u8, params: []const []const u8,
     var i: usize = params.len;
     while (i > 0) {
         i -= 1;
-        param_list = try store.apply(try store.sym("SCons"), &.{ try store.sym(params[i]), param_list });
+        const param_name = try mkString(store, params[i]);
+        param_list = try store.apply(try store.sym("SCons"), &.{ param_name, param_list });
     }
-    const mir_fn_inner = try store.apply(try store.sym(name), &.{ param_list, body });
-    return try store.apply(try store.sym("MirFn"), &.{ mir_fn_inner });
+    const fn_name = try mkString(store, name);
+    return try store.apply(try store.sym("MirFn"), &.{ fn_name, param_list, body });
 }
 
 fn astEqual(store: *expr.Store, a: expr.Id, b: expr.Id) bool {
-    const node_a = store.get(a);
-    const node_b = store.get(b);
-    
-    if (node_a.tag != node_b.tag) {
-        std.debug.print("\n[astEqual] Tag mismatch: {any} != {any}\n", .{ node_a.tag, node_b.tag });
-        return false;
-    }
-    
-    return switch (node_a.tag) {
-        .sym => {
-            if (node_a.payload != node_b.payload) {
-                std.debug.print("\n[astEqual] Sym mismatch: {d} != {d}\n", .{ node_a.payload, node_b.payload });
-            }
-            return node_a.payload == node_b.payload;
-        },
-        .lit, .int => {
-            const val_a = store.getInt(a);
-            const val_b = store.getInt(b);
-            if (val_a != val_b) {
-                std.debug.print("\n[astEqual] Lit/Int mismatch: {d} != {d}\n", .{ val_a, val_b });
-            }
-            return val_a == val_b;
-        },
-        .apply => blk: {
-            const args_a = store.applyArgs(node_a);
-            const args_b = store.applyArgs(node_b);
-            if (args_a.len != args_b.len) {
-                std.debug.print("\n[astEqual] Apply args len mismatch: {d} != {d}\n", .{ args_a.len, args_b.len });
-                break :blk false;
-            }
-            
-            const fn_a: expr.Id = @intCast(node_a.payload);
-            const fn_b: expr.Id = @intCast(node_b.payload);
-            if (!astEqual(store, fn_a, fn_b)) {
-                std.debug.print("\n[astEqual] Apply fn mismatch\n", .{});
-                break :blk false;
-            }
-            
-            for (args_a, args_b, 0..) |arg_a, arg_b, i| {
-                if (!astEqual(store, arg_a, arg_b)) {
-                    std.debug.print("\n[astEqual] Apply arg {d} mismatch\n", .{i});
-                    break :blk false;
-                }
-            }
-            break :blk true;
-        },
-        else => {
-            std.debug.print("\n[astEqual] Unhandled tag: {any}\n", .{node_a.tag});
-            return false;
-        },
-    };
+    // Utilise l'égalité structurelle du Store : elle compare aussi les
+    // littéraux String, contrairement à une comparaison via getInt.
+    return expr.structuralEql(store, a, b);
 }
 
 test "Thin Bridge: mkAlloc AST fidelity" {
@@ -115,7 +73,7 @@ test "Thin Bridge: mkAlloc AST fidelity" {
 
     const generated = try mkAlloc(&store, "ptr", 8);
 
-    const ptr_reg = try store.apply(try store.sym("Reg"), &.{try store.sym("ptr")});
+    const ptr_reg = try mkReg(&store, "ptr");
     const alloc_instr = try store.apply(try store.sym("AllocInstr"), &.{ ptr_reg, try store.int(8) });
     const expected = try store.apply(try store.sym("MkAlloc"), &.{alloc_instr});
 
@@ -132,8 +90,8 @@ test "Thin Bridge: mkStore AST fidelity" {
 
     const generated = try mkStore(&store, "val", "ptr", 4);
 
-    const val_reg = try store.apply(try store.sym("Reg"), &.{try store.sym("val")});
-    const ptr_reg = try store.apply(try store.sym("Reg"), &.{try store.sym("ptr")});
+    const val_reg = try mkReg(&store, "val");
+    const ptr_reg = try mkReg(&store, "ptr");
     const store_instr = try store.apply(try store.sym("StoreInstr"), &.{ val_reg, ptr_reg, try store.int(4) });
     const expected = try store.apply(try store.sym("MkStore"), &.{store_instr});
 
@@ -155,8 +113,8 @@ test "Thin Bridge: lower complete function" {
     const body_list = try mkInstrList(&store, &.{ instr1, instr2, instr3 });
     const generated_fn = try mkMirFn(&store, "make_closure", &.{"env"}, body_list);
 
-    const clos_reg = try store.apply(try store.sym("Reg"), &.{try store.sym("clos")});
-    const env_reg = try store.apply(try store.sym("Reg"), &.{try store.sym("env")});
+    const clos_reg = try mkReg(&store, "clos");
+    const env_reg = try mkReg(&store, "env");
     
     const alloc_instr = try store.apply(try store.sym("AllocInstr"), &.{ clos_reg, try store.int(8) });
     const store_instr = try store.apply(try store.sym("StoreInstr"), &.{ env_reg, clos_reg, try store.int(4) });
@@ -171,9 +129,8 @@ test "Thin Bridge: lower complete function" {
     const cons2 = try store.apply(try store.sym("ICons"), &.{ instr2_exp, cons3 });
     const cons1 = try store.apply(try store.sym("ICons"), &.{ instr1_exp, cons2 });
     
-    const param_list = try store.apply(try store.sym("SCons"), &.{ try store.sym("env"), try store.sym("SNil") });
-    const mir_fn_inner = try store.apply(try store.sym("make_closure"), &.{ param_list, cons1 });
-    const expected_fn = try store.apply(try store.sym("MirFn"), &.{mir_fn_inner});
+    const param_list = try store.apply(try store.sym("SCons"), &.{ try mkString(&store, "env"), try store.sym("SNil") });
+    const expected_fn = try store.apply(try store.sym("MirFn"), &.{ try mkString(&store, "make_closure"), param_list, cons1 });
 
     try std.testing.expect(astEqual(&store, expected_fn, generated_fn));
 }
