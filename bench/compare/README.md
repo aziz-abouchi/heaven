@@ -26,10 +26,12 @@ Depuis la racine du dépôt, après avoir construit Heaven :
 
 ```sh
 zig build -Doptimize=ReleaseFast
-python3 bench/compare/run.py --runs 101 --warmups 3 --seed 20261229 --require-all
+python3 bench/compare/run.py --runs 101 --warmups 3 --seed 20261229 --require-all --require-clean-tree --output bench/compare/results-local.json
 ```
 
 Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--language` permet d'isoler une implémentation, `--manifest` de sélectionner un manifeste et `--timeout` de borner les commandes. Une campagne publiable doit conserver les données brutes, les versions, les flags, les hashes et le profil de l'hôte.
+
+`--require-clean-tree` refuse de démarrer si l'état Git est sale ou impossible à déterminer ; c'est le mode recommandé pour une campagne de référence. Le fichier `results-local.json` est un exemple de destination locale : ne pas le committer comme baseline sans revue de provenance et des résultats. Les 3 répétitions de CI restent un smoke test, distinct d'une campagne complète à 101 répétitions. La campagne mesure les performances du binaire existant ; elle ne constitue pas à elle seule une attribution causale ni une preuve de gain. Pour chaque hotspot, compléter par `profile_perf.py`, puis comparer avant/après sur le même SHA de fixtures et le même hôte.
 
 ## Mesures réellement collectées
 
