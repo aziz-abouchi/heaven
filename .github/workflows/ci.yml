@@ -31,6 +31,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Generate deterministic Z0 Zig dependency inventory
+        run: |
+          python3 scripts/zig_inventory.py --json "$RUNNER_TEMP/zig-inventory.json" --markdown "$RUNNER_TEMP/zig-inventory.md"
+      - name: Upload Z0 Zig dependency inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zig-dependency-inventory-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/zig-inventory.json
+            ${{ runner.temp }}/zig-inventory.md
+          if-no-files-found: error
+      - name: Z0 inventory scanner unit tests
+        run: python3 -m unittest discover -s tests/tooling -p 'test_zig_inventory.py' -v
       - name: Check agent capability manifest adapter
         run: |
           python3 -m json.tool docs/spec/agent-capability-manifest.schema.json > /dev/null
