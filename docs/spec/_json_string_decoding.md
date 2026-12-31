@@ -21,6 +21,14 @@ Prefixes and suffixes such as `nul`, `truex` and `falsex` are rejected
 instead of being accepted as valid values. This closes a token-boundary
 ambiguity; it does not by itself establish complete JSON grammar compliance.
 
+## Numeric representation limitation
+
+The current `JNum` representation is an `Int`. Numeric parsing therefore
+accepts signed integer tokens only, including negative values, and rejects
+leading-zero forms, decimal fractions and exponent notation rather than
+accepting a numeric prefix. Full JSON number support requires a representation
+that can preserve the required range and precision; it is not claimed here.
+
 ## Deliberate limitation
 
 UTF-16 surrogate-pair escapes are currently rejected. A valid JSON surrogate
