@@ -31,7 +31,7 @@ pub const McpError = error{
     OutOfMemory,
     IoError,
     FrameTooLarge,
-}
+};
 
 // ═══════════════════════════════════════════════════════════
 // MCP Protocol Types (JSON-RPC 2.0 over stdio)
@@ -572,9 +572,9 @@ const McpFrameBuffer = struct {
     ) !void {
         try self.pending.appendSlice(allocator, bytes);
         var consumed: usize = 0;
-        while (std.mem.indexOfScalar(u8, self.pending.items[consumed..], '\\n')) |end| {
+        while (std.mem.indexOfScalar(u8, self.pending.items[consumed..], '\n')) |end| {
             if (end > mcp_max_frame_bytes) return error.FrameTooLarge;
-            try process(context, std.mem.trim(u8, self.pending.items[consumed .. consumed + end], " \\t\\r"));
+            try process(context, std.mem.trim(u8, self.pending.items[consumed .. consumed + end], " \t\r"));
             consumed += end + 1;
         }
         if (consumed > 0) {
@@ -593,7 +593,7 @@ const McpFrameBuffer = struct {
     ) !void {
         if (self.pending.items.len > mcp_max_frame_bytes) return error.FrameTooLarge;
         if (self.pending.items.len > 0) {
-            try process(context, std.mem.trim(u8, self.pending.items, " \\t\\r"));
+            try process(context, std.mem.trim(u8, self.pending.items, " \t\r"));
             self.pending.clearRetainingCapacity();
         }
         _ = allocator;
@@ -656,9 +656,9 @@ fn writeJsonString(w: anytype, value: []const u8) !void {
         switch (c) {
             '"' => try w.writeAll("\\\""),
             '\\' => try w.writeAll("\\\\"),
-            '\n' => try w.writeAll("\\n"),
-            '\r' => try w.writeAll("\\r"),
-            '\t' => try w.writeAll("\\t"),
+            '\n' => try w.writeAll("\n"),
+            '\r' => try w.writeAll("\r"),
+            '\t' => try w.writeAll("\t"),
             else => {
                 if (c < 0x20) {
                     try w.writeAll("\\u00");
@@ -713,9 +713,9 @@ fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
         switch (c) {
             '"' => try buf.appendSlice(allocator, "\\\""),
             '\\' => try buf.appendSlice(allocator, "\\\\"),
-            '\n' => try buf.appendSlice(allocator, "\\n"),
-            '\r' => try buf.appendSlice(allocator, "\\r"),
-            '\t' => try buf.appendSlice(allocator, "\\t"),
+            '\n' => try buf.appendSlice(allocator, "\n"),
+            '\r' => try buf.appendSlice(allocator, "\r"),
+            '\t' => try buf.appendSlice(allocator, "\t"),
             else => {
                 if (c < 0x20) {
                     try buf.appendSlice(allocator, "\\u00");
@@ -740,7 +740,7 @@ test "MCP JSON string escapes control bytes" {
     defer buf.deinit(allocator);
 
     try writeJsonString(buf.writer(allocator), "a\n\t\x01\"\\");
-    try std.testing.expectEqualStrings("\"a\\n\\t\\u0001\\\"\\\\\"", buf.items);
+    try std.testing.expectEqualStrings("\"a\n\t\\u0001\\\"\\\\\"", buf.items);
 }
 
 test "MCP nested Heaven literal preserves JSON backslash escapes" {
@@ -748,8 +748,8 @@ test "MCP nested Heaven literal preserves JSON backslash escapes" {
     var buf = std.ArrayListUnmanaged(u8){};
     defer buf.deinit(allocator);
 
-    try writeHeavenStringContent(buf.writer(allocator), "{\"text\":\"line\\nend\"}");
-    try std.testing.expectEqualStrings("{\\\"text\\\":\\\"line\\\\nend\\\"}", buf.items);
+    try writeHeavenStringContent(buf.writer(allocator), "{\"text\":\"line\nend\"}");
+    try std.testing.expectEqualStrings("{\\\"text\\\":\\\"line\\\nend\\\"}", buf.items);
 }
 
 
@@ -868,7 +868,7 @@ test "MCP NDJSON framing retains fragments and dispatches frames in order" {
 
     try frames.feed(std.testing.allocator, "{\"json", &captured, McpFrameTestCollector.capture);
     try std.testing.expectEqual(@as(usize, 0), captured.frames.items.len);
-    try frames.feed(std.testing.allocator, "rpc\":\"2.0\"}\\n{\"id\":2}", &captured, McpFrameTestCollector.capture);
+    try frames.feed(std.testing.allocator, "rpc\":\"2.0\"}\n{\"id\":2}", &captured, McpFrameTestCollector.capture);
     try std.testing.expectEqual(@as(usize, 1), captured.frames.items.len);
     try frames.finish(std.testing.allocator, &captured, McpFrameTestCollector.capture);
 
@@ -883,7 +883,7 @@ test "MCP NDJSON framing processes multiple frames from one read" {
     var captured = McpFrameTestCollector{};
     defer captured.deinit();
 
-    try frames.feed(std.testing.allocator, "{\"id\":1}\\n{\"id\":2}\\n", &captured, McpFrameTestCollector.capture);
+    try frames.feed(std.testing.allocator, "{\"id\":1}\n{\"id\":2}\n", &captured, McpFrameTestCollector.capture);
     try frames.finish(std.testing.allocator, &captured, McpFrameTestCollector.capture);
 
     try std.testing.expectEqual(@as(usize, 2), captured.frames.items.len);
