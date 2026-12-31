@@ -59,7 +59,10 @@ pub fn resolveImportPath(allocator: std.mem.Allocator, path: []const u8) error{N
         } else |_| {}
 
         // 2. HEAVEN_PATH
-        const env_val = try platform.getenvOwned(allocator, "HEAVEN_PATH");
+        const env_val = platform.getenvOwned(allocator, "HEAVEN_PATH") catch |err| switch (err) {
+            error.InvalidWtf8 => return error.NotFound,
+            else => return err,
+        };
         defer if (env_val) |value| allocator.free(value);
         return resolveImportPathFromEnv(allocator, path, env_val);
     }
