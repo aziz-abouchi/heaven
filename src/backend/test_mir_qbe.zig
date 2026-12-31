@@ -567,9 +567,9 @@ test "qbe common corpus C01: Zig MIR interpreter and native QBE agree" {
 
     const corpus = @embedFile("../../tests/backend/mir_qbe_common.tsv");
     var expected: ?i64 = null;
-    var lines = std.mem.splitScalar(u8, corpus, '\\n');
+    var lines = std.mem.splitScalar(u8, corpus, '\n');
     while (lines.next()) |line| {
-        const trimmed = std.mem.trim(u8, line, " \\t\\r");
+        const trimmed = std.mem.trim(u8, line, " \t\r");
         if (trimmed.len == 0 or trimmed[0] == '#') continue;
         var fields = std.mem.tokenizeScalar(u8, trimmed, '|');
         const op = fields.next() orelse continue;
