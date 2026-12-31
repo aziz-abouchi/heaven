@@ -1,5 +1,13 @@
 <!-- SESSION 2026-10-30 (soir) : 9 tags selfhost poussés -->
 
+> **Clarification au 2026-12-31 :** ce plan conserve des jalons et résultats
+> historiques. Le binaire CLI minimal produit via QBE n'est pas le compilateur
+> Heaven. Le compilateur principal, le build et les tests dépendent toujours
+> de Zig 0.15.2 ; la CI installe Zig. Aucun bootstrap Stage 0 → Stage 1 →
+> Stage 2 reproductible ni CI sans Zig n'est validé. Voir
+> [la roadmap d'indépendance Zig](./_zig_independence_roadmap.md) et
+> [le registre affirmations/réalité](./_claims_vs_reality.md) pour l'état courant.
+
 > **Mise à jour 2026-10-30 (soir).** Le selfhost natif **fonctionne**
 > : `bin/heaven.hvn` → ELF x86_64 (QBE), affiche du texte via glibc
 > puts, lit `@argv` (ABI SysV), dispatch CLI via `@strcmp`. 9 tags
