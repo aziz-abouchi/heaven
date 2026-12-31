@@ -5,9 +5,9 @@ test "module envelope accepts empty version 1 module" :
   (MI.parse_module_dump "(module \"Demo\" 1 (types) (functions))") == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
 
 test "module envelope preserves declaration order and counts" :
-  (module_counts (MI.parse_module_dump "(module \"Demo\" 1 (types (type \"A\" (params) (constructors)) (type \"B\" (params) (constructors))) (functions (function \"f\" (clauses)) (function \"g\" (clauses)))")) == 2)
+  (module_counts (MI.parse_module_dump "(module \"Demo\" 1 (types (type \"A\" (params) (constructors)) (type \"B\" (params) (constructors))) (functions (function \"f\" (clauses)) (function \"g\" (clauses)))")) == 4)
 
-module_counts (MI.ModuleOk name types functions) = (if (MI.expr_count types) == 2 then (MI.expr_count functions) else 0)
+module_counts (MI.ModuleOk name types functions) = ((MI.expr_count types) + (MI.expr_count functions))
 module_counts (MI.ModuleErr message) = 0
 
 test "module envelope rejects unsupported versions" :
