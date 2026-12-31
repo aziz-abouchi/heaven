@@ -76,6 +76,7 @@ pub fn emitQbeLoop(
 ) ![]u8 {
     const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
     try validateLoopCount(loop_count, no_libc);
+    try validateCfgBlockReferencesModule(root);
 
     // Fail-fast : verifier tous les call_user AVANT d'ecrire un seul
     // octet. Conforme au contrat docs/MIR_CONTRACT.md §6 : un appel
@@ -496,6 +497,44 @@ pub fn emitQbeLoop(
     return buf.toOwnedSlice(allocator);
 }
 
+
+/// Validate every block index before any emitter pass indexes the CFG.
+/// In particular, phi lowering and tail-call lowering index block arrays
+/// directly; malformed MIR must fail closed rather than panic.
+fn validateCfgBlockReferences(f: *const MirFunction) !void {
+    const block_count = f.blocks.items.len;
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .phi => |p| {
+                    for (p.incoming) |incoming| {
+                        if (incoming.block >= block_count) return error.InvalidBlockReference;
+                    }
+                },
+                else => {},
+            }
+        }
+        switch (blk.terminator) {
+            .jump => |target| {
+                if (target >= block_count) return error.InvalidBlockReference;
+            },
+            .branch => |branch| {
+                if (branch.then_block >= block_count or branch.else_block >= block_count)
+                    return error.InvalidBlockReference;
+            },
+            .ret, .fallthrough => {},
+        }
+    }
+}
+
+/// Validate the root and every emitted function before collectFtab,
+/// tail-call analysis, or QBE generation can index their CFGs.
+fn validateCfgBlockReferencesModule(root: *const MirFunction) !void {
+    try validateCfgBlockReferences(root);
+    var it = root.fn_defs.valueIterator();
+    while (it.next()) |def| try validateCfgBlockReferences(&def.fn_mir);
+}
+
 fn validateLoopCount(loop_count: u32, no_libc: bool) !void {
     // The freestanding wrapper has no libc printf loop implementation.
     // Reject repeated execution instead of silently running only once.
@@ -835,6 +874,40 @@ fn collectGlobals(set: *std.AutoHashMap(u32, void), f: *const MirFunction) !void
     }
 }
 
+
+
+test "QBE rejects out-of-range CFG terminator targets before emission" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    mf.blocks.items[0].terminator = .{ .jump = 1 };
+    try std.testing.expectError(error.InvalidBlockReference, emitQbe(allocator, &mf));
+
+    mf.blocks.items[0].terminator = .{ .branch = .{
+        .cond = 0,
+        .then_block = 0,
+        .else_block = 9,
+    } };
+    try std.testing.expectError(error.InvalidBlockReference, emitQbe(allocator, &mf));
+}
+
+test "QBE rejects out-of-range phi predecessor before emission" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    const incoming = try allocator.alloc(mir.PhiEntry, 1);
+    incoming[0] = .{ .value = 0, .block = 4 };
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .phi = .{ .dest = 1, .incoming = incoming },
+    });
+    mf.blocks.items[0].terminator = .{ .ret = 1 };
+
+    try std.testing.expectError(error.InvalidBlockReference, emitQbe(allocator, &mf));
+}
 
 test "QBE backend rejects unresolved fallthrough" {
     const allocator = std.testing.allocator;
