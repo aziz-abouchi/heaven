@@ -12,7 +12,7 @@ La documentation est structurée et les deux livres sont constructibles, mais el
 - `OUTLINE.md` reprend le décompte de 36 entrées et désigne `SUMMARY.md` comme source de vérité pour la navigation.
 - Sur `main` au commit `12bad348bfc7baecb69e629aa09fda968054b697`, le workflow « Book link integrity » a réussi : les deux livres se construisent et les liens locaux passent.
 - Les illustrations SVG sont organisées dans les répertoires propres à chaque édition. La réussite du contrôle de liens valide les références locales couvertes par ce workflow, pas la justesse sémantique de chaque dessin, son accessibilité ni l'absence d'illustrations orphelines.
-- L'arbre Git de `main` contient **172 fichiers SVG**. L'analyse des identifiants de blobs révèle **57 groupes de copies binaires exactes** entre les éditions v1/v2 (et quelques noms différents). Ce constat n'est pas une anomalie en soi : les éditions sont publiées indépendamment. Il justifie toutefois de vérifier la pertinence éditoriale de chaque copie et d'éviter une synchronisation automatique qui écraserait une divergence intentionnelle.
+- L'arbre Git de `main` contient **172 fichiers SVG au total**, dont **171 dans les livres** (**92 pour v1, 79 pour v2**) et un SVG hors des livres. L'analyse des identifiants de blobs révèle **57 groupes de copies binaires exactes** entre les éditions v1/v2 (et quelques noms différents). Ce constat n'est pas une anomalie en soi : les éditions sont publiées indépendamment. Il justifie toutefois de vérifier la pertinence éditoriale de chaque copie et d'éviter une synchronisation automatique qui écraserait une divergence intentionnelle.
 
 ## Écarts et risques identifiés
 
@@ -61,7 +61,7 @@ Ces points ne sont pas corrigés par simple réécriture éditoriale : ils exige
 
 ## Statut de complétude
 
-Cet audit reste un triage, pas une certification intégrale. Les contrôles de construction et de liens valident la structure publiée ; ils ne prouvent ni l'exactitude de chaque affirmation technique, ni la fidélité visuelle des 172 SVG. Les issues #984, #986 et #988 portent respectivement la revue sémantique/accessibilité des illustrations, les contrôles automatiques de dérive et la réconciliation du registre des affirmations.
+Cet audit reste un triage, pas une certification intégrale. Les contrôles de construction et de liens valident la structure publiée ; ils ne prouvent ni l'exactitude de chaque affirmation technique, ni la fidélité visuelle des 171 SVG des livres (172 SVG dans tout le dépôt). Les issues #984, #986 et #988 portent respectivement la revue sémantique/accessibilité des illustrations, les contrôles automatiques de dérive et la réconciliation du registre des affirmations.
 
 
 ## Désengagement de Zig — chantier P0
