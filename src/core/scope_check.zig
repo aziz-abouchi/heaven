@@ -298,7 +298,7 @@ test "unbound references become located actionable compiler diagnostics" {
     var diagnostics = DiagnosticList.init(allocator);
     defer diagnostics.deinit();
 
-    const count = checkUnboundV2(
+    const count = try checkUnboundV2(
         allocator,
         &store,
         &.{root},
