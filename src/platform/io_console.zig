@@ -17,6 +17,17 @@ pub fn getenv(key: []const u8) ?[]const u8 {
     }
 }
 
+/// Presence-only query. Windows uses bounded stack-first temporary storage;
+/// POSIX reads the borrowed environment view without allocating.
+pub fn hasEnvVar(key: []const u8) bool {
+    if (comptime target.is_windows) {
+        var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
+        return std.process.hasEnvVar(fallback.get(), key) catch false;
+    } else {
+        return std.posix.getenv(key) != null;
+    }
+}
+
 // --- RAW MODE (clavier caractere par caractere) ---
 pub const ConsoleRawMode = struct {
     original: std.posix.termios,
