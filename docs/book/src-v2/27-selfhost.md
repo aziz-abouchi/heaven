@@ -5,11 +5,13 @@
 > **Piège d'entrée.** « Selfhost » ne veut pas dire « le langage s'écrit
 > lui-même ». Il veut dire « **le compilateur** du langage est écrit dans le
 > langage qu'il compile ». Nuance importante : Heaven n'est **pas** selfhost.
-> Il a des **briques** selfhostées (320 l. : CLI 15, parser 209, eval 96), et un compilateur qui
+> Il a des **briques** selfhostées (334 lignes physiques : CLI 15, parser 223, eval 96), et un compilateur qui
 > reste en Zig. Ce chapitre montre ce qui existe, ce qui n'existe pas, et
 > pourquoi la frontière est plus basse qu'on ne le pense.
 
 ## 1. Le problème du bootstrap
+
+> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven.
 
 Un compilateur écrit dans son propre langage, c'est un cercle vicieux : qui
 compile le premier compilateur ? La réponse classique :
