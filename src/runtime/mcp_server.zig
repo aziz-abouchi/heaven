@@ -827,19 +827,18 @@ test "MCP tools/call rejects non-object params without trapping" {
 }
 
 
-test "MCP JSON-RPC response preserves string request id" {
+test "MCP JSON-RPC response preserves escaped string request id" {
     const allocator = std.testing.allocator;
     var server = McpServer.init(allocator);
     defer server.deinit();
 
-    const response = try server.formatResponse(.{ .string = "req\\\"7" }, "{}");
+    const response = try server.formatResponse(.{ .string = "req\"7" }, "{}");
     defer allocator.free(response);
     try std.testing.expectEqualStrings(
-        "{\\"jsonrpc\\":\\"2.0\\",\\"result\\":{},\\"id\\":\\"req-7\\"}",
+        "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":\"req\\\"7\"}",
         response,
     );
 }
-
 test "MCP JSON-RPC response preserves numeric request id" {
     const allocator = std.testing.allocator;
     var server = McpServer.init(allocator);
