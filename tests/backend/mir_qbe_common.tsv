@@ -1,9 +1,11 @@
 # Shared MIR -> QBE corpus C02. Consumed by Zig native QBE and Heaven Thin Bridge.
-# Fields are pipe-separated. Registers: x, y, tmp, tmp2, result.
+# Fields are pipe-separated. Registers: x, y, z, tmp, tmp2, tmp3, result.
 const_int|x|100
 const_int|y|2
+const_int|z|3
 div|tmp|x|y
 mul|tmp2|tmp|y
-sub|result|tmp2|y
+rem|tmp3|x|z
+sub|result|tmp2|tmp3
 ret|result
-expected|98
+expected|99
