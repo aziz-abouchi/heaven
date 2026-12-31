@@ -8,3 +8,16 @@ test "parse_len_5": F.parse_len (fr 0) == 5
 test "parse_body_hello": F.parse_body (fr 0) == "HELLO"
 test "parse_len_17": F.parse_len (fr_long 0) == 17
 test "parse_body_long": F.parse_body (fr_long 0) == "a longer body 123"
+
+-- Strict framing rejection cases.
+bad_missing_header _ = "Content-Len: 5\\r\\n\\r\\nHELLO"
+bad_empty_length _ = "Content-Length: \\r\\n\\r\\n"
+bad_non_digit _ = "Content-Length: x\\r\\n\\r\\nHELLO"
+bad_no_separator _ = "Content-Length: 5\\r\\nHELLO"
+bad_too_large _ = "Content-Length: 16777217\\r\\n\\r\\n"
+
+test "parse_len rejects wrong header": F.parse_len (bad_missing_header 0) == (0 - 1)
+test "parse_len rejects empty length": F.parse_len (bad_empty_length 0) == (0 - 1)
+test "parse_len rejects non digit": F.parse_len (bad_non_digit 0) == (0 - 1)
+test "parse_len rejects missing separator": F.parse_len (bad_no_separator 0) == (0 - 1)
+test "parse_len rejects over 16 MiB": F.parse_len (bad_too_large 0) == (0 - 1)
