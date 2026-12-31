@@ -26,7 +26,16 @@ try {
   assert.notEqual(highlightStyle, 'rgba(0, 0, 0, 0)', 'highlight layer must remain visibly rendered');
   const editor = page.locator('#source');
   await editor.fill("let answer = 42\n-- a Heaven comment\nfn main = answer");
-  assert.equal(await page.locator('#count').innerText(), String((await editor.inputValue()).length));
+  const editedSource = await editor.inputValue();
+  const renderedEditorState = await page.locator('#editor-state').innerText();
+  const renderedHighlight = await page.locator('#highlight').innerText();
+  assert.equal(
+    await page.locator('#count').innerText(),
+    String(editedSource.length),
+    'character counter must follow editor input; editor length=' + editedSource.length +
+      ', state=' + renderedEditorState + ', highlight length=' + renderedHighlight.length +
+      ', page errors=' + pageErrors.join(' | ')
+  );
   assert.equal(await editor.inputValue(), "let answer = 42\n-- a Heaven comment\nfn main = answer");
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'manual edits must be marked as modified');
   assert.ok(await page.locator('#highlight .tok-keyword').count() >= 2, 'Heaven keywords must be highlighted');
