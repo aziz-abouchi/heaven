@@ -11,7 +11,7 @@
 
 ## 1. Le problème du bootstrap
 
-> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 compte 286 fichiers Zig suivis, 1 232 imports et 19 imports non résolus sur le HEAD de la PR #1054 ; voir le registre des claims pour la classification et ses limites.
+> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 compte 286 fichiers Zig suivis, 1 232 imports et 19 imports non résolus sur l'artefact du run `52999891909` (HEAD `c9d9945`) ; le scanner a depuis été retargeté sur le main `bd915006` et son nouveau run est en cours. Voir le registre des claims pour la classification et ses limites.
 
 Un compilateur écrit dans son propre langage, c'est un cercle vicieux : qui
 compile le premier compilateur ? La réponse classique :
