@@ -84,7 +84,7 @@ Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande e
 
 ### Ce qui n'est pas prioritaire avant Phase A+B
 
-- **D9 Vessel** — produit, pas langage.
+- **D9 ancien serveur Web** — produit, pas langage.
 - ~~**`heaven_integrate` / `heaven_solve`** — EXPERIMENTAL, resultats faux.~~
   **Resolu** (commit `b615f69`, 2026-11-26) : `integrate(x^2)` -> `x^3/3`,
   `solve(x^2-4)` -> racines `2` et `-2`. Voir `_integrate_bug.md`.
@@ -689,7 +689,7 @@ des e-classes, des nœuds, des relations.
 
 ### État Heaven
 
-Heaven a `vessel/public/` (REPL web WASM) sans visualisation. Le
+Le prototype WASM Hab n'est pas connecté au serveur natif ; l'ancien REPL web a été retiré. Le
 REPL natif affiche du texte.
 
 ### Intérêt
@@ -730,7 +730,7 @@ Le bug d'affichage `-> -> _t0` a été corrigé en gérant correctement le cas `
 ## #sync-tests — Sync auto `test_suite.hvn`
 
 `build.zig` doit copier `core/test_suite.hvn` vers
-`src/vessel/public/test_suite.hvn` automatiquement à chaque build WASM.
+`src/hab/public/test_suite.hvn` automatiquement à chaque build WASM.
 
 Effort : 30 min.
 
@@ -1169,9 +1169,9 @@ des exemples qui utilisent les type classes directement.
 
 ---
 
-## D9 Vessel — statut 2026-10-19
+## D9 — ancien serveur Web (archive, retiré 2026-12-31)
 
-Objectif : découplage Vessel et absorption par la stack HTTP Heaven.
+Objectif historique : découplage du serveur Web historique et absorption par la stack HTTP Heaven. Ce chantier est clos sur la branche `refactor/remove-vessel-runtime` ; le serveur natif Hab est désormais le seul chemin cible.
 
 - **E1** ✅ `telemetry_store.zig` (JSON depuis `expr.Store`), CI-câblé. `e65dc66`.
 - **E2** ✅ (implicite) — pattern `heavenIngestSource` inline dans E3b.
