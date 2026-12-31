@@ -74,7 +74,10 @@ def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str
     for path, content in files.items():
         if posixpath.basename(path) != "build.zig":
             continue
-        dynamic_paths.update({name: path for name, path in FMT_PATH_RE.findall(content)})
+        # Preserve the format expression itself. A dynamic b.fmt path is
+        # evidence of an injected module, but cannot be resolved to one source
+        # file without evaluating build.zig.
+        dynamic_paths.update({name: template for name, template in FMT_PATH_RE.findall(content)})
         for match in MODULE_DECL_RE.finditer(content):
             variable, declaration_kind, body = match.groups()
             root = ROOT_SOURCE_RE.search(body)
@@ -82,7 +85,7 @@ def build_module_aliases(files: dict[str, str]) -> tuple[dict[str, str], set[str
             if root:
                 source_path = root.group(1)
             elif dynamic_root and dynamic_root.group(1) in dynamic_paths:
-                source_path = dynamic_paths[dynamic_root.group(1)]
+                source_path = "dynamic:" + dynamic_paths[dynamic_root.group(1)]
             else:
                 continue
             variables[variable] = source_path
@@ -112,7 +115,7 @@ def resolve_import(source: str, module: str, tracked: set[str], aliases: dict[st
         return "external_module", None
     if module in aliases:
         target = aliases[module]
-        return ("build_injected_dynamic_module" if "{s}" in target else "build_injected_module"), target
+        return ("build_injected_dynamic_module" if target.startswith("dynamic:") else "build_injected_module"), target
     if module in options:
         return "build_generated_options", None
     relative = posixpath.normpath(posixpath.join(posixpath.dirname(source), module))
