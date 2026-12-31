@@ -68,4 +68,11 @@ dns_resolve_a_com host server =
 -- Retourne l'IP de la 1ere answer A, en string "93.184.216.34".
 -- Note : requiert reseau. Test manuel uniquement (sandbox bloque).
 dns_resolve_a_com_parsed host server =
-  (ip.ip_to_string (dns_v1.dns_first_a_ip (dns_resolve_a_com host server)))
+  let resp = (dns_resolve_a_com host server) in
+  if (dns_v1.dns_response_matches_id resp 4660)
+    then (dns_resolve_a_com_parsed_ip (dns_v1.dns_first_a_ip resp))
+    else ""
+
+dns_resolve_a_com_parsed_ip value =
+  if value < 0 then ""
+  else (ip.ip_to_string value)
