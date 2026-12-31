@@ -13,6 +13,14 @@ Implemented behavior:
 - rejects unknown escapes, malformed hexadecimal escapes, raw control
   characters and unterminated strings.
 
+## Literal token validation
+
+The parser also requires exact `null`, `true` and `false` tokens followed by a
+JSON value delimiter (whitespace, comma, closing array or closing object).
+Prefixes and suffixes such as `nul`, `truex` and `falsex` are rejected
+instead of being accepted as valid values. This closes a token-boundary
+ambiguity; it does not by itself establish complete JSON grammar compliance.
+
 ## Deliberate limitation
 
 UTF-16 surrogate-pair escapes are currently rejected. A valid JSON surrogate
