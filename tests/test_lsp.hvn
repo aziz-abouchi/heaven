@@ -23,7 +23,14 @@ test "parse_len rejects missing separator": F.parse_len (bad_no_separator 0) == 
 test "parse_len rejects over 16 MiB": F.parse_len (bad_too_large 0) == (0 - 1)
 
 -- Body extraction must honor the validated Content-Length, not consume the buffer.
+
+cr = @char_string 13
+lf = @char_string 10
+crlf = string_concat cr lf
+raw_frame n body = string_concat ("Content-Length: " + int_to_string n + crlf + crlf) body
+test "frame validity accepts complete frame": F.frame_valid (F.frame "HELLO") == true
+test "frame validity rejects truncated body": F.frame_valid (raw_frame 5 "HI") == false
+test "frame validity rejects malformed length": F.frame_valid (raw_frame 0 "x") == false
 test "checked body extraction accepts complete frame": F.parse_body_checked (F.frame "HELLO") == "HELLO"
-test "checked body extraction rejects truncated body": F.parse_body_checked "Content-Length: 5\\r\\n\\r\\nHI" == ""
-test "checked body extraction stops at declared length": F.parse_body_checked "Content-Length: 2\\r\\n\\r\\nHIthere" == "HI"
-test "checked body extraction rejects malformed length": F.parse_body_checked "Content-Length: x\\r\\n\\r\\nHELLO" == ""
+test "checked body extraction rejects truncated body": F.parse_body_checked (raw_frame 5 "HI") == ""
+test "checked body extraction stops at declared length": F.parse_body_checked (raw_frame 2 "HIthere") == "HI"
