@@ -9,7 +9,7 @@ INSTALLATION
 
 2. Build WASM :
    zig build wasm
-   cp zig-out/bin/heaven.wasm src/vessel/public/
+   # Le binaire WASM reste dans zig-out/bin ; aucun asset web legacy n'est copie.
 
 3. Lancer le REPL :
    rlwrap ./zig-out/bin/heaven 8080
