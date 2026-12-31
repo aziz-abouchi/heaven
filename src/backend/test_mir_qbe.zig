@@ -10,6 +10,7 @@ const build_options = @import("build_options");
 
 const Store = expr.Store;
 const MirFunction = mir.MirFunction;
+const Instr = mir.Instr;
 const Reg = mir.Reg;
 
 fn applyNoFunc(store: *Store, func: expr.Id, args: []const expr.Id) !expr.Id {
