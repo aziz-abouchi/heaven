@@ -1745,7 +1745,7 @@ test "HM inference rejects malformed Core spans" {
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    const body = try store.intLit(1);
+    const body = try store.int(1);
     const lambda_id = try store.lambda(&.{"x"}, body);
     var lambda_node = store.get(lambda_id);
     lambda_node.span_a = .{ .start = @intCast(store.pool.items.len + 1), .len = 1 };
