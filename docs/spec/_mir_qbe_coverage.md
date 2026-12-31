@@ -99,3 +99,10 @@ La couverture n'est complète que lorsque toutes les variantes et capacités tra
 4. Ajouter validation QBE + exécution + corpus différentiel, puis fuzzing des MIR valides et invalides.
 5. Mesurer FAST/GREEN ; conserver Zig comme oracle et fallback jusqu'à parité totale démontrée.
 
+
+
+## Correctif CFG : validation des références de blocs
+
+Au commit `3a812335`, `emitQbeLoop` valide désormais les références de blocs de la fonction racine et de chaque `fn_def` avant la collecte des fonctions, l'analyse TCO ou l'émission. Les cibles de `jump`, les deux cibles de `branch` et les prédécesseurs de `phi` sont contrôlés contre le nombre de blocs ; une référence hors plage renvoie `error.InvalidBlockReference` au lieu de permettre un index hors limites.
+
+Deux tests négatifs couvrent les cibles de terminator et les prédécesseurs phi invalides. **Ils sont ajoutés au code mais leur exécution n'est pas encore confirmée** : aucun workflow/check CI n'est publié sur le HEAD audité. Cette validation ne prouve pas encore la cohérence complète des prédécesseurs phi (appartenance réelle au CFG), ni la validité des registres.
