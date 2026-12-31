@@ -99,7 +99,7 @@ render_sections (J.JVCons section rest) =
   (cat3 (render_section section) (render_sections rest) "")
 
 status_render data =
-  (cat5
+  (cat4
     "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : "
     (field_str data "updated")
     "\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n"
