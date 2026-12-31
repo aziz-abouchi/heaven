@@ -15,7 +15,7 @@
 | Surface | État observé | Limite explicite |
 |---|---|---|
 | `/hab`, `/hab/ide` | Servies par `core/http_server.hvn` | IDE = éditeur scratch ; pas de projet persistant |
-| Éditeur | Coloration Heaven, scroll synchronisé, position curseur ligne/colonne, état de modification local recalculé par rapport au dernier import/export (retour au contenu de référence = état propre), import/export local UTF-8 strict (1 Mio max) | Pas encore de DocumentStore/workspace ; les fichiers importés/exportés restent sous le contrôle explicite du navigateur |
+| Éditeur | Coloration Heaven, scroll synchronisé, position curseur ligne/colonne, état de modification local recalculé par rapport au dernier import/export (retour au contenu de référence = état propre), import/export local UTF-8 strict (1 Mio max), imports asynchrones protégés contre les fins de lecture hors ordre (la dernière sélection gagne) | Pas encore de DocumentStore/workspace ; les fichiers importés/exportés restent sous le contrôle explicite du navigateur |
 | `/hab/repl` | Page native de présentation | Pas encore de session REPL persistante |
 | `/hab/dashboard` | Page native de présentation | Pas de métriques synthétiques ni de backend de monitoring |
 | `/hab/docs` | Route de documentation | Ne vaut pas intégration LSP |
