@@ -10,6 +10,12 @@
 
 Ce document est la gouvernance active. Les anciens tableaux de PR et les états datés ne doivent pas être interprétés comme l'état courant du dépôt ; GitHub, les SHA et les runs CI exacts font foi.
 
+## Nouveaux chantiers transversaux
+
+- [#989 — Registre des capacités et provenance des affirmations](https://github.com/aziz-abouchi/heaven/issues/989) : générer les statuts depuis des preuves versionnées (code, tests, CI, benchmarks) ; distinguer présence d'un test, réussite sur un SHA et garantie démontrée.
+- [#990 — Dette d'accessibilité et revue sémantique SVG](https://github.com/aziz-abouchi/heaven/issues/990) : inventaire déterministe, descriptions utiles, validation ARIA/XML et budget CI décroissant.
+- [#885 — Latence CI](https://github.com/aziz-abouchi/heaven/issues/885) : optimiser le chemin critique sans affaiblir les gates.
+
 ## Axes de développement
 
 | Axe | Périmètre | Critères de sortie |
