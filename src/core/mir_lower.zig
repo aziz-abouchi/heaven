@@ -43,10 +43,9 @@ pub fn compileRoot(
     errdefer mf.deinit();
     mf.engine = engine;
 
-    const skip_std = if (platform.getenv("HEAVEN_NO_STD_FNS")) |v|
-        v.len > 0 and !std.mem.eql(u8, v, "0")
-    else
-        false;
+    const skip_std_env = try platform.getenvOwned(alloc, "HEAVEN_NO_STD_FNS");
+    defer if (skip_std_env) |value| alloc.free(value);
+    const skip_std = envFlagEnabled(skip_std_env);
 
     // Le root doit etre identifie avant compileExpr pour que les closures
     // et trampolines soient leves dans le bon MIR.
@@ -72,9 +71,9 @@ pub fn compileRoot(
     }
 
     // Les SCC sont fusionnees apres la construction du graphe atteignable.
-    const scc_infos = if (mir.sccFusionEnabledFromEnv(
-        platform.getenv("HEAVEN_SCC_FUSION"),
-    ))
+    const scc_fusion_env = try platform.getenvOwned(alloc, "HEAVEN_SCC_FUSION");
+    defer if (scc_fusion_env) |value| alloc.free(value);
+    const scc_infos = if (mir.sccFusionEnabledFromEnv(scc_fusion_env))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
@@ -98,7 +97,9 @@ pub fn compileRoot(
     // compiler corpus has been audited for unreachable blocks and legacy CFGs.
     // Parameter registers come from FnDef's canonical lowering metadata; never
     // infer them from undefined registers. The root expression has no formals.
-    if (envFlagEnabled(platform.getenv("HEAVEN_VALIDATE_MIR_SSA"))) {
+    const validate_ssa_env = try platform.getenvOwned(alloc, "HEAVEN_VALIDATE_MIR_SSA");
+    defer if (validate_ssa_env) |value| alloc.free(value);
+    if (envFlagEnabled(validate_ssa_env)) {
         try mir.mir_validate.validateSsa(&mf, &.{});
         fn_it = mf.fn_defs.iterator();
         while (fn_it.next()) |entry| {
