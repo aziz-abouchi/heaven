@@ -1,4 +1,4 @@
-# HoTT / HIT rank-2 -- roadmap (2026-10-23)
+# HoTT / HIT rank-2 -- roadmap (état vérifié 2027-01-01)
 
 ## Decisions actees
 - Q1(a) : Path facade rank-1 (refl/sym/trans/ap) + HIT, sans univalence.
@@ -9,22 +9,21 @@
 | Composant | Etat |
 |---|---|
 | lib/hott/path.hvn | LIVRE -- facade rank-1 (witness int, start, end) |
-| src/core/types.zig:33-73 DependentChecker | STUB (piType/sigmaType retournent 0) |
-| src/core/types.zig:222 TypeEnv.infer | STUB (retourne "Int") |
+| src/core/types.zig DependentChecker | FAIL-CLOSED, non implémenté : les opérations dépendantes retournent `DependentTypingUnavailable` |
+| src/core/types.zig TypeEnv.infer | FAIL-CLOSED, non implémenté : retourne `DependentTypingUnavailable` |
 | src/core/types.zig:145 LinearChecker | Existe (QTT), non branche |
-| src/core/elab.zig:465 elabDataDecl | tree-sitter, tparams IGNORES |
+| src/core/elab.zig elabDataDecl | tree-sitter ; les paramètres de type sont extraits et liés, mais leur typage dépendant n'est pas établi |
 | src/core/expr.zig NativeParser | if + let (fix 1672ce8) -- lambda GAP |
 | refl/sym/trans runtime | lib/hott/path.hvn (nouveau) |
 
-## Chantiers (5-6 sessions)
+## État et chantiers restants
 
 1. (FAIT) path.hvn facade -- 14 tests
-2. (FAIT 2026-10-23) grammar : path_constructor. elab.zig ignore from/to (a faire)
-3. DependentChecker reel : piType/sigmaType non-stub
+2. (PARTIEL) grammar : `path_constructor` ; l'élaboration et la vérification des bornes `from/to` restent à établir
+3. Implémenter le DependentChecker réel : règles Π/Σ, vecteurs et quantités, avec tests négatifs
 4. Typechecker HIT : verifier loop : base = base
 5. Eliminateur + computation rules (ap_loop, transport_loop)
-6. Rank-2 : hierarchie Type_n cumulative
+6. Rank-2 : hiérarchie `Type_n` cumulative, après stabilisation des règles de formation et de cumulativité
 
-## Gap parser lambda
-parsePrimary ne gere pas lambda. Contournement id_f x = x.
-Fix 5-10 lignes dans parsePrimary, session dediee.
+## Gap parser lambda (à revalider sur le HEAD courant)
+Le diagnostic historique signalait l'absence de prise en charge des lambdas par `parsePrimary`. Vérifier le parseur et ses tests sur le HEAD courant avant de conserver ce point comme dette active.
