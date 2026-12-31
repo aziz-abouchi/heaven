@@ -1,0 +1,79 @@
+# Thin Bridge MIR → Heaven → QBE
+
+> **Statut au 2026-12-31 — PR #1068 ouverte, non fusionnée.** Cette page décrit le contrat visé et l'état observé sur la branche de travail. Elle ne transforme pas un test en échec en capacité livrée sur `main`.
+
+## Objectif architectural
+
+Le backend QBE doit progressivement devenir un consommateur d'un MIR construit et transformé par Heaven, et non rester une chaîne de génération dont la logique principale est écrite en Zig.
+
+Le Thin Bridge est une frontière minimale :
+1. le compilateur hôte fournit au moteur Heaven une représentation MIR fidèle ;
+2. Heaven évalue son émetteur écrit en `.hvn` ;
+3. l'émetteur produit du QBE IL ;
+4. le validateur et les tests indépendants contrôlent la structure, les résultats et les rejets.
+
+La présence d'un pont Zig n'est pas, à elle seule, une rupture d'autonomie : à ce stade il sert d'adaptateur d'AST et d'amorçage. La cible est de réduire ce code hôte jusqu'à ce que le pipeline de compilation puisse être amorcé puis reconstruit par Heaven.
+
+## Responsabilités et invariants
+
+| Couche | Responsabilité | Invariant |
+|---|---|---|
+| MIR | Représentation intermédiaire source de vérité | Instructions, blocs, terminators, registres et constantes conservent leur sens |
+| Thin Bridge | Construire les valeurs/ADT Heaven correspondant au MIR | Aucun changement de sémantique, d'ordre ou d'arité |
+| Émetteur Heaven | Transformer MIR en QBE IL | La logique d'émission appartient au code Heaven |
+| QBE | Abaisser QBE IL vers l'assembleur cible | QBE n'est pas présenté comme le compilateur Heaven |
+| Linker/ABI | Produire l'exécutable et résoudre les symboles externes | ABI, symboles et dépendances explicitement documentés |
+| Validation | Comparer les résultats et vérifier les rejets | Aucun fallback silencieux ni affaiblissement des contrôles |
+
+### Fidélité des constructeurs ADT
+
+Chaque constructeur utilisé par le pont doit respecter exactement son arité déclarée. Un écart doit produire un diagnostic qui nomme le constructeur, l'arité attendue et l'arité reçue. Il ne faut ni tronquer les arguments, ni compléter avec des valeurs par défaut, ni contourner le contrôle.
+
+Les tests du pont doivent vérifier :
+- la forme et l'arité des nœuds construits ;
+- l'égalité structurelle des AST, indépendamment des identifiants internes ;
+- le traitement des listes récursives et des constructeurs imbriqués ;
+- les erreurs d'arité et les noms de constructeurs dans les diagnostics ;
+- la sortie QBE sur des fonctions représentatives (constantes, allocation, opérations, branches, appels et retour).
+
+## État observé de la PR #1068
+
+Branche : `chore/dismantle-vessel-phase3-2026-12-31`.
+
+- L'émetteur Heaven est ajouté dans `src/selfhost/compiler/mir_extended_v4.hvn`.
+- L'adaptateur et les constructeurs MIR sont dans `src/selfhost/compiler/mir_to_heaven.zig`.
+- Le test E2E `Thin Bridge E2E: MIR to QBE via Heaven emitter` charge les définitions, construit un MIR via le Store, appelle `emit_fn` et attend du QBE.
+- Le chargement ignore désormais les déclarations `test` internes du fichier de définitions.
+- Le test E2E a ensuite révélé `error.ArityMismatch` dans le dispatch des constructeurs ADT. Le constructeur fautif doit être identifié et corrigé à partir du diagnostic complet ; le contrôle d'arité doit rester strict.
+- Le diagnostic a été enrichi pour afficher le nom du constructeur. L'instrumentation doit rester compilable sur les cibles freestanding.
+
+**Validation CI :** le run #6588 associé au commit `1661ecaae60715526de05828964340a5c9b4d091` échoue encore pendant la compilation `wasm32-freestanding`, avant les tests. Les traces montrent des références à `std.Thread` et `std.posix` issues du chemin de journalisation. Un correctif ultérieur rend les références à `platform.debug.print` conditionnelles dans un bloc `comptime` non-freestanding (commit `b12d77d5116ac13ca86e292e2c44e5c6cbf21532`). **Ce correctif n'est pas encore validé par un run CI dans cette photographie.** Le résultat E2E reste donc non validé.
+
+## Conditions d'acceptation avant fusion
+
+- [ ] La compilation native et `wasm32-freestanding` passe.
+- [ ] Le test Thin Bridge E2E passe et vérifie une sortie QBE non vide et structurellement valide.
+- [ ] Les tests de fidélité AST et les contrôles d'arité passent.
+- [ ] Les tests MIR soundness, les tests QBE et le corpus différentiel passent.
+- [ ] Aucun diagnostic de test n'est masqué et aucun rejet n'est remplacé par un succès permissif.
+- [ ] Les checks CI requis sont tous terminés et verts sur le HEAD exact de la PR.
+- [ ] Les livres et les documents de statut distinguent clairement la capacité sur la branche de ce qui est livré sur `main`.
+
+## Trajectoire d'autonomie
+
+1. **B3.3 — Thin Bridge E2E :** MIR réel → AST Heaven → émetteur Heaven → QBE IL.
+2. **Durcissement :** couverture des instructions MIR, diagnostics, fuzzing différentiel et validation indépendante.
+3. **Réduction du code hôte :** déplacer les transformations restantes vers Heaven sans multiplier les chemins concurrents.
+4. **Bootstrap reproductible :** Stage 0 construit Stage 1, puis Stage 1 reconstruit Stage 2 avec comparaison déterministe des artefacts.
+5. **CI indépendante de Zig :** compiler, tester et publier Heaven depuis le bootstrap Heaven ; conserver Zig uniquement comme outil de transition jusqu'à fermeture démontrée des dépendances.
+6. **Optimisation autonome :** toute transformation du compilateur/runtime suit mesurer → proposer → vérifier la sémantique → mesurer FAST/GREEN → accepter ou revenir en arrière.
+
+Le jalon n'est pas « Heaven peut émettre une chaîne QBE ». Le jalon est « la chaîne de compilation peut être reconstruite par Heaven, avec des résultats reproductibles et des garanties vérifiées ».
+
+## Sources de vérité
+
+- Code : `src/selfhost/compiler/mir_to_heaven.zig`, `src/selfhost/compiler/mir_extended_v4.hvn`.
+- Contrat MIR : [MIR_CONTRACT.md](../MIR_CONTRACT.md).
+- Feuille de route d'indépendance Zig : [_zig_independence_roadmap.md](_zig_independence_roadmap.md).
+- Registre des affirmations : [_claims_vs_reality.md](_claims_vs_reality.md).
+- PR : https://github.com/aziz-abouchi/heaven/pull/1068
