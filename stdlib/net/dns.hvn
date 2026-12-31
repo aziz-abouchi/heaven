@@ -84,12 +84,8 @@ dns_resolve_a_com_parsed host server =
   (dns_resolve_a_com_parsed_result resp query)
 
 dns_resolve_a_com_parsed_result resp query =
-  dns_resolve_a_com_parsed_checked resp query
-    (dns_v1.dns_response_matches_query resp query)
-
-dns_resolve_a_com_parsed_checked resp query true =
-  (dns_resolve_a_com_parsed_ip (dns_v1.dns_first_a_ip resp))
-dns_resolve_a_com_parsed_checked _ _ false = ""
+  dns_resolve_a_com_parsed_ip
+    (dns_v1.dns_first_a_ip_for_query resp query)
 
 dns_resolve_a_com_parsed_ip value =
   if value < 0 then ""
