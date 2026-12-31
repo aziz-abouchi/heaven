@@ -341,7 +341,7 @@ pub fn runBenchPhase(
     if (cpu_samples_available) {
         printStats("cpu", operation_name, computeStats(cpu_samples));
     } else {
-        platform.debug.print("[BENCH-{s}] cpu : indisponible sur cette plateforme\\n", .{phase_name});
+        platform.debug.print("[BENCH-{s}] cpu : indisponible sur cette plateforme\n", .{phase_name});
     }
 
     platform.debug.print(
@@ -570,7 +570,7 @@ pub fn runBenchInterp(
     if (cpu_samples_available) {
         printStats("cpu", src_path, computeStats(cpu_samples));
     } else {
-        platform.debug.print("[BENCH-INTERP] cpu : indisponible sur cette plateforme\\n", .{});
+        platform.debug.print("[BENCH-INTERP] cpu : indisponible sur cette plateforme\n", .{});
     }
 
     const total_evals = @as(u64, n) * @as(u64, m);
