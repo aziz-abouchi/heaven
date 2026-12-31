@@ -11,14 +11,14 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
+> **État éditorial du README : 2026-12-31.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
 
 ## Démarrage rapide
 
-Le compilateur est actuellement construit avec **Zig 0.15.2**. Un clone neuf
+Le compilateur est actuellement construit avec **Zig 0.15.2**. Zig est un bootstrap transitoire : le désengagement complet (compilateur, build, tests et CI sans Zig) est une priorité P0, suivie dans [la feuille de route](docs/spec/_zig_independence_roadmap.md) et [l'issue #992](https://github.com/aziz-abouchi/heaven/issues/992). **Cette indépendance n'est pas encore atteinte.** Un clone neuf
 ne contient pas les dépendances natives du dossier `vendor/`. Le bootstrap
 les prépare, construit Heaven et lance les tests.
 
