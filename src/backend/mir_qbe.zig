@@ -535,7 +535,7 @@ fn validateCfgBlockReferences(f: *const MirFunction) !void {
                         if (!cfgHasEdge(predecessor, @intCast(block_index))) continue;
                         var found = false;
                         for (p.incoming) |incoming| {
-                            if (incoming.block == predecessor_index) {
+                            if (incoming.block == @as(BlockId, @intCast(predecessor_index))) {
                                 found = true;
                                 break;
                             }
