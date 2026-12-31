@@ -20,6 +20,7 @@ doctor_core_checks =
     (doctor_file "build.zig.zon" "build.zig.zon")
     (doctor_file "build.sh" "build.sh")
     (doctor_file "Core test suite" "core/test_suite.hvn")
+    (doctor_file "CLI entry point" "src/main.zig")
     (doctor_file "Kernel source" "src/kernel/kernel.zig")
     (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json"))
 

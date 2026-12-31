@@ -190,6 +190,7 @@ jobs:
           grep -F "build.zig.zon : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "build.sh : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Core test suite : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "CLI entry point : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Kernel source : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Diagnostic schema : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Diagnostic contract : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
@@ -216,7 +217,7 @@ jobs:
           report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
           checks = report.get("checks")
           assert isinstance(checks, list), "checks must be an array"
-          assert len(checks) == 12, f"expected 12 checks, got {len(checks)}"
+          assert len(checks) == 13, f"expected 13 checks, got {len(checks)}"
           names = [item.get("name") for item in checks]
           assert len(names) == len(set(names)), "duplicate check names"
           for item in checks:
