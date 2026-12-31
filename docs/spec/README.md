@@ -11,6 +11,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - **Livre actif :** `docs/book/src-v2/` ; `docs/book/src/` est conservé comme édition historique. Le sommaire de chaque édition est sa source de vérité pour l'ordre des chapitres.
 
 
+## Chantiers transversaux
+
+- [#989 — Registre de capacités et provenance des affirmations](https://github.com/aziz-abouchi/heaven/issues/989) — traçabilité automatisée specs/code/tests/CI/benchmarks.
+- [#990 — Accessibilité et fidélité sémantique des SVG](https://github.com/aziz-abouchi/heaven/issues/990) — dette d'accessibilité, descriptions et contrôles ARIA.
+- [#885 — Réduction de la latence CI](https://github.com/aziz-abouchi/heaven/issues/885) — optimisation du chemin critique sans réduire la couverture.
+
 ## Architecture et pilotage
 
 - [`../ENVIRONMENT.md`](../ENVIRONMENT.md) — reference des variables d'environnement, valeurs par defaut, portees, risques et limites de portabilite.
