@@ -16,7 +16,7 @@ La PR [#1068](https://github.com/aziz-abouchi/heaven/pull/1068) travaille une é
 
 **Statut sur la branche de la PR au 2026-12-31 :** le test `Thin Bridge E2E: MIR to QBE via Heaven emitter` a révélé `error.ArityMismatch`. L'inspection a identifié `mkMirFn` : `MirFn` attend trois champs, mais l'ancien helper n'en passait qu'un ; les champs `String` étaient aussi construits comme symboles. Le commit `eb817da3` corrige ces deux points et utilise l'égalité structurelle du Store. Le test doit encore être exécuté ; le contrôle strict des arités ne doit pas être contourné.
 
-Le dernier run CI observé sur le commit `1661eca` échoue également à la compilation `wasm32-freestanding` avant les tests. Un correctif de compilation conditionnelle du diagnostic a été poussé ensuite (`b12d77d`), mais il n'a pas encore de résultat CI confirmé dans cet instantané.
+Le dernier run CI observé sur le commit `1661eca` échoue à la compilation `wasm32-freestanding` avant les tests. Le correctif de compilation conditionnelle des diagnostics (`b12d77d`) puis le correctif du pont (`eb817da3`) n'ont pas encore de résultat CI confirmé sur le HEAD actuel.
 
 Cette étape ne signifie donc **ni que le backend QBE est désormais émis par Heaven de bout en bout, ni que Heaven est selfhost**. Les critères de validation, les invariants et les étapes vers le bootstrap reproductible sont détaillés dans la [spécification Thin Bridge](../../spec/_thin_bridge_mir_qbe.md).
 
