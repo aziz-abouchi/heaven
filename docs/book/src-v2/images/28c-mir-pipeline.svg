@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280" role="img" aria-labelledby="mir-pipeline-title mir-pipeline-desc">
+  <title id="mir-pipeline-title">Pipeline AST vers MIR et backends</title>
+  <desc id="mir-pipeline-desc">Un AST analysé devient MirFunction, puis alimente l'interpréteur MIR, le backend QBE natif et le backend WAT/WASM. Le dessin décrit les voies de sortie MIR, sans affirmer que le CLI run utilise déjà MIR par défaut.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>

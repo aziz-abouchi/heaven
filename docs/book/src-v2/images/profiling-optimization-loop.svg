@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="profiling-loop-title profiling-loop-desc">
+  <title id="profiling-loop-title">Boucle de profiling et optimisation GREEN & FAST</title>
+  <desc id="profiling-loop-desc">Cycle en cinq étapes : mesurer, diagnostiquer, transformer, vérifier, décider d'accepter ou de revenir en arrière. Les mesures mentionnées incluent wall, CPU, RSS, perf, énergie et réseau ; le diagramme demande de conserver les données brutes, la portée des compteurs et l'historique de décision.</desc>
   <rect width="1200" height="330" fill="#ffffff"/>
   <g font-family="Inter,Arial,sans-serif" fill="#17212b">
     <text x="40" y="42" font-size="24" font-weight="700">Boucle de profiling et d'optimisation GREEN &amp; FAST</text>

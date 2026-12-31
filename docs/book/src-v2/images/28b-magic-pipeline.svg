@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" role="img" aria-labelledby="magic-pipeline-title magic-pipeline-desc">
+  <title id="magic-pipeline-title">Pipeline runtime des magics symboliques</title>
+  <desc id="magic-pipeline-desc">Une expression textuelle x^2 est traitée par integrateId dans la vtable Heaven Expr, puis rendue comme AST en notation infixe ; l'illustration donne aussi un exemple de commande CLI.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
