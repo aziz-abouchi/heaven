@@ -40,7 +40,7 @@ render_feature4 feature =
     (escape_pipe (field_str feature "name")) " | "
     (tier_mark (field_str feature "tier"))
     (cat4 " | " (escape_pipe (field_str feature "proof")) " | "
-      (cat3 (escape_pipe (field_str feature "limit")) " |\\n" "")))
+      (cat3 (escape_pipe (field_str feature "limit")) " |\n" "")))
 
 render_features3 J.JVNil = ""
 render_features3 (J.JVCons feature rest) =
