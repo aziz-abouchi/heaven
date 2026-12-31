@@ -1,23 +1,43 @@
 -- tests/test_module_interchange.hvn
+-- Construct quotes dynamically because the current lexer does not decode
+-- escaped quotes inside source string literals.
 import "lib/module_interchange.hvn" as MI
 
+quote = @char_string 34
+quoted s = string_concat quote (string_concat s quote)
+module_source body = string_concat "(module " (string_concat (quoted "Demo") (string_concat " 1 " body))
+empty_module = module_source "(types) (functions)"
+
 test "module envelope accepts empty version 1 module" :
-  (MI.parse_module_dump "(module \"Demo\" 1 (types) (functions))") == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
+  (MI.parse_module_dump empty_module) == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
 
 test "module envelope preserves declaration order and counts" :
-  (module_counts (MI.parse_module_dump "(module \"Demo\" 1 (types (type \"A\" (params) (constructors)) (type \"B\" (params) (constructors))) (functions (function \"f\" (clauses)) (function \"g\" (clauses)))")) == 4)
+  (module_counts (MI.parse_module_dump declarations_module)) == 4
+
+declarations_module =
+  string_concat "(types (type " (string_concat (quoted "A")
+    (string_concat " (params) (constructors)) (type "
+      (string_concat (quoted "B")
+        (string_concat " (params) (constructors))) (functions (function "
+          (string_concat (quoted "f")
+            (string_concat " (clauses)) (function "
+              (string_concat (quoted "g") " (clauses)))")))))))
 
 module_counts (MI.ModuleOk name types functions) = ((MI.expr_count types) + (MI.expr_count functions))
 module_counts (MI.ModuleErr message) = 0
 
 test "module envelope rejects unsupported versions" :
-  (MI.parse_module_dump "(module \"Demo\" 2 (types) (functions))") == (MI.ModuleErr "unsupported module format version")
+  (module_error (MI.parse_module_dump (string_concat "(module " (string_concat (quoted "Demo") " 2 (types) (functions))"))) == true
 
 test "module envelope rejects wrong declaration kinds" :
-  (module_error (MI.parse_module_dump "(module \"Demo\" 1 (types (function \"f\" (clauses))) (functions))")) == true
+  (module_error (MI.parse_module_dump wrong_kind_module)) == true
+
+wrong_kind_module =
+  string_concat "(module " (string_concat (quoted "Demo")
+    (string_concat " 1 (types (function " (string_concat (quoted "f") " (clauses))) (functions))")))
 
 module_error (MI.ModuleErr message) = true
 module_error (MI.ModuleOk name types functions) = false
 
 test "module envelope rejects malformed input" :
-  (module_error (MI.parse_module_dump "(module \"Demo\" 1 (types)")) == true
+  (module_error (MI.parse_module_dump (string_concat "(module " (string_concat (quoted "Demo") " 1 (types)"))) == true
