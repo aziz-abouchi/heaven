@@ -3,6 +3,7 @@
 const_int|x|100
 const_int|y|2
 div|tmp|x|y
-sub|result|tmp|y
+mul|tmp2|tmp|y
+sub|result|tmp2|y
 ret|result
-expected|48
+expected|98
