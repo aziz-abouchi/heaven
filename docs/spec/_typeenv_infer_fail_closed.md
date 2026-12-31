@@ -840,3 +840,28 @@ Ces protections couvrent les traversées du moteur Infer et les chemins de rendu
 
 
 Le diagnostic distingue désormais InvalidSymbolId d'InvalidExprId : le premier concerne un payload d'interner hors bornes, le second une référence de nœud Core ou un ID enfant invalide. Cette distinction permet aux appelants et aux diagnostics de localiser la corruption sans assimiler les deux espaces d'identifiants.
+
+
+## Protection de typeSize
+
+### Problème
+
+L'ancienne fonction typeSize parcourait récursivement les types et utilisait Store.get, StringInterner.resolve et Store.applyArgs sans validation. Un Core malformé pouvait donc déclencher un panic ; une structure très profonde pouvait épuiser la pile ; un cycle pouvait ne jamais terminer.
+
+### Correction
+
+- Remplacement de la récursion par une pile de travail explicite.
+- Vérification des IDs Core, des IDs de symboles et des bornes de span avant lecture.
+- Détection des cycles sur le chemin de parcours actif.
+- Addition saturante pour éviter le débordement de u32.
+- Conservation de la signature historique non faillible : les structures invalides ou les échecs d'allocation retournent le fallback conservateur 1. Cette politique est un compromis de compatibilité, pas un diagnostic de validation formelle.
+
+### Tests ajoutés
+
+- ID Core et payload d'interner invalides : fallback sans panic.
+- Type fonctionnel imbriqué sur 4096 niveaux : parcours itératif.
+- Graphe de types cyclique : terminaison avec fallback.
+
+### Limites
+
+Le résultat de typeSize reste une estimation de taille, pas une disposition mémoire ABI garantie. Le fallback 1 masque volontairement les détails de corruption à cause de l'API historique ; une future API checked doit exposer un résultat typé sans casser les appelants existants. Aucun gain de performance n'est revendiqué.
