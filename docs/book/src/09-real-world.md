@@ -168,7 +168,7 @@ callbacks). C'est une limite documentée.
 
 Le service Web cible est désormais le serveur HTTP natif de Heaven,
 chargé depuis `core/http_server.hvn` par `heaven --http-serve PORT`.
-Il sert les routes Hab sans serveur Zig historique, sans VFS Vessel
+Il sert les routes Hab sans serveur Zig historique, sans VFS navigateur historique
 et sans bridge JavaScript privilégié.
 
 Les routes disponibles comprennent :
