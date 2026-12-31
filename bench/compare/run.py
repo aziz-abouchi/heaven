@@ -409,6 +409,66 @@ def bootstrap_median_ci(values, iterations=4000, confidence=0.95, seed=0):
     return {"confidence": confidence, "method": "percentile_bootstrap_median",
             "iterations": iterations, "lower": estimates[lower], "upper": estimates[upper]}
 
+def paired_wall_comparison(left_runs, right_runs, bootstrap_iterations=4000, seed=0):
+    """Compare two implementations within matched round blocks.
+
+    A pair is admitted only when both fresh-process samples share a round index,
+    both passed output validation, and both wall durations are finite and positive.
+    The ratio is left_seconds / right_seconds (>1 means right is faster); the
+    delta is left_seconds - right_seconds (>0 also means right is faster).
+    """
+    def valid_samples(samples):
+        indexed = {}
+        duplicates = set()
+        for sample in samples:
+            index = sample.get("index")
+            wall = sample.get("wall_seconds")
+            if (isinstance(index, int) and not isinstance(index, bool) and
+                    sample.get("status") == "success" and
+                    sample.get("output_matches") is True and
+                    isinstance(wall, (int, float)) and not isinstance(wall, bool) and
+                    math.isfinite(wall) and wall > 0):
+                if index in indexed:
+                    duplicates.add(index)
+                else:
+                    indexed[index] = float(wall)
+        # Duplicate round IDs are ambiguous; discard the round instead of
+        # silently making the last row win and biasing the paired estimate.
+        for index in duplicates:
+            indexed.pop(index, None)
+        return indexed
+
+    left = valid_samples(left_runs)
+    right = valid_samples(right_runs)
+    common = sorted(left.keys() & right.keys())
+    ratios = [left[index] / right[index] for index in common]
+    deltas = [left[index] - right[index] for index in common]
+    minimum_pairs_for_ci = 101
+    ci_eligible = len(common) >= minimum_pairs_for_ci
+    return {
+        "pair_count": len(common),
+        "paired_round_indices": common,
+        "left_over_right_wall_ratio_samples": ratios,
+        "wall_delta_samples_seconds": deltas,
+        "left_over_right_wall_ratio_median": median(ratios),
+        "left_over_right_wall_ratio_median_bootstrap_ci95": (
+            bootstrap_median_ci(ratios, bootstrap_iterations, 0.95, seed)
+            if ci_eligible else None
+        ),
+        "wall_delta_median_seconds": median(deltas),
+        "wall_delta_median_bootstrap_ci95_seconds": (
+            bootstrap_median_ci(deltas, bootstrap_iterations, 0.95, seed + 1)
+            if ci_eligible else None
+        ),
+        "bootstrap_minimum_pair_count": minimum_pairs_for_ci,
+        "ci_eligibility": (
+            "eligible" if ci_eligible else
+            "no_valid_pairs" if not common else "insufficient_pairs"
+        ),
+        "interpretation": "ratio > 1 or delta > 0 means right implementation has lower wall time",
+    }
+
+
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
     axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
@@ -750,6 +810,22 @@ def main():
         for row in rows:
             row["pareto_axes"] = shared_axes
             row["pareto_dominated"] = is_dominated(row, rows)
+        result["paired_comparisons"] = []
+        if workload["comparison_profile"] == "algorithmically_controlled":
+            comparable_rows = [row for row in rows if row.get("status") in ("success", "invalid_result")]
+            for left_index, left_row in enumerate(comparable_rows):
+                for right_row in comparable_rows[left_index + 1:]:
+                    comparison = paired_wall_comparison(
+                        left_row.get("runs", []), right_row.get("runs", []),
+                        args.bootstrap_iterations,
+                        args.seed + left_row["implementation_order_index"] * 1009 +
+                        right_row["implementation_order_index"],
+                    )
+                    result["paired_comparisons"].append({
+                        "left_language": left_row["language"],
+                        "right_language": right_row["language"],
+                        **comparison,
+                    })
         report["workloads"].append(result)
 
     status_after = git_status_snapshot()

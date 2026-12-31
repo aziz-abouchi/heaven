@@ -57,6 +57,34 @@ La ligne `HEAVEN_ALLOC_STATS` est écrite sur stderr à la fin du processus. Ell
 
 Ce mode est destiné au diagnostic et à l'attribution, pas aux campagnes de temps/énergie : les atomiques et la sortie de diagnostic ajoutent un coût. Les mesures de performance standard restent en mode instrumentation désactivée. Le runner comparatif ne collecte pas encore automatiquement cette ligne dans ses colonnes JSON/CSV ; les valeurs restent donc nulles jusqu'à l'intégration et la validation de cette collecte.
 
+
+### Comparaisons appariées par round
+
+Pour les workloads déclarés `algorithmically_controlled`, le JSON expose
+`paired_comparisons`. Chaque paire d'implémentations associe les mesures de
+processus frais portant le même index de round, uniquement si les deux sorties
+ont été validées et si les deux durées sont finies et strictement positives.
+Un index dupliqué dans une implémentation est considéré ambigu et exclu
+entièrement ; une durée booléenne n'est pas acceptée comme mesure numérique.
+Le rapport conserve les indices et les ratios/deltas bruts, la médiane et un
+bootstrap percentile à 95 % uniquement à partir de 101 paires valides.
+En dessous, les médianes et échantillons bruts restent disponibles, mais les
+intervalles sont `null` et `ci_eligibility` indique `insufficient_pairs`
+ou `no_valid_pairs`. Le smoke CI à trois répétitions ne peut donc pas publier
+un intervalle apparié trompeur.
+
+Le ratio est `left_wall_seconds / right_wall_seconds` : une valeur supérieure
+à 1 indique que l'implémentation droite a un temps mural inférieur. Le delta
+est `left_wall_seconds - right_wall_seconds` : une valeur positive indique
+également que la droite est plus rapide. Avec moins de 101 paires valides, aucun
+intervalle bootstrap n'est publié. Les paires ne sont pas construites pour les
+profils idiomatiques, dont les stratégies peuvent différer.
+
+Cette analyse par blocs appariés ne remplace pas un protocole d'optimisation
+A/B dédié sur le même binaire/source contrôlé, avec alternance AB/BA, mesure
+des phases séparées et vérification de l'overhead. Elle ne justifie aucun
+classement causal entre algorithmes différents.
+
 ## Lire les chiffres sans les surinterpréter
 
 - **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
@@ -122,6 +150,8 @@ Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne
 ### Campagnes GitHub Actions
 
 La campagne déclenchée par une PR reste à 101 observations pour fournir un retour raisonnable en CI. Le workflow manuel propose 101, 201 et 501 observations, avec 501 comme choix par défaut. Utiliser 501 pour les microbenchmarks courts et stables ; cela ne suffit pas à lui seul pour publier un p99 fiable ni à compenser une VM partagée ou une dérive temporelle. Les résultats manuels doivent être archivés comme campagne distincte, avec son propre run ID et ses métadonnées.
+
+La première campagne appariée de 101 rounds (#126, seed 126) est documentée dans [`green-fast-2026-12-31-campaign-126-paired.md`](../../docs/benchmarks/green-fast-2026-12-31-campaign-126-paired.md). Elle fournit des IC appariés pour Fibonacci ; les workloads idiomatiques restent descriptifs et l'énergie/allocation/copies restent indisponibles.
 
 
 ## Revue mainline du 2026-12-30

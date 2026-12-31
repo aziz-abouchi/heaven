@@ -165,5 +165,66 @@ class FixtureContractTests(unittest.TestCase):
         self.assertNotEqual(RUNNER.git_blob_sha1(b"reviewed\n"),
                             RUNNER.git_blob_sha1(b"changed\n"))
 
+
+class PairedComparisonTests(unittest.TestCase):
+    def sample(self, index, wall, output_matches=True, status="success"):
+        return {"index": index, "wall_seconds": wall,
+                "output_matches": output_matches, "status": status}
+
+    def test_pairs_by_round_and_reports_ratio_and_delta(self):
+        left = [self.sample(0, 2.0), self.sample(1, 4.0), self.sample(2, 8.0)]
+        right = [self.sample(0, 1.0), self.sample(1, 2.0), self.sample(2, 4.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 17)
+        self.assertEqual(result["pair_count"], 3)
+        self.assertEqual(result["paired_round_indices"], [0, 1, 2])
+        self.assertEqual(result["left_over_right_wall_ratio_samples"], [2.0, 2.0, 2.0])
+        self.assertEqual(result["wall_delta_samples_seconds"], [1.0, 2.0, 4.0])
+        self.assertEqual(result["left_over_right_wall_ratio_median"], 2.0)
+        self.assertEqual(result["wall_delta_median_seconds"], 2.0)
+        self.assertEqual(result["ci_eligibility"], "insufficient_pairs")
+        self.assertEqual(result["bootstrap_minimum_pair_count"], 101)
+        self.assertIsNone(result["left_over_right_wall_ratio_median_bootstrap_ci95"])
+
+    def test_bootstrap_ci_requires_at_least_101_valid_pairs(self):
+        left = [self.sample(index, 2.0) for index in range(101)]
+        right = [self.sample(index, 1.0) for index in range(101)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 17)
+        self.assertEqual(result["pair_count"], 101)
+        self.assertEqual(result["ci_eligibility"], "eligible")
+        self.assertIsNotNone(result["left_over_right_wall_ratio_median_bootstrap_ci95"])
+        self.assertIsNotNone(result["wall_delta_median_bootstrap_ci95_seconds"])
+
+    def test_rejects_mismatched_rounds_and_invalid_samples(self):
+        left = [self.sample(0, 2.0), self.sample(1, 3.0),
+                self.sample(2, 4.0, output_matches=False), self.sample(3, 5.0, status="failed")]
+        right = [self.sample(0, 1.0), self.sample(2, 2.0), self.sample(4, 3.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 19)
+        self.assertEqual(result["pair_count"], 1)
+        self.assertEqual(result["paired_round_indices"], [0])
+        self.assertIsNone(result["wall_delta_median_bootstrap_ci95_seconds"])
+
+    def test_nonpositive_or_nonfinite_durations_are_excluded(self):
+        left = [self.sample(0, 0.0), self.sample(1, float("inf"))]
+        right = [self.sample(0, 1.0), self.sample(1, 1.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 23)
+        self.assertEqual(result["pair_count"], 0)
+        self.assertIsNone(result["left_over_right_wall_ratio_median"])
+
+    def test_duplicate_round_ids_are_discarded_not_overwritten(self):
+        left = [self.sample(0, 2.0), self.sample(0, 3.0), self.sample(1, 4.0)]
+        right = [self.sample(0, 1.0), self.sample(1, 2.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 29)
+        self.assertEqual(result["pair_count"], 1)
+        self.assertEqual(result["paired_round_indices"], [1])
+        self.assertEqual(result["left_over_right_wall_ratio_samples"], [2.0])
+
+    def test_boolean_duration_is_not_a_numeric_measurement(self):
+        left = [self.sample(0, True), self.sample(1, 2.0)]
+        right = [self.sample(0, 1.0), self.sample(1, 1.0)]
+        result = RUNNER.paired_wall_comparison(left, right, 1000, 31)
+        self.assertEqual(result["pair_count"], 1)
+        self.assertEqual(result["paired_round_indices"], [1])
+
+
 if __name__ == "__main__":
     unittest.main()
