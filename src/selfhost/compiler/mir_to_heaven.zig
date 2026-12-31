@@ -270,6 +270,12 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
             const rhs = fields.next() orelse return error.InvalidCorpus;
             const binop = if (std.mem.eql(u8, op, "div")) "Div" else if (std.mem.eql(u8, op, "mul")) "Mul" else if (std.mem.eql(u8, op, "rem")) "Rem" else "Sub";
             try corpus_instrs.append(allocator, try mkBinop(heaven.store, binop, dst, lhs, rhs));
+        } else if (std.mem.eql(u8, op, "band") or std.mem.eql(u8, op, "bor") or std.mem.eql(u8, op, "shl") or std.mem.eql(u8, op, "shr")) {
+            const dst = fields.next() orelse return error.InvalidCorpus;
+            const lhs = fields.next() orelse return error.InvalidCorpus;
+            const rhs = fields.next() orelse return error.InvalidCorpus;
+            const binop = if (std.mem.eql(u8, op, "band")) "And" else if (std.mem.eql(u8, op, "bor")) "Or" else if (std.mem.eql(u8, op, "shl")) "Shl" else "Shr";
+            try corpus_instrs.append(allocator, try mkBinop(heaven.store, binop, dst, lhs, rhs));
         } else if (std.mem.eql(u8, op, "ret")) {
             const reg = fields.next() orelse return error.InvalidCorpus;
             try corpus_instrs.append(allocator, try mkRet(heaven.store, reg));
