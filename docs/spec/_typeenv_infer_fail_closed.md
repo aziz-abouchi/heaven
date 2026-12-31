@@ -911,3 +911,18 @@ Le tri ajoute un coût O(n log n) et un tampon temporaire O(n) au formatage des 
 ### Atomicité de l'ajout des variables quantifiées
 
 Lors de la duplication d'un nom quantifié, l'allocation est maintenant protégée dans le bloc qui l'ajoute au tableau : si `append` échoue, le nom nouvellement dupliqué est libéré immédiatement ; si l'ajout réussit, la responsabilité passe au nettoyage global du tableau lors d'une erreur ultérieure. Cela ferme le chemin OOM entre duplication et insertion sans modifier le schéma produit.
+
+
+## Injection de pannes d'allocation dans la généralisation HM
+
+Un test supplémentaire balaie les premiers points d'allocation de
+`Infer.generalize` avec `std.testing.FailingAllocator`. Il vérifie que
+chaque échec rencontré est propagé comme `OutOfMemory`, que les schémas
+partiellement construits sont nettoyés, et que le chemin nominal reste
+atteignable après les points de panne testés. Le balayage couvre notamment
+la frontière entre duplication du nom quantifié et ajout au tableau.
+
+Ce test est un contrôle de propriété mémoire sous échec injecté. Il ne
+constitue pas une preuve exhaustive pour toutes les séquences d'allocation,
+ni pour les autres opérations du moteur HM. La CI du HEAD exact doit
+confirmer la compilation et l'exécution du test.
