@@ -2,8 +2,8 @@
 
 > **⚠ BÊTA publiée** — édition accessible sous https://aziz-abouchi.github.io/heaven/v2/, encore en cours d'enrichissement. Elle remplace progressivement le livre v1, qui reste consultable.
 >
-> **État éditorial : 2026-12-29.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
-> Les titres sont pédagogiques et ne garantissent pas qu'une fonctionnalité soit livrée : chaque chapitre doit préciser son statut (implémenté, partiel, prototype, spécifié ou recherche). Pour l'état réel du runtime, consulter `docs/STATUS.md` et `docs/spec/_runtime_gaps.md` ; l'annexe G recense les pièges historiques.
+> **État éditorial : 2026-12-31.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
+> Les titres sont pédagogiques et ne garantissent pas qu'une fonctionnalité soit livrée : chaque chapitre doit préciser son statut (implémenté, partiel, prototype, spécifié ou recherche). Pour l'état réel du runtime, consulter `docs/STATUS.md` et le registre `docs/spec/_claims_vs_reality.md`. Les journaux de gaps et l'annexe G sont des sources historiques à confronter aux contrats actuels.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 

@@ -2,12 +2,9 @@
 
 ![Contrat du dump S-expression canonique](images/27-sexpr-dump.svg)
 
-> **Piège d'entrée.** « Selfhost » ne veut pas dire « le langage s'écrit
-> lui-même ». Il veut dire « **le compilateur** du langage est écrit dans le
-> langage qu'il compile ». Nuance importante : Heaven n'est **pas** selfhost.
-> Il a des **briques** selfhostées (320 l. : CLI 15, parser 209, eval 96), et un compilateur qui
-> reste en Zig. Ce chapitre montre ce qui existe, ce qui n'existe pas, et
-> pourquoi la frontière est plus basse qu'on ne le pense.
+> **Photographie historique à revalider contre le dépôt courant.** « Selfhost » désigne le compilateur écrit dans le langage qu'il compile. Les briques CLI/parser/évaluateur décrites ici sont des preuves de concept ; elles ne constituent pas un compilateur Heaven autonome. Le compilateur, les commandes, les tests et la chaîne de build conservent des dépendances Zig.
+>
+> **Décision actuelle : désengagement complet de Zig.** Zig est un bootstrap transitoire, pas une dépendance cible. Le plan Z0–Z5 et le statut vérifié sont dans [la spec d'indépendance Zig](../../spec/_zig_independence_roadmap.md) et suivis par [l'issue P0 #992](https://github.com/aziz-abouchi/heaven/issues/992). « Zéro Zig au runtime » pour un artefact précis ne signifie pas indépendance du compilateur/build/test. Ne pas utiliser les estimations d'effort ni les pourcentages historiques de ce chapitre comme état courant.
 
 ## 1. Le problème du bootstrap
 

@@ -4,6 +4,20 @@
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
 > binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
 
+## Addendum vérifié — 2026-12-31
+
+Les lignes ci-dessous complètent la photographie du 2026-12-24 ; elles ne réécrivent pas les observations historiques. Les commits de référence sont intégrés à `main` au HEAD `12bad348`.
+
+| Domaine | État vérifié sur main | Limite à ne pas masquer |
+|---|---|---|
+| Comparaison benchmark | Les métriques d'allocations/copies non instrumentées restent nulles avec une raison explicite (PR #977). | Pas d'estimation depuis RSS ou durée ; les compteurs compilateur ne sont pas les compteurs d'exécution. |
+| Attente processus benchmark | pidfd + poll sous Linux ; fallback portable borné (PR #980). | Optimisation du runner, pas accélération du programme mesuré démontrée. |
+| Self-tail-call WASM | Le WAT généré vérifie `return_call` sur un fixture récursif ; les locals i64 mortes sont retirées (PR #979). | Contrat d'émission et test de correction ; aucun gain runtime général revendiqué. Wasmtime absent peut faire sauter l'exécution après les assertions d'émission. |
+| Observabilité allocations processus | Compteurs opt-in `HEAVEN_ALLOC_STATS=1` : allocations réussies, octets demandés cumulés, live/peak et échecs (PR #981). | Mesure du processus instrumenté, non attribution au runtime d'un programme benchmarké, non RSS OS, non copies sémantiques ; snapshots atomiques non transactionnels. |
+| Statistiques appariées | PR #982 en cours hors main à la date de cet addendum. | Ne pas présenter les comparaisons par index de round comme le protocole A/B causal complet (#926/#946). |
+
+Le statut du binaire et les fonctionnalités courantes doivent être relus dans `docs/STATUS.md`, généré depuis `docs/status.json`. Les notes de cette section restent attachées aux commits cités et ne remplacent pas une validation CI du HEAD courant.
+
 ## Statut du binaire
 
 - **Version binaire** : `v0.1.0` (voir `heaven --version`)

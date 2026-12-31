@@ -2,12 +2,15 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
+## Gouvernance documentaire
+
+- [`../architecture/DOCUMENTATION_AUDIT_2026-12-31.md`](../architecture/DOCUMENTATION_AUDIT_2026-12-31.md) — audit de cohérence des deux livres, spécifications, statuts et illustrations ; distingue les contrôles CI réussis des revues sémantiques encore ouvertes.
+
 ## Architecture et pilotage
 
 - [`../ENVIRONMENT.md`](../ENVIRONMENT.md) — reference des variables d'environnement, valeurs par defaut, portees, risques et limites de portabilite.
 
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
 
 - [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
 
@@ -115,6 +118,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.
 - [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
+## Syntaxe et style de contrôle
+
+- [`_pattern_matching_style.md`](./_pattern_matching_style.md) — préférence progressive pour le pattern matching sur les dispatchs structurels, exceptions explicites pour les prédicats/gardes/boucles et critères de migration ; suivi [issue #991](https://github.com/aziz-abouchi/heaven/issues/991).
+
 ## Formalisation et interopérabilité
 
 - [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distingue transformation aller-retour et dualité sémantique de rôles ; contrats de fidélité, provenance, pertes et garanties.
@@ -134,7 +141,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Bootstrap et auto-hébergement
 
-- [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
+- [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native. Suivi d'exécution P0 : [issue #992](https://github.com/aziz-abouchi/heaven/issues/992).
+- [`_zig_independence_roadmap.md`](./_zig_independence_roadmap.md) — étapes Z0–Z5 vers un compilateur, un build et une CI indépendants de Zig ; statut vérifié et preuves de sortie.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.

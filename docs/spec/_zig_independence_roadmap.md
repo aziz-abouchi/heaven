@@ -150,3 +150,20 @@ A failed gate blocks the corresponding independence claim. Skipping a target or 
 5. Add a first Zig-absent CI probe only after a real non-Zig compiler artifact exists.
 
 The first milestone is not deleting build.zig. It is producing one end-to-end compiler path whose correctness can be compared and whose execution does not invoke Zig. Removing the bootstrap comes later.
+
+## 9. État de migration vérifié — 2026-12-31
+
+**État : Zig reste requis. L'indépendance n'est pas acquise.** Le dépôt conserve `build.zig`, `zig build`, la bibliothèque standard Zig et des implémentations Zig du compilateur, du runtime, des commandes et des tests. La présence d'un exécutable Heaven/QBE qui s'exécute sans runtime Zig ne prouve pas que le compilateur ou le chemin de construction soit indépendant de Zig.
+
+La décision de désengagement est suivie par [l'issue #992](https://github.com/aziz-abouchi/heaven/issues/992). Elle est un chantier P0 de l'architecture et doit rester visible dans les roadmaps, les livres et les critères de release.
+
+| Étape | État au 2026-12-31 | Preuve exigée avant clôture |
+|---|---|---|
+| Z0 inventaire | Partiel : plusieurs contrats et tables de migration existent ; inventaire exhaustif automatisé non démontré | Liste des invocations, modules, jobs CI et dépendances avec propriétaires et remplaçants |
+| Z1 contrats neutres | Partiel : contrats Core/MIR et frontière bootstrap existent ; audit complet des fuites Zig non démontré | Fixtures/ABI sans types, allocateurs ou erreurs Zig |
+| Z2 outils et pipeline Heaven-native | Partiel : doctor Heaven-native limité ; compilateur, CLI, build et tests dépendent encore de Zig | Tranches verticales différentielles, diagnostics et parité |
+| Z3 bootstrap Stage0/1/2 | Non démontré | Rebuild complet du compilateur et des outils, comparaison reproductible |
+| Z4 CI sans Zig | Non démontré | Job clean sans Zig, sans fallback, couvrant build/test/compiler |
+| Z5 retrait du bootstrap | Non commencé | Suppression après réussite de Z3/Z4 et procédure de récupération éprouvée |
+
+**Règle de communication :** employer « exécution sans runtime Zig » uniquement pour le cas effectivement vérifié ; employer « self-hosting partiel » pour les tranches Heaven qui construisent/exécutent leurs propres artefacts ; réserver « indépendant de Zig » à la réussite de Z4 sur la matrice publiée. Le retrait des sources Zig est une étape ultérieure, distincte.

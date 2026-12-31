@@ -21,6 +21,10 @@ The diagnostic is intentionally read-only. It checks the repository layout, exac
 
 The shared JSON Schema is [`docs/spec/diagnostic.schema.json`](spec/diagnostic.schema.json), with semantics and LSP mapping in [`docs/spec/_diagnostic_contract.md`](spec/_diagnostic_contract.md). Proof status is explicit and orthogonal to diagnostic severity.
 
+## Zig independence — priority P0
+
+Zig remains required by the current compiler/build/test path. The target is a Heaven-owned compiler and toolchain with a reproducible Stage 0 → Stage 1 → Stage 2 bootstrap, followed by CI jobs that prove build/test operation with Zig absent. The current Heaven-native doctor is only a limited first slice; it does not establish toolchain independence. Track the migration and its Z0–Z5 exit criteria in [issue #992](https://github.com/aziz-abouchi/heaven/issues/992) and [`_zig_independence_roadmap.md`](spec/_zig_independence_roadmap.md). Do not remove the Zig bootstrap before the replacement path is reproducible and differentially validated.
+
 ## Self-hosting requirement
 
 The Python doctor and all current Zig/Python/shell tooling are transitional bootstrap implementations. The first Heaven-native slice now exists at `tools/doctor.hvn`: it checks the presence of core repository inputs, but it does not yet inspect host tool versions or process environment. Its execution is now validated by the main CI workflow: the built Heaven executable runs the file, and CI checks each required input marker and rejects any reported absence. This confirms execution and these six repository-presence checks only; it does not make the Heaven-native doctor a replacement for the bootstrap doctor, nor does it validate host tool versions, JSON diagnostics, or strict-mode behavior. The mandatory migration ledger, target module map, bootstrap stages and removal criteria are defined in [`docs/spec/_self_hosted_toolchain.md`](spec/_self_hosted_toolchain.md). No Heaven-specific tool is intended to remain implemented in a non-Heaven language. Host OS interfaces and external target toolchains remain integration boundaries; Heaven-owned orchestration and policy do not.
