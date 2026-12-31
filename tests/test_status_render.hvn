@@ -21,7 +21,7 @@ test "empty feature table suppresses optional surrounding text like Python refer
       (J.JPCons (J.JPair "features" (J.JArr J.JVNil))
         (J.JPCons (J.JPair "leading_text" (J.JStr "leading"))
           (J.JPCons (J.JPair "trailing_text" (J.JStr "trailing")) J.JPNil)))))
-  == "(pas de tableau)\\n"
+  == "(pas de tableau)\n"
 
 test "four-column feature row escapes pipes and terminates with newline" :
   (SR.render_feature4
