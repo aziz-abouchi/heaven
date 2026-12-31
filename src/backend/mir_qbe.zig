@@ -7,11 +7,13 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-/// getenv portable : en freestanding (wasm), retourne null.
-fn getenvSafe(key: []const u8) ?[]const u8 {
-    if (comptime builtin.os.tag == .freestanding) return null;
-    // 2026-10-27 (E4 Windows) : cross-platform.
-    return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
+/// Presence-only probe: borrow the POSIX environment without allocation;
+/// on Windows, use the allocator-aware API which releases its temporary buffer.
+fn hasEnvVarSafe(allocator: std.mem.Allocator, key: []const u8) bool {
+    if (comptime builtin.os.tag == .freestanding) return false;
+    if (comptime builtin.os.tag == .windows)
+        return std.process.hasEnvVar(allocator, key) catch false;
+    return std.posix.getenv(key) != null;
 }
 const mir = @import("mir");
 
@@ -74,7 +76,7 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
-    const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
+    const no_libc = hasEnvVarSafe(allocator, "HEAVEN_NO_LIBC");
     try validateLoopCount(loop_count, no_libc);
 
     // Fail-fast : verifier tous les call_user AVANT d'ecrire un seul
@@ -129,7 +131,7 @@ pub fn emitQbeLoop(
         try fn_names.append(allocator, k.*);
     }
 
-    if (getenvSafe("HEAVEN_SCC_DUMP") != null) {
+    if (hasEnvVarSafe(allocator, "HEAVEN_SCC_DUMP")) {
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
