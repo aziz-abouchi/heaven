@@ -1,6 +1,6 @@
 # Self-hosting — de Zig à Heaven
 
-> **État documentaire révisé au 2026-12-31.** `bin/heaven.hvn` → ELF x86_64 produit par
+> **Clarification éditoriale au 2026-12-31 (contenu technique historique : 2026-12-03).** `bin/heaven.hvn` → ELF x86_64 produit par
 > QBE, exécuté nativement, **zéro Zig au runtime de ce binaire minimal**.
 > Cela ne signifie ni que le compilateur Heaven est auto-hébergé, ni que le
 > build/test est indépendant de Zig : le parseur du pipeline ci-dessous est
