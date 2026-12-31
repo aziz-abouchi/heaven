@@ -201,25 +201,10 @@ pub fn main() !void {
     var requested_exit: ?u8 = null;
     defer if (requested_exit) |code| std.process.exit(code);
 
-    // Values are explicitly owned and released at function exit. Presence-only
-    // checks use platform.hasEnvVar and never allocate a returned value.
-    var env_stack_fallback = std.heap.stackFallback(2048, std.heap.page_allocator);
-    const env_allocator = env_stack_fallback.get();
-    const debug_env = try platform.getenvOwned(env_allocator, "HEAVEN_DEBUG");
-    defer if (debug_env) |value| env_allocator.free(value);
-    const no_leak_check_env = try platform.getenvOwned(env_allocator, "HEAVEN_NO_LEAK_CHECK");
-    defer if (no_leak_check_env) |value| env_allocator.free(value);
-    const alloc_stats_env = try platform.getenvOwned(env_allocator, "HEAVEN_ALLOC_STATS");
-    defer if (alloc_stats_env) |value| env_allocator.free(value);
-    const no_repl_env = try platform.getenvOwned(env_allocator, "HEAVEN_NO_REPL");
-    defer if (no_repl_env) |value| env_allocator.free(value);
-
-    // Debug actif si HEAVEN_DEBUG est definie, non-vide et != "0".
-    // Une variable vide ne suffit pas.
-    platform.io_console.debug_enabled = if (debug_env) |value|
-        value.len > 0 and !std.mem.eql(u8, value, "0")
-    else
-        false;
+    // Startup flags are predicates, not owned configuration values.
+    // POSIX compares borrowed environment views directly; Windows uses a
+    // bounded stack fallback and releases any overflow before returning.
+    platform.io_console.debug_enabled = platform.getenvFlagEnabled("HEAVEN_DEBUG");
 
     // Allocator selection :
     // - Par defaut en Debug : GeneralPurposeAllocator (leak check complet).
@@ -242,10 +227,7 @@ pub fn main() !void {
         .never_unmap = true,
         .retain_metadata = false,
     }){};
-    const no_leak_check = if (no_leak_check_env) |value|
-        value.len > 0 and !std.mem.eql(u8, value, "0")
-    else
-        false;
+    const no_leak_check = platform.getenvFlagEnabled("HEAVEN_NO_LEAK_CHECK");
     defer {
         if (!no_leak_check) {
             const leaked = gpa.deinit();
@@ -260,10 +242,7 @@ pub fn main() !void {
     // Opt-in process-wide accounting. Keep the normal allocator path untouched
     // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
     // generic allocator cannot observe semantic copy operations.
-    const allocation_stats_enabled = if (alloc_stats_env) |value|
-        std.mem.eql(u8, value, "1")
-    else
-        false;
+    const allocation_stats_enabled = platform.getenvEquals("HEAVEN_ALLOC_STATS", "1");
     var allocation_stats = counting_allocator.CountingAllocator.init(base_allocator);
     const allocator = if (allocation_stats_enabled) allocation_stats.allocator() else base_allocator;
     defer if (allocation_stats_enabled) {
@@ -855,8 +834,8 @@ pub fn main() !void {
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
     // (used by scripts/doctest.py to pipe commands). =1 or any other
     // non-empty value forces server mode. Absent = auto (TTY check).
-    const force_repl = if (no_repl_env) |v| std.mem.eql(u8, v, "0") else false;
-    const force_server = if (no_repl_env) |v| v.len > 0 and !std.mem.eql(u8, v, "0") else false;
+    const force_repl = platform.getenvEquals("HEAVEN_NO_REPL", "0");
+    const force_server = platform.getenvFlagEnabled("HEAVEN_NO_REPL");
     const is_interactive = force_repl or (if (force_server) false else is_tty);
 
     if (is_interactive) {
