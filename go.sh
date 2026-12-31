@@ -24,8 +24,9 @@ zig build $NETWORK_FLAG
 # 5. Tests
 zig build test $NETWORK_FLAG
 
-# 5b. Doc factuelle (README chiffres)
-if command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
+# 5b. Documentation factuelle : opt-in, car docgen relance plusieurs suites.
+# Utiliser HEAVEN_UPDATE_DOCS=1 uniquement apres validation des tests.
+if [ "${HEAVEN_UPDATE_DOCS:-0}" = "1" ] && command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
     python3 scripts/docgen.py || echo "[go.sh] docgen echoue (non bloquant)"
     python3 scripts/status_gen.py || echo "[go.sh] status_gen echoue (non bloquant)"
 fi
