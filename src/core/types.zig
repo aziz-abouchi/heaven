@@ -2687,6 +2687,21 @@ test "LinearChecker formats a valid context as empty diagnostics" {
     try std.testing.expectEqual(@as(usize, 0), diagnostics.len);
 }
 
+test "LinearChecker redeclaration replaces quantity without leaking keys" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.declare("resource", .one);
+    try checker.declare("resource", .zero);
+    try checker.check();
+
+    try checker.declare("resource", .one);
+    try std.testing.expectError(error.LinearViolation, checker.check());
+
+    try checker.use("resource");
+    try checker.check();
+}
+
 test "LinearChecker rejects and reports uses without declarations" {
     var checker = LinearChecker.init(std.testing.allocator);
     defer checker.deinit();
