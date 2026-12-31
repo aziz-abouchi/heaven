@@ -17,6 +17,17 @@ pub fn getenv(key: []const u8) ?[]const u8 {
     }
 }
 
+/// Presence-only environment query. Unlike getenv(), this never returns an
+/// owned value to the caller, so the Windows implementation can release its
+/// temporary storage inside std.process.hasEnvVar.
+pub fn hasEnvVar(key: []const u8) bool {
+    if (comptime target.is_windows) {
+        return std.process.hasEnvVar(std.heap.page_allocator, key) catch false;
+    } else {
+        return std.posix.getenv(key) != null;
+    }
+}
+
 // --- RAW MODE (clavier caractere par caractere) ---
 pub const ConsoleRawMode = struct {
     original: std.posix.termios,
