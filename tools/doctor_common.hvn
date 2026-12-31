@@ -1,5 +1,6 @@
 -- Shared read-only repository file predicates.
--- Presence is successful read, not nonzero content length.
+-- The current @fs_read contract returns this sentinel on read failure.
+-- Empty content remains distinct from the failure sentinel.
 import io
 
-file_present path = catch (seq (readFile path) true) false
+file_present path = (readFile path) != "ERROR: File not found or unreadable"
