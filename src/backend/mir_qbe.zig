@@ -7,11 +7,17 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-/// getenv portable : en freestanding (wasm), retourne null.
-fn getenvSafe(key: []const u8) ?[]const u8 {
-    if (comptime builtin.os.tag == .freestanding) return null;
-    // 2026-10-27 (E4 Windows) : cross-platform.
-    return std.process.getEnvVarOwned(std.heap.page_allocator, key) catch null;
+/// Presence-only environment query. Never allocates a process-lifetime
+/// copy: QBE emission may be invoked repeatedly by benchmarks and tools.
+fn hasEnvVar(key: []const u8) bool {
+    if (comptime builtin.os.tag == .freestanding or builtin.os.tag == .wasi) {
+        return false;
+    } else if (comptime builtin.os.tag == .windows) {
+        var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
+        return std.process.hasEnvVar(fallback.get(), key) catch false;
+    } else {
+        return std.posix.getenv(key) != null;
+    }
 }
 const mir = @import("mir");
 
@@ -71,7 +77,7 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
-    const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
+    const no_libc = hasEnvVar("HEAVEN_NO_LIBC");
     try validateLoopCount(loop_count, no_libc);
     try validateCfgBlockReferencesModule(root);
 
@@ -117,7 +123,7 @@ pub fn emitQbeLoop(
         try fn_names.append(allocator, k.*);
     }
 
-    if (getenvSafe("HEAVEN_SCC_DUMP") != null) {
+    if (hasEnvVar("HEAVEN_SCC_DUMP")) {
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
