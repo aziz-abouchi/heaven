@@ -1,8 +1,9 @@
--- Regression: repository presence is independent of file byte length.
+-- Unit tests for the pure result classifier used by the repository doctor.
+-- File IO itself is an effect and is tested through the CLI/host handler,
+-- not by the effect-free --run-tests evaluator.
 import "tools/doctor_common.hvn" as Common
 
-test "doctor recognizes an empty existing file":
-  (Common.file_present "tests/fixtures/doctor_empty_file.txt") == true
-
-test "doctor rejects a missing file":
-  (Common.file_present "tests/fixtures/doctor_missing_file.txt") == false
+test "doctor recognizes an empty successful read": Common.file_readable "" == true
+test "doctor recognizes non-empty successful read": Common.file_readable "content" == true
+test "doctor rejects nil read failure": Common.file_readable nil == false
+test "doctor rejects capability read failure sentinel": Common.file_readable "ERROR: File not found or unreadable" == false
