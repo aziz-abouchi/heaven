@@ -45,11 +45,19 @@ parse_request_target method rest space2 =
 -- Accept only origin-form targets and explicitly supported HTTP versions.
 -- The native V0 server supports GET/POST and closes every connection.
 parse_request_version method path version =
-  if (method != "GET") && (method != "POST") then (_invalid_request unit)
-  else if (string_length path) == 0 then (_invalid_request unit)
-  else if !(string_starts_with path "/") then (_invalid_request unit)
-  else if (version != "HTTP/1.0") && (version != "HTTP/1.1") then (_invalid_request unit)
-  else (pair method (pair path nil))
+  if method == "GET" then (parse_request_target_valid method path version)
+  else if method == "POST" then (parse_request_target_valid method path version)
+  else (_invalid_request unit)
+
+parse_request_target_valid method path version =
+  if (string_length path) == 0 then (_invalid_request unit)
+  else if (string_starts_with path "/") then (parse_request_version_valid method path version)
+  else (_invalid_request unit)
+
+parse_request_version_valid method path version =
+  if version == "HTTP/1.0" then (pair method (pair path nil))
+  else if version == "HTTP/1.1" then (pair method (pair path nil))
+  else (_invalid_request unit)
 
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
