@@ -15,7 +15,9 @@ try {
 
   await page.locator('a[href="/hab/ide"]').click();
   await page.waitForURL('**/hab/ide');
-  await page.waitForFunction(() => document.documentElement.dataset.studioReady === 'true');
+  await page.waitForFunction(() => document.documentElement.dataset.studioReady === 'true', null, { timeout: 10000 }).catch(error => {
+    throw new Error('Studio initialization marker missing; page errors: ' + pageErrors.join(' | '), { cause: error });
+  });
   assert.equal(await page.title(), 'Heaven Studio');
   assert.match(await page.locator('strong').innerText(), /HEAVEN STUDIO/);
   assert.equal(await page.locator('iframe').count(), 0, 'Native Studio route must not regress to the legacy iframe shell');
