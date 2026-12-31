@@ -308,3 +308,23 @@ pour ces deux sondes et aligne leur sémantique sur le contrôle de présence
 adopté dans la couche plateforme de main. C'est une correction de consommation
 mémoire attendue, pas encore un gain mesuré : aucune mesure FAST/GREEN ni
 compilation croisée n'a été exécutée dans cet environnement.
+
+
+### API plateforme — sondes de présence sans allocation
+
+Commits de suivi après l'audit de divergence :
+
+- `io_console.hasEnvVar` fournit le contrat natif : vue POSIX empruntée,
+  et `std.process.hasEnvVar` avec `stackFallback` sur Windows ;
+- les adaptateurs Linux, macOS et Windows exportent cette API ;
+- WASI et freestanding renvoient explicitement `false` ;
+- `mir_qbe.zig`, `engine_expr.zig` et `expr_parser.zig` utilisent maintenant
+  cette API pour les contrôles de présence (HEAVEN_NO_LIBC, SCC_DUMP et
+  drapeaux de diagnostic) au lieu de demander une valeur allouée.
+
+Cette migration réduit les copies de variables d'environnement et évite de
+faire dépendre les chemins freestanding d'une API POSIX. Elle ne remplace pas
+encore l'ensemble de la réconciliation de la couche plateforme de main :
+les accès qui ont besoin de la valeur elle-même doivent migrer séparément vers
+un contrat explicite de propriété/allocateur. Compilation et tests croisés
+restent à exécuter ; ce changement n'est pas certifié par CI à ce stade.
