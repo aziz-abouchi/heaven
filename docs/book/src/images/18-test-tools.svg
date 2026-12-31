@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" font-family="monospace" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="illustration-title illustration-desc" viewBox="0 0 720 340" font-family="monospace" font-size="12">
+  <title id="illustration-title">Trois outils de test et leurs niveaux</title>
+  <desc id="illustration-desc">Le schéma compare Smocker, Quickchecker et le fuzzer hybride, leurs fichiers et leur relation à la suite de tests Heaven.</desc>
   <style>
     .box { fill:#fff; stroke:#333; stroke-width:1.5; rx:4; }
     .heaven { fill:#e8f4ff; stroke:#06c; stroke-width:2; }
@@ -32,7 +34,7 @@
 
   <rect x="200" y="180" width="320" height="55" class="box core"/>
   <text x="210" y="198" class="lbl">test_suite.hvn / tests/*.hvn</text>
-  <text x="210" y="214" class="dim">98/98 + 93 fichiers</text>
+  <text x="210" y="214" class="dim">97/97 regression; 1686/1686 tests dans 161 fichiers</text>
   <text x="210" y="228" class="dim">zig build test-files</text>
 
   <path d="M120,115 L240,180" class="arr"/>
