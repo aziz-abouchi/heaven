@@ -1,0 +1,51 @@
+# Heaven
+
+> Experimental programming language and compiler in active development. Capabilities vary by frontend, execution engine, and backend. Verify against the checked-out commit; do not infer implementation from roadmap documents.
+
+## Start here
+
+- [AGENTS.md](AGENTS.md): repository-wide instructions automatically useful to coding agents.
+
+- [Agent Skill](skills/heaven-language/SKILL.md): reusable instructions for coding agents.
+- [Local MCP setup](docs/AI_AGENT_GUIDE.md#connecter-un-agent-via-mcp): connect an agent to the live compiler registry.
+
+- [README](README.md): project overview, current caveats, build and first program.
+- [AI agent guide](docs/AI_AGENT_GUIDE.md): workflow and constraints for coding agents.
+- [Getting started](docs/GETTING_STARTED.md): prerequisites, build, run, MIR and QBE.
+- [Language learning](docs/HEAVEN_LANGUAGE.md): syntax and learning sequence.
+- [Developer tooling](docs/TOOLING.md): diagnostics and tool contracts.
+- [Current status](docs/STATUS.md): maturity and known limits.
+- [Machine-readable status](docs/status.json): generated status snapshot.
+
+## Technical contracts
+
+- [Backend support](docs/BACKENDS.md)
+- [MIR contract](docs/MIR_CONTRACT.md)
+- [Diagnostic schema](docs/spec/diagnostic.schema.json)
+- [Diagnostic contract](docs/spec/_diagnostic_contract.md)
+- [Self-hosting roadmap](docs/spec/_selfhosting_roadmap.md)
+- [Zig independence roadmap](docs/spec/_zig_independence_roadmap.md)
+- [Green & Fast contract](docs/spec/_green_fast.md)
+- [Trust base](docs/spec/_trust_base.md)
+
+## Examples and validation
+
+- [Examples](examples/)
+- [Tests](tests/)
+- [Differential test runner](tests/diff/run.sh)
+- [Tree-sitter grammar](vendor/tree-sitter-heaven/grammar.js)
+
+## Important limitations
+
+- The compiler bootstrap currently requires Zig 0.15.2.
+- Full self-hosting is not complete.
+- AST, MIR, QBE and WASM support are not identical.
+- The language is experimental and is not a security sandbox.
+- Tests and differential checks are not, by themselves, formal proofs.
+- Performance, energy, allocation and copy claims require reproducible measurements.
+
+## Contribution
+
+- [Contributing](CONTRIBUTING.md)
+- [Technical roadmap](docs/ROADMAP.md)
+- [Product roadmap](docs/PRODUCT_ROADMAP.md)

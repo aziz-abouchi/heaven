@@ -89,6 +89,39 @@ du backend sont décrits dans le [guide de démarrage](docs/GETTING_STARTED.md).
 un rejet explicite signifie que la construction est hors du sous-ensemble
 compilable, pas qu'elle a été compilée avec succès.
 
+## Utiliser Heaven avec un agent IA
+
+Heaven fournit un parcours d'intégration pour les assistants et agents de
+programmation :
+
+- [AGENTS.md](AGENTS.md) : instructions du dépôt pour les agents de programmation ;
+- [llms.txt](llms.txt) : index compact des ressources destinées aux modèles ;
+- [guide pour agents IA](docs/AI_AGENT_GUIDE.md) : apprentissage, génération,
+  diagnostic et validation ;
+- [skill Heaven](skills/heaven-language/SKILL.md) : compétence réutilisable
+  par les agents compatibles avec le format Agent Skills.
+
+Après le build, le serveur MCP local peut être déclaré dans un client
+compatible :
+
+```json
+{
+  "mcpServers": {
+    "heaven": {
+      "command": "/absolute/path/to/heaven",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Le client découvre les outils par `tools/list`. Il doit respecter les
+métadonnées de cycle de vie : `experimental` indique une capacité provisoire,
+et `disabled` ne doit pas être appelée. Les outils MCP n'élargissent pas les
+capacités du compilateur : les limites AST, MIR, QBE et WASM restent celles
+décrites dans leurs contrats. Le serveur local n'est pas un bac à sable pour
+du code non fiable.
+
 ## Ce qui existe et ce qui reste expérimental
 
 | Domaine | État à lire correctement |
