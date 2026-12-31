@@ -40,7 +40,7 @@ labels trop longs, l'égalité exacte des adresses IPv4, des tokens CIDR et des 
 
 ## Statut épistémique
 
-Implémenté dans la PR #1084. Non fusionné tant que la CI complète sur le HEAD
+Implémenté dans la PR #1089. Non fusionné tant que la CI complète sur le HEAD
 exact n'est pas verte. Cette correction établit la relation de sous-ensemble
 pour les chaînes de destination ; elle ne constitue pas un parseur IP/CIDR ni
 une garantie de sécurité DNS de bout en bout.
