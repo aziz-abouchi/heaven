@@ -2,6 +2,7 @@
 """Deterministic, network-independent inventory of tracked Zig dependencies."""
 from __future__ import annotations
 import argparse
+from bisect import bisect_right
 import json
 import posixpath
 import re
@@ -10,14 +11,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)')
+IMPORT_RE = re.compile(r'@import\s*\(\s*"([^"]+)"\s*\)', re.S)
 MODULE_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*.*?\bb\.(addModule|createModule)\((.*?)\);", re.S)
 ROOT_SOURCE_RE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"\s*\)')
 MODULE_ADD_IMPORT_RE = re.compile(r'\w+\.addImport\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
 MODULE_STRUCT_IMPORT_RE = re.compile(r'\.name\s*=\s*"([^"]+)"\s*,\s*\.module\s*=\s*(\w+)')
 OPTIONS_DECL_RE = re.compile(r"const\s+(\w+)\s*=\s*b\.addOptions\(")
 REFERENCE_PATTERNS = (
-    ("zig_command", re.compile(r"(?<![\w./-])(?:zig|zig\.exe)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
+    ("zig_command", re.compile(r"(?<![\w.-])(?:[^\s\"'=]+/)?zig(?:\.exe)?\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_setup", re.compile(r"(?:setup-zig|ZIG_VERSION|ZIG_SHA256|ziglang/zig)")),
     ("zig_variable_command", re.compile(r"(?:\$\{?ZIG\}?|%ZIG%)\s+(?:build|test|run|build-exe|build-lib|fmt|env|version)\b")),
     ("zig_env_assignment", re.compile(r"\bZIG\s*=\s*(?:zig|[^\s]+/zig)(?:\.exe)?\b")),
@@ -121,12 +122,14 @@ def build_inventory(files: dict[str, str]) -> dict:
             category = classify_source(path)
             sources.append({"path": path, "category": category,
                             "review_required": category in ("semantic_compiler_runtime", "host_adapter", "legacy_vessel_subsystem", "vendored_dependency", "other_zig")})
-            for line_number, line in enumerate(content.splitlines(), 1):
-                for match in IMPORT_RE.finditer(line):
-                    module = match.group(1)
-                    kind, target = resolve_import(path, module, tracked, module_aliases, option_modules)
-                    imports.append({"source": path, "line": line_number, "module": module,
-                                    "kind": kind, "target": target})
+            line_starts = [0]
+            line_starts.extend(index + 1 for index, char in enumerate(content) if char == "\n")
+            for match in IMPORT_RE.finditer(content):
+                module = match.group(1)
+                line_number = bisect_right(line_starts, match.start())
+                kind, target = resolve_import(path, module, tracked, module_aliases, option_modules)
+                imports.append({"source": path, "line": line_number, "module": module,
+                                "kind": kind, "target": target})
         for line_number, line in enumerate(content.splitlines(), 1):
             found = sorted({kind for kind, pattern in REFERENCE_PATTERNS if pattern.search(line)})
             for kind in found:
