@@ -169,7 +169,7 @@ Cela supprime un état implicite partagé entre invocations sur un même thread 
 Le contrôle dynamique de l'adresse de closure (minimum 24 octets dans le heap Heaven), de la borne de table et de l'arité est désormais émis par QBE. La validation par le parseur QBE et l'exécution native restent à démontrer.
 
 
-## Audit complémentaire des contrats de types et de l'ABI au HEAD b3af7a0f
+## Audit complémentaire des contrats de types et de l'ABI (audit confirmé au HEAD 9586623c)
 
 La relecture de `src/core/mir/types.zig`, `src/core/mir/typed.zig`, `src/core/mir.zig` et `src/backend/mir_qbe.zig` établit une distinction importante :
 
@@ -207,3 +207,17 @@ L'audit des consommateurs de `extern_call` confirme également une divergence ci
 Les symboles comme `puts` et `printf` ont un résultat C `int`, tandis que `getenv` retourne un pointeur. Leur émission actuelle par la règle QBE générique `long` ne constitue pas une garantie de conformité ABI. Les arguments de `write` et d'autres fonctions ne peuvent pas non plus être considérés comme universellement des `long` sans un contrat explicite. Ce constat est un défaut de spécification et de lowering à corriger ; il ne signifie pas que chaque appel existant échoue sur chaque ABI.
 
 **Règle provisoire de sûreté :** tant que le contrat externe explicite n'est pas implémenté, la couverture ABI de `extern_call` reste PARTIELLE. Ne pas ajouter de nouvelles exceptions fondées sur le nom du symbole. Les fonctions externes sans contrat connu doivent être rejetées dans le profil strict à venir ; le profil historique doit rester clairement identifié comme compatibilité non certifiée.
+
+
+### Vérification de la représentation MIR des appels
+
+La lecture de la définition effective de `Instr` dans `src/core/mir/types.zig` affine le constat précédent :
+
+- `extern_call` ne transporte que `dest`, `name` et `args`. Il n'existe dans cette variante aucune référence vers une déclaration ABI, aucun type de résultat et aucun attribut de paramètre.
+- `call_indirect` transporte `dest`, `callee` et `args`, mais aucune signature attendue au callsite. La table de fonctions ne suffit donc pas à prouver la compatibilité des types.
+- `FnDef.signature` est une liaison de déclaration Core locale à une définition Heaven. `SignatureParameterBinding` expose le registre, la quantité et le type logique du paramètre ; cette structure ne fournit pas de contrat ABI pour un symbole externe et ne porte pas le résultat de fonction.
+- Les helpers de transformation `shiftInstr` et les chemins de fusion recopient actuellement ces variantes d'instructions sans métadonnée d'appel supplémentaire. L'ajout d'un contrat devra donc couvrir ces transformations, ainsi que les clones, le lifting et le pont MIR → Heaven ; une simple annotation au point d'émission serait perdue ou incomplète.
+
+**Conséquence :** le MIR actuel ne peut pas représenter sans perte une signature ABI externe ou indirecte complète. Le correctif ne doit pas consister à enrichir seulement `emitInstr` ni à réutiliser `FnDef.signature` comme si elle couvrait les externes. Il faut introduire des types de contrat explicites au niveau MIR, puis rendre leur propagation exhaustive dans chaque constructeur, copie et transformation. Jusqu'à cette migration, le backend strict doit refuser les appels dont le contrat machine ne peut pas être établi.
+
+Cette vérification est une inspection statique des sources. Elle n'ajoute pas encore le nouveau contrat au code et ne constitue pas une validation de compilation, parse QBE, linkage ou exécution native.
