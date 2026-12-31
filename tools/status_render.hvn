@@ -104,3 +104,15 @@ status_render data =
     (field_str data "updated")
     "\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n"
     (render_sections (J.json_as_arr_finish (J.JOk (field data "sections") 0))))
+
+-- Validate the required top-level status document shape before file writes.
+status_document_valid (J.JObj fields) =
+  (status_updated_valid (J.json_obj_get fields "updated"))
+  && (status_sections_valid (J.json_obj_get fields "sections"))
+status_document_valid _ = false
+
+status_updated_valid (J.JStr value) = (> (string_length value) 0)
+status_updated_valid _ = false
+
+status_sections_valid (J.JArr _) = true
+status_sections_valid _ = false
