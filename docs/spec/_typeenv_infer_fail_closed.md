@@ -947,15 +947,18 @@ pouvait se référencer elle-même via son span. Le passage à une worklist évi
 la récursion native, mais ne suffisait pas à garantir la terminaison sur un
 graphe cyclique.
 
-Ces deux parcours maintiennent maintenant un ensemble des nœuds actifs sur le
-chemin DFS. Une réapparition avant la sortie du nœud est rejetée avec
-`error.CyclicType`. Les nœuds partagés dans un DAG restent autorisés, car
-ils sont retirés de l'ensemble actif à la fin de chaque branche.
+Les quatre parcours `occurs`, `collectTypeVariablesExcept`,
+`resolveDeep` et `substituteSchemeType` maintiennent maintenant un
+ensemble des nœuds actifs sur le chemin DFS. Une réapparition avant la sortie
+du nœud est rejetée avec `error.CyclicType`. Les nœuds partagés dans un DAG
+restent autorisés, car ils sont retirés de l'ensemble actif à la fin de chaque
+branche.
 
 Le test de régression construit volontairement une application Core cyclique
-et vérifie le refus par l'occurs-check et la généralisation. Ce changement ne
-prouve pas l'absence de cycles dans tous les parcours HM : `resolveDeep` et
-`substituteSchemeType` restent à auditer séparément.
+et vérifie le refus par l'occurs-check, la généralisation, la résolution
+profonde et la substitution de schéma. Ce contrôle reste limité à ces quatre
+parcours ; il ne constitue pas une preuve globale d'absence de cycles dans
+toutes les opérations du compilateur.
 
 Validation : tests ajoutés ; CI sur le HEAD exact requise. Aucune affirmation
 de performance n'est faite.
