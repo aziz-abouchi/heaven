@@ -60,9 +60,10 @@ json_str_decode s i end acc =
   if (>= i end) then (JOk (JStr acc) (+ end 1))
   else (json_str_decode_char s i end acc (string_char_at s i))
 
+json_str_decode_char s i end acc 92 =
+  (json_str_decode_escape s (+ i 1) end acc)
 json_str_decode_char s i end acc ch =
   if (< ch 32) then JErr
-  else if (= ch 92) then (json_str_decode_escape s (+ i 1) end acc)
   else (json_str_decode s (+ i 1) end (string_concat acc (string_substring s i 1)))
 
 json_str_decode_escape s i end acc =
