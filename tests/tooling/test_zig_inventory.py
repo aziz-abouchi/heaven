@@ -18,7 +18,7 @@ class ZigInventoryTests(unittest.TestCase):
             "src/platform/tls.zig": 'const std = @import("std");\n',
             "tests/unit_test.zig": 'const std = @import("std");\n',
             "bench/fixture.zig": "pub fn main() void {}\n",
-            "src/main.zig.pre-loader": "historical\n",
+            "src/main.pre-loader.zig": "historical\n",
         }
         data = INVENTORY.build_inventory(files)
         self.assertEqual(7, data["zig_source_count"])
