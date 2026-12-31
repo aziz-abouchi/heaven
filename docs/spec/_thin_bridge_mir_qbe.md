@@ -143,3 +143,8 @@ Des snapshots Heaven couvrent les cibles de branche, les sauts, les retours et l
 Le test Zig construit un vrai MIR à quatre blocs : bloc d'entrée avec branche conditionnelle, deux prédécesseurs qui produisent chacun une valeur, puis bloc de fusion avec un `phi` à deux entrées. Il exécute les deux chemins (condition vraie et fausse) dans l'interpréteur MIR et dans le binaire natif produit via QBE. Le test Heaven construit le même graphe sous forme de `CfgMirFn`, émet les labels/terminators/phi, puis soumet la sortie au parseur QBE lorsqu'il est disponible.
 
 Ces tests sont ajoutés mais n'ont pas encore été exécutés dans cette session. La parité sémantique Heaven ↔ Zig n'est donc pas certifiée : le test Heaven valide actuellement la structure et la syntaxe QBE, tandis que le test Zig valide l'exécution des deux chemins. La prochaine étape est un adaptateur commun de vrais blocs MIR vers `CfgMirFn`, puis l'exécution native des deux sorties sur les mêmes entrées.
+
+
+### Validation SSA renforcée — complétude des entrées phi
+
+Le backend Zig refuse désormais aussi un `phi` qui omet un prédécesseur réel (`MissingPhiInput`). Chaque prédécesseur CFG distinct doit apparaître exactement une fois ; les références non-prédécesseurs et les doublons restent rejetés. Un `phi` vide n'est conservé que pour le cas historique de bloc de fusion sans aucun prédécesseur, abaissé en zéro. Un test négatif couvre le `phi` incomplet. Les tests ajoutés n'ont pas encore été exécutés ; la compatibilité avec tous les producteurs MIR, notamment `compileIf` et `compileWhile`, reste à vérifier.
