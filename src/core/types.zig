@@ -2858,6 +2858,37 @@ test "TypeEnv.infer rejects an unbound symbol" {
     try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
 }
 
+test "HM generalization releases quantified names across allocation failures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const variable = try store.sym("_t_generalize_oom");
+    const int_type = try store.sym("Int");
+    const arrow = try store.sym("->");
+    const ty = try store.apply(arrow, &.{ variable, int_type });
+
+    // Sweep successive allocation points. In particular, this reaches the
+    // interval after the quantified name is duplicated but before it is
+    // appended to the owned slice builder.
+    var fail_index: usize = 0;
+    while (fail_index < 16) : (fail_index += 1) {
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = fail_index;
+        var infer = Infer.init(&store, failing.allocator());
+        var scheme: ?TypeScheme = null;
+        const result = infer.generalize(ty);
+        if (result) |value| {
+            scheme = value;
+        } else |err| {
+            try std.testing.expectEqual(error.OutOfMemory, err);
+        }
+        if (scheme) |*value| infer.deinitScheme(value);
+        infer.deinit();
+        if (!failing.has_induced_failure) break;
+    }
+}
+
 test "HM generalization orders quantified variables deterministically" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
