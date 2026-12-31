@@ -130,7 +130,8 @@ dns_response_matches_query response query =
     (dns_response_matches_id response (dns_id query))
 
 dns_response_matches_query_id response query true =
-  if (dns_qdcount query) != 1 then false
+  if (dns_qdcount response) != 1 then false
+  else if (dns_qdcount query) != 1 then false
   else dns_response_question_equal response query
 dns_response_matches_query_id _ _ false = false
 
