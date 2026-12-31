@@ -105,13 +105,25 @@ json_utf8_bmp_finish b n =
   (let out = (string_of_bytes b n) in
     (let _ = (raw_free b n) in out))
 
-json_utf8_bmp cp =
+json_utf8_scalar cp =
   if (< cp 128) then
     (json_utf8_bmp_ascii cp)
   else if (< cp 2048) then
     (json_utf8_bmp_two cp)
-  else
+  else if (< cp 65536) then
     (json_utf8_bmp_three cp)
+  else
+    (json_utf8_four cp)
+
+json_utf8_bmp cp = (json_utf8_scalar cp)
+
+json_utf8_four cp =
+  (let b = (raw_alloc 4) in
+    (let _ = (poke_byte b 0 (+ 240 (/ cp 262144))) in
+      (let _ = (poke_byte b 1 (+ 128 (% (/ cp 4096) 64))) in
+        (let _ = (poke_byte b 2 (+ 128 (% (/ cp 64) 64))) in
+          (let _ = (poke_byte b 3 (+ 128 (% cp 64))) in
+            (json_utf8_bmp_finish b 4))))))
 
 json_utf8_bmp_ascii cp =
   (let b = (raw_alloc 1) in
@@ -132,8 +144,28 @@ json_utf8_bmp_three cp =
           (json_utf8_bmp_finish b 3)))))
 
 json_str_decode_unicode_value s i end acc cp =
-  if (and (>= cp 55296) (<= cp 57343)) then JErr
-  else (json_str_decode s (+ i 4) end (string_concat acc (json_utf8_bmp cp)))
+  if (and (>= cp 55296) (<= cp 56319)) then
+    (json_str_decode_surrogate_pair s i end acc cp)
+  else if (and (>= cp 56320) (<= cp 57343)) then JErr
+  else (json_str_decode s (+ i 4) end (string_concat acc (json_utf8_scalar cp)))
+
+json_str_decode_surrogate_pair s i end acc high =
+  if (> (+ i 10) end) then JErr
+  else if (string_char_at s (+ i 4)) != 92 then JErr
+  else if (string_char_at s (+ i 5)) != 117 then JErr
+  else (json_str_decode_surrogate_low s i end acc high
+    (json_hex4_valid s (+ i 6)))
+
+json_str_decode_surrogate_low s i end acc high true =
+  (json_str_decode_surrogate_low_value s i end acc high (json_hex4 s (+ i 6)))
+json_str_decode_surrogate_low _ _ _ _ _ false = JErr
+
+json_str_decode_surrogate_low_value s i end acc high low =
+  if (and (>= low 56320) (<= low 57343)) then
+    (json_str_decode s (+ i 10) end
+      (string_concat acc (json_utf8_scalar
+        (+ 65536 (+ (* (- high 55296) 1024) (- low 56320))))))
+  else JErr
 
 json_str_end s i =
   if (>= i (string_length s)) then i
