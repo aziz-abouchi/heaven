@@ -154,14 +154,14 @@ def strip_line_comments(content: str) -> str:
         if quote is not None:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == quote:
                 quote = None
         elif char in ('"', "'"):
             quote = char
         elif char == "/" and index + 1 < len(content) and content[index + 1] == "/":
-            while index < len(content) and content[index] != "\\n":
+            while index < len(content) and content[index] != "\n":
                 result[index] = " "
                 index += 1
             continue
@@ -248,6 +248,7 @@ def build_inventory(files: dict[str, str]) -> dict:
         "unresolved_imports_from_reachable_sources": sum(1 for item in imports if item["source"] in set(reachable_sources) and item["kind"] in unresolved_kinds),
         "unresolved_imports_from_unreachable_sources": sum(1 for item in imports if item["source"] in unreachable_set and item["kind"] in unresolved_kinds),
         "build_root_sources": build_roots,
+        "reachable_sources": reachable_sources,
         "reachable_source_count": len(reachable_sources),
         "unreachable_source_count": len(unreachable_sources),
         "unreachable_sources": unreachable_sources,
