@@ -261,6 +261,54 @@ test "typeSize terminates on cyclic malformed type graphs" {
     try std.testing.expectEqual(@as(u32, 1), typeSize(allocator, &store, malformed));
 }
 
+test "typeSizeChecked reports malformed Core and symbol IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    try std.testing.expectError(error.InvalidExprId, typeSizeChecked(allocator, &store, 999));
+
+    const bad_symbol = try store.sym("Int");
+    var symbol_node = store.get(bad_symbol);
+    symbol_node.payload = @intCast(store.interner.list.items.len);
+    store.set(bad_symbol, symbol_node);
+    try std.testing.expectError(error.InvalidSymbolId, typeSizeChecked(allocator, &store, bad_symbol));
+    try std.testing.expectEqual(@as(u32, 1), typeSize(allocator, &store, bad_symbol));
+}
+
+test "typeSizeChecked rejects cycles and malformed application arity" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const tuple = try store.sym("Tuple");
+    const int = try store.sym("Int");
+    const malformed = try store.apply(tuple, &.{int});
+    const node = store.get(malformed);
+    const start: usize = node.span_a.start;
+    const length: usize = node.span_a.len;
+    if (length != 0) store.pool.items[start + length - 1] = malformed;
+    try std.testing.expectError(error.CyclicType, typeSizeChecked(allocator, &store, malformed));
+
+    const arrow = try store.sym("->");
+    const bad_arrow = try store.apply(arrow, &.{int});
+    try std.testing.expectError(error.InvalidTypeShape, typeSizeChecked(allocator, &store, bad_arrow));
+}
+
+test "typeSizeChecked traverses deeply nested function types iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const arrow = try store.sym("->");
+    const int = try store.sym("Int");
+    var nested = int;
+    for (0..4096) |_| {
+        nested = try store.apply(arrow, &.{ nested, int });
+    }
+    try std.testing.expectEqual(@as(u32, 65536), try typeSizeChecked(allocator, &store, nested));
+}
+
 pub const LinearChecker = struct {
     usage: std.StringHashMapUnmanaged(Quantity) = .{},
     declared: std.StringHashMapUnmanaged(Quantity) = .{},
