@@ -49,3 +49,7 @@ test "json decoder preserves plain string": parse_string (q + "a" + q) == "a"
 test "json decoder returns escaped newline result": JP.json_str_decode (q + bs + "n" + q) 1 3 "" == (JP.JOk (JP.JStr newline) 4)
 test "json string preserves plain ASCII": parse_string (q + "plain" + q) == "plain"
 test "json string decodes escaped slash": parse_string (q + bs + "/" + q) == "/"
+test "json test fixture contains raw backslash byte": string_char_at (q + bs + "x" + q) 1 == 92
+test "json escape helper rejects unknown byte": (json_error (JP.json_str_decode_escape_char (q + bs + "x" + q) 2 3 "" 120)) == true
+test "json escape helper decodes newline byte": JP.json_str_decode_escape_char (q + bs + "n" + q) 2 3 "" 110 == (JP.JOk (JP.JStr newline) 3)
+test "json decoder handles explicit backslash byte": JP.json_str_decode_char (q + bs + "n" + q) 1 3 "" 92 == (JP.JOk (JP.JStr newline) 4)
