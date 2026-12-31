@@ -66,7 +66,7 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
 
     // v2 : walker unbound. Opt-in via HEAVEN_CHECK_STRICT=1.
     var unbound: usize = 0;
-    if (std.process.hasEnvVar(allocator, "HEAVEN_CHECK_STRICT") catch false) {
+    if (try std.process.hasEnvVar(allocator, "HEAVEN_CHECK_STRICT")) {
         // Scan source pour les alias d'import (`import "..." as X`).
         // Bridge.buildFile ne traite pas import_decl, donc le walker
         // ne voit jamais les alias sans ce scan. Session 45, fix
@@ -80,12 +80,12 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
                 var end = start;
                 while (end < source.len and (std.ascii.isAlphanumeric(source[end]) or source[end] == '_')) : (end += 1) {}
                 if (end > start) {
-                    aliases.append(allocator, source[start..end]) catch {};
+                    aliases.append(allocator, source[start..end]) catch return error.OutOfMemory;
                 }
                 idx = end;
             }
         }
-        unbound = scope_check.checkUnboundV2(allocator, &store, bridge.roots.items, aliases.items, &bridge.node_positions, &diags);
+        unbound = try scope_check.checkUnboundV2(allocator, &store, bridge.roots.items, aliases.items, &bridge.node_positions, &diags);
     }
 
     if (diags.items.items.len > 0 or diags.allocation_failed or unbound > 0) {
