@@ -28,6 +28,14 @@ document: it accepts trailing JSON whitespace and rejects any other trailing
 bytes. `json_parse` remains the lower-level value parser and intentionally
 returns the next input offset for callers parsing within a larger buffer.
 
+## Container separator grammar
+
+Array and object parsers require a value or member after every comma.
+Trailing commas such as `[1,]` and `{"a":1,}` are rejected. Empty
+containers remain valid. Regression cases cover both rejection and ordinary
+multi-element/multi-member containers. This closes a strict-grammar gap; it
+does not establish complete RFC 8259 compliance.
+
 ## Numeric representation limitation
 
 The current `JNum` representation is an `Int`. Numeric parsing therefore
