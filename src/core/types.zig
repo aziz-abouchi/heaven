@@ -767,8 +767,11 @@ pub const Infer = struct {
         var it = type_vars.iterator();
         while (it.next()) |entry| {
             const name = entry.key_ptr.*;
-            if (!env_vars.contains(name))
-                try quantified.append(self.env.allocator, try self.env.allocator.dupe(u8, name));
+            if (!env_vars.contains(name)) {
+                const owned_name = try self.env.allocator.dupe(u8, name);
+                errdefer self.env.allocator.free(owned_name);
+                try quantified.append(self.env.allocator, owned_name);
+            }
         }
 
         // HashMap iteration order is not a semantic property. Canonicalize
