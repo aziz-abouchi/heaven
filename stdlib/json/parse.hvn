@@ -227,7 +227,9 @@ json_utf8_encode cp =
       (let value = (string_of_bytes buf out) in
         (let _ = (raw_free buf 4) in value))))
 json_utf8_bmp cp =
-  if (and (>= cp 0) (< cp 65536)) then (json_utf8_encode cp)
+  if (and (>= cp 0) (< cp 65536)) then
+    (if (and (>= cp 55296) (<= cp 57343)) then ""
+    else (json_utf8_encode cp))
   else ""
 json_utf8_scalar cp =
   if (and (>= cp 0) (<= cp 1114111)) then
