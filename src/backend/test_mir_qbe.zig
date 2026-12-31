@@ -600,6 +600,19 @@ test "qbe common corpus C02: Zig MIR interpreter and native QBE agree" {
             else
                 .{ .sub = .{ .dest = dst, .lhs = lhs, .rhs = rhs } };
             try mf.blocks.items[entry].instrs.append(alloc, instr);
+        } else if (std.mem.eql(u8, op, "band") or std.mem.eql(u8, op, "bor") or std.mem.eql(u8, op, "shl") or std.mem.eql(u8, op, "shr")) {
+            const dst = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const lhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const rhs = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
+            const instr: Instr = if (std.mem.eql(u8, op, "band"))
+                .{ .band = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
+            else if (std.mem.eql(u8, op, "bor"))
+                .{ .bor = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
+            else if (std.mem.eql(u8, op, "shl"))
+                .{ .shl = .{ .dest = dst, .lhs = lhs, .rhs = rhs } }
+            else
+                .{ .shr = .{ .dest = dst, .lhs = lhs, .rhs = rhs } };
+            try mf.blocks.items[entry].instrs.append(alloc, instr);
         } else if (std.mem.eql(u8, op, "ret")) {
             const value = try commonCorpusReg(fields.next() orelse return error.InvalidCorpus);
             mf.blocks.items[entry].terminator = .{ .ret = value };
