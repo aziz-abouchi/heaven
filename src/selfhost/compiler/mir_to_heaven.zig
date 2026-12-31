@@ -264,11 +264,11 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
             const lhs = fields.next() orelse return error.InvalidCorpus;
             const rhs = fields.next() orelse return error.InvalidCorpus;
             try corpus_instrs.append(allocator, try mkBinop(heaven.store, "Add", dst, lhs, rhs));
-        } else if (std.mem.eql(u8, op, "div") or std.mem.eql(u8, op, "sub") or std.mem.eql(u8, op, "mul")) {
+        } else if (std.mem.eql(u8, op, "div") or std.mem.eql(u8, op, "sub") or std.mem.eql(u8, op, "mul") or std.mem.eql(u8, op, "rem")) {
             const dst = fields.next() orelse return error.InvalidCorpus;
             const lhs = fields.next() orelse return error.InvalidCorpus;
             const rhs = fields.next() orelse return error.InvalidCorpus;
-            const binop = if (std.mem.eql(u8, op, "div")) "Div" else if (std.mem.eql(u8, op, "mul")) "Mul" else "Sub";
+            const binop = if (std.mem.eql(u8, op, "div")) "Div" else if (std.mem.eql(u8, op, "mul")) "Mul" else if (std.mem.eql(u8, op, "rem")) "Rem" else "Sub";
             try corpus_instrs.append(allocator, try mkBinop(heaven.store, binop, dst, lhs, rhs));
         } else if (std.mem.eql(u8, op, "ret")) {
             const reg = fields.next() orelse return error.InvalidCorpus;
@@ -279,7 +279,7 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
             return error.UnsupportedCorpusOpcode;
         }
     }
-    try std.testing.expectEqual(@as(?i64, 98), expected);
+    try std.testing.expectEqual(@as(?i64, 99), expected);
     const body_list = try mkInstrList(heaven.store, corpus_instrs.items);
     const mir_fn = try mkMirFn(heaven.store, "test_fn", &.{}, body_list);
 
@@ -303,6 +303,7 @@ test "Thin Bridge E2E C02: MIR arithmetic corpus to QBE via Heaven emitter" {
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%y =l copy 2") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp =l div %x, %y") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp2 =l mul %tmp, %y") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sub %tmp2, %y") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%tmp3 =l rem %x, %z") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe_output, "%result =l sub %tmp2, %tmp3") != null);
     try std.testing.expect(std.mem.indexOf(u8, qbe_output, "ret %result") != null);
 }
