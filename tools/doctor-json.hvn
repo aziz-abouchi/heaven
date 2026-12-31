@@ -7,13 +7,13 @@ import "tools/doctor_common.hvn" as Common
 
 json_check label path =
   (seq
-    (puts "{\\"name\\":\\"")
+    (puts "{\"name\":\"")
     (puts label)
-    (puts "\\",\\"status\\":\\"")
+    (puts "\",\"status\":\"")
     (if (Common.file_present path) (puts "ok") (puts "error"))
-    (puts "\\",\\"path\\":\\"")
+    (puts "\",\"path\":\"")
     (puts path)
-    (puts "\\"}"))
+    (puts "\"}"))
 
 doctor_json_core_checks =
   (seq
@@ -54,7 +54,7 @@ doctor_json_security_checks =
 
 doctor_json =
   (seq
-    (puts "{\\"checks\\":[")
+    (puts "{\"checks\":[")
     doctor_json_core_checks
     doctor_json_cli_check
     doctor_json_contract_checks
