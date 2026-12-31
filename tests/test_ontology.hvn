@@ -23,3 +23,19 @@ test "has_false": (O.kb_has (kb unit) "platon" "age" "70") == false
 test "count_homme": (O.kb_count (kb unit) "socrate" "type") == 1
 test "filter_socrate": (O.kb_size (O.filter_subj "socrate" (kb unit))) == 2
 test "filter_homme": (O.kb_size (O.filter_pred "type" (kb unit))) == 2
+
+-- Multi-valued predicates and exact/composed filters.
+kb_multi _ =
+  O.Kcons (O.MkTriple "alice" "tag" "research") (
+  O.Kcons (O.MkTriple "alice" "tag" "logic") (
+  O.Kcons (O.MkTriple "bob" "tag" "logic") (
+  O.Kcons (O.MkTriple "alice" "note" "") O.Knil)))
+
+test "filter_obj": O.kb_size (O.filter_obj "logic" (kb_multi unit)) == 2
+test "filter_sp": O.kb_size (O.filter_sp "alice" "tag" (kb_multi unit)) == 2
+test "filter_po": O.kb_size (O.filter_po "tag" "logic" (kb_multi unit)) == 2
+test "filter_exact": O.kb_size (O.filter_exact "alice" "tag" "logic" (kb_multi unit)) == 1
+test "objects preserve insertion order": O.kb_objects (kb_multi unit) "alice" "tag" == cons "research" (cons "logic" nil)
+test "subjects by predicate": O.kb_subjects (kb_multi unit) "tag" == cons "alice" (cons "alice" (cons "bob" nil))
+test "lookup distinguishes empty literal": O.kb_lookup (kb_multi unit) "alice" "note" == O.KbFound ""
+test "lookup distinguishes missing": O.kb_lookup (kb_multi unit) "alice" "missing" == O.KbMissing
