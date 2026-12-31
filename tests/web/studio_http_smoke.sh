@@ -61,8 +61,8 @@ check_page() {
 
 check_page /hab "HEAVEN VISION (Hab)"
 check_page /hab/ide "HEAVEN STUDIO"
-check_page /hab/repl "HEAVEN REPL"
-check_page /hab/dashboard "HEAVEN DASHBOARD"
+check_page /hab/repl "Heaven REPL"
+check_page /hab/dashboard "Heaven Dashboard"
 check_page /hab/docs "HEAVEN DOCS"
 
 check_page /hab/ide?cache=studio-e2e "HEAVEN STUDIO"
