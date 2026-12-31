@@ -257,129 +257,45 @@ Trois bugs séparés, voir `docs/spec/_let_chain_bug.md` :
 - `docs/spec/_let_chain_bug.md` — diagnostic détaillé.
 - `docs/spec/_handle_rec_status.md` — état effects.
 
-## 3bis. `http_server.hvn` v0 — serveur en Heaven pur (2026-10-19)
+## 3bis. Serveur HTTP natif Hab (2026-12-31)
 
-Serveur multi-client en `.hvn`, livré (commit `2c35724`), testé
-avec `curl` × 3 (`hi` sur chaque requête).
-
-    -- http_server.hvn (extrait)
-    do_respond client _ =
-      seq (@net_read unit client)
-        seq (@net_write unit client "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi")
-          seq (@net_close unit client) 0
-
-    do_one listen_fd _ = (do_respond (@net_accept unit listen_fd) 0)
-
-    serve listen_fd = (seq (do_one listen_fd 0) (serve listen_fd))
-
-    serve_listen port =
-      seq (print (string_concat "heaven http: http://127.0.0.1:" (int_to_string port)))
-        (serve (@net_listen unit port))
-
-    (serve_listen 8080)
-
-Lancement : `./zig-out/bin/heaven run http_server.hvn`
-Test : `curl http://127.0.0.1:8080/` → `hi`
-
-L'extrait historique ci-dessus est mis à jour conceptuellement : depuis
-l'enforcement TCP, les appels avec `unit` ou un handle d'un autre kind
-échouent avec `CapabilityDenied`.
-
-C'est la preuve concrète que la cible du §3 (`handle_rec` +
-stream) est faisable en Heaven pur, version récursive au lieu de
-`handle_rec` (qui viendra après `effects-consolidation`).
-
-**Routing (v1) en cours** : voir `_http_fullstack_plan.md` section
-"E4-D2bis". Contrainte : pas de `string_eq` en condition d'`if`
-dans un helper local (SIGSEGV), utiliser `==` infixe.
-
-NB : GitHub Pages n'utilise PAS ce serveur (hébergement statique).
-C'est pour déploiement local/VPS.
-
-## 3ter. Serveur natif `--http-serve` (2026-10-27)
-
-Le point d'entrée natif charge le serveur depuis
-`core/http_server.hvn` (Heaven pur), sans serveur web Zig historique.
+Le serveur Web maintenu est écrit en Heaven et chargé par le mode CLI
+`--http-serve`. L'ancien prototype racine `http_server.hvn`, le bridge
+web Zig, les pages iframe et le REPL WASM hébergé ont été retirés.
 
     ./zig-out/bin/heaven --http-serve 18080
 
-Dans `src/main.zig`, le flag initialise le runtime Heaven et appelle
-`runHttpServer(18080)`, qui :
+Dans `src/main.zig`, ce mode initialise le runtime et appelle
+`runHttpServer(18080)`, qui charge et évalue `core/http_server.hvn`.
+Le serveur acquiert des capabilities distinctes pour listen, accept,
+read, write et close ; les kinds TCP sont contrôlés par les primitives
+natives.
 
-1. lit `core/http_server.hvn` (2488 o) ;
-2. le découpe en 14 statements via `splitStatements`, évalue chacun ;
-3. arme le fuel (`@set_fuel 0`, infini) ;
-4. évalue `(hvn_http_serve_v2 18080)`.
+### Routes servies
 
-`hvn_http_serve_v2` acquiert désormais des capabilities distinctes
-pour listen/accept/read/write/close. Les kinds TCP sont vérifiés avant
-chaque opération ; le lien capability/fd reste une dette explicite.
+| Route | État réel |
+|---|---|
+| `/hab` | Accueil de la suite Hab |
+| `/hab/ide` | Éditeur scratch avec coloration Heaven ; aucun workspace persistant |
+| `/hab/repl` | Page d'attente ; le service de session natif reste à réaliser |
+| `/hab/dashboard` | Page d'attente ; aucun snapshot runtime synthétique |
+| `/hab/docs` | Navigation vers les sources des livres |
 
-`hvn_http_serve_v2` :
+Les assets partagés sont lus depuis `hab/public/` par
+`fs_read_public`, avec le scope dédié
+`fs:read:hab/public/*`. Le serveur ne sert ni `/repl.html`,
+ni `/heaven.wasm`, ni les anciennes pages de processus.
 
-    hvn_http_serve_v2 port =
-      let cap = (cap_acquire (string_concat "net:listen:" (int_to_string port))) in
-      let listen_fd = (net_listen cap port) in
-      let _ = (print (string_concat "Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
-      (server_loop cap listen_fd)
+### Limites actuelles
 
-    server_loop cap listen_fd =
-      (if (@exiting) unit (server_loop_step cap listen_fd))
+- Serveur V0 séquentiel ; pas de concurrence/backpressure démontrée.
+- Parser HTTP, framing, limites et timeouts à renforcer.
+- `/api/test` reste un stub ; les API workspace et jobs n'existent pas.
+- REPL, diagnostics structurés, debugger et observabilité native ne sont
+  pas encore raccordés.
+- Le shutdown propre et les garanties multiplateformes doivent être
+  validés par des tests dédiés ; les anciennes mesures sur le shell WASM
+  ne sont plus des preuves applicables au serveur actuel.
 
-`@exiting` (flag atomique dans `src/core/exiting.zig`) sera levé par
-le futur `@signalfd` (Phase B, Linux) / `kernel32` (Windows). Aujourd'hui
-`Ctrl-C` tue le process brutalement ; le shutdown propre est **dette
-Phase B**.
-
-**Mesures validées** (Linux x86_64, Debug) :
-
-| Route              | Code | Taille  | Content-Type        |
-|--------------------|------|---------|---------------------|
-| `/repl.html`       | 200  | 38261 o | `text/html`         |
-| `/heaven.wasm`     | 200  | 584755o | `application/wasm`  |
-
-3 requêtes successives + un `HEAD` sur le wasm → 5 `@net_accept`,
-process VIVANT, pas de fuite mémoire observée.
-
-**Pré-requis Debug** : `HEAVEN_NO_LEAK_CHECK=1`, à cause d'un
-`assert(!gop.found_existing)` préexistant (heap corruption, voir
-`docs/spec/_http_debug_crash.md`). En ReleaseFast, non requis.
-
-**Dette** : `hvn_http_serve_v2` est encore récursif manuel (pas de
-scheduler/acteurs/`handle_rec`). Réécriture prévue en 3.3a.
-
-### 3quater. Trois plateformes + `strip_query` (2026-10-28)
-
-`--http-serve` sert `/repl.html` et `/heaven.wasm` sur **Linux x86_64,
-macOS aarch64 ET Windows x86_64**, sans code spécifique dans
-`core/http_server.hvn`. Détails par plateforme :
-
-- **Linux/macOS** : `net_sockets.zig` utilise `std.posix` + `std.net.Address`
-  (plus de `std.os.linux.syscall*`).
-- **Windows** : `std.posix.socket/bind/listen` marchent, mais
-  `std.posix.read/write/close` ne marchent **pas** sur un SOCKET —
-  ce sont `ReadFile`/`WriteFile`/`CloseHandle` pour des HANDLE
-  fichiers. `net_sockets.zig` dispatche sur `ws2_32.recv/send/closesocket`
-  + `WSAStartup` one-time. `SO_REUSEADDR` skippé (bug ws2_32).
-
-Fix **`strip_query`** dans `handle_static` : un serveur HTTP doit
-ignorer le query string (`?t=123`, cache-buster). Sans ça,
-`fs_read_public "heaven.wasm?t=..."` échoue et le navigateur plante
-(`WebAssembly.instantiate: expected magic word, found ERROR`).
-
-    strip_query s =
-      let i = (string_index_of s 63) in  -- 63 = '?'
-      (if (i < 0) s (string_substring s 0 i))
-
-Validation :
-
-| Route | Linux | macOS | Windows |
-|---|---|---|---|
-| `/repl.html` | 200, 38261 o | 200, 38261 o | 200, 39299 o |
-| `/heaven.wasm` | 200, 584755 o | 200, 460811 o | 200, 592034 o |
-| `?t=123` | 200 (strip) | 200 (strip) | 200 (strip) |
-| 500 requêtes | OK | OK | OK |
-
-Règle `src/platform/` : zéro `std.os`/`std.posix`/`std.Thread` hors
-de `src/platform/` (audit `grep` automatique). `net_sockets.zig` est
-dans `src/platform/` — c'est le seul endroit autorisé à voir `std.posix`.
+GitHub Pages déploie les livres v1/v2 uniquement. Le serveur Hab est un
+service local/VPS distinct, lancé explicitement par `--http-serve`.
