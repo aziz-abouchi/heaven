@@ -52,7 +52,7 @@ data CfgInstrList = CNil | CCons CfgInstr CfgInstrList
 data Terminator = TermJump BlockId | TermBranch Reg BlockId BlockId | TermRet Reg
 data CfgBlock = CfgBlock BlockId CfgInstrList Terminator
 data CfgBlockList = BNil | BCons CfgBlock CfgBlockList
-data CfgMirFn = CfgMirFn String StrList RegList CfgBlockList
+data CfgMirFn = CfgMirFn String StrList StrList CfgBlockList
 data MirFn = MirFn String StrList InstrList
 
 # ============================================================
@@ -97,7 +97,7 @@ get_fn_name (MirFn name _ _) = name
 get_fn_params (MirFn _ params _) = params
 get_fn_body (MirFn _ _ body) = body
 get_block_id (BlockId id) = id
-get_phi_incoming (PhiIncoming block value) = c2 (c2 (c2 " @b" (int_to_string (get_block_id block))) (c2 " %" (get_reg_name value))) ""
+get_phi_incoming (PhiIncoming block value) = c2 (c2 (c2 " @b" (int_to_string (get_block_id block))) (c2 " %" (get_reg_name value)))
 fmt_phi_incomings PNil = ""
 fmt_phi_incomings (PCons incoming PNil) = get_phi_incoming incoming
 fmt_phi_incomings (PCons incoming rest) = c2 (get_phi_incoming incoming) (c2 "," (fmt_phi_incomings rest))
@@ -108,7 +108,7 @@ emit_cfg_instrs CNil = ""
 emit_cfg_instrs (CCons instr CNil) = emit_cfg_instr instr
 emit_cfg_instrs (CCons instr rest) = c2 (c2 (emit_cfg_instr instr) newline) (emit_cfg_instrs rest)
 emit_terminator (TermJump (BlockId target)) = c2 "  jmp @b" (int_to_string target)
-emit_terminator (TermBranch (Reg cond) (BlockId yes) (BlockId no)) = c2 (c2 (c2 (c2 "  jnz %" cond) (c2 ", @b" (int_to_string yes))) (c2 ", @b" (int_to_string no))) ""
+emit_terminator (TermBranch (Reg cond) (BlockId yes) (BlockId no)) = c2 (c2 (c2 (c2 "  jnz %" cond) (c2 ", @b" (int_to_string yes))) (c2 ", @b" (int_to_string no)))
 emit_terminator (TermRet (Reg value)) = emit_ret (RetInstr (Reg value))
 emit_cfg_block (CfgBlock (BlockId id) instrs term) = c2 (c2 (c2 "@b" (int_to_string id)) (c2 ":" newline)) (c2 (c2 (emit_cfg_instrs instrs) newline) (c2 (emit_terminator term) newline))
 emit_cfg_blocks BNil = ""
