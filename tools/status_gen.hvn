@@ -6,16 +6,17 @@ import stdio
 import "tools/status_render.hvn" as SR
 import "stdlib/json/parse.hvn" as J
 
-status_gen_result (J.JOk data _) =
-  if (SR.status_document_valid data) then
+status_gen_result source (J.JOk data pos) =
+  if ((J.json_skip source pos) == (string_length source)) && (SR.status_document_valid data) then
     (writeFile "docs/STATUS.md" (SR.status_render data))
   else
-    (putsln "STATUS: schema invalide; docs/STATUS.md inchangé")
+    (putsln "STATUS: JSON/schema invalide; docs/STATUS.md inchangé")
 
-status_gen_result J.JErr =
+status_gen_result _ J.JErr =
   (putsln "STATUS: JSON invalide; docs/STATUS.md inchangé")
 
+status_source = readFile "docs/status.json"
 status_gen =
-  (status_gen_result (J.json_parse (readFile "docs/status.json") 0))
+  (status_gen_result status_source (J.json_parse status_source 0))
 
 status_gen
