@@ -58,6 +58,24 @@ class ZigInventoryTests(unittest.TestCase):
         self.assertEqual("historical_or_normative_documentation", next(x for x in data["references"] if x["path"] == "docs/guide.md")["category"])
         self.assertEqual("syntax_tooling_not_compiler", next(x for x in data["references"] if x["kind"] == "tree_sitter_zig_grammar")["category"])
 
+    def test_preserves_dynamic_build_module_path_template(self):
+        files = {
+            "build.zig": '''
+                const generated_path = b.fmt("src/generated/{s}.zig", .{target});
+                const generated_mod = b.addModule("generated", .{
+                    .root_source_file = b.path(generated_path),
+                });
+            ''',
+            "src/main.zig": 'const generated = @import("generated");\\n',
+        }
+        data = INVENTORY.build_inventory(files)
+        self.assertIn(
+            {"source": "src/main.zig", "line": 1, "module": "generated",
+             "kind": "build_injected_dynamic_module",
+             "target": "dynamic:src/generated/{s}.zig"},
+            data["imports"],
+        )
+
     def test_separates_standard_library_from_unresolved_build_modules(self):
         data = INVENTORY.build_inventory({
             "src/a.zig": 'const std = @import("std");\nconst options = @import("build_options");\n'
