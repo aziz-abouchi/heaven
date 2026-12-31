@@ -42,11 +42,14 @@ pub fn hasEnvVar(key: []const u8) bool {
 /// Compare an environment value without transferring ownership to the caller.
 /// POSIX compares its borrowed view directly. Windows uses a small stack
 /// fallback for short values and releases any fallback allocation immediately.
-pub fn getenvEquals(key: []const u8, expected: []const u8) bool {
+pub fn getenvEquals(key: []const u8, expected: []const u8) !bool {
     if (comptime target.is_windows) {
         var fallback = std.heap.stackFallback(128, std.heap.page_allocator);
         const allocator = fallback.get();
-        const value = std.process.getEnvVarOwned(allocator, key) catch return false;
+        const value = std.process.getEnvVarOwned(allocator, key) catch |err| switch (err) {
+            error.EnvironmentVariableNotFound, error.InvalidWtf8 => return false,
+            else => return err,
+        };
         defer allocator.free(value);
         return std.mem.eql(u8, value, expected);
     } else {
@@ -170,7 +173,7 @@ test "getenvOwned returns null for an absent variable" {
 }
 
 test "getenvEquals returns false for an absent variable" {
-    try std.testing.expect(!getenvEquals("HEAVEN_TEST_ENV_MISSING_7F3A9C21", "1"));
+    try std.testing.expect(!(try getenvEquals("HEAVEN_TEST_ENV_MISSING_7F3A9C21", "1")));
 }
 
 test "getenvFlagEnabled is false for an absent variable" {
