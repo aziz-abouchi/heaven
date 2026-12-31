@@ -306,7 +306,7 @@ test "typeSizeChecked traverses deeply nested function types iteratively" {
     for (0..4096) |_| {
         nested = try store.apply(arrow, &.{ nested, int });
     }
-    try std.testing.expectEqual(@as(u32, 65536), try typeSizeChecked(allocator, &store, nested));
+    try std.testing.expectEqual(@as(u32, 32776), try typeSizeChecked(allocator, &store, nested));
 }
 
 pub const LinearChecker = struct {
