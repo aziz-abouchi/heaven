@@ -168,7 +168,7 @@ pub const NetCap = struct {
     /// are exact-match only; this function does not parse network ranges.
     fn destinationWithin(candidate: []const u8, allowed: []const u8) bool {
         // IP and CIDR-like tokens are never interpreted as DNS suffixes.
-        // Their current contract is exact textual equality only.
+        // Their current contract is exact equality under ASCII case folding.
         if (isNetworkToken(candidate) or isNetworkToken(allowed))
             return std.ascii.eqlIgnoreCase(candidate, allowed);
 
