@@ -113,3 +113,8 @@ dns_error_rcode _ =
 
 test "dns rejects mismatched transaction id": D.dns_response_matches_id (dns_wrong_id 0) 4660 == false
 test "dns rejects nonzero rcode": D.dns_first_a_ip (dns_error_rcode 0) == (0 - 1)
+
+-- Narrow checks expose which validated offset rejects the positive fixture.
+test "dns answer name end": D.dns_answer_name_end (dns_fake 0) 23 == 25
+test "dns answer fields offset": D.dns_answer_fields_off (dns_fake 0) (D.dns_answer_name_end (dns_fake 0) 23) == 25
+test "dns answer rdata offset": D.dns_answer_rdata_off (dns_fake 0) == 35
