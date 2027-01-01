@@ -135,15 +135,15 @@ pub const net = struct {
         return @intCast(n);
     }
 
-    pub fn setRecvTimeout(fd_i: i64, timeout_ns: u64) void {
-        if (comptime target.is_windows) return;
+    pub fn setRecvTimeout(fd_i: i64, timeout_ns: u64) !void {
+        if (comptime target.is_windows) return error.NotSupported;
         const sec: i64 = @intCast(timeout_ns / 1_000_000_000);
         const usec: i64 = @intCast((timeout_ns % 1_000_000_000) / 1000);
         var tv: [16]u8 = [_]u8{0} ** 16;
         @memcpy(tv[0..8], std.mem.asBytes(&sec));
         @memcpy(tv[8..16], std.mem.asBytes(&usec));
         const fd = handleFromI64(fd_i);
-        std.posix.setsockopt(fd, std.posix.SOL.SOCKET, std.posix.SO.RCVTIMEO, &tv) catch {};
+        try std.posix.setsockopt(fd, std.posix.SOL.SOCKET, std.posix.SO.RCVTIMEO, &tv);
     }
 
     pub fn recvfromUdp(fd_i: i64, buf: []u8) i64 {
