@@ -80,3 +80,15 @@ Every migration records:
 Migration is not automatically a performance optimization. Measure cold/warm startup, wall/CPU time and peak RSS on representative inputs. Keep the simpler or safer implementation if Heaven is slower until an optimization is justified. Energy remains unavailable unless a trustworthy, attributable measurement source exists.
 
 See also `docs/spec/_self_hosted_toolchain.md` and `docs/spec/_zig_independence_roadmap.md`.
+
+## Active implementation slices (2027-01-01)
+
+| Slice | Heaven implementation | Zig/bootstrap still responsible for | Acceptance state |
+|---|---|---|---|
+| STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | Exact-head CI and generated-output parity pending |
+| LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | First parser migration slice; exact-head CI pending |
+| Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
+
+The LSP slice is deliberately not labelled as a complete migration. The Heaven parser validates an already available buffer; the next gates are a Heaven-owned bounded stream buffer, typed transport/protocol outcomes, multi-frame dispatch, and differential tests against the native reader. No Zig source is removed until those gates pass.
+
+The migration order remains incremental: port policy and deterministic semantics first, isolate host effects behind explicit capabilities, then switch the production entry point after differential parity. A source file written in Heaven is not sufficient evidence that the production execution path uses it.
