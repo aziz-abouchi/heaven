@@ -3934,6 +3934,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         defer engine.allocator.free(resource);
         try checkCap(engine, @intCast(cap_lit.int), .net_sendto, resource);
         const n = platform.net.sendtoUdp(fd, ip_str, port, data_str);
+        if (n < 0) return error.NetworkError;
         return try store.lit(.{ .int = n });
     }
 
