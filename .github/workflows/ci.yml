@@ -11,7 +11,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, "chore/**"]
   pull_request:
      branches: [main]
   workflow_dispatch:    # manuel uniquement
@@ -31,6 +31,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Generate deterministic Z0 Zig dependency inventory
+        run: |
+          python3 scripts/zig_inventory.py --json "$RUNNER_TEMP/zig-inventory.json" --markdown "$RUNNER_TEMP/zig-inventory.md"
+      - name: Upload Z0 Zig dependency inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zig-dependency-inventory-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/zig-inventory.json
+            ${{ runner.temp }}/zig-inventory.md
+          if-no-files-found: error
+      - name: Z0 inventory scanner unit tests
+        run: python3 -m unittest discover -s tests/tooling -p 'test_zig_inventory.py' -v
       - name: Check agent capability manifest adapter
         run: |
           python3 -m json.tool docs/spec/agent-capability-manifest.schema.json > /dev/null
@@ -43,6 +56,8 @@ jobs:
         run: node --test tests/web/test_legacy_http_retired.mjs
       - name: Check WASM host ABI inventory against Zig externs
         run: node tests/wasm_host_abi_contract.js
+      - name: Test WASM VFS empty-file and missing-path distinction
+        run: node --test tests/wasm_vfs_empty_file.js
       - name: Test fail-closed Heaven browser runner
         run: node --test tests/web/test_heaven_runner.mjs
       - name: Check Hab Web Components adapter contract
@@ -60,9 +75,23 @@ jobs:
       - name: Differential fuzzer classifier unit tests
         run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
       - name: Book doctest parser unit tests
-        run: python3 -m unittest discover -s tests/tooling -p 'test_doctest.py' -v
+        run: python3 -m unittest discover -s tests/tooling -p 'test_*.py' -v
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+      - name: Inventory book SVG accessibility
+        run: |
+          python3 scripts/svg_accessibility_audit.py --fail-on-invalid-xml --fail-on-broken-label-references --json "$RUNNER_TEMP/book-svg-a11y.json" --markdown "$RUNNER_TEMP/book-svg-a11y.md"
+
+      - name: Preserve book SVG accessibility inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: book-svg-accessibility-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/book-svg-a11y.json
+            ${{ runner.temp }}/book-svg-a11y.md
+          if-no-files-found: warn
+          retention-days: 30
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
@@ -181,6 +210,9 @@ jobs:
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
+
+      - name: Compile WASI Preview 1 target
+        run: zig build -Dtarget=wasm32-wasi -Doptimize=ReleaseFast
       - name: Run first Heaven-native doctor
         run: |
           set -euo pipefail
@@ -320,6 +352,8 @@ jobs:
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
         run: zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
+      - name: Verify doctor empty-file presence regression
+        run: ./zig-out/bin/heaven test tests/test_doctor.hvn
 
       - name: Check doc freshness (docgen --check)
         run: python3 scripts/docgen.py --check  # equivalent: zig build docgen-check
