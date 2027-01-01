@@ -153,6 +153,7 @@ try {
     mimeType: 'application/octet-stream',
     buffer: Buffer.from([0xff, 0xfe]),
   });
+  await page.waitForFunction(() => /valid UTF-8/.test(document.querySelector('#editor-state')?.innerText ?? ''), null, { timeout: 5000 });
   assert.match(await page.locator('#editor-state').innerText(), /valid UTF-8/, 'invalid UTF-8 must be rejected');
   assert.equal(await editor.inputValue(), modifiedSource, 'failed import must not destroy the current scratch buffer');
   assert.match(await page.locator('#editor-state').innerText(), /Modified locally/, 'failed import must preserve the dirty-state warning');
