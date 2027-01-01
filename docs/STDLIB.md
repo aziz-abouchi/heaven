@@ -357,9 +357,24 @@ Magic `mpst_trace(pid)`. 10+3 tests (`tests/test_mpst.hvn`,
 
 ## `lib/random.hvn`
 
-LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`).
-`rand_os_linux` : entropie OS via `raw_syscall 318` (Linux only).
-8/8 tests.
+LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`) :
+ce PRNG n'est pas cryptographique et ne doit pas servir à générer des
+secrets.
+
+`rand_os_linux` appelle `getrandom` via `raw_syscall 318` (Linux x86_64).
+**Sur `main` au 2027-01-01, le helper lit le buffer de 8 octets sans
+contrôler le résultat du syscall** : erreur ou lecture partielle peuvent
+donc conduire à consommer des données non initialisées. Ne pas utiliser
+cette fonction pour une décision de sécurité avant correction et validation.
+
+Le contrat cible doit séparer explicitement statut et valeur 64 bits :
+un sentinel entier tel que `-1` n'est pas sûr, car toute valeur 64 bits
+est une sortie aléatoire possible. Les tests doivent couvrir succès exact,
+retour partiel, interruption `EINTR`, zéro octet et erreur terminale, avec
+injection des résultats syscall. Vérifier également tous les callsites.
+
+État : défaut constaté par inspection statique du code `main` ; aucun
+benchmark ni test d'injection n'est revendiqué ici.
 
 ## `lib/syscall/linux_x86_64.hvn`
 
