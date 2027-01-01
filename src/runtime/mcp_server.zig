@@ -925,6 +925,23 @@ test "MCP NDJSON framing rejects an oversized incomplete frame" {
 }
 
 
+test "MCP NDJSON framing rejects an oversized complete frame" {
+    var frames = McpFrameBuffer{};
+    defer frames.deinit(std.testing.allocator);
+    const oversized = try std.testing.allocator.alloc(u8, mcp_max_frame_bytes + 2);
+    defer std.testing.allocator.free(oversized);
+    @memset(oversized, 'x');
+    oversized[oversized.len - 1] = '\n';
+    var captured = McpFrameTestCollector{};
+    defer captured.deinit();
+
+    try std.testing.expectError(
+        error.FrameTooLarge,
+        frames.feed(std.testing.allocator, oversized, &captured, McpFrameTestCollector.capture),
+    );
+    try std.testing.expectEqual(@as(usize, 0), captured.frames.items.len);
+}
+
 test "MCP stdout writer retries short writes until the full frame is sent" {
     const ShortWriter = struct {
         bytes: std.ArrayListUnmanaged(u8) = .empty,
