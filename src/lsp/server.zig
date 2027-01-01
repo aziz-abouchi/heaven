@@ -75,6 +75,10 @@ const MAX_LSP_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LSP_HEADER_LINE_BYTES: usize = 256;
 const MAX_LSP_HEADER_BYTES: usize = 8 * 1024;
 
+fn headerBudgetAllowsNextByte(consumed: usize) bool {
+    return consumed < MAX_LSP_HEADER_BYTES;
+}
+
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     var content_len: ?usize = null;
     var header_buf: [MAX_LSP_HEADER_LINE_BYTES]u8 = undefined;
@@ -86,7 +90,7 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
-        if (header_bytes == MAX_LSP_HEADER_BYTES) return null;
+        if (!headerBudgetAllowsNextByte(header_bytes)) return null;
         header_bytes += 1;
 
         if (byte[0] == '\n') {
@@ -221,10 +225,9 @@ fn extractChar(json: []const u8) u32 {
     return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
 }
 
-test "LSP header budget accepts the limit and rejects the next byte" {
-    try std.testing.expect(MAX_LSP_HEADER_BYTES > 0);
-    try std.testing.expect(MAX_LSP_HEADER_BYTES - 1 < MAX_LSP_HEADER_BYTES);
-    try std.testing.expect(!(MAX_LSP_HEADER_BYTES < MAX_LSP_HEADER_BYTES));
+test "LSP header budget accepts the last byte and rejects overflow" {
+    try std.testing.expect(headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES - 1));
+    try std.testing.expect(!headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES));
 }
 
 test "LSP Content-Length accepts case-insensitive header and surrounding whitespace" {
