@@ -94,5 +94,39 @@ test "dns parser rejects truncated response": (D.dns_first_a_ip (dns_mutate_byte
 test "dns parser rejects nonzero response code": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 3 129)) == -1
 test "dns parser rejects multiple questions": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 5 2)) == -1
 test "dns parser rejects zero answers": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 7 0)) == -1
+
+dns_fill_bytes ptr offset count value =
+  if (= count 0) then unit else
+    let _ = (poke_byte ptr offset value) in
+      (dns_fill_bytes ptr (+ offset 1) (- count 1) value)
+
+dns_max_wire_qname_end _ =
+  let buf = (raw_alloc 255) in
+  let _ = (poke_byte buf 0 63) in
+  let _ = (dns_fill_bytes buf 1 63 97) in
+  let _ = (poke_byte buf 64 63) in
+  let _ = (dns_fill_bytes buf 65 63 97) in
+  let _ = (poke_byte buf 128 63) in
+  let _ = (dns_fill_bytes buf 129 63 97) in
+  let _ = (poke_byte buf 192 61) in
+  let _ = (dns_fill_bytes buf 193 61 97) in
+  let _ = (poke_byte buf 254 0) in
+    (D.dns_qname_end_bounded buf 0 255 0)
+
+dns_oversized_wire_qname_end _ =
+  let buf = (raw_alloc 257) in
+  let _ = (poke_byte buf 0 63) in
+  let _ = (dns_fill_bytes buf 1 63 97) in
+  let _ = (poke_byte buf 64 63) in
+  let _ = (dns_fill_bytes buf 65 63 97) in
+  let _ = (poke_byte buf 128 63) in
+  let _ = (dns_fill_bytes buf 129 63 97) in
+  let _ = (poke_byte buf 192 63) in
+  let _ = (dns_fill_bytes buf 193 63 97) in
+  let _ = (poke_byte buf 256 0) in
+    (D.dns_qname_end_bounded buf 0 257 0)
+
+test "dns parser accepts maximum 255-byte wire QNAME": (dns_max_wire_qname_end 0) == 255
+test "dns parser rejects 257-byte wire QNAME": (dns_oversized_wire_qname_end 0) == -1
 test "dns parser rejects answer owner pointing to a different suffix": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 24 14)) == -1
 test "dns parser rejects uncompressed answer owner in V1": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 23 1)) == -1
