@@ -211,6 +211,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance, consommé par l'orchestrateur natif.
 - [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateurs RDFS, Prolog et miniKanren natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
+- [`_development_assistant.md`](./_development_assistant.md) — planification bornée des tâches de développement, contexte Core/QTT et reçus d'acceptation ; pas encore de synthèse ni d'édition de source.
 
 ## Compilation certifiée
 

@@ -550,6 +550,17 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const knowledge_dev_assistant_mod = b.addModule("knowledge_dev_assistant", .{
+        .root_source_file = b.path("src/knowledge/dev_assistant.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "knowledge_orchestrator", .module = knowledge_orchestrator_mod },
+            .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+            .{ .name = "expr", .module = expr_mod },
+        },
+    });
+
     const canon_mod = b.createModule(.{
         .root_source_file = b.path("src/core/canon.zig"),
         .target = target,
@@ -1663,6 +1674,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "expr", .module = expr_mod }},
     }) });
 
+    const test_knowledge_dev_assistant = b.addTest(.{ .root_module = knowledge_dev_assistant_mod });
+
     const test_continuation = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/continuation.zig"),
         .target = target,
@@ -2461,6 +2474,7 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&b.addRunArtifact(test_bridge).step);
     test_step.dependOn(&b.addRunArtifact(test_kanren_expr).step);
+    test_step.dependOn(&b.addRunArtifact(test_knowledge_dev_assistant).step);
     test_step.dependOn(&b.addRunArtifact(test_continuation).step);
     const test_sexpr_roundtrip = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/sexpr_roundtrip_test.zig"),
