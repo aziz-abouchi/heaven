@@ -1,7 +1,9 @@
 # Applications en ligne
 
-Toutes ces applications sont compilées en WebAssembly et tournent
-directement dans votre navigateur. Aucune installation requise.
+Les applications publiées dans ce livre n'ont pas toutes le même mode d'exécution :
+certaines tournent en WebAssembly dans le navigateur, d'autres sont des pages
+statiques ou des clients de services natifs. Les prérequis sont indiqués dans
+la description de chaque application.
 
 | Application | Description |
 |---|---|
