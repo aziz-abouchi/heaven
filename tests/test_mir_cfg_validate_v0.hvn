@@ -1,0 +1,37 @@
+-- CI-executed tests for the Heaven-native MIR CFG prototype.
+import "src/selfhost/compiler/mir_cfg_validate_v0.hvn" as V
+
+test "MIR CFG V0: single entry return":
+  V.mir_cfg_valid (V.MirFn "entry" (V.BCons (V.Block "entry" V.Return) V.BNil)) == true
+
+test "MIR CFG V0: forward jump":
+  V.mir_cfg_valid (V.MirFn "entry"
+    (V.BCons (V.Block "entry" (V.Jump "exit"))
+      (V.BCons (V.Block "exit" V.Return) V.BNil))) == true
+
+test "MIR CFG V0: branch targets":
+  V.mir_cfg_valid (V.MirFn "entry"
+    (V.BCons (V.Block "entry" (V.Branch "left" "right"))
+      (V.BCons (V.Block "left" V.Return)
+        (V.BCons (V.Block "right" V.Return) V.BNil)))) == true
+
+test "MIR CFG V0: backward jump target":
+  V.mir_cfg_valid (V.MirFn "entry"
+    (V.BCons (V.Block "entry" V.Return)
+      (V.BCons (V.Block "loop" (V.Jump "entry")) V.BNil))) == true
+
+test "MIR CFG V0: missing entry":
+  V.mir_cfg_valid (V.MirFn "missing" (V.BCons (V.Block "entry" V.Return) V.BNil)) == false
+
+test "MIR CFG V0: missing jump target":
+  V.mir_cfg_valid (V.MirFn "entry" (V.BCons (V.Block "entry" (V.Jump "missing")) V.BNil)) == false
+
+test "MIR CFG V0: duplicate labels":
+  V.mir_cfg_valid (V.MirFn "entry"
+    (V.BCons (V.Block "entry" V.Return)
+      (V.BCons (V.Block "entry" V.Return) V.BNil))) == false
+
+test "MIR CFG V0: missing branch target":
+  V.mir_cfg_valid (V.MirFn "entry"
+    (V.BCons (V.Block "entry" (V.Branch "left" "missing"))
+      (V.BCons (V.Block "left" V.Return) V.BNil))) == false
