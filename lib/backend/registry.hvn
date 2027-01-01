@@ -1,0 +1,113 @@
+-- Heaven backend registry v1.
+-- This module describes real emitter boundaries. It does not claim that a
+-- backend has complete MIR coverage or that an artifact is executable.
+data Backend = QBE | WASM | C | JavaScript | LLVM | JVM | BEAM | X86_64 | ARM64 | RISCV64 | LaTeX
+
+data BackendKind = MIRBackend | ExprExporter | QBEArchitectureTarget | PlannedBackend | ResearchBackend | RenderExporter
+
+data BackendMaturity = OperationalSubset | ExpressionOnly | ArchitectureTargetOnly | Planned | ResearchOnly | NonExecutableExport
+
+data BackendEvidence = HasEmitter | NoMIREmitter | NoEmitter | NoExecutableArtifact
+
+backend_kind QBE = MIRBackend
+backend_kind WASM = MIRBackend
+backend_kind C = ExprExporter
+backend_kind JavaScript = ExprExporter
+backend_kind LLVM = ResearchBackend
+backend_kind JVM = PlannedBackend
+backend_kind BEAM = PlannedBackend
+backend_kind X86_64 = QBEArchitectureTarget
+backend_kind ARM64 = QBEArchitectureTarget
+backend_kind RISCV64 = QBEArchitectureTarget
+backend_kind LaTeX = RenderExporter
+
+backend_maturity QBE = OperationalSubset
+backend_maturity WASM = OperationalSubset
+backend_maturity C = ExpressionOnly
+backend_maturity JavaScript = ExpressionOnly
+backend_maturity LLVM = ResearchOnly
+backend_maturity JVM = Planned
+backend_maturity BEAM = Planned
+backend_maturity X86_64 = ArchitectureTargetOnly
+backend_maturity ARM64 = ArchitectureTargetOnly
+backend_maturity RISCV64 = ArchitectureTargetOnly
+backend_maturity LaTeX = NonExecutableExport
+
+backend_evidence QBE = HasEmitter
+backend_evidence WASM = HasEmitter
+backend_evidence C = NoMIREmitter
+backend_evidence JavaScript = NoMIREmitter
+backend_evidence LLVM = NoEmitter
+backend_evidence JVM = NoEmitter
+backend_evidence BEAM = NoEmitter
+backend_evidence X86_64 = NoMIREmitter
+backend_evidence ARM64 = NoMIREmitter
+backend_evidence RISCV64 = NoMIREmitter
+backend_evidence LaTeX = NoExecutableArtifact
+
+backend_id QBE = "qbe"
+backend_id WASM = "wasm"
+backend_id C = "c"
+backend_id JavaScript = "javascript"
+backend_id LLVM = "llvm"
+backend_id JVM = "jvm"
+backend_id BEAM = "beam"
+backend_id X86_64 = "x86_64"
+backend_id ARM64 = "arm64"
+backend_id RISCV64 = "riscv64"
+backend_id LaTeX = "latex"
+
+backend_has_mir_emitter QBE = true
+backend_has_mir_emitter WASM = true
+backend_has_mir_emitter _ = false
+
+backend_is_executable QBE = true
+backend_is_executable WASM = true
+backend_is_executable C = false
+backend_is_executable JavaScript = false
+backend_is_executable LLVM = false
+backend_is_executable JVM = false
+backend_is_executable BEAM = false
+backend_is_executable X86_64 = false
+backend_is_executable ARM64 = false
+backend_is_executable RISCV64 = false
+backend_is_executable LaTeX = false
+
+backend_requires_target_ir QBE = false
+backend_requires_target_ir WASM = false
+backend_requires_target_ir JavaScript = true
+backend_requires_target_ir JVM = true
+backend_requires_target_ir BEAM = true
+backend_requires_target_ir _ = false
+
+-- Host profiles are not backends. They select ABI and authority boundaries.
+data HostProfile = NativeSysV | NativeApple | NativeWindows | WasmFreestanding | WasiPreview1 | WasiComponent | JSStandalone | JSBrowser | JSNode | JVMHost | BEAMOTP
+
+profile_id NativeSysV = "native-sysv"
+profile_id NativeApple = "native-apple"
+profile_id NativeWindows = "native-windows"
+profile_id WasmFreestanding = "wasm-freestanding"
+profile_id WasiPreview1 = "wasm-wasi-preview1"
+profile_id WasiComponent = "wasm-wasi-component"
+profile_id JSStandalone = "js-standalone"
+profile_id JSBrowser = "js-browser"
+profile_id JSNode = "js-node"
+profile_id JVMHost = "jvm-host"
+profile_id BEAMOTP = "beam-otp"
+
+profile_matches QBE NativeSysV = true
+profile_matches QBE NativeApple = true
+profile_matches QBE NativeWindows = true
+profile_matches WASM WasmFreestanding = true
+profile_matches WASM WasiPreview1 = true
+profile_matches WASM WasiComponent = false
+profile_matches JavaScript JSStandalone = true
+profile_matches JavaScript JSBrowser = true
+profile_matches JavaScript JSNode = true
+profile_matches JVM JVMHost = false
+profile_matches BEAM BEAMOTP = false
+profile_matches _ _ = false
+
+-- Fail-closed admission: only a known emitter/profile pair can proceed.
+-- This is a registry predicate, not proof that every MIR opcode is supported.
+backend_profile_allowed backend profile = (profile_matches backend profile)
