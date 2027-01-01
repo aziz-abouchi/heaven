@@ -12,6 +12,7 @@ while [[ "$#" -gt 0 ]]; do
 done
 case "${FAKE_MODE:-valid}" in
     sleep) sleep 5 ;;
+    partial_sleep) printf 'partial\n' > "$out"; sleep 5 ;;
     fail) exit 7 ;;
     missing) exit 0 ;;
     empty) : > "$out"; chmod +x "$out" ;;
@@ -38,7 +39,7 @@ if diff_compile_backend TEST "$tmp/out" file "$fake" -o "$tmp/out"; then
     echo "FAIL: empty artifact accepted" >&2; exit 1
 else [[ "$?" -eq 3 ]]; fi
 [[ ! -e "$tmp/out" ]]
-export FAKE_MODE=sleep
+export FAKE_MODE=partial_sleep
 if diff_compile_backend TEST "$tmp/out" file "$fake" -o "$tmp/out"; then
     echo "FAIL: hung compiler accepted" >&2; exit 1
 else [[ "$?" -eq 124 ]]; fi
