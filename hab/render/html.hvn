@@ -16,14 +16,17 @@ html_escape_char c =
         (if (c == 34) "&quot;"
           (if (c == 39) "&#39;" "")))))
 
+html_escape_prefix s start end =
+  (if (start == end) "" (string_substring s start (end - start)))
+
 html_escape_from s start i =
   (if (i >= (string_length s))
-    (string_substring s start (i - start))
+    (if (start == 0) s (string_substring s start (i - start)))
     (let escaped = (html_escape_char (string_char_at s i)) in
       (if (escaped == "")
         (html_escape_from s start (i + 1))
         (string_concat
-          (string_substring s start (i - start))
+          (html_escape_prefix s start i)
           (string_concat escaped (html_escape_from s (i + 1) (i + 1)))))))
 
 html_escape s = (html_escape_from s 0 0)
