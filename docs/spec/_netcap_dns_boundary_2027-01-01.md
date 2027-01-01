@@ -30,7 +30,8 @@ du suffixe autorisé par un point.
 
 - La conversion IDNA et les noms Unicode ne sont pas pris en charge dans cette
   couche.
-- Les préfixes CIDR ne sont pas analysés ; une adresse dans un préfixe n'est
+- Les longueurs de préfixe CIDR sont validées syntaxiquement, mais aucune
+  relation de containment n'est calculée ; une adresse dans un préfixe n'est
   pas implicitement autorisée.
 - Les IP/CIDR valides sont exactes uniquement ; leur containment n'est pas implémenté.
 - La validation DNS ne remplace pas la résolution DNS ni les contrôles
@@ -47,5 +48,6 @@ exacte, et le rejet des adresses/prefixes mal formés, chemins et tokens à deux
 
 Implémenté dans la PR #1089. Non fusionné tant que la CI complète sur le HEAD
 exact n'est pas verte. Cette correction établit la relation de sous-ensemble
-pour les chaînes de destination ; elle ne constitue pas un parseur IP/CIDR ni
-une garantie de sécurité DNS de bout en bout.
+pour les chaînes de destination et valide la syntaxe des tokens IP/CIDR ; elle
+n'implémente pas le containment CIDR, la résolution DNS ni les défenses
+anti-rebinding de bout en bout.
