@@ -3,8 +3,6 @@ const platform = @import("platform");
 const expr = @import("expr");
 const heaven_expr = @import("heaven_expr");
 const mir = @import("mir");
-const mir_qbe = @import("mir_qbe");
-const mir_wat = @import("mir_wat");
 
 const Store = expr.Store;
 const MirFunction = mir.MirFunction;
