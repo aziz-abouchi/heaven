@@ -165,3 +165,15 @@ Le commit `a76ec77` apporte trois gardes défensives dans `src/core/engine_expr.
 La convention du wrapper est vérifiée dans `src/platform/net_sockets.zig` sur cette branche : `socketUdp() i64` retourne `-1` lorsque `std.posix.socket` échoue. Cette correction ferme donc précisément le chemin où l'échec de création était exposé comme entier utilisable.
 
 **Limite explicite :** ce changement ne résout pas l'ownership. Un fd positif arbitraire, fermé ou appartenant à un autre Engine peut encore atteindre les wrappers. Aucun handle opaque, table UDP, fermeture Engine-owned ou grant lié à une ressource n'a été ajouté. Aucun test/build n'a été exécuté pour ces changements. Le contrat d'erreurs est maintenant déclaré, mais la compilation reste à vérifier. Ne pas considérer ce durcissement partiel comme une correction complète de la frontière UDP.
+
+
+## Timeout de réception UDP : propagation d'erreur et remise à zéro (2027-01-01)
+
+Le correctif suivant complète le durcissement des wrappers de timeout :
+
+- `platform.net.setRecvTimeout` retourne maintenant `!void` au lieu d'ignorer silencieusement l'échec de `setsockopt(SO_RCVTIMEO)`.
+- Les plateformes Windows, WASI et freestanding sans implémentation signalent explicitement `error.NotSupported`.
+- `@net_set_timeout` propage l'échec sous la forme `error.NetworkError`.
+- L'appel est effectué aussi pour une durée nulle : sur POSIX, un timeval nul désactive le timeout. L'ancien garde `ns > 0` empêchait de réinitialiser un timeout précédemment configuré.
+
+La conversion secondes-vers-nanosecondes reste contrôlée par `timeoutSecondsToNs`. La configuration est maintenant observable, mais les wrappers UDP acceptent encore des FD OS bruts : l'ownership Engine, les handles opaques, le contrôle d'un FD fermé/arbitraire et les grants liés à la socket restent des lacunes ouvertes. Aucun test/build/benchmark n'a été exécuté pour ces changements ; la sémantique POSIX et la compilation de toutes les cibles restent à valider.
