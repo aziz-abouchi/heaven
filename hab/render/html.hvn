@@ -6,21 +6,27 @@
 -- Les contenus HTML bruts devront passer par une API séparée, explicitement
 -- fiable et protégée par une capability ; ne pas contourner cet échappement.
 
--- Échappement HTML des cinq caractères sensibles. L'indexation utilise
--- les octets UTF-8 : les octets non ASCII sont recopiés sans modification.
-html_escape_from s i =
-  (if (i >= (string_length s))
-    ""
-    (let c = (string_char_at s i) in
-      (string_concat
-        (if (c == 38) "&amp;"
-          (if (c == 60) "&lt;"
-            (if (c == 62) "&gt;"
-              (if (c == 34) "&quot;"
-                (if (c == 39) "&#39;" (string_substring s i 1))))))
-        (html_escape_from s (i + 1)))))
+-- Échappement HTML des cinq caractères sensibles. On copie des segments
+-- UTF-8 complets entre caractères spéciaux : ne jamais découper un caractère
+-- multioctet en sous-chaînes d'un seul octet.
+html_escape_char c =
+  (if (c == 38) "&amp;"
+    (if (c == 60) "&lt;"
+      (if (c == 62) "&gt;"
+        (if (c == 34) "&quot;"
+          (if (c == 39) "&#39;" "")))))
 
-html_escape s = (html_escape_from s 0)
+html_escape_from s start i =
+  (if (i >= (string_length s))
+    (string_substring s start (i - start))
+    (let escaped = (html_escape_char (string_char_at s i)) in
+      (if (escaped == "")
+        (html_escape_from s start (i + 1))
+        (string_concat
+          (string_substring s start (i - start))
+          (string_concat escaped (html_escape_from s (i + 1) (i + 1)))))))
+
+html_escape s = (html_escape_from s 0 0)
 
 -- Allowlist stricte de balises conteneurs. Pas de script/style/iframe,
 -- pas de balises void, pas d'attributs, pas de noms personnalisés.
