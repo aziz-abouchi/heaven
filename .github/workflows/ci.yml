@@ -280,6 +280,9 @@ jobs:
           HEAVEN_STRICT_QBE: "1"
         run: zig build -Dnetwork=false test
 
+      - name: Test bounded differential backend compilation guard
+        run: bash tests/diff/compile_guard_test.sh
+
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
         # passaient les tests Zig : seule cette suite les detecte. Bloquant.
