@@ -3889,6 +3889,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         try checkCap(engine, @intCast(cap_lit.int), .net_socket_udp, "");
         const fd = platform.net.socketUdp();
+        // Never publish a failed OS socket creation as a language-level handle.
+        if (fd < 0) return error.NetworkError;
         return try store.lit(.{ .int = fd });
     }
 
@@ -3917,6 +3919,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (fd_lit != .int or ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
         if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const fd: i64 = fd_lit.int;
+        if (fd < 0) return error.InvalidInput;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
         const data_str = store.interner.resolve(@intCast(data_lit.str));
         const port: u16 = @intCast(port_lit.int);
@@ -3942,6 +3945,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd_lit = store.lits.items[fd_node.aux];
         if (fd_lit != .int) return error.TypeError;
         const fd: i64 = fd_lit.int;
+        if (fd < 0) return error.InvalidInput;
 
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
