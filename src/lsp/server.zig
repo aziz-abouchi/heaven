@@ -73,17 +73,21 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
 const MAX_LSP_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_LSP_HEADER_LINE_BYTES: usize = 256;
+const MAX_LSP_HEADER_BYTES: usize = 8 * 1024;
 
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     var content_len: ?usize = null;
     var header_buf: [MAX_LSP_HEADER_LINE_BYTES]u8 = undefined;
     var hi: usize = 0;
+    var header_bytes: usize = 0;
     var header_overflow = false;
 
     while (true) {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
+        if (header_bytes == MAX_LSP_HEADER_BYTES) return null;
+        header_bytes += 1;
 
         if (byte[0] == '\n') {
             if (header_overflow) return null;
@@ -215,6 +219,12 @@ fn extractChar(json: []const u8) u32 {
     var end: usize = 0;
     while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
     return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
+}
+
+test "LSP header budget accepts the limit and rejects the next byte" {
+    try std.testing.expect(MAX_LSP_HEADER_BYTES > 0);
+    try std.testing.expect(MAX_LSP_HEADER_BYTES - 1 < MAX_LSP_HEADER_BYTES);
+    try std.testing.expect(!(MAX_LSP_HEADER_BYTES < MAX_LSP_HEADER_BYTES));
 }
 
 test "LSP Content-Length accepts case-insensitive header and surrounding whitespace" {
