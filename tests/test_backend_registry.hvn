@@ -9,7 +9,9 @@ test "JVM is planned": B.backend_kind B.JVM == B.PlannedBackend
 test "BEAM is planned": B.backend_kind B.BEAM == B.PlannedBackend
 test "x86 is a QBE architecture target": B.backend_kind B.X86_64 == B.QBEArchitectureTarget
 test "LaTeX is not executable": B.backend_kind B.LaTeX == B.RenderExporter
-test "only QBE and WASM have MIR emitters": B.backend_has_mir_emitter B.QBE == true && B.backend_has_mir_emitter B.WASM == true && B.backend_has_mir_emitter B.JavaScript == false
+test "QBE has MIR emitter": B.backend_has_mir_emitter B.QBE == true
+test "WASM has MIR emitter": B.backend_has_mir_emitter B.WASM == true
+test "JavaScript has no MIR emitter": B.backend_has_mir_emitter B.JavaScript == false
 test "native QBE profile accepted": B.backend_profile_allowed B.QBE B.NativeSysV == true
 test "WASM freestanding profile accepted": B.backend_profile_allowed B.WASM B.WasmFreestanding == true
 test "WASI preview1 accepted": B.backend_profile_allowed B.WASM B.WasiPreview1 == true
