@@ -123,6 +123,63 @@ jobs:
                   assert impl["invocations_effective"] >= 101
                   assert impl["wall_median_bootstrap_ci95_seconds"] is not None
           PY
+      - name: Capture QBE codegen evidence
+        run: |
+          set -euo pipefail
+          CODEGEN_DIR="$RUNNER_TEMP/heaven-benchmark/codegen"
+          mkdir -p "$CODEGEN_DIR" .zig-qbe-tmp
+          QBE_BIN="vendor/qbe-1.3/qbe"
+          test -x "$QBE_BIN"
+          for workload in fib_recursive memory_touch; do
+            source="bench/compare/programs/$workload.hvn"
+            output="$CODEGEN_DIR/$workload.bin"
+            rm -f "$output" .zig-qbe-tmp/prog.ssa .zig-qbe-tmp/prog.s .zig-qbe-tmp/prog
+            ./zig-out/bin/heaven compile-qbe "$source" -o "$output"
+            test -s .zig-qbe-tmp/prog.ssa
+            test -s .zig-qbe-tmp/prog.s
+            test -s "$output"
+            cp .zig-qbe-tmp/prog.ssa "$CODEGEN_DIR/$workload.ssa"
+            cp .zig-qbe-tmp/prog.s "$CODEGEN_DIR/$workload.qbe.s"
+            objdump -dr "$output" > "$CODEGEN_DIR/$workload.objdump.txt"
+            sha256sum "$CODEGEN_DIR/$workload.ssa" "$CODEGEN_DIR/$workload.qbe.s" "$output" "$CODEGEN_DIR/$workload.objdump.txt" > "$CODEGEN_DIR/$workload.SHA256SUMS"
+          done
+          {
+            echo "repository_commit=$(git rev-parse HEAD)"
+            echo "repository_tree_sha=$(git rev-parse HEAD^{tree})"
+            echo "zig=$(zig version)"
+            echo "qbe_binary_sha256=$(sha256sum "$QBE_BIN" | cut -d' ' -f1)"
+            echo "cc=$(cc --version | head -n 1)"
+            echo "objdump=$(objdump --version | head -n 1)"
+          } > "$CODEGEN_DIR/toolchain.txt"
+      - name: Profile Fibonacci QBE executable with perf (diagnostic only)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          CODEGEN_DIR="$RUNNER_TEMP/heaven-benchmark/codegen"
+          python3 bench/compare/profile_perf.py \
+            --runs 5 --warmups 1 --timeout 30 \
+            --expect-stdout         if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
+          {
+            uname -a
+            lscpu
+            free -h
+            cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || true
+            cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || true
+            cat /sys/class/powercap/intel-rapl/intel-rapl:0/name 2>/dev/null || true
+          } > "$RUNNER_TEMP/heaven-benchmark/host.txt"
+      - name: Upload raw campaign
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heaven-benchmark/
+          if-no-files-found: warn
+          retention-days: 90
+832040\\n' \
+            --output "$CODEGEN_DIR/fib_recursive.perf.json" \
+            -- "$CODEGEN_DIR/fib_recursive.bin"
       - name: Capture host metadata
         if: always()
         run: |
