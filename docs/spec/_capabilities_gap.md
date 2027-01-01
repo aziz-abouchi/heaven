@@ -137,3 +137,18 @@ Les cas de test de sécurité doivent vérifier le refus avant syscall, pas seul
 **Correction de conception requise :** créer un handle UDP opaque distinct du fd OS ; enregistrer la socket et sa ressource avant de publier le handle ; fermer le fd sur tout échec d'enregistrement ; résoudre chaque opération par ce handle ; lier les grants à une ressource définie ; fermer/invalider à `@net_close` et à `Engine.deinit`. Préserver le contrôle `sendto` existant sur la destination. Ne pas traiter la valeur numérique du handle comme une autorisation : le grant doit provenir du contexte hôte.
 
 **État :** audit statique plus précis, aucune modification runtime, aucun test exécuté ou revendiqué. La priorité est de concevoir les contrats d'erreur et d'autorité avant l'implémentation afin d'éviter de transformer un fd brut en simple handle opaque tout en conservant la même faille d'autorisation.
+
+
+## Vérification des branches UDP sur le code (2027-01-01)
+
+Lecture directe de `src/core/engine_expr.zig` (branche `chore/dismantle-vessel-phase3-2026-12-31`, blocs `@net_socket_udp` à `@net_set_timeout`) :
+
+- `@net_socket_udp` vérifie le grant `.net_socket_udp`, appelle `platform.net.socketUdp()`, puis retourne immédiatement le résultat comme littéral entier. Aucun test de résultat négatif, aucune inscription dans une table Engine et aucun cleanup ne sont effectués dans ce bloc.
+- `@net_sendto` résout le fd fourni par l'appelant, contrôle le port et construit la ressource `IP:port` avant `checkCap(..., .net_sendto, resource)`. Ce contrôle de destination est réel et doit être conservé. En revanche, ce chemin ne résout pas le fd dans une table possédée par Engine et ne rejette pas explicitement un fd négatif avant l'appel à `sendtoUdp`.
+- `@net_recvfrom` vérifie une capability `.net_recvfrom` de ressource vide, accepte ensuite un fd entier fourni par l'appelant et le passe à `recvfromUdp`. Il ne vérifie ni l'ownership ni le signe du fd dans ce bloc. Une erreur de réception est convertie en `unit`, ce qui masque aussi la distinction entre erreur et absence de données au niveau de cette API.
+- `@net_set_timeout` vérifie une capability `.net_set_timeout` de ressource vide et rejette les fd négatifs, mais ne résout pas le fd dans l'Engine. Il ne fait l'appel système que si la durée convertie est strictement positive ; la valeur zéro est donc actuellement un no-op, pas une désactivation démontrée du timeout.
+- Les champs Engine inspectés contiennent `tcp_sockets` et `tls_connections`, mais pas de table UDP. `Engine.deinit` ferme les entrées TCP ; aucun équivalent UDP n'est présent dans ce parcours.
+
+La frontière de confiance est donc plus précise que « UDP n'a pas de close » : le résultat de création est directement exposé comme entier, puis trois opérations consomment des entiers fournis par le langage. La capability contrôle certaines opérations et la destination d'envoi, mais ne prouve pas que le descripteur est une socket créée et détenue par cet Engine. Les tests doivent couvrir les retours négatifs de création, fd arbitraires et fermés, fd d'un autre Engine, réutilisation OS, erreur/troncature de réception et sémantique du timeout nul.
+
+**Aucune correction runtime ni aucun test d'exécution n'est inclus dans cette mise à jour documentaire.** Les constats ci-dessus sont des observations statiques des branches nommées ; vérifier également les wrappers de plateforme et leurs conventions de retour avant de fixer le type d'erreur public.
