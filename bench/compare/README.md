@@ -267,11 +267,33 @@ costs. Never combine their samples into one "Heaven" row.
 
 | Heaven target | Required measurement | Comparison class | Status |
 |---|---|---|---|
-| Native QBE executable | compile time, startup, wall/CPU, RSS, output, binary size | Native compiled | Existing native fixture path |
-| WASM/WASI | compile time, module size, instantiation/startup, execution, linear-memory peak, fuel/instructions when available | Sandboxed WASI runtime | Separate fixture/runner required |
-| JavaScript backend | generated JS size, generation time, Node and browser execution separately, startup and heap/RSS | JS source + named engine | Separate fixture/runner required |
-| Heaven interpreter | load/parse/compile-to-interpreter time, startup, execution, allocations and RSS | Interpreter | Separate fixture/runner required |
-| Browser WASM | download/module bytes, compile/instantiate, warm execution, linear-memory peak, browser/engine version | Browser WASM | Separate browser harness required |
+| Native QBE executable | compile time, startup, wall/CPU, RSS, output, binary size | Native compiled | Implemented and measured by the existing native campaign |
+| MIR → WAT / WASM (WASI and freestanding hosts) | compile time, module size, validation, instantiation/startup, execution, linear-memory peak | Sandboxed WASI or JS host, reported separately | MIR→WAT emitter and `compile-wasm` path exist; separate statistical fixture/runner required |
+| JavaScript expression codegen | generated JS size, generation time, Node/browser execution, startup and heap/RSS | JS source + named engine | Legacy expression codegen exists; no MIR→JS backend is claimed; benchmark fixture required |
+| Heaven interpreter | load/parse/compile-to-interpreter time, startup, execution, allocations and RSS | Interpreter | Runtime exists; separate reproducible statistical fixture/runner required |
+| Browser WASM (freestanding JS host) | download/module bytes, compile/instantiate, warm execution, linear-memory peak, browser/engine version | Browser WASM + pinned browser engine | Host/ABI code exists; end-to-end benchmark harness and parity fixtures required |
+
+
+### Audit du dépôt (main, 2027-01-01)
+
+L'état des backends a été vérifié dans `docs/BACKENDS.md`,
+`src/backend/mir_qbe.zig`, `src/backend/mir_wat.zig`,
+`src/commands/wasm_cmd.zig` et `docs/spec/_javascript_backend_plan.md`.
+
+- QBE natif : chemin MIR→QBE réel, utilisé par le benchmark natif actuel.
+- WASM : l'émetteur MIR→WAT et la commande `compile-wasm` existent. Cela ne
+  signifie pas que tous les profils WASI/freestanding/browser ont une parité
+  fonctionnelle complète ou une campagne statistique.
+- JavaScript : le dépôt possède un ancien générateur depuis les expressions
+  (`src/codegen/expr_js.zig`), mais pas de backend MIR→JS revendiqué. La
+  spécification dédiée documente explicitement ce manque.
+- LLVM : prospectif dans `docs/BACKENDS.md`, donc exclu des résultats actuels.
+- L'interpréteur est un chemin distinct et doit avoir son propre protocole.
+
+La matrice doit afficher « non implémenté », « implémenté non benché »,
+« smoke validé » et « statistiquement mesuré » comme états distincts. Un nom
+présent dans l'architecture ou un fichier de génération ne suffit pas à
+qualifier un backend de production.
 
 ### Required parity rules
 
