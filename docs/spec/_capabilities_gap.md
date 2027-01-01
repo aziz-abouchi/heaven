@@ -66,3 +66,27 @@ non fiable, par l'OS ou un runtime réellement isolé.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 
 Voir D31 et C5 dans `DECISIONS.md`.
+
+
+## Relecture des chemins UDP et de l'acquisition — 2027-01-01
+
+Lecture directe de `src/core/engine_expr.zig` sur la branche de travail :
+
+- `@net_socket_udp` vérifie une capability de kind `net_socket_udp`, crée le socket natif et retourne directement son descripteur entier. Contrairement aux sockets TCP, il ne l'enregistre pas dans une table de ressources détenue par Engine.
+- `@net_sendto` vérifie une capability `net_sendto` sur la destination IP:port, mais consomme le descripteur entier fourni par le programme sans vérifier qu'il provient d'un socket créé par cet Engine.
+- `@net_recvfrom` vérifie une capability `net_recvfrom` à portée globale et accepte également un descripteur entier fourni par le programme. Il n'attache pas l'autorisation à une ressource/socket.
+- `@net_set_timeout` vérifie une capability dédiée à portée globale et applique le timeout au descripteur brut fourni ; il n'établit pas de propriété par Engine.
+- Le chemin `cap_acquire` interprète une chaîne de scope, résout un kind connu, puis crée/réutilise lui-même un identifiant dans les tables de l'Engine. Il n'y a pas de décision de grant fournie par l'hôte dans ce chemin.
+
+Ces constats confirment les risques déjà listés : un entier de descripteur n'est pas un handle opaque, une capability globale de réception/timeout ne prouve pas l'autorité sur un socket donné, et l'acquisition self-service n'est pas une politique de sécurité. Le fait qu'un programme ne puisse pas fabriquer un ID de capability valide ne suffit pas lorsque le programme peut appeler lui-même `cap_acquire`.
+
+### Ordre de correction recommandé
+
+1. Introduire une table UDP Engine-owned avec handle opaque non réutilisé avant invalidation, kind/état, socket OS, ressource et propriétaire.
+2. À la création, fermer immédiatement le socket si l'enregistrement du handle échoue ; ne jamais publier un handle partiellement initialisé.
+3. Lier send/receive/timeout/close au handle et à la capability hôte appropriée ; définir précisément la ressource de réception (bind endpoint, peer autorisé ou politique explicitement globale).
+4. Ajouter fermeture idempotente, invalidation anti-stale-handle, limites de sockets et nettoyage lors de `Engine.deinit`.
+5. Séparer `cap_request` côté programme et `cap_grant` côté hôte. Par défaut, code importé/non fiable : zéro grant. Aucun fallback self-service.
+6. Tests adversariaux : fd négatif, fd d'un autre processus/Engine, fd fermé/réutilisé, mauvais kind, scope hors ressource, timeout négatif/débordant, double close, table pleine et échec d'allocation.
+
+**Aucun correctif de sécurité UDP n'est revendiqué ici.** Cette mise à jour est un audit de source ; les tests du dépôt ne sont pas déclarés exécutés.
