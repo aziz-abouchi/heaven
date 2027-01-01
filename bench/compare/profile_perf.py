@@ -5,6 +5,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import os
 import platform
 import shutil
@@ -85,6 +86,21 @@ def cpu_model():
     return None
 
 
+def validate_options(runs, warmups, timeout, events):
+    """Reject invalid or unbounded diagnostic runs before starting a child."""
+    if runs < 1 or runs > 1000 or warmups < 0 or warmups > 100:
+        raise ValueError("--runs must be 1..1000 and --warmups 0..100")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("--timeout must be finite and positive")
+    if not events or any(
+        not event or "," in event or any(ch.isspace() for ch in event)
+        for event in events
+    ):
+        raise ValueError("event names must be non-empty and contain no commas or whitespace")
+    if len(set(events)) != len(events):
+        raise ValueError("event names must be unique")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=5)
@@ -100,18 +116,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not sys.platform.startswith("linux"):
         parser.error("Linux perf diagnostics are only available on Linux")
-    if args.runs < 1 or args.runs > 1000 or args.warmups < 0 or args.warmups > 100:
-        parser.error("--runs must be 1..1000 and --warmups 0..100")
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
     command = args.command
     if command and command[0] == "--":
         command = command[1:]
     if not command:
         parser.error("provide a command after --")
     events = tuple(args.events or DEFAULT_EVENTS)
-    if any(not event or "," in event or any(ch.isspace() for ch in event) for event in events):
-        parser.error("event names must be non-empty and contain no commas or whitespace")
+    try:
+        validate_options(args.runs, args.warmups, args.timeout, events)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     perf = shutil.which("perf")
     report = {
