@@ -152,3 +152,16 @@ Lecture directe de `src/core/engine_expr.zig` (branche `chore/dismantle-vessel-p
 La frontière de confiance est donc plus précise que « UDP n'a pas de close » : le résultat de création est directement exposé comme entier, puis trois opérations consomment des entiers fournis par le langage. La capability contrôle certaines opérations et la destination d'envoi, mais ne prouve pas que le descripteur est une socket créée et détenue par cet Engine. Les tests doivent couvrir les retours négatifs de création, fd arbitraires et fermés, fd d'un autre Engine, réutilisation OS, erreur/troncature de réception et sémantique du timeout nul.
 
 **Aucune correction runtime ni aucun test d'exécution n'est inclus dans cette mise à jour documentaire.** Les constats ci-dessus sont des observations statiques des branches nommées ; vérifier également les wrappers de plateforme et leurs conventions de retour avant de fixer le type d'erreur public.
+
+
+## Durcissement partiel des erreurs UDP (2027-01-01)
+
+Le commit `a76ec77` apporte trois gardes défensives dans `src/core/engine_expr.zig` :
+
+1. `@net_socket_udp` convertit désormais le retour négatif de `platform.net.socketUdp()` en `error.NetworkError` au lieu de publier `-1` comme littéral.
+2. `@net_sendto` rejette un fd négatif avant l'appel à `sendtoUdp`.
+3. `@net_recvfrom` rejette un fd négatif avant l'appel à `recvfromUdp`.
+
+La convention du wrapper est vérifiée dans `src/platform/net_sockets.zig` sur cette branche : `socketUdp() i64` retourne `-1` lorsque `std.posix.socket` échoue. Cette correction ferme donc précisément le chemin où l'échec de création était exposé comme entier utilisable.
+
+**Limite explicite :** ce changement ne résout pas l'ownership. Un fd positif arbitraire, fermé ou appartenant à un autre Engine peut encore atteindre les wrappers. Aucun handle opaque, table UDP, fermeture Engine-owned ou grant lié à une ressource n'a été ajouté. Aucun test/build n'a été exécuté dans le cadre de ce commit ; ne pas considérer ce durcissement partiel comme une correction complète de la frontière UDP.
