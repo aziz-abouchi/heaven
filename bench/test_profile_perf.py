@@ -31,6 +31,9 @@ class PerfOutputTests(unittest.TestCase):
         self.assertFalse(PROFILE.perf_access_unavailable(
             "target process exited with status 7"
         ))
+        self.assertFalse(PROFILE.perf_access_unavailable(
+            "target stderr: operation not permitted"
+        ))
 
     def test_empty_output_is_empty(self):
         self.assertEqual(PROFILE.parse_counter_output(""), [])
