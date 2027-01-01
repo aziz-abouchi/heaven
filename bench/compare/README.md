@@ -85,6 +85,69 @@ A/B dédié sur le même binaire/source contrôlé, avec alternance AB/BA, mesur
 des phases séparées et vérification de l'overhead. Elle ne justifie aucun
 classement causal entre algorithmes différents.
 
+## Extension de couverture : langages fonctionnels et acteurs
+
+La couverture actuelle du manifeste natif ne comprend pas encore Pony, Carp,
+Haskell, Idris ou Erlang. Leur ajout est requis pour une comparaison plus
+représentative de Heaven, mais ils ne doivent pas être présentés comme une seule
+catégorie homogène.
+
+### Matrice de couverture à intégrer
+
+| Langage | Profil à mesurer | Toolchain à enregistrer | Statut |
+|---|---|---|---|
+| Pony | Natif, acteurs, allocation/GC et messages | ponyc + runtime Pony | À intégrer |
+| Carp | Natif, langage fonctionnel à gestion mémoire explicite/contrôlée | carp + LLVM/toolchain réellement utilisée | À intégrer |
+| Haskell | Natif, strictness/optimisation, GC et runtime RTS | GHC + version RTS | À intégrer |
+| Idris 2 | Natif via backend disponible et séparément interpréteur si pertinent | Idris 2 + backend/version | À intégrer |
+| Erlang/OTP | BEAM, processus légers, messages, GC par processus | Erlang/OTP + BEAM | À intégrer |
+
+Les versions exactes, options de compilation, backend et runtime doivent être
+capturés dans les artefacts. Ne pas supposer qu'un paquet système est stable ou
+équivalent entre runners. Pour Carp et Idris, vérifier d'abord la disponibilité
+reproductible d'une toolchain épinglée et le backend effectif avant d'activer
+`--require-all`.
+
+### Profils de comparaison obligatoires
+
+1. **Algorithme contrôlé** : même algorithme, entrées, sorties exactes et
+   sémantique observable. Fibonacci récursif peut être conservé comme fixture
+   de contrôle, avec validation de la récursion réellement générée et sans
+   transformer silencieusement le benchmark en boucle ou mémoïsation.
+2. **Idiomatic runtime** : structures de données et gestion mémoire idiomatiques.
+   Ces résultats décrivent le coût d'une solution idiomatique complète, pas
+   une hiérarchie intrinsèque des langages.
+3. **Acteurs et messages** : workloads distincts pour création de processus,
+   envoi/réception, fan-out, supervision si disponible, backpressure et arrêt.
+   Comparer River aux modèles Pony et Erlang/OTP sur les mêmes contrats de
+   travail, en séparant latence, débit, mémoire et coût de démarrage.
+4. **Compilation** : compiler cold/warm/incrémental et taille des artefacts
+   constituent une campagne distincte des temps d'exécution.
+
+### Règles d'intégration et de publication
+
+- Ajouter des fixtures séparées par workload ; ne pas réutiliser une fixture
+  seulement parce que son nom ou sa sortie est identique.
+- Vérifier les résultats exacts, les débordements, la récursion, les allocations
+  et la terminaison avant toute mesure.
+- Enregistrer les versions de compilateur, runtime, backend, flags, hashes des
+  sources et environnement.
+- Garder les profils natifs, BEAM, interprétés et JVM/WASM séparés dans les
+  rapports ; ne jamais masquer le coût du runtime ou du GC.
+- Une toolchain absente doit faire échouer explicitement la campagne complète
+  `--require-all`, et non être omise silencieusement.
+- Le smoke CI vérifie seulement l'intégration. Une campagne publiable exige au
+  moins 101 processus frais par implémentation, données brutes et intervalles
+  bootstrap, sur un runner identifié.
+- N'ajouter les toolchains au runner statistique qu'après un test de
+  reproductibilité, un budget de durée maîtrisé et une revue de sécurité des
+  actions d'installation.
+
+L'ajout de ces langages est une extension de couverture, pas une preuve de
+performance. La campagne de référence doit être relancée après les optimisations
+validées et sur un commit propre ; conserver l'ancienne campagne comme baseline
+historique et publier la comparaison avant/après sans écraser ses artefacts.
+
 ## Lire les chiffres sans les surinterpréter
 
 - **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
