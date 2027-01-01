@@ -196,3 +196,10 @@ Les chemins `@net_socket` (TCP) et `@net_socket_udp` ferment maintenant le descr
 Le commit `a68a8d3` corrige un contrat d'erreur trompeur dans `@net_recvfrom` : le wrapper POSIX `recvfromUdp` retourne `-1` lorsqu'un appel système échoue ; le moteur convertissait auparavant ce cas en `unit`, indistinguable d'une réception vide pour l'appelant. Le moteur retourne désormais `error.NetworkError` lorsque le résultat est négatif. Un datagramme valide de longueur zéro reste représenté par une chaîne vide.
 
 Cette correction améliore l'observabilité des erreurs mais ne résout pas l'ownership UDP : le fd brut reste accepté, les permissions de réception restent globales, et aucune table UDP Engine-owned n'est encore présente. La sémantique des wrappers non-POSIX et les chemins de test restent à vérifier. Aucun build ni test n'est revendiqué pour ce commit.
+
+
+### Propagation des erreurs d'envoi UDP (2027-01-01)
+
+Le commit `e2dfb81` applique le même contrat à `@net_sendto` : le wrapper `sendtoUdp` retourne `-1` si la conversion de l'adresse IPv4 ou l'appel système échoue ; le moteur retourne maintenant `error.NetworkError` au lieu d'exposer `-1` comme une longueur envoyée. Les erreurs ne sont donc plus confondues avec un résultat numérique ordinaire. Le contrôle de capability sur la destination `IP:port` est conservé.
+
+La correction n'authentifie toujours pas le fd fourni : l'ownership UDP Engine, les grants hôte et les tests multi-plateformes restent ouverts. Aucun build, test ou benchmark n'est revendiqué.
