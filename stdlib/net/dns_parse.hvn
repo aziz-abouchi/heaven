@@ -41,18 +41,6 @@ dns_question_end_safe s =
           let question_end = (+ name_end 4) in
             if (> question_end len) then -1 else question_end
 
--- Compression pointers must target the first octet of a QNAME label,
--- never a byte inside a label payload.
-dns_qname_offset_is_label_boundary ptr off end target =
-  if (= off target) then true else
-    if (>= off end) then false else
-      let label = (peek_byte ptr off) in
-        if (= label 0) then false else
-          if (> label 63) then false else
-            let next = (+ (+ off 1) label) in
-              if (> next end) then false else
-                (dns_qname_offset_is_label_boundary ptr next end target)
-
 -- End of the answer owner name. Compression pointers must point backward
 -- into the already parsed question. Reserved label encodings are rejected.
 dns_answer_name_end_safe ptr off len question_end =
@@ -63,8 +51,7 @@ dns_answer_name_end_safe ptr off len question_end =
           let target = (+ (* (band first 63) 256) (peek_byte ptr (+ off 1))) in
             -- V1 intentionally accepts only a full-name pointer to QNAME
             -- offset 12. A suffix pointer could name a different owner.
-            if (!= target 12) then -1 else
-              if (!(dns_qname_offset_is_label_boundary ptr 12 (- question_end 4) target)) then -1 else (+ off 2)
+            if (!= target 12) then -1 else (+ off 2)
       else
         -- V1 accepts only the exact compression pointer to the question QNAME.
         -- Reject uncompressed or suffix-encoded owners until full name
