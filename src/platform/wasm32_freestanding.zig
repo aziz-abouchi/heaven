@@ -139,7 +139,7 @@ pub const net = struct {
 
     // D-SH4 : UDP raw syscalls. Pas de support en V0.
 
-    pub fn setRecvTimeout(_: i64, _: u64) void {}
+    pub fn setRecvTimeout(_: i64, _: u64) !void { return error.NotSupported; }
 
     pub fn socketUdp() i64 { return -1; }
     pub fn sendtoUdp(_: i64, _: []const u8, _: u16, _: []const u8) i64 { return -1; }
