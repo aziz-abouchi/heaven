@@ -4267,15 +4267,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (store.interner.lookup(op)) |debug_sym| {
             if (env.get(debug_sym)) |debug_bound| {
                 const debug_node = store.get(debug_bound);
-                std.debug.print(
+                debugPrint(
                     "[B3.3_BIND] emit_fn trouve, tag={s}, args={d}\n",
                     .{ @tagName(debug_node.tag), args_snap.len },
                 );
             } else {
-                std.debug.print("[B3.3_BIND] emit_fn absent de env\n", .{});
+                debugPrint("[B3.3_BIND] emit_fn absent de env\n", .{});
             }
         } else {
-            std.debug.print("[B3.3_BIND] symbole emit_fn absent\n", .{});
+            debugPrint("[B3.3_BIND] symbole emit_fn absent\n", .{});
         }
     }
 
