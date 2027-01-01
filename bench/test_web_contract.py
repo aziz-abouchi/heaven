@@ -63,8 +63,8 @@ class WebContractTests(unittest.TestCase):
     def test_uninstrumented_metrics_preserve_null_and_explain_why(self):
         metrics = normalize_report(sample_report())["records"][0]["metrics"]
         for name, reason in (
-            ("allocation_count", "allocator calls are not counted"),
-            ("allocated_bytes", "allocator bytes are not counted"),
+            ("allocation_count", "campaign does not collect HEAVEN_ALLOC_STATS"),
+            ("allocated_bytes", "campaign does not collect HEAVEN_ALLOC_STATS"),
             ("copied_bytes", "copy operations are not attributed"),
         ):
             with self.subTest(metric=name):
