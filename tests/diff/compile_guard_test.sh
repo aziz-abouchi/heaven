@@ -47,4 +47,13 @@ DIFF_COMPILE_TIMEOUT=invalid
 if diff_compile_timeout_valid; then
     echo "FAIL: invalid timeout accepted" >&2; exit 1
 fi
-echo "OK: bounded compiler success, failure, missing/empty artifacts, timeout, and invalid budget"
+
+# A child that ignores TERM must still be killed after the grace period.
+start=$(date +%s)
+if diff_run_bounded 1 bash -c 'trap "" TERM; exec sleep 10'; then
+    echo "FAIL: TERM-ignoring process accepted" >&2; exit 1
+else [[ "$?" -eq 124 ]]; fi
+elapsed=$(( $(date +%s) - start ))
+[[ "$elapsed" -le 5 ]]
+
+echo "OK: bounded compiler/runtime success, failure, missing/empty artifacts, timeout escalation, and invalid budget"
