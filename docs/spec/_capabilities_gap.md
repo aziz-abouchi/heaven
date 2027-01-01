@@ -105,3 +105,17 @@ Relecture des branches natives dans `src/core/engine_expr.zig` :
 La frontière de confiance est double : (1) un fd arbitraire peut désigner une ressource OS qui n'appartient pas à cet Engine ; (2) le système de capabilities actuel est un registre interne consulté par `checkCap`, mais l'acquisition exposée au langage ne prouve pas à elle seule une décision de grant de l'hôte. Il faut donc corriger séparément l'identité/propriété du socket et l'autorité qui crée les grants. La vérification destination de `sendto` doit être conservée dans la migration.
 
 Tests adversariaux requis : fd d'un autre Engine, fd OS arbitraire, handle fermé, handle stale après fermeture, capability sendto sur mauvaise destination, recv/timeout/close avec capability étrangère, échec d'allocation après création OS (fermeture obligatoire), exhaustion de handles et cleanup `deinit`. Les tests doivent prouver le refus avant tout syscall.
+
+
+### Vérification du cleanup Engine (2027-01-01)
+
+Une inspection complémentaire de `Engine.deinit` et de `closeTcpSocket` dans `src/core/engine_expr.zig` précise le périmètre du constat :
+
+- `closeTcpSocket` retire le handle TCP de la table, ferme son fd OS et libère la ressource associée.
+- `Engine.deinit` parcourt la table TCP, ferme chaque fd et libère chaque ressource avant de détruire la table.
+- La structure `Engine` possède une table `tcp_sockets` et un compteur `next_tcp_handle`, mais aucune table UDP correspondante dans la zone des champs de ressources réseau inspectée.
+- Le chemin `@net_socket_udp` ne publie donc pas un handle que le cleanup Engine pourrait fermer. La fermeture UDP n'est pas simplement oubliée dans une branche de `deinit` : le modèle d'ownership UDP n'existe pas encore.
+
+Cette distinction importe pour le correctif : copier mécaniquement `tcp_sockets` serait insuffisant. Il faut définir une structure UDP typée, décider si le handle encode un slot+génération ou un identifiant monotone non réutilisé, et définir le comportement de fermeture en présence d'opérations concurrentes. L'identifiant monotone évite la réutilisation tant que le compteur ne déborde pas ; il faut alors refuser l'épuisement avant toute création OS, comme le fait déjà le chemin TCP pour ses handles.
+
+**Portée de l'inspection :** elle confirme l'absence de table UDP dans les champs, les opérations et le cleanup consultés. Elle ne constitue pas un audit complet de toutes les ressources natives du runtime. Aucun correctif de code ni test d'exécution n'est revendiqué.
