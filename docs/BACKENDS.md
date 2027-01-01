@@ -210,3 +210,32 @@ This requirement does not promise byte-for-byte recovery of arbitrary machine co
 ## 12. Référentiel actuel des backends
 
 La séparation normative entre MIR typée commune, IR de lowering, backend et profil d'hôte est définie dans [`docs/spec/_target_ir_host_profiles.md`](spec/_target_ir_host_profiles.md). Le backend JavaScript est indépendant du navigateur : `js-standalone` et `js-browser` sont deux profils distincts, auxquels s'ajoutent Node, Deno et Bun. Le backend WASM distingue freestanding, WASI Preview 1 et WASI Component Model. Les familles JVM et BEAM disposent chacune de leur propre IR de lowering (`JVMIR`, `BEAMIR`), sans revendiquer d'émetteur opérationnel. Les états d'implémentation doivent être vérifiés sur les sources et CI, jamais déduits de ce contrat.
+
+
+## Session 2027-01-02 — registre Heaven-native des cibles
+
+Le registre exécutable de classification est désormais défini dans
+`lib/backend/registry.hvn`, avec des tests dans
+`tests/test_backend_registry.hvn`. La spécification détaillée est
+`docs/spec/_backend_registry_v1.md`.
+
+Cette tranche ne change pas encore les émetteurs. Elle rend explicite
+la distinction suivante :
+
+- QBE et WASM/WAT possèdent un émetteur MIR Zig avec couverture partielle ;
+- C et JavaScript possèdent des exports depuis Expr, pas un backend MIR ;
+- x86-64, ARM64 et RISC-V sont des cibles d'assemblage QBE, pas des
+  émetteurs natifs Heaven distincts ;
+- LLVM est recherche/legacy ;
+- JVM et BEAM n'ont pas encore d'émetteur ;
+- LaTeX est un export non exécutable.
+
+Le registre refuse par défaut les couples backend/profil qui ne sont pas
+déclarés disponibles. Il ne valide pas les permissions effectives de
+l'hôte et ne prétend pas que chaque opcode MIR est couvert.
+
+**Migration réelle restante :** QBE et WASM doivent être réimplémentés
+en Heaven et comparés à leurs oracles Zig ; JSIR et les backends JVM/BEAM
+doivent ensuite être construits sur le contrat MIR commun. Aucun statut
+« implémenté » n'est attribué à ces émetteurs tant que le chemin de
+production, les artefacts et les tests différentiels ne sont pas établis.
