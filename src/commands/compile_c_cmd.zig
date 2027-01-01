@@ -3,8 +3,6 @@ const platform = @import("platform");
 const expr = @import("expr");
 const heaven_expr = @import("heaven_expr");
 const mir = @import("mir");
-const mir_qbe = @import("mir_qbe");
-const mir_wat = @import("mir_wat");
 
 const Store = expr.Store;
 const MirFunction = mir.MirFunction;
@@ -215,17 +213,17 @@ pub fn runCompileC(allocator: std.mem.Allocator, src_path: []const u8, out_path:
     var mf = try buildMirFunctionFromStore(allocator, heaven.store, lowered_id);
     defer mf.deinit();
 
-    const qbe_ssa = try mir_qbe.emitQbe(allocator, &mf);
-    defer allocator.free(qbe_ssa);
-
-    const wat_src = try mir_wat.emitWat(allocator, &mf);
-    defer allocator.free(wat_src);
-
-    try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = qbe_ssa });
+    // Fail closed: this command promises a C artifact, but no MIR→C emitter
+    // exists yet. The former implementation wrote QBE IL to the requested
+    // output path, which could mislabel an artifact and feed it to a C toolchain.
+    // Keep MIR construction/validation above as a diagnostic gate, but never
+    // create or overwrite the requested output until a real C emitter is wired.
+    _ = out_path;
     platform.debug.print(
-        "✓ MIR émis ({d} octets QBE, {d} octets WAT) -> {s}\n",
-        .{ qbe_ssa.len, wat_src.len, out_path },
+        "[compile-c] backend MIR→C indisponible : aucun fichier C n'a été écrit.\n",
+        .{},
     );
+    return error.CBackendNotImplemented;
 }
 test "infix juxtaposition precedence over caret and error sentinel" {
     const allocator = std.testing.allocator;
@@ -410,4 +408,54 @@ test "direct C MIR builder validates root and lifted functions" {
     while (fn_it.next()) |entry| {
         try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
     }
+}
+
+test "compile-c preserves an existing output when MIR-to-C is unavailable" {
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    try tmp.dir.writeFile(.{ .sub_path = "input.hvn", .data = "42\n" });
+    try tmp.dir.writeFile(.{ .sub_path = "output.c", .data = "sentinel: not C\n" });
+
+    const dir_path = try tmp.dir.realpathAlloc(allocator, ".");
+    defer allocator.free(dir_path);
+    const src_path = try std.fs.path.join(allocator, &.{ dir_path, "input.hvn" });
+    defer allocator.free(src_path);
+    const out_path = try std.fs.path.join(allocator, &.{ dir_path, "output.c" });
+    defer allocator.free(out_path);
+
+    try std.testing.expectError(
+        error.CBackendNotImplemented,
+        runCompileC(allocator, src_path, out_path),
+    );
+
+    const actual = try tmp.dir.readFileAlloc(allocator, "output.c", 64);
+    defer allocator.free(actual);
+    try std.testing.expectEqualStrings("sentinel: not C\n", actual);
+}
+
+test "compile-c does not create an output when MIR-to-C is unavailable" {
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    try tmp.dir.writeFile(.{ .sub_path = "input.hvn", .data = "42\n" });
+
+    const dir_path = try tmp.dir.realpathAlloc(allocator, ".");
+    defer allocator.free(dir_path);
+    const src_path = try std.fs.path.join(allocator, &.{ dir_path, "input.hvn" });
+    defer allocator.free(src_path);
+    const out_path = try std.fs.path.join(allocator, &.{ dir_path, "missing-output.c" });
+    defer allocator.free(out_path);
+
+    try std.testing.expectError(
+        error.CBackendNotImplemented,
+        runCompileC(allocator, src_path, out_path),
+    );
+
+    try std.testing.expectError(
+        error.FileNotFound,
+        tmp.dir.openFile("missing-output.c", .{}),
+    );
 }
