@@ -11,6 +11,18 @@ Ces propriétés sont conjointes. Une optimisation qui affaiblit la correction o
 
 « Garantie » ne signifie pas une promesse absolue indépendante de l'environnement. Chaque garantie doit préciser son périmètre, ses hypothèses, ses dépendances et son niveau de preuve.
 
+Heaven est conçu comme une suite homogène pour construire des systèmes robustes et performants : langage, Core, compilateur, IR/MIR, runtime, mémoire, réseau, capacités, outils, diagnostics et vérification. Cette cohérence ne signifie pas que tous les composants doivent être fusionnés dans un monolithe. Elle signifie qu'ils partagent des contrats compatibles, une représentation explicite des erreurs et des ressources, des règles de provenance et des critères de validation communs.
+
+Un parcours de bout en bout doit préserver au minimum :
+- la sémantique et les informations de types à travers les transformations ;
+- l'ownership, les durées de vie et les budgets à travers les appels runtime/FFI ;
+- l'autorité des capabilities à travers les adaptateurs et les transferts ;
+- l'identité, l'annulation et les échéances des opérations asynchrones ;
+- la provenance des diagnostics, mesures et certificats ;
+- la distinction entre propriété prouvée, testée, mesurée et non instrumentée.
+
+Une couche ne peut pas déclarer une garantie que la couche suivante ne sait pas préserver ou vérifier. Les adaptateurs spécialisés restent remplaçables derrière des contrats stables.
+
 ## 2. Principe directeur : sémantique Heaven, mécanismes spécialisés
 
 Heaven définit :
