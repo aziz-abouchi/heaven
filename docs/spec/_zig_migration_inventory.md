@@ -289,3 +289,8 @@ The next documentation gate is to regenerate STATUS from its canonical input, ru
 The failed #1146 job log was inspected after the table above was written. Its LSP-specific suite reported **34/34 passing**. The build job later failed at the repository-wide documentation freshness gate: `scripts/docgen.py --check` reported stale generated values in `README.md`. This is a documentation synchronization failure, not evidence that the framing tests failed. Keep the PR unmerged until the generated README is refreshed and the full exact-head CI is green.
 
 The #1148 full CI run `53215165953` was still running at this follow-up; its `static-contracts` and `vfs-manifest` jobs had passed, and the separate `tooling-tests` run `53215165951` passed. The one-path CLI limitation remains documented above.
+
+
+### Documentation-gate repair on #1146 — 2027-01-02
+
+After identifying the failing `docgen.py --check` gate, refreshed the generated README markers on the LSP branch in commit `317b1abe26484093cdb7db61b2f5cb338ac29832`: Heaven test total 1937 → 1960 and test-file count 1840/1840 → 1863/1863, matching the CI extraction log. The new head had not yet produced a workflow run at the time of this note. This is a generated-documentation repair; it does not add LSP protocol coverage. Re-run the exact-head CI before considering #1146 validated.
