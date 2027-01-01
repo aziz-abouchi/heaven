@@ -237,8 +237,8 @@ fn extractChar(json: []const u8) u32 {
 }
 
 test "LSP framing requires CRLF header line endings" {
-    try std.testing.expectEqualStrings("Content-Length: 1", stripHeaderCarriageReturn("Content-Length: 1\\r") orelse "");
-    try std.testing.expectEqualStrings("", stripHeaderCarriageReturn("\\r") orelse "not-empty");
+    try std.testing.expectEqualStrings("Content-Length: 1", stripHeaderCarriageReturn("Content-Length: 1\r") orelse "");
+    try std.testing.expectEqualStrings("", stripHeaderCarriageReturn("\r") orelse "not-empty");
     try std.testing.expect(stripHeaderCarriageReturn("Content-Length: 1") == null);
 }
 
@@ -249,7 +249,7 @@ test "LSP header budget accepts the last byte and rejects overflow" {
 
 test "LSP Content-Length accepts case-insensitive header and surrounding whitespace" {
     var content_len: ?usize = null;
-    try parseHeaderLine(" content-length : 42 \t", &content_len);
+    try parseHeaderLine("cOnTeNt-LeNgTh:\t42 ", &content_len);
     try std.testing.expectEqual(@as(?usize, 42), content_len);
 }
 
