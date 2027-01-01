@@ -85,6 +85,106 @@ A/B dédié sur le même binaire/source contrôlé, avec alternance AB/BA, mesur
 des phases séparées et vérification de l'overhead. Elle ne justifie aucun
 classement causal entre algorithmes différents.
 
+## Extension de couverture : langages fonctionnels et acteurs
+
+La couverture actuelle du manifeste natif ne comprend pas encore Pony, Carp,
+Haskell, Idris ou Erlang. Leur ajout est requis pour une comparaison plus
+représentative de Heaven, mais ils ne doivent pas être présentés comme une seule
+catégorie homogène.
+
+### Matrice de couverture à intégrer
+
+| Langage | Profil à mesurer | Toolchain à enregistrer | Statut |
+|---|---|---|---|
+| Pony | Natif, acteurs, allocation/GC et messages | ponyc + runtime Pony | À intégrer |
+| Carp | Natif, langage fonctionnel à gestion mémoire explicite/contrôlée | carp + LLVM/toolchain réellement utilisée | À intégrer |
+| Haskell | Natif, strictness/optimisation, GC et runtime RTS | GHC + version RTS | À intégrer |
+| Idris 2 | Natif via backend disponible et séparément interpréteur si pertinent | Idris 2 + backend/version | À intégrer |
+| Lys (lys-lang) | WebAssembly (WASM) ; coût du compilateur TypeScript/Node et du runtime WASM séparés | Révision du dépôt lys-lang, compilateur et backend exacts | À intégrer après audit |
+| Prolog | VM logique, un moteur de référence initial (SWI-Prolog), puis autres moteurs séparément | SWI-Prolog + version ; moteurs distincts, flags et JIT/indexing | À intégrer |
+| Erlang/OTP | BEAM, processus légers, messages, GC par processus | Erlang/OTP + BEAM | À intégrer |
+
+Lys et Prolog exigent des profils dédiés : le dépôt lys-lang décrit Lys comme
+un langage qui compile vers WebAssembly ; mesurer séparément compilation,
+validation/exécution WASM et runtime hôte, sans le classer comme natif LLVM.
+Carp émet du C puis appelle un compilateur C externe : enregistrer le C généré,
+le compilateur (par défaut Clang sur Linux/macOS selon la documentation Carp)
+et ses flags, sans attribuer au seul Carp les performances du backend. Ne pas
+traiter « Prolog » comme un compilateur unique. SWI-Prolog constitue un premier
+moteur explicitement nommé, et tout autre moteur (par exemple GNU Prolog) doit
+être une implémentation distincte avec ses propres options et capacités.
+Les benchmarks logiques doivent inclure unification, backtracking, indexing,
+tail recursion, contraintes/CLP si disponibles et un résultat exact validé.
+
+Les versions exactes, options de compilation, backend et runtime doivent être
+capturés dans les artefacts. Ne pas supposer qu'un paquet système est stable ou
+équivalent entre runners. Pour Carp et Idris, vérifier d'abord la disponibilité
+reproductible d'une toolchain épinglée et le backend effectif avant d'activer
+`--require-all`.
+
+### Profils de comparaison obligatoires
+
+1. **Algorithme contrôlé** : même algorithme, entrées, sorties exactes et
+   sémantique observable. Fibonacci récursif peut être conservé comme fixture
+   de contrôle, avec validation de la récursion réellement générée et sans
+   transformer silencieusement le benchmark en boucle ou mémoïsation.
+2. **Idiomatic runtime** : structures de données et gestion mémoire idiomatiques.
+   Ces résultats décrivent le coût d'une solution idiomatique complète, pas
+   une hiérarchie intrinsèque des langages.
+3. **Acteurs et messages** : workloads distincts pour création de processus,
+   envoi/réception, fan-out, supervision si disponible, backpressure et arrêt.
+   Comparer River aux modèles Pony et Erlang/OTP sur les mêmes contrats de
+   travail, en séparant latence, débit, mémoire et coût de démarrage.
+4. **Compilation** : compiler cold/warm/incrémental et taille des artefacts
+   constituent une campagne distincte des temps d'exécution.
+
+### Workloads spécifiques à ajouter
+
+| Famille | Workload proposé | Mesures et contrôles |
+|---|---|---|
+| Fonctionnel | map/filter/fold sur séquence déterministe | même cardinalité, checksum exact, allocations et copies si instrumentables |
+| Fonctionnel | parcours d'arbre équilibré et dégénéré | mêmes nœuds visités, profondeur, stack et temps |
+| Fonctionnel | fermeture/capture et appels de fonctions d'ordre supérieur | mêmes appels et résultats, coût d'allocation/capture |
+| Mémoire | construction et parcours d'une collection | structure idiomatique identifiée, live/peak, GC ou ownership documentés |
+| Logique | unification de termes plats et composés | mêmes substitutions, occurs-check documenté, nombre de résolutions |
+| Logique | backtracking sur N-Queens ou graphe de contraintes | même nombre de solutions et ordre/stratégie de recherche déclaré |
+| Logique | requêtes sur base de faits avec sélectivité variable | mêmes réponses, indexation/JITI et temps de construction séparés |
+| Acteurs | ping-pong, fan-out et fan-in | même nombre de messages acquittés, latence p50/p95/p99, débit |
+| Acteurs | saturation + backpressure + arrêt/annulation | bornes mémoire, messages rejetés/perdus, temps de drainage |
+
+Pour Prolog, chaque résultat doit identifier le moteur (initialement SWI-Prolog),
+sa version, les flags, le JIT indexing, le nombre de clauses et le mode de
+compilation. Pour Lys, le workload WASM doit comparer le même module et le même
+runtime hôte (Node ou navigateur/headless), et publier compilation séparément
+de l'exécution. Pour Carp, archiver le C généré et enregistrer le compilateur C
+exact ; un test A/B de Carp ne peut attribuer au langage une variation due à
+Clang ou GCC. Pour Haskell, enregistrer les flags GHC et RTS ; comparer les
+modes GC/RTS dans des sous-profils distincts.
+
+### Règles d'intégration et de publication
+
+- Ajouter des fixtures séparées par workload ; ne pas réutiliser une fixture
+  seulement parce que son nom ou sa sortie est identique.
+- Vérifier les résultats exacts, les débordements, la récursion, les allocations
+  et la terminaison avant toute mesure.
+- Enregistrer les versions de compilateur, runtime, backend, flags, hashes des
+  sources et environnement.
+- Garder les profils natifs, BEAM, interprétés et JVM/WASM séparés dans les
+  rapports ; ne jamais masquer le coût du runtime ou du GC.
+- Une toolchain absente doit faire échouer explicitement la campagne complète
+  `--require-all`, et non être omise silencieusement.
+- Le smoke CI vérifie seulement l'intégration. Une campagne publiable exige au
+  moins 101 processus frais par implémentation, données brutes et intervalles
+  bootstrap, sur un runner identifié.
+- N'ajouter les toolchains au runner statistique qu'après un test de
+  reproductibilité, un budget de durée maîtrisé et une revue de sécurité des
+  actions d'installation.
+
+L'ajout de ces langages est une extension de couverture, pas une preuve de
+performance. La campagne de référence doit être relancée après les optimisations
+validées et sur un commit propre ; conserver l'ancienne campagne comme baseline
+historique et publier la comparaison avant/après sans écraser ses artefacts.
+
 ## Lire les chiffres sans les surinterpréter
 
 - **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
@@ -157,3 +257,85 @@ La première campagne appariée de 101 rounds (#126, seed 126) est documentée d
 ## Revue mainline du 2026-12-30
 
 Les résultats smoke du commit `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97` sont détaillés dans [la revue GREEN & FAST du 30 décembre](../../docs/benchmarks/green-fast-2026-12-30.md). Le rapport source indique `environment.dirty=true` et ne doit pas servir de baseline propre. La CI du run 5282 a conclu success, sans lever cette réserve de provenance. Les décisions TCO, SCC et profilage sont suivies dans [`_optimization_decisions_2026-12-30.md`](../../docs/spec/_optimization_decisions_2026-12-30.md).
+
+
+## Heaven multi-backend benchmark matrix
+
+A language comparison that measures only Heaven/QBE is incomplete. Heaven backends are
+separate execution targets with different startup, runtime, ABI, memory and compilation
+costs. Never combine their samples into one "Heaven" row.
+
+| Heaven execution path / host profile | Required measurement | État vérifié |
+|---|---|---|
+| Native QBE (`compile-qbe`) | compile time, startup, wall/CPU, RSS, output, binary size | Émetteur MIR→QBE réel ; campagne native existante |
+| WASM Core/WAT (`compile-wasm`) | compile time, WAT/WASM size, validation, instantiation, execution, linear-memory peak | Émetteur MIR→WAT présent ; sous-ensemble partiel ; runner statistique dédié requis |
+| Interpréteur AST (`heaven run`) | parse/load, startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément |
+| Interpréteur MIR (`run-mir`) | lowering, interpreter startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément et différentiellement |
+| HVM/HBC bytecode VM | bytecode generation/size, load+verify, cold start, warm execution, fuel, CPU/RSS/allocations | Cible prévue dans `_heaven_vm_architecture.md` ; HBC/HVM R0 non implémentés, ne pas bench-er ni compter comme disponible |
+| JavaScript expression codegen (`expr_js`) | generation time, JS size, exactness and execution in named engine | Générateur Expr présent ; pas de backend MIR→JS complet établi |
+| Browser WASM / JS host | download, compile/instantiate, cold/warm, linear-memory/heap, browser version | Profil d'hôte à valider avec parité end-to-end ; ne pas le compter comme backend indépendant |
+
+
+### Audit du dépôt (main, 2027-01-01)
+
+L'état des backends a été vérifié dans `docs/BACKENDS.md`,
+`src/backend/mir_qbe.zig`, `src/backend/mir_wat.zig`,
+`src/commands/wasm_cmd.zig` et `docs/spec/_javascript_backend_plan.md`.
+
+- QBE natif : chemin MIR→QBE réel, utilisé par le benchmark natif actuel.
+- WASM : `mir_wat.zig` et `compile-wasm` émettent WAT ; la couverture MIR est
+  partielle. WASI Preview 1, freestanding, WASI Component Model et navigateur
+  sont des profils d'hôte/ABI distincts, pas une preuve d'égalité de couverture.
+- Interpréteurs : `heaven run` utilise encore l'interpréteur AST ; `run-mir`
+  exécute la MIR. Ces chemins ne doivent pas être fusionnés dans une seule ligne.
+- JavaScript : `expr_js.zig` génère depuis Expr ; il n'existe pas encore de
+  backend MIR→JS complet. Node, Bun et navigateur seront des moteurs/profils
+  distincts après réalisation et validation de ce backend.
+- LLVM, JVMIR et BEAMIR : prospectifs/architecturaux, pas des émetteurs
+  opérationnels revendiqués dans l'état vérifié.
+- HVM/HBC : une spécification de VM Heaven à registres SSA existe (`docs/spec/_heaven_vm_architecture.md`), mais le bytecode portable, son vérificateur et son interpréteur R0 ne sont pas livrés. Le MIR interpreter existant n'est pas cette VM. Le prérequis est le MIR typé et validé ; le JIT reste un palier ultérieur facultatif.
+
+La matrice doit afficher « non implémenté », « implémenté non benché »,
+« smoke validé » et « statistiquement mesuré » comme états distincts. Un nom
+présent dans l'architecture ou un fichier de génération ne suffit pas à
+qualifier un backend de production.
+
+### Required parity rules
+
+- Every target must execute the same semantic workload and validate the same exact result.
+- Keep native QBE, WASI, JavaScript, interpreter and browser measurements in separate
+  result groups. A backend unavailable for a workload is reported as unavailable, never
+  silently omitted from a required matrix.
+- Record compiler commit, backend revision, target triple, optimization flags, runtime
+  and engine versions, host/browser, module/binary/source size and fixture hashes.
+- Separate compilation, loading, startup, warmup, steady-state, execution and teardown.
+  Do not compare a cold interpreter process with a warmed native loop as if equivalent.
+- For WASI, record the runtime (for example Wasmtime or Wasmer) and version. Do not treat
+  WASI as a single runtime. Record fuel only when the runtime exposes a documented,
+  calibrated counter; fuel is not CPU time or energy.
+- For JavaScript, identify whether execution is Node/V8, Bun/JSC or a browser engine.
+  Generated JS syntax checking is not a performance measurement.
+- For browser targets, pin browser build and automation version, isolate background load,
+  and report both cold and warm runs. Browser measurements are a distinct campaign from
+  native Linux measurements.
+- Measure allocations/copies only when the backend exposes reliable counters. Otherwise
+  publish null and state the instrumentation gap; do not infer allocations from RSS.
+- Keep a shared workload core where semantics permit, plus backend-specific adapters.
+  Audit integer overflow, recursion, tail-call behavior, host calls, memory bounds and
+  observable side effects before labeling a workload algorithmically controlled.
+
+### Rollout gates
+
+1. Audit which backends are implemented and maintained at the selected Heaven commit;
+   a planned or experimental backend must not be listed as available.
+2. Add one smoke fixture per supported backend and exact-output validation.
+3. Add resource/time limits and malformed-input tests to WASM/JS host adapters.
+4. Add statistical runner profiles with at least 101 fresh-process samples; use longer
+   steady-state runs for JIT runtimes and browser engines.
+5. Only after backend correctness, security checks and optimization A/B validation,
+   run the 501-sample reference campaign. Preserve raw artifacts and compare against the
+   previous baseline without overwriting it.
+
+The next reference report must publish a backend-by-backend table, not a single Heaven
+aggregate. At minimum it must show availability, correctness, wall time, CPU, peak RSS,
+artifact size, compilation time, runtime/engine, and missing metrics for each target.
