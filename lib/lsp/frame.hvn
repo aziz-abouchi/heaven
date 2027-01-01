@@ -60,9 +60,10 @@ frame_extra_headers_valid s i sep =
 
 frame_extra_headers_line s i sep line_end =
   if line_end <= i then false
-  else if line_end >= sep then false
+  else if line_end > sep then false
   else if not (header_line_budget_valid (line_end - i)) then false
   else if not (extra_header_valid s i line_end) then false
+  else if line_end == sep then true
   else frame_extra_headers_valid s (line_end + 2) sep
 
 -- Find the CRLF ending a header line. Scans are bounded by the aggregate budget.
