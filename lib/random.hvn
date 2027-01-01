@@ -30,10 +30,14 @@ rand_bool s =
 -- Necessite : import "lib/syscall/linux_x86_64.hvn" as S
 -- Usage : rand_os_linux S
 
--- Sentinel contract: -1 means OS entropy unavailable or incomplete.
--- The output buffer is read only after an exact 8-byte getrandom result.
--- Callers must reject -1; this helper does not retry EINTR.
-rand_os_result n value = if n == 8 then value else -1
+-- A discriminated Result keeps every 64-bit sample representable,
+-- including -1. Short reads, EINTR and terminal errors fail closed.
+-- This helper does not retry: callers receive an explicit error.
+import "lib/std/result.hvn" as Result
+
+rand_os_result n value =
+  if n == 8 then (Result.Ok value)
+  else (Result.Err "getrandom did not return exactly 8 bytes")
 
 rand_os_linux _ =
   let b = raw_alloc 8 in
