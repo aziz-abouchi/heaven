@@ -6,7 +6,6 @@
 
 const std = @import("std");
 const platform = @import("platform");
-const platform = @import("platform");
 
 const mir = @import("mir");
 
