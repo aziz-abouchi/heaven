@@ -434,3 +434,28 @@ test "compile-c preserves an existing output when MIR-to-C is unavailable" {
     defer allocator.free(actual);
     try std.testing.expectEqualStrings("sentinel: not C\n", actual);
 }
+
+test "compile-c does not create an output when MIR-to-C is unavailable" {
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    try tmp.dir.writeFile(.{ .sub_path = "input.hvn", .data = "42\n" });
+
+    const dir_path = try tmp.dir.realpathAlloc(allocator, ".");
+    defer allocator.free(dir_path);
+    const src_path = try std.fs.path.join(allocator, &.{ dir_path, "input.hvn" });
+    defer allocator.free(src_path);
+    const out_path = try std.fs.path.join(allocator, &.{ dir_path, "missing-output.c" });
+    defer allocator.free(out_path);
+
+    try std.testing.expectError(
+        error.CBackendNotImplemented,
+        runCompileC(allocator, src_path, out_path),
+    );
+
+    try std.testing.expectError(
+        error.FileNotFound,
+        tmp.dir.openFile("missing-output.c", .{}),
+    );
+}
