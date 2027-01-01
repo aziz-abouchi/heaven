@@ -495,3 +495,12 @@ Les correctifs précédents de `compileWhile` (condition avec CFG imbriqué) et 
 ### CI et preuve
 
 Au contrôle du HEAD `57433aa9439c0b10428dbb8c244d1e8b8a066e92`, aucun workflow run ni status n'est retourné pour le commit. La branche est divergente de `main` (171 commits en avance, 27 en retard) et la PR #1068 reste non fusionnable. Ne pas considérer les tests présents comme verts, ne pas merger et ne pas annoncer une certification.
+
+
+### Précision après relecture de `compileIf` et du type MIR (2027-01-01)
+
+Le type `BasicBlock.terminator` dans `src/core/mir/types.zig` ne représente que `jump`, `branch`, `ret` et `fallthrough`. Le contrat de `compileExpr` retourne uniquement un registre et fait évoluer un `BlockId` par pointeur ; il ne peut donc pas signaler directement « cette expression n'a pas de continuation ». Dans `compileIf`, quand aucune branche ne rejoint le merge, le code écrit un `const_int 0` dans le merge puis retourne ce registre et le merge comme continuation. Si les deux branches sont terminales (ex. deux `break`), le merge n'a aucun prédécesseur réel. Le consommateur englobant peut néanmoins le traiter comme un fallthrough.
+
+La correction durable doit définir un résultat de compilation explicite (valeur + bloc de continuation optionnel/état de flot) ou introduire un état terminal explicite dans le MIR et le propager à tous les consommateurs, validateurs, interpréteurs et backends. Avant de choisir, inventorier tous les usages de `BasicBlock.terminator`, les passes de fusion/TCO, l'interpréteur, QBE, WASM et les outils d'inspection. Un terminator `unreachable` isolé, sans migration exhaustive, serait une nouvelle source d'incohérence.
+
+Cas de test à couvrir une fois le contrat décidé : les deux branches `break`, les deux branches `ret`, une branche terminale et l'autre normale, un `if` terminal imbriqué dans la condition de boucle, et un `if` terminal dans une expression de puissance. Vérifier la validité SSA, l'absence d'arêtes depuis un bloc sans continuation et le comportement natif.
