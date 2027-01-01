@@ -30,6 +30,7 @@ pub const McpError = error{
     ToolExecutionFailed,
     OutOfMemory,
     IoError,
+    FrameTooLarge,
 };
 
 // ═══════════════════════════════════════════════════════════
@@ -105,42 +106,52 @@ pub const McpServer = struct {
 
     /// Boucle principale MCP: lit JSON-RPC sur stdin, répond sur stdout
     pub fn run(self: *McpServer) !void {
-        var buf: [65536]u8 = undefined;
+        var input: [65536]u8 = undefined;
+        var frames = McpFrameBuffer{};
+        defer frames.deinit(self.allocator);
 
         while (true) {
-            const bytes_read = platform.readStdin(&buf) catch break;
+            const bytes_read = try platform.readStdin(&input);
             if (bytes_read == 0) break;
-            const data = buf[0..bytes_read];
+            try frames.feed(self.allocator, input[0..bytes_read], self, processMcpFrame);
+        }
 
-            // Traiter chaque ligne JSON séparément (newline-delimited JSON-RPC)
-            var remaining = data;
-            while (remaining.len > 0) {
-                const newline_pos = std.mem.indexOfScalar(u8, remaining, '\n');
-                const line_end = newline_pos orelse remaining.len;
-                const line = std.mem.trim(u8, remaining[0..line_end], " \t\r");
-                remaining = if (newline_pos != null) remaining[line_end + 1 ..] else "";
+        // NDJSON tolère une dernière ligne sans LF, mais uniquement après EOF
+        // normal. Une erreur de readStdin a déjà été propagée ci-dessus.
+        try frames.finish(self, processMcpFrame);
+    }
 
-                if (line.len == 0) continue;
+    fn processLine(self: *McpServer, line: []const u8) !void {
+        if (line.len == 0) return;
+        const response = self.handleMessage(line) catch |err| {
+            // Distinguish malformed JSON from a valid JSON value that is not a
+            // valid request. Preserve a usable request ID for error correlation.
+            const parsed = std.json.parseFromSlice(std.json.Value, self.allocator, line, .{}) catch {
+                try writeStdoutAll("{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n");
+                return;
+            };
+            defer parsed.deinit();
 
-                // notifications/initialized n'a pas de réponse
-                if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) continue;
-
-                const response = self.handleMessage(line) catch |err| {
-                    const err_msg = switch (err) {
-                        error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
-                        error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
-                        else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
-                    };
-                    _ = platform.writeStdout(err_msg) catch {};
-                    continue;
-                };
-
-                if (response.len > 0) {
-                    _ = platform.writeStdout(response) catch {};
-                    _ = platform.writeStdout("\n") catch {};
-                    self.allocator.free(response);
+            var request_id: ?std.json.Value = null;
+            if (parsed.value == .object) {
+                if (parsed.value.object.get("id")) |candidate| {
+                    if (candidate == .string or candidate == .integer) request_id = candidate;
                 }
             }
+
+            const code: i64 = if (err == error.InvalidJson) -32600 else -32603;
+            const message = if (err == error.InvalidJson) "Invalid Request" else "Internal error";
+            const error_response = try self.formatErrorResponse(request_id, code, message);
+            defer self.allocator.free(error_response);
+            try writeStdoutAll(error_response);
+            try writeStdoutAll("\n");
+            return;
+        };
+
+        if (response.len > 0) {
+            defer self.allocator.free(response);
+            try writeStdoutAll(response);
+            try writeStdoutAll("\n");
         }
     }
 
@@ -151,11 +162,19 @@ pub const McpServer = struct {
         const root = parsed.value;
         if (root != .object) return error.InvalidJson;
 
+        const version = root.object.get("jsonrpc") orelse return error.InvalidJson;
+        if (version != .string or !std.mem.eql(u8, version.string, "2.0")) return error.InvalidJson;
+
         const method = root.object.get("method") orelse return error.InvalidJson;
         if (method != .string) return error.InvalidJson;
         const method_str = method.string;
 
         const id = root.object.get("id");
+        // JSON-RPC notifications omit id. If present, MCP request IDs must be
+        // strings or integers; null and other JSON values are invalid IDs.
+        // Reject malformed IDs before dispatch to avoid ambiguous correlation.
+        if (id == null) return "";
+        if (id.? != .string and id.? != .integer) return error.InvalidJson;
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -165,7 +184,9 @@ pub const McpServer = struct {
         }
 
         if (std.mem.eql(u8, method_str, "notifications/initialized")) {
-            return ""; // Pas de réponse pour les notifications
+            // The no-id notification path returned above. This method must not
+            // be sent as a request expecting a response.
+            return error.InvalidJson;
         }
 
         if (std.mem.eql(u8, method_str, "tools/list")) {
@@ -185,7 +206,22 @@ pub const McpServer = struct {
             return try self.callTool(id, tool_name.string, args);
         }
 
-        return error.UnknownMethod;
+        return try self.formatErrorResponse(id, -32601, "Method not found");
+    }
+
+    fn formatErrorResponse(self: *McpServer, id: ?std.json.Value, code: i64, message: []const u8) ![]const u8 {
+        var id_buf = std.ArrayListUnmanaged(u8){};
+        defer id_buf.deinit(self.allocator);
+        if (id) |value| {
+            try writeJsonValue(id_buf.writer(self.allocator), value);
+        } else {
+            try id_buf.appendSlice(self.allocator, "null");
+        }
+        return try std.fmt.allocPrint(
+            self.allocator,
+            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{s}}}",
+            .{ code, message, id_buf.items },
+        );
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
@@ -553,6 +589,90 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
     }
 };
 
+const mcp_max_frame_bytes: usize = 1024 * 1024;
+
+/// Retains incomplete NDJSON bytes across reads. Complete frames are passed
+/// as borrowed slices before compaction, avoiding one allocation per frame.
+/// The append can transiently exceed the limit by at most one 64 KiB read.
+const McpFrameBuffer = struct {
+    pending: std.ArrayListUnmanaged(u8) = .empty,
+
+    fn deinit(self: *McpFrameBuffer, allocator: Allocator) void {
+        self.pending.deinit(allocator);
+    }
+
+    fn feed(
+        self: *McpFrameBuffer,
+        allocator: Allocator,
+        bytes: []const u8,
+        context: anytype,
+        comptime process: anytype,
+    ) !void {
+        try self.pending.appendSlice(allocator, bytes);
+        var consumed: usize = 0;
+        while (std.mem.indexOfScalar(u8, self.pending.items[consumed..], '\n')) |end| {
+            if (end > mcp_max_frame_bytes) return error.FrameTooLarge;
+            try process(context, std.mem.trim(u8, self.pending.items[consumed .. consumed + end], " \t\r"));
+            consumed += end + 1;
+        }
+        if (consumed > 0) {
+            const remaining = self.pending.items.len - consumed;
+            std.mem.copyForwards(u8, self.pending.items[0..remaining], self.pending.items[consumed..]);
+            self.pending.items.len = remaining;
+        }
+        if (self.pending.items.len > mcp_max_frame_bytes) return error.FrameTooLarge;
+    }
+
+    fn finish(
+        self: *McpFrameBuffer,
+        context: anytype,
+        comptime process: anytype,
+    ) !void {
+        if (self.pending.items.len > mcp_max_frame_bytes) return error.FrameTooLarge;
+        if (self.pending.items.len > 0) {
+            try process(context, std.mem.trim(u8, self.pending.items, " \t\r"));
+            self.pending.clearRetainingCapacity();
+        }
+    }
+};
+
+fn writeAllWith(context: anytype, comptime write_fn: anytype, bytes: []const u8) !void {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const written = try write_fn(context, bytes[offset..]);
+        if (written == 0) return error.WriteZero;
+        if (written > bytes.len - offset) return error.InvalidWriteCount;
+        offset += written;
+    }
+}
+
+fn writeStdoutAll(bytes: []const u8) !void {
+    const StdoutWriter = struct {
+        fn write(_: void, remaining: []const u8) !usize {
+            return platform.writeStdout(remaining);
+        }
+    };
+    try writeAllWith({}, StdoutWriter.write, bytes);
+}
+
+fn processMcpFrame(server: *McpServer, line: []const u8) !void {
+    try server.processLine(line);
+}
+
+const McpFrameTestCollector = struct {
+    frames: std.ArrayListUnmanaged([]u8) = .empty,
+
+    fn capture(self: *McpFrameTestCollector, line: []const u8) !void {
+        try self.frames.append(std.testing.allocator, try std.testing.allocator.dupe(u8, line));
+    }
+
+    fn deinit(self: *McpFrameTestCollector) void {
+        for (self.frames.items) |frame| std.testing.allocator.free(frame);
+        self.frames.deinit(std.testing.allocator);
+    }
+};
+
+
 fn isSafeToolName(name: []const u8) bool {
     if (name.len == 0) return false;
     for (name) |ch| {
@@ -770,6 +890,57 @@ test "MCP tools/call rejects non-object params without trapping" {
 }
 
 
+test "MCP unknown method error preserves the request id" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+
+    const response = try server.handleMessage(
+        \\{"jsonrpc":"2.0","id":"req-unknown-7","method":"unknown/method"}
+    );
+    defer std.testing.allocator.free(response);
+    try std.testing.expectEqualStrings(
+        "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":\"req-unknown-7\"}",
+        response,
+    );
+}
+
+test "MCP JSON-RPC requires version 2.0 and valid request id types" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+
+    const invalid_messages = [_][]const u8{
+        \\{"id":1,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"1.0","id":1,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":null,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":true,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":1.5,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":[],"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":{},"method":"tools/list"}
+        ,
+    };
+    for (invalid_messages) |message| {
+        try std.testing.expectError(error.InvalidJson, server.handleMessage(message));
+    }
+
+    const notification = try server.handleMessage(
+        \\{"jsonrpc":"2.0","method":"notifications/initialized"}
+    );
+    try std.testing.expectEqualStrings("", notification);
+
+    try std.testing.expectError(
+        error.InvalidJson,
+        server.handleMessage(
+            \\{"jsonrpc":"2.0","id":9,"method":"notifications/initialized"}
+        ),
+    );
+}
+
 test "MCP JSON-RPC response preserves escaped string request id" {
     const allocator = std.testing.allocator;
     var server = McpServer.init(allocator);
@@ -793,4 +964,118 @@ test "MCP JSON-RPC response preserves numeric request id" {
         "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":42}",
         response,
     );
+}
+
+test "MCP NDJSON framing retains fragments and dispatches frames in order" {
+    var frames = McpFrameBuffer{};
+    defer frames.deinit(std.testing.allocator);
+    var captured = McpFrameTestCollector{};
+    defer captured.deinit();
+
+    try frames.feed(std.testing.allocator, "{\"json", &captured, McpFrameTestCollector.capture);
+    try std.testing.expectEqual(@as(usize, 0), captured.frames.items.len);
+    try frames.feed(std.testing.allocator, "rpc\":\"2.0\"}\n{\"id\":2}", &captured, McpFrameTestCollector.capture);
+    try std.testing.expectEqual(@as(usize, 1), captured.frames.items.len);
+    try frames.finish(&captured, McpFrameTestCollector.capture);
+
+    try std.testing.expectEqual(@as(usize, 2), captured.frames.items.len);
+    try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\"}", captured.frames.items[0]);
+    try std.testing.expectEqualStrings("{\"id\":2}", captured.frames.items[1]);
+}
+
+test "MCP NDJSON framing processes multiple frames from one read" {
+    var frames = McpFrameBuffer{};
+    defer frames.deinit(std.testing.allocator);
+    var captured = McpFrameTestCollector{};
+    defer captured.deinit();
+
+    try frames.feed(std.testing.allocator, "{\"id\":1}\n{\"id\":2}\n", &captured, McpFrameTestCollector.capture);
+    try frames.finish(&captured, McpFrameTestCollector.capture);
+
+    try std.testing.expectEqual(@as(usize, 2), captured.frames.items.len);
+    try std.testing.expectEqualStrings("{\"id\":1}", captured.frames.items[0]);
+    try std.testing.expectEqualStrings("{\"id\":2}", captured.frames.items[1]);
+}
+
+test "MCP NDJSON framing rejects an oversized incomplete frame" {
+    var frames = McpFrameBuffer{};
+    defer frames.deinit(std.testing.allocator);
+    const oversized = try std.testing.allocator.alloc(u8, mcp_max_frame_bytes + 1);
+    defer std.testing.allocator.free(oversized);
+    @memset(oversized, 'x');
+    var captured = McpFrameTestCollector{};
+    defer captured.deinit();
+
+    try std.testing.expectError(
+        error.FrameTooLarge,
+        frames.feed(std.testing.allocator, oversized, &captured, McpFrameTestCollector.capture),
+    );
+}
+
+
+test "MCP NDJSON framing rejects an oversized complete frame" {
+    var frames = McpFrameBuffer{};
+    defer frames.deinit(std.testing.allocator);
+    const oversized = try std.testing.allocator.alloc(u8, mcp_max_frame_bytes + 2);
+    defer std.testing.allocator.free(oversized);
+    @memset(oversized, 'x');
+    oversized[oversized.len - 1] = '\n';
+    var captured = McpFrameTestCollector{};
+    defer captured.deinit();
+
+    try std.testing.expectError(
+        error.FrameTooLarge,
+        frames.feed(std.testing.allocator, oversized, &captured, McpFrameTestCollector.capture),
+    );
+    try std.testing.expectEqual(@as(usize, 0), captured.frames.items.len);
+}
+
+test "MCP stdout writer retries short writes until the full frame is sent" {
+    const ShortWriter = struct {
+        bytes: std.ArrayListUnmanaged(u8) = .empty,
+        max_chunk: usize,
+
+        fn write(self: *@This(), remaining: []const u8) !usize {
+            const count = @min(remaining.len, self.max_chunk);
+            try self.bytes.appendSlice(std.testing.allocator, remaining[0..count]);
+            return count;
+        }
+    };
+
+    var writer = ShortWriter{ .max_chunk = 3 };
+    defer writer.bytes.deinit(std.testing.allocator);
+    try writeAllWith(&writer, ShortWriter.write, "abcdefgh");
+    try std.testing.expectEqualStrings("abcdefgh", writer.bytes.items);
+}
+
+test "MCP stdout writer rejects an impossible write count" {
+    const InvalidWriter = struct {
+        fn write(_: void, remaining: []const u8) !usize {
+            return remaining.len + 1;
+        }
+    };
+    try std.testing.expectError(
+        error.InvalidWriteCount,
+        writeAllWith({}, InvalidWriter.write, "response"),
+    );
+}
+
+test "MCP stdout writer rejects a zero-length write to avoid a silent truncated frame" {
+    const ZeroWriter = struct {
+        fn write(_: void, _: []const u8) !usize {
+            return 0;
+        }
+    };
+    try std.testing.expectError(error.WriteZero, writeAllWith({}, ZeroWriter.write, "response"));
+}
+
+test "MCP JSON-RPC notifications without ids produce no response" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    defer server.deinit();
+
+    const response = try server.handleMessage(
+        "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}",
+    );
+    try std.testing.expectEqualStrings("", response);
 }
