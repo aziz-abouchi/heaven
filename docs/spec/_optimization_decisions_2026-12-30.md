@@ -23,7 +23,7 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ### OPT-002 — SCC sparse itératif
 
-- Statut : **implémenté dans la PR #1107 ; validation CI exacte et mesures A/B encore requises**.
+- Statut : **implémenté dans la branche de resynchronisation #1119 ; validation CI exacte et mesures A/B encore requises**.
 - Remplacement : listes d'adjacence avant/arrière et Kosaraju itératif ; la matrice booléenne dense et la fermeture transitive O(V³) sont supprimées de ce chemin.
 - Complexité annoncée par le code : O(B + V log V + E) en temps attendu et O(V + E) en espace, avec B blocs MIR inspectés. La construction du graphe inspecte chaque bloc une fois ; le coût du HashMap est attendu, pas une borne déterministe worst-case.
 - Tests ajoutés : oracle Floyd-Warshall indépendant, graphes générés, cycles disjoints, doublons, cibles absentes, déterminisme et chaîne acyclique de 1 024 sommets.
@@ -167,7 +167,7 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 ## Addendum — état de OPT-002 au 2027-01-01
 
-Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est proposé dans la PR de resynchronisation [#1119](https://github.com/aziz-abouchi/heaven/pull/1119), HEAD `3525514495f47bfcc7b24f471ad80462c69cbed5` :
+Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est proposé dans la PR de resynchronisation [#1119](https://github.com/aziz-abouchi/heaven/pull/1119), HEAD documentaire contrôlé `9c0660c190e8d862a32f0afa12fdab8ecea5c9fb` (l'implémentation SCC est inchangée depuis `3525514495f47bfcc7b24f471ad80462c69cbed5`) :
 
 - construction d'adjacences avant/arrière à partir des appels terminaux éligibles ;
 - Kosaraju itératif, sans récursion native ;
