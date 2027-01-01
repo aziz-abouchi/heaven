@@ -88,7 +88,9 @@ dns_first_a_ip_for s expected_id =
             if (!= (band flags 32768) 32768) then -1 else
             if (!= (band flags 30720) 0) then -1 else
             if (!= (band flags 512) 0) then -1 else
-              if (!= (band flags 15) 0) then -1 else
+              -- Bit Z (0x0040) remains reserved; AD/CD are distinct bits.
+              if (!= (band flags 64) 0) then -1 else
+                if (!= (band flags 15) 0) then -1 else
                 if (!= (dns_qdcount s) 1) then -1 else
                   if (< (dns_ancount s) 1) then -1 else
                     let question_end = (dns_question_end_safe s) in
