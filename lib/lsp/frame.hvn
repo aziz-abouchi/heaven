@@ -13,6 +13,8 @@ frame body = content_length (string_length body) + body
 -- header budget and 16 MiB payload ceiling.
 max_header_bytes _ = 8192
 max_message_bytes _ = 16777216
+header_line_budget_valid n = if n < 0 then false else n <= 255
+header_separator_budget_valid n = if n < 0 then false else n <= ((max_header_bytes 0) - 4)
 
 digit_val b = if b < 48 then 0 - 1 else if b > 57 then 0 - 1 else b - 48
 ascii_lower b = if b >= 65 then if b <= 90 then b + 32 else b else b
@@ -59,7 +61,7 @@ frame_extra_headers_valid s i sep =
 frame_extra_headers_line s i sep line_end =
   if line_end <= i then false
   else if line_end >= sep then false
-  else if line_end - i > 255 then false
+  else if not (header_line_budget_valid (line_end - i)) then false
   else if not (extra_header_valid s i line_end) then false
   else frame_extra_headers_valid s (line_end + 2) sep
 
@@ -67,7 +69,7 @@ frame_extra_headers_line s i sep line_end =
 find_crlf s i = find_crlf_from s i i
 
 find_crlf_from s i start =
-  if i - start > 8188 then 0 - 1
+  if not (header_separator_budget_valid (i - start)) then 0 - 1
   else if i + 1 >= (string_length s) then 0 - 1
   else if (peek_byte (string_ptr s) i) == 13 then
     if (peek_byte (string_ptr s) (i + 1)) == 10 then i else 0 - 1
@@ -132,7 +134,7 @@ parse_len s = parse_len_checked s
 -- Position du séparateur, bornée à 8 KiB d'en-tête.
 find_sep s i =
   if i < 0 then 0 - 1
-  else if i > 8188 then 0 - 1
+  else if not (header_separator_budget_valid i) then 0 - 1
   else if i + 4 > (string_length s) then 0 - 1
   else if (string_matches_at s i "\r\n\r\n") then i
   else find_sep s (i + 1)
@@ -194,7 +196,7 @@ parse_frame_from_values s off sep line_end declared =
 frame_header_line_valid s off line_end sep =
   if off < 0 then false
   else if line_end < off + 15 then false
-  else if line_end - off > 255 then false
+  else if not (header_line_budget_valid (line_end - off)) then false
   else if line_end > sep then false
   else if line_end + 1 >= (string_length s) then false
   else if (peek_byte (string_ptr s) line_end) != 13 then false
@@ -230,7 +232,7 @@ frame_from_next (pair _ (pair _ next)) = next
 frame_valid_from_bounds s off sep declared =
   if off < 0 then false
   else if sep < off + 16 then false
-  else if sep - off > 8188 then false
+  else if not (header_separator_budget_valid (sep - off)) then false
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
@@ -261,7 +263,7 @@ parse_body_checked s =
 
 frame_valid_bounds s sep declared =
   if sep < 0 then false
-  else if sep > 8188 then false
+  else if not (header_separator_budget_valid sep) then false
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
