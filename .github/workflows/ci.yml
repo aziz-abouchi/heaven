@@ -318,6 +318,11 @@ jobs:
           python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Heaven allocator diagnostics (separate untimed process)
+        run: |
+          python3 bench/compare/run.py --language Heaven --runs 1 --warmups 0 --allocation-diagnostics --output "$RUNNER_TEMP/heaven-allocation-diagnostics.json" | tee "$RUNNER_TEMP/heaven-allocation-diagnostics-summary.txt"
+          cat "$RUNNER_TEMP/heaven-allocation-diagnostics-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Preserve raw GREEN & FAST benchmark evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -326,6 +331,8 @@ jobs:
           path: |
             ${{ runner.temp }}/heaven-green-fast.json
             ${{ runner.temp }}/heaven-green-fast-summary.txt
+            ${{ runner.temp }}/heaven-allocation-diagnostics.json
+            ${{ runner.temp }}/heaven-allocation-diagnostics-summary.txt
           if-no-files-found: warn
           retention-days: 30
 
