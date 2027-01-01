@@ -227,10 +227,7 @@ pub fn main() !void {
         .never_unmap = true,
         .retain_metadata = false,
     }){};
-    const no_leak_check = if (platform.getenv("HEAVEN_NO_LEAK_CHECK")) |value|
-        value.len > 0 and !std.mem.eql(u8, value, "0")
-    else
-        false;
+    const no_leak_check = try platform.getenvFlagEnabled("HEAVEN_NO_LEAK_CHECK");
     defer {
         if (!no_leak_check) {
             const leaked = gpa.deinit();
