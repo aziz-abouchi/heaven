@@ -348,3 +348,13 @@ reproductibles, avec l'environnement d'optimisation contrôlé.
 | #1155 contrat MIR→C | `4921a6f47ea205fe9604d104b07431db4d2380b9` | Build-and-test en cours lors de la dernière lecture | Contrat documentaire seulement |
 | #1156 compile-c fail-closed | `885bbf259310018d91bcef8cea1d9a4d7adcaaac` | Nouveau run CI en cours lors de la dernière lecture | Correctif non encore validé |
 
+
+
+## Suivi complémentaire — 2027-01-02 (commit de test compile-c)
+
+- PR #1156 a reçu le commit `c3514f59a337aca3795f61f6832239d065dd6d6b`.
+- Le test `compile-c preserves an existing output when MIR-to-C is unavailable` vérifie que l'échec explicite `CBackendNotImplemented` ne tronque ni ne remplace un fichier de sortie préexistant.
+- Cette régression couvre la préservation du fichier existant ; elle ne démontre pas à elle seule l'absence de création d'un nouveau fichier lorsque le chemin n'existe pas.
+- Au moment de cette mise à jour, le run CI exact `53215970714` est en cours : `vfs-manifest` et `static-contracts` sont réussis, `build-and-test` est encore en cours. Aucun résultat final n'est revendiqué.
+- Le backend MIR→C reste non implémenté. Le contrat de `docs/spec/_mir_c_backend.md` est une spécification, pas un émetteur opérationnel.
+- Les PR #1150, #1155, #1144 et #1146 ont également un job `build-and-test` en cours au moment de ce relevé ; leurs validations ne sont donc pas encore considérées comme acquises.
