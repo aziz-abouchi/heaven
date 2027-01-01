@@ -21,5 +21,6 @@ test "JVM rejected until MIR emitter exists": B.backend_profile_allowed B.JVM B.
 test "BEAM rejected until MIR emitter exists": B.backend_profile_allowed B.BEAM B.BEAMOTP == false
 test "C expression exporter cannot be selected as MIR backend": B.backend_profile_allowed B.C B.NativeSysV == false
 test "browser is not an implicit QBE host": B.backend_profile_allowed B.QBE B.JSBrowser == false
-test "backend identifiers stable": B.backend_id B.JavaScript == "javascript" && B.backend_id B.BEAM == "beam"
+test "JavaScript backend identifier stable": B.backend_id B.JavaScript == "javascript"
+test "BEAM backend identifier stable": B.backend_id B.BEAM == "beam"
 test "native Windows QBE profile not assumed": B.backend_profile_allowed B.QBE B.NativeWindows == false
