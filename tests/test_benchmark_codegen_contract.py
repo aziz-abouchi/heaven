@@ -31,6 +31,11 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, workflow)
 
+    def test_perf_expected_stdout_uses_a_real_line_ending(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn(r"printf '832040\n'", workflow)
+        self.assertNotIn(r"printf '832040\\n'", workflow)
+
     def test_backend_changes_trigger_fresh_codegen_evidence(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         for path in (
