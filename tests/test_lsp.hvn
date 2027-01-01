@@ -55,9 +55,37 @@ test "length parser rejects separator beyond input": F.parse_len_checked_start "
 test "combined offset parser returns first body and next offset": F.parse_frame_from_checked (two_frames 0) 0 == (pair true (pair "A" (second_frame_offset 0)))
 test "combined offset parser returns second body and end offset": F.parse_frame_from_checked (two_frames 0) (second_frame_offset 0) == (pair true (pair "BC" (string_length (two_frames 0))))
 test "combined offset parser rejects truncated frame": F.parse_frame_from_checked (raw_frame 5 "HI") 0 == (pair false (pair "" (0 - 1)))
-test "offset separator scan enforces relative header budget": F.find_sep_from_at "x" 1025 0 == (0 - 1)
+test "offset separator scan enforces relative header budget": F.find_sep_from_at "x" 8189 0 == (0 - 1)
 optional_content_type_frame _ = "Content-Length: 2" + crlf + "Content-Type: application/vscode-jsonrpc; charset=utf-8" + crlf + crlf + "HI"
 test "frame parser accepts optional Content-Type header": F.frame_valid (optional_content_type_frame 0) == true
+content_length_extension_frame _ = "Content-Length: 2\r\nContent-Length-Extra: ignored\r\n\r\nHI"
+test "frame parser accepts distinct Content-Length extension name": F.frame_valid (content_length_extension_frame 0) == true
 test "frame parser extracts body after optional Content-Type": F.parse_body_checked (optional_content_type_frame 0) == "HI"
 test "offset parser accepts optional Content-Type header": F.parse_frame_from_checked (optional_content_type_frame 0) 0 == (pair true (pair "HI" (string_length (optional_content_type_frame 0))))
 test "parse_len accepts complete header with optional fields": F.parse_len (optional_content_type_frame 0) == 2
+
+-- Case-insensitive field name and optional horizontal whitespace are accepted.
+lowercase_length_frame _ = "cOnTeNt-LeNgTh:\t5 \r\n\r\nHELLO"
+test "frame parser accepts case-insensitive Content-Length": F.parse_frame_checked (lowercase_length_frame 0) == (pair true "HELLO")
+test "offset parser accepts case-insensitive Content-Length": F.parse_frame_from_checked (lowercase_length_frame 0) 0 == (pair true (pair "HELLO" (string_length (lowercase_length_frame 0))))
+
+-- Duplicate length declarations and malformed extension fields are rejected.
+duplicate_length_frame _ = "Content-Length: 2\r\ncontent-length: 2\r\n\r\nHI"
+malformed_extension_frame _ = "Content-Length: 2\r\nBad Header: x\r\n\r\nHI"
+missing_extension_colon_frame _ = "Content-Length: 2\r\nnot-a-field\r\n\r\nHI"
+bare_lf_frame _ = "Content-Length: 2\n\nHI"
+test "frame parser rejects duplicate Content-Length": F.frame_valid (duplicate_length_frame 0) == false
+test "offset parser rejects duplicate Content-Length": F.frame_valid_from (duplicate_length_frame 0) 0 == false
+test "frame parser rejects malformed extension field name": F.frame_valid (malformed_extension_frame 0) == false
+test "frame parser rejects extension field without colon": F.frame_valid (missing_extension_colon_frame 0) == false
+test "frame parser rejects bare LF": F.frame_valid (bare_lf_frame 0) == false
+test "frame parser rejects whitespace before Content-Length colon": F.frame_valid "Content-Length : 2\r\n\r\nHI" == false
+zero_length_frame _ = "Content-Length: 0\r\n\r\n"
+test "frame parser rejects zero Content-Length": F.frame_valid (zero_length_frame 0) == false
+zero_length_trailing_frame _ = "Content-Length: 0 \r\n\r\n"
+test "frame parser rejects zero Content-Length with trailing whitespace": F.frame_valid (zero_length_trailing_frame 0) == false
+test "header line budget accepts 255 bytes": F.header_line_budget_valid 255 == true
+test "header line budget rejects 256 bytes": F.header_line_budget_valid 256 == false
+test "aggregate header budget accepts 8188-byte separator offset": F.header_separator_budget_valid 8188 == true
+test "aggregate header budget rejects 8189-byte separator offset": F.header_separator_budget_valid 8189 == false
+
