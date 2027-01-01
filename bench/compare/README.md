@@ -50,20 +50,20 @@ Les métriques indisponibles restent `null`. RAPL package ne doit jamais être p
 Le CLI natif expose un premier compteur process-level, désactivé par défaut :
 
 ```sh
-HEAVEN_ALLOC_STATS=1 ./zig-out/bin/heaven run workload.hvn
+HEAVEN_ALLOC_STATS=1 ./zig-out/bin/heaven compile-qbe workload.hvn -o /tmp/workload
 ```
 
 La ligne `HEAVEN_ALLOC_STATS` est écrite sur stderr à la fin du processus. Elle rapporte les appels `alloc` réussis, les octets demandés cumulés par ces appels, les octets demandés encore vivants et leur maximum, ainsi que les échecs de `alloc`. Les `resize`/`remap` réussis ajustent le live/peak mais ne sont pas ajoutés au cumul `allocated_bytes`. Les compteurs couvrent l'allocateur principal du processus CLI, pas les processus enfants, les réservations internes du système, le RSS ni les copies sémantiques. `copied_bytes` reste indisponible.
 
 Ce mode est destiné au diagnostic et à l'attribution, pas aux campagnes de temps/énergie : les atomiques et la sortie de diagnostic ajoutent un coût. Les mesures de performance standard restent en mode instrumentation désactivée.
 
-Le runner peut désormais collecter ces compteurs avec `--allocation-diagnostics`. Il lance **un processus Heaven supplémentaire par workload**, après les échantillons chronométrés, avec `HEAVEN_ALLOC_STATS=1`. Ce processus est explicitement hors des échantillons wall/CPU/RSS/énergie et son temps n'est jamais utilisé dans les statistiques. Exemple de diagnostic ciblé :
+Le runner collecte ces compteurs avec `--allocation-diagnostics` en rejouant **la commande du compilateur Heaven `compile-qbe`** dans un processus distinct, après les échantillons chronométrés, avec `HEAVEN_ALLOC_STATS=1`. Cela mesure les allocations du processus CLI pendant la compilation, pas celles du binaire QBE produit. Le binaire QBE natif est autonome et ne contient pas le `CountingAllocator` installé dans `src/main.zig` ; ses allocations d'exécution restent donc non instrumentées. Le processus de diagnostic est explicitement hors des échantillons wall/CPU/RSS/énergie et son temps n'est jamais utilisé dans les statistiques. Exemple de diagnostic ciblé :
 
 ```sh
 python3 bench/compare/run.py --language Heaven --runs 3 --warmups 0 --allocation-diagnostics --output bench/compare/heaven-alloc-diagnostic.json
 ```
 
-Le JSON conserve l'objet `allocation_diagnostics` avec son statut, son périmètre et le fait que la mesure est hors chronométrage. Les colonnes `allocation_count`, `allocated_bytes`, `allocation_live_bytes`, `allocation_peak_live_bytes` et `allocation_failures` sont remplies uniquement si une ligne complète, unique et valide a été reçue et si la sortie du programme reste correcte. Une ligne absente, dupliquée, tronquée ou mal formée reste indisponible avec une raison explicite ; elle n'est jamais convertie en zéro. `allocated_bytes` est le cumul des octets demandés par les appels `alloc` réussis ; les `resize`/`remap` ajustent live/peak sans contribuer à ce cumul. Le périmètre est l'allocateur principal du CLI Heaven, pas le processus entier ni les descendants. `copied_bytes` reste indisponible.
+Le JSON conserve l'objet `allocation_diagnostics` avec `phase=compile`, la cible `heaven_cli_compile_qbe`, son périmètre et le fait que la mesure est hors chronométrage. Une collecte absente ou mal formée fait échouer le mode diagnostic au lieu de produire une fausse mesure. Les colonnes `allocation_count`, `allocated_bytes`, `allocation_live_bytes`, `allocation_peak_live_bytes` et `allocation_failures` sont remplies uniquement si une ligne complète, unique et valide a été reçue et si la sortie du programme reste correcte. Une ligne absente, dupliquée, tronquée ou mal formée reste indisponible avec une raison explicite ; elle n'est jamais convertie en zéro. `allocated_bytes` est le cumul des octets demandés par les appels `alloc` réussis ; les `resize`/`remap` ajustent live/peak sans contribuer à ce cumul. Le périmètre est l'allocateur principal du processus CLI du compilateur, pas les processus descendants QBE/cc, le binaire natif, ni les copies sémantiques. Les allocations du programme QBE restent indisponibles jusqu'à instrumentation de son véritable chemin d'allocation. `copied_bytes` reste indisponible.
 
 L'option est opt-in afin que les campagnes de référence conservent leur chemin non instrumenté. Les compteurs de diagnostic ne doivent pas être comparés aux compteurs d'autres langages comme s'ils décrivaient leurs allocateurs avec la même portée.
 
