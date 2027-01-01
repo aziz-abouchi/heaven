@@ -187,26 +187,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-832040\n'
-          python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --timeout 30 --expect-stdout "$EXPECTED_STDOUT" --output "$CODEGEN_DIR/fib_recursive.perf.json" -- "$CODEGEN_DIR/fib_recursive.bin"
-      - name: Capture host metadata
-        if: always()
-        run: |
-          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
-          {
-            uname -a
-            lscpu
-            free -h
-            cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || true
-            cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || true
-            cat /sys/class/powercap/intel-rapl/intel-rapl:0/name 2>/dev/null || true
-          } > "$RUNNER_TEMP/heaven-benchmark/host.txt"
-      - name: Upload raw campaign
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/heaven-benchmark/
-          if-no-files-found: warn
-          retention-days: 90
-
