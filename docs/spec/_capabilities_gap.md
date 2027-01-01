@@ -189,3 +189,10 @@ Le test `network timeout conversion rejects negative and overflowing seconds` co
 Les chemins `@net_socket` (TCP) et `@net_socket_udp` ferment maintenant le descripteur OS si la matérialisation de la valeur entière Heaven échoue après création du socket. Pour TCP, le socket déjà enregistré est retiré via `closeTcpSocket`; pour UDP, le descripteur brut est fermé directement. Cela couvre le chemin d'échec d'allocation mémoire à cette frontière et évite de conserver un socket orphelin jusqu'à la destruction de l'Engine.
 
 **Limite inchangée :** UDP expose toujours un descripteur OS brut, n'est pas enregistré dans une table de handles possédés par Engine, et n'est pas fermé par `@net_close` ni par `Engine.deinit`. Ce correctif n'est pas présenté comme une résolution de l'ownership UDP. Les tests/builds ne sont pas déclarés exécutés.
+
+
+### Propagation des erreurs de réception UDP (2027-01-01)
+
+Le commit `a68a8d3` corrige un contrat d'erreur trompeur dans `@net_recvfrom` : le wrapper POSIX `recvfromUdp` retourne `-1` lorsqu'un appel système échoue ; le moteur convertissait auparavant ce cas en `unit`, indistinguable d'une réception vide pour l'appelant. Le moteur retourne désormais `error.NetworkError` lorsque le résultat est négatif. Un datagramme valide de longueur zéro reste représenté par une chaîne vide.
+
+Cette correction améliore l'observabilité des erreurs mais ne résout pas l'ownership UDP : le fd brut reste accepté, les permissions de réception restent globales, et aucune table UDP Engine-owned n'est encore présente. La sémantique des wrappers non-POSIX et les chemins de test restent à vérifier. Aucun build ni test n'est revendiqué pour ce commit.
