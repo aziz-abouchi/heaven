@@ -53,7 +53,7 @@ Aucun gain de performance ou de frugalité n'est revendiqué.
 
 ## Suite nécessaire pour l'intégration
 
-1. Exécuter les sept tests sur le runner Heaven natif et compiler le module
+1. Exécuter les huit tests sur le runner Heaven natif et compiler le module
    via le pipeline réel.
 2. Ajouter un adaptateur typé et versionné depuis la représentation MIR
    de production, sans parsing de texte non fiable.
