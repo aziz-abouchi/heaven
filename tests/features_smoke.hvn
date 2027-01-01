@@ -1,5 +1,6 @@
 # tests/features_smoke.hvn
 # Smoke test des features introduites le 2026-10-02.
+import "lib/random.hvn" as random
 # Doit rester vert. Si un test echoue : regression detectee.
 
 # --- Lambda : 4 styles de parsing ---
@@ -66,3 +67,7 @@ classifie x | x < 0 = 0 - 1
 test "features_guard_neg": (classifie (0 - 3)) == (0 - 1)
 test "features_guard_zero": (classifie 0) == 0
 test "features_guard_pos": (classifie 5) == 1
+
+# --- Contrat de lecture exacte de l'entropie OS ---
+test "features_random_os_exact_read": (random.rand_os_result 8 123456) == 123456
+test "features_random_os_short_or_error_fails_closed": (random.rand_os_result 7 123456) == -1
