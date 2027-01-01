@@ -1,0 +1,31 @@
+-- Deterministic STATUS.md generation, implemented in Heaven.
+import io
+import "tools/status_gen_lib.hvn" as Status
+
+status_source_readable nil = false
+status_source_readable _ = true
+
+status_same nil _ = false
+status_same left right = (= left right)
+
+status_generate source =
+  (let current (readFile "docs/STATUS.md") in
+    (let generated (Status.status_render_document source) in
+      (if (status_same current generated)
+        (print "OK: docs/STATUS.md already matches docs/status.json")
+        (seq
+          (writeFile "docs/STATUS.md" generated)
+          (let written (readFile "docs/STATUS.md") in
+            (if (status_same written generated)
+              (print "OK: docs/STATUS.md regenerated and verified by Heaven")
+              (print "ERROR: docs/STATUS.md write could not be verified")))))))
+
+status_main =
+  (let source (readFile "docs/status.json") in
+    (if (status_source_readable source)
+      (if (Status.status_valid_document source)
+        (status_generate source)
+        (print "ERROR: docs/status.json is invalid or has no sections"))
+      (print "ERROR: docs/status.json is missing or unreadable")))
+
+status_main
