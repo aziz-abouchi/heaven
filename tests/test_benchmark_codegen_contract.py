@@ -22,6 +22,10 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
             "repository_tree_sha=",
             "qbe_binary_sha256=",
             "toolchain.txt",
+            "name: Profile Fibonacci QBE executable with perf (diagnostic only)",
+            "continue-on-error: true",
+            "bench/compare/profile_perf.py",
+            "fib_recursive.perf.json",
         )
         for marker in required:
             with self.subTest(marker=marker):
