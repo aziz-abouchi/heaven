@@ -45,3 +45,31 @@ Non implémenté :
 - protocole d'échange et vérification des résultats via WebRTC.
 
 Les moteurs gardent leurs modèles et stratégies propres. Le contrat commun normalise uniquement la description, la provenance et le statut des résultats.
+
+## Évidence d'amélioration, correction et optimisation
+
+Le moteur d'amélioration réutilise le contrat de provenance sans assimiler ses différents résultats :
+
+- **Défaut observé** : écart reproductible à une spécification, invariant ou propriété déclarée.
+- **Hypothèse causale** : explication candidate, avec éléments favorables et contradictoires ; elle reste non prouvée.
+- **Correction candidate** : transformation visant la conformité à la spécification.
+- **Optimisation candidate** : transformation devant préserver le comportement observable et démontrer un gain mesuré.
+- **Évidence de vérification** : reçu typé, tests, différentiel, audit de sécurité, kernel ou benchmark, chacun avec son vérificateur et son périmètre.
+- **Résultat accepté** : candidat dont toutes les gates exigées par son objectif et sa politique ont été satisfaites.
+- **Régression** : échec post-acceptation relié au changement qui l'a introduite.
+
+Chaque événement doit référencer le snapshot source, le digest du candidat, l'origine du code, l'objectif du changement, la version de la règle ou du contrat, les artefacts de reproduction et les reçus correspondants. Les liens causaux sont explicites : un diagnostic peut avoir plusieurs hypothèses ; une hypothèse peut produire plusieurs candidats ; un candidat peut recevoir plusieurs résultats de vérification ; un rollback ne supprime pas l'historique.
+
+Une mesure de performance n'est pas une preuve de correction. Une correction qui modifie le comportement doit être jugée contre la spécification, pas contre le comportement défectueux de la baseline. Une optimisation doit préserver le comportement observable et fournir une comparaison mesurée. Les résultats statistiques, le corpus, l'environnement, les paramètres et le harness devront être conservés comme artefacts vérifiables.
+
+Les faits observés, hypothèses, décisions de politique, mesures, résultats de tests et preuves formelles restent des catégories ontologiques distinctes. Aucun résultat produit par le modèle interne, Prolog ou miniKanren ne peut devenir automatiquement une assertion fiable ou une preuve.
+
+
+## Explicabilité des décisions de transformation
+
+Toute correction, optimisation ou refactorisation doit publier une explication structurée, reliée au digest du candidat et au digest de son dossier d'évidence. Le contrat sépare le problème/objectif, les faits observés, les inférences, les hypothèses, les garanties formelles, la justification, les alternatives rejetées, les effets attendus, les risques et le plan de validation. Ces catégories ont des statuts épistémiques distincts : une hypothèse ne devient pas un fait par répétition, et une explication n'est pas un certificat.
+
+Le digest de décision protège l'intégrité de l'explication liée à une autorisation ; il ne certifie pas sa véracité. Les artefacts référencés doivent être conservés séparément et vérifiés par leurs consommateurs. L'historique causal doit permettre de remonter d'un changement à son diagnostic, à ses hypothèses, aux éléments qui les soutiennent ou les contredisent, aux alternatives et aux résultats de validation.
+
+
+Le dossier d'évidence d'une transformation peut exposer des références typées bornées : fait observé, support d'inférence ou d'hypothèse, certificat formel, résultat de test, différentiel, benchmark, source, analyse d'alternative ou de risque. Chaque référence lie le digest de l'affirmation au digest de l'artefact. Le scellement de l'explication protège ces liens contre les modifications ultérieures ; il ne remplace pas la résolution de l'artefact, l'authentification de sa provenance ni la vérification de son contenu.

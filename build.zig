@@ -1663,6 +1663,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "expr", .module = expr_mod }},
     }) });
 
+
     const test_continuation = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/continuation.zig"),
         .target = target,
@@ -1670,6 +1671,11 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "expr", .module = expr_mod },
         },
+    }) });
+    const test_self_repair = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/knowledge/self_repair.zig"),
+        .target = target,
+        .optimize = optimize,
     }) });
     const sexpr_dump_mod = b.addModule("sexpr_dump", .{
         .root_source_file = b.path("src/core/sexpr_dump.zig"),
@@ -2462,6 +2468,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_bridge).step);
     test_step.dependOn(&b.addRunArtifact(test_kanren_expr).step);
     test_step.dependOn(&b.addRunArtifact(test_continuation).step);
+    test_step.dependOn(&b.addRunArtifact(test_self_repair).step);
     const test_sexpr_roundtrip = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/sexpr_roundtrip_test.zig"),
         .target = target,
