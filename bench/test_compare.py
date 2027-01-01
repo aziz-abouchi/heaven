@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from run import (bootstrap_median_ci, command_output, counterbalanced_round_order, energy_delta, expand,
                  implementation_metadata, is_dominated, median_absolute_deviation, observed_output,
                  pareto_axes, command_version, parse_version_output, percentile, run_measured,
-                 dirty_from_status, git_status_snapshot, UNAVAILABLE_METRIC_REASONS)
+                 dirty_from_status, git_status_snapshot, UNAVAILABLE_METRIC_REASONS, parse_allocation_stats)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -164,11 +164,42 @@ class GreenFastHarnessTests(unittest.TestCase):
             "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason"
         })
         self.assertTrue(UNAVAILABLE_METRIC_REASONS["allocation_count_reason"].startswith("not_collected:"))
+        self.assertIn("--allocation-diagnostics", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
         self.assertTrue(UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"].startswith("not_collected:"))
         self.assertTrue(UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"].startswith("not_instrumented:"))
         self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
         self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"])
         self.assertIn("semantic copy", UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"])
+
+    def test_allocation_stats_parser_accepts_exact_complete_summary(self):
+        parsed = parse_allocation_stats(
+            "warning\\nHEAVEN_ALLOC_STATS allocation_count=12 allocated_bytes=4096 "
+            "live_bytes=128 peak_live_bytes=2048 allocation_failures=0 copied_bytes=unavailable\\n"
+        )
+        self.assertEqual(parsed["status"], "success")
+        self.assertEqual(parsed["allocation_count"], 12)
+        self.assertEqual(parsed["allocated_bytes"], 4096)
+        self.assertEqual(parsed["live_bytes"], 128)
+        self.assertEqual(parsed["peak_live_bytes"], 2048)
+        self.assertEqual(parsed["allocation_failures"], 0)
+        self.assertIsNone(parsed["copied_bytes"])
+
+    def test_allocation_stats_parser_rejects_missing_duplicate_and_malformed_lines(self):
+        self.assertEqual(parse_allocation_stats("")[ "status"], "missing")
+        valid = ("HEAVEN_ALLOC_STATS allocation_count=1 allocated_bytes=2 live_bytes=1 "
+                 "peak_live_bytes=2 allocation_failures=0 copied_bytes=unavailable")
+        self.assertEqual(parse_allocation_stats(valid + "\\n" + valid)["status"], "ambiguous")
+        self.assertEqual(parse_allocation_stats(valid.replace("allocated_bytes=2", "allocated_bytes=no"))["status"], "malformed")
+        self.assertEqual(parse_allocation_stats(valid.replace("copied_bytes=unavailable", "copied_bytes=0"))["status"], "malformed")
+        self.assertEqual(parse_allocation_stats(valid + " extra=1")["status"], "malformed")
+
+    def test_run_measured_can_set_environment_for_separate_diagnostic(self):
+        result = run_measured(
+            [sys.executable, "-c", "import os; print(os.environ.get('HEAVEN_ALLOC_STATS', ''))"],
+            5, extra_env={"HEAVEN_ALLOC_STATS": "1"},
+        )
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["stdout"].strip(), "1")
 
     def test_metadata_survives_unavailable_toolchains(self):
         metadata = implementation_metadata(
