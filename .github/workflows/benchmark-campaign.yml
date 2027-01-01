@@ -163,9 +163,8 @@ jobs:
         run: |
           set -euo pipefail
           CODEGEN_DIR="$RUNNER_TEMP/heaven-benchmark/codegen"
-          # Bash command substitution strips trailing newlines; a literal multiline shell string preserves the exact protocol output.
-          EXPECTED_STDOUT='832040
-'
+          # printf -v assigns directly; unlike command substitution it preserves trailing newlines.
+          printf -v EXPECTED_STDOUT '%b' '832040\012'
           python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --timeout 30 --expect-stdout "$EXPECTED_STDOUT" --output "$CODEGEN_DIR/fib_recursive.perf.json" -- "$CODEGEN_DIR/fib_recursive.bin"
       - name: Capture host metadata
         if: always()
