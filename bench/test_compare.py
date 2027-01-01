@@ -7,7 +7,7 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import (bootstrap_median_ci, command_output, counterbalanced_round_order, energy_delta, expand,
+from run import (allocation_diagnostic_command, bootstrap_median_ci, command_output, counterbalanced_round_order, energy_delta, expand,
                  implementation_metadata, is_dominated, median_absolute_deviation, observed_output,
                  pareto_axes, command_version, parse_version_output, percentile, run_measured,
                  dirty_from_status, git_status_snapshot, UNAVAILABLE_METRIC_REASONS, parse_allocation_stats)
@@ -192,6 +192,21 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(parse_allocation_stats(valid.replace("copied_bytes=unavailable", "copied_bytes=0"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid.replace("allocation_count=1", "allocation_count=18446744073709551616"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid + " extra=1")["status"], "malformed")
+
+    def test_allocation_diagnostic_uses_compiler_cli_not_standalone_qbe_binary(self):
+        row = {
+            "language": "Heaven",
+            "compiler": "heaven-qbe",
+            "compile_command": ["./zig-out/bin/heaven", "compile-qbe", "x.hvn", "-o", "x"],
+            "run_command": ["./x"],
+        }
+        self.assertEqual(allocation_diagnostic_command(row), row["compile_command"])
+        self.assertIsNone(allocation_diagnostic_command({
+            "language": "Heaven", "compiler": "other", "compile_command": ["other"]
+        }))
+        self.assertIsNone(allocation_diagnostic_command({
+            "language": "C", "compiler": "cc", "compile_command": ["cc"]
+        }))
 
     def test_run_measured_can_set_environment_for_separate_diagnostic(self):
         result = run_measured(
