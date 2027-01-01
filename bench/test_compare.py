@@ -163,8 +163,9 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(set(UNAVAILABLE_METRIC_REASONS), {
             "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason"
         })
-        for reason in UNAVAILABLE_METRIC_REASONS.values():
-            self.assertTrue(reason.startswith("not_instrumented:"))
+        self.assertTrue(UNAVAILABLE_METRIC_REASONS["allocation_count_reason"].startswith("not_collected:"))
+        self.assertTrue(UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"].startswith("not_collected:"))
+        self.assertTrue(UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"].startswith("not_instrumented:"))
         self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
         self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"])
         self.assertIn("semantic copy", UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"])
