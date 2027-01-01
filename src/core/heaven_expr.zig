@@ -8,16 +8,18 @@ const _is_freestanding: bool = @import("builtin").target.os.tag == .freestanding
 /// est essentiel : sans lui, Zig analyse std.debug.print qui pull-in
 /// std.posix/std.Thread — interdits sur wasm32-freestanding. 2026-10-27 (E4).
 inline fn debugPrint(comptime fmt: []const u8, args: anytype) void {
-    if (comptime _is_freestanding) return;
-    if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
-    platform.debug.print(fmt, args);
+    if (comptime !_is_freestanding) {
+        if (!platform.hasEnvVar("HEAVEN_DEBUG")) return;
+        platform.debug.print(fmt, args);
+    }
 }
 
 /// Trace conditionnelle (HEAVEN_DEBUG_HTTP=1), no-op freestanding.
 inline fn debugTrace(comptime fmt: []const u8, args: anytype) void {
-    if (comptime _is_freestanding) return;
-    if (!platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) return;
-    platform.debug.print(fmt, args);
+    if (comptime !_is_freestanding) {
+        if (!platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) return;
+        platform.debug.print(fmt, args);
+    }
 }
 
 const expr = @import("expr");
