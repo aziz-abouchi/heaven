@@ -40,25 +40,19 @@ def main() -> int:
     )
     try:
         for fragment in fragments:
-            child.stdin.write(
+            child.stdin.write(fragment)
+            child.stdin.flush()
+            time.sleep(0.03)
+
+        # Multiple complete frames follow in the same process. The initialized
+        # notification must not produce a response.
+        child.stdin.write(
             b'{"jsonrpc":"2.0","method":"notifications/initialized"}\\n'
             b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n'
             b'{"jsonrpc":"2.0","id":"second","method":"tools/list"}\\n'
             b'{"jsonrpc":"2.0","id":"unknown-3","method":"unknown/method"}\\n'
             b'{"jsonrpc":"1.0","id":"bad-version","method":"tools/list"}\\n'
             b'{"jsonrpc":\\n'
-        )
-        child.stdin.flush()
-            time.sleep(0.03)
-
-        # A second frame in the same process, followed by a notification that
-        # must not produce a response and a request that must preserve its ID.
-        child.stdin.write(
-            b'{"jsonrpc":"2.0","id":"second","method":"tools/list"}\n'
-            b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
-            b'{"jsonrpc":"2.0","id":"unknown-3","method":"unknown/method"}\n'
-            b'{"jsonrpc":"1.0","id":"bad-version","method":"tools/list"}\n'
-            b'{"jsonrpc":\n'
         )
         child.stdin.flush()
         child.stdin.close()
