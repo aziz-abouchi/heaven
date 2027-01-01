@@ -2022,6 +2022,9 @@ pub fn compilePow(
     const base_val = try self.compileExpr(store, base_id, &b_entry, locals);
     const exp_val = try self.compileExpr(store, exp_id, &b_entry, locals);
 
+    // Operand compilation may itself create control-flow blocks (for example,
+    // an `if` expression). The power loop must start at the final continuation.
+    const entry_block = b_entry;
     const acc0 = self.newReg();
     try self.blocks.items[entry_block].instrs.append(self.allocator, .{
         .const_int = .{ .dest = acc0, .value = 1 },
