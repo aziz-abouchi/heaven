@@ -1,0 +1,17 @@
+import "lib/backend/registry.hvn" as B
+
+test "QBE is a MIR backend": B.backend_kind B.QBE == B.MIRBackend
+test "WASM is a MIR backend": B.backend_kind B.WASM == B.MIRBackend
+test "C remains an expression exporter": B.backend_kind B.C == B.ExprExporter
+test "JavaScript remains an expression exporter": B.backend_kind B.JavaScript == B.ExprExporter
+test "LLVM is research only": B.backend_kind B.LLVM == B.ResearchBackend
+test "JVM is planned": B.backend_kind B.JVM == B.PlannedBackend
+test "BEAM is planned": B.backend_kind B.BEAM == B.PlannedBackend
+test "x86 is a QBE architecture target": B.backend_kind B.X86_64 == B.QBEArchitectureTarget
+test "LaTeX is not executable": B.backend_kind B.LaTeX == B.RenderExporter
+test "only QBE and WASM have MIR emitters": B.backend_has_mir_emitter B.QBE == true && B.backend_has_mir_emitter B.WASM == true && B.backend_has_mir_emitter B.JavaScript == false
+test "native QBE profile accepted": B.backend_profile_allowed B.QBE B.NativeSysV == true
+test "WASM freestanding profile accepted": B.backend_profile_allowed B.WASM B.WasmFreestanding == true
+test "WASI component not falsely enabled": B.backend_profile_allowed B.WASM B.WasiComponent == false
+test "browser is not an implicit QBE host": B.backend_profile_allowed B.QBE B.JSBrowser == false
+test "backend identifiers stable": B.backend_id B.JavaScript == "javascript" && B.backend_id B.BEAM == "beam"
