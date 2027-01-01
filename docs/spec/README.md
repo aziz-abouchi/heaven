@@ -271,6 +271,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
 
 ## Documents récents (2026-12-28)
+- [`_dns_parser_security_2027-01-01.md`](./_dns_parser_security_2027-01-01.md) — bornes du parseur DNS, validation structurelle et risques résiduels du résolveur UDP.
 
 - [River continuation leases v1](./_river_continuation_leases_v1.md)
 - [Sécurité Vessel et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
