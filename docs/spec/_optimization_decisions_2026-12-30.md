@@ -23,13 +23,13 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ### OPT-002 — SCC sparse itératif
 
-- Statut : **proposé, issue ouverte #928**.
-- Remplacement envisagé : graphe d'adjacence O(V+E), Kosaraju itératif O(V+E).
-- Priorité conditionnelle : le code documente un usage visé inférieur à 100 fonctions ; mesurer d'abord V/E réels, temps de compilation et allocations. Ne pas complexifier le chemin courant si le gain est négligeable.
-- Conserver Floyd-Warshall comme oracle de test jusqu'à équivalence exacte.
-- Exiger ordre déterministe, arithmétique de capacité vérifiée, échec d'allocation géré et limites de ressources.
-- Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes.
-- Risque : changer la politique des singletons ou des appels admissibles, ou confondre découverte SCC et validité de fusion.
+- Statut : **implémenté dans la PR #1087 ; validation CI exacte et mesures A/B encore requises**.
+- Remplacement : listes d'adjacence avant/arrière et Kosaraju itératif ; la matrice booléenne dense et la fermeture transitive O(V³) sont supprimées de ce chemin.
+- Complexité annoncée par le code : O(B + V log V + E) en temps attendu et O(V + E) en espace, avec B blocs MIR inspectés. La construction du graphe inspecte chaque bloc une fois ; le coût du HashMap est attendu, pas une borne déterministe worst-case.
+- Tests ajoutés : oracle Floyd-Warshall indépendant, graphes générés, cycles disjoints, doublons, cibles absentes, déterminisme et chaîne acyclique de 1 024 sommets.
+- Risque résiduel : confirmer que l'extraction des arêtes conserve exactement la règle historique de hasTailCallTo, notamment les terminaisons via bloc phi-pur ; les tests différentiels et l'oracle doivent rester actifs.
+- Mesure : aucun gain de temps de compilation ou de mémoire n'est encore revendiqué. Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes ; comparer à l'ancien chemin sur le même hôte et au même SHA de référence.
+- Promotion : ne pas supprimer l'oracle indépendant avant une période de validation ; ne pas assimiler la meilleure complexité asymptotique à un gain mesuré.
 
 ### OPT-003 — Profilage QBE/native
 
