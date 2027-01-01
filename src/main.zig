@@ -242,10 +242,7 @@ pub fn main() !void {
     // Opt-in process-wide accounting. Keep the normal allocator path untouched
     // unless HEAVEN_ALLOC_STATS=1; copied_bytes remains unavailable because a
     // generic allocator cannot observe semantic copy operations.
-    const allocation_stats_enabled = if (platform.getenv("HEAVEN_ALLOC_STATS")) |value|
-        std.mem.eql(u8, value, "1")
-    else
-        false;
+    const allocation_stats_enabled = try platform.getenvEquals("HEAVEN_ALLOC_STATS", "1");
     var allocation_stats = counting_allocator.CountingAllocator.init(base_allocator);
     const allocator = if (allocation_stats_enabled) allocation_stats.allocator() else base_allocator;
     defer if (allocation_stats_enabled) {
