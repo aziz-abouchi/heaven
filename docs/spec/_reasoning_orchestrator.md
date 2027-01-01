@@ -37,6 +37,16 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 - adaptateur Prolog : 100 000 inspections de clauses maximum par requête, en plus des limites internes de profondeur et de solutions.
 - adaptateur miniKanren : 100 000 faits inspectés maximum par requête ; les réponses sont plafonnées par le budget global du collecteur.
 
+## Projection d'un snapshot vers les moteurs relationnels
+
+`KnowledgeLogicSnapshot` projette un snapshot du `KnowledgeStore` dans les deux moteurs natifs via une relation canonique `rdf_triple/3`. Les nœuds RDF sont encodés avec des préfixes de type (`u`, `b`, `l`) et des champs hexadécimaux afin d'éviter les collisions de représentation et les caractères spéciaux dans les atomes Prolog.
+
+La projection conserve l'identifiant du snapshot source et son nombre d'assertions. Elle ne modifie pas le `KnowledgeStore`. Les moteurs possèdent leurs propres copies des données ; le budget d'import compte les charges utiles textuelles dans les deux représentations, mais ne constitue pas une mesure exacte du RSS ou de la consommation totale de l'allocateur. Le nombre d'assertions et la taille de chaque champ sont également bornés.
+
+Le pointeur retourné est alloué sur le tas parce que le moteur miniKanren conserve un pointeur vers son `Core Store` interne. Le snapshot doit rester vivant tant que les moteurs, motifs ou contextes qui lui empruntent des références sont utilisés. La projection est figée par convention après initialisation, mais les champs des moteurs restent mutables pour leurs API de requête. Toute décision appliquée au KnowledgeStore doit vérifier que son `snapshotId` correspond encore à celui de la projection ; cet identifiant est non cryptographique.
+
+Les résultats des deux moteurs restent `untrusted`. Aucune provenance de prémisses n'est encore propagée dans les réponses logiques et aucune réponse n'est réinjectée automatiquement dans le KnowledgeStore.
+
 L'adaptateur RDFS calcule actuellement la fermeture transitive `rdfs:subClassOf` sur tout le snapshot ; `Request.query` n'est pas encore interprétée par cet adaptateur. Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur utilise solveChecked, qui propage les erreurs d'allocation ; l'API solve historique reste disponible pour compatibilité. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
 ## MiniKanren : garanties et limites du noyau d'unification

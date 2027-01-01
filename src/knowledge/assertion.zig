@@ -1,5 +1,5 @@
 const std = @import("std");
-const triple = @import("triple");
+pub const triple = @import("triple");
 
 pub const Status = enum {
     asserted,
