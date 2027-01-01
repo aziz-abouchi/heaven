@@ -4,8 +4,6 @@
 -- avant validation de la longueur disponible.
 -- Reference : RFC 1035 sections 4.1.1 et 4.1.4.
 
-import "stdlib/net/ip.hvn" as ip
-
 -- Helpers binaires big-endian. Les appelants valident les bornes.
 peek_u16_be ptr off =
   (+ (* (peek_byte ptr off) 256) (peek_byte ptr (+ off 1)))
@@ -65,12 +63,13 @@ dns_answer_rdata_off_safe s question_end =
 
 -- Premiere reponse A/IN uniquement. -1 signifie message invalide,
 -- question non-A, premiere reponse non-A ou RDATA tronquee.
-dns_first_a_ip s =
+dns_first_a_ip_for s expected_id =
   let len = (string_length s) in
     if (< len 12) then -1 else
       let ptr = (string_ptr s) in
-      let flags = (dns_flags s) in
-        if (!= (band flags 32768) 32768) then -1 else
+        if (!= (dns_id s) expected_id) then -1 else
+          let flags = (dns_flags s) in
+            if (!= (band flags 32768) 32768) then -1 else
           if (!= (band flags 30720) 0) then -1 else
             if (!= (band flags 512) 0) then -1 else
               if (!= (band flags 15) 0) then -1 else
@@ -90,3 +89,7 @@ dns_first_a_ip s =
                                           (peek_u32_be ptr rdata_off)
 
 -- Conversion IP int -> "a.b.c.d" reste dans stdlib/net/ip.hvn.
+
+-- Compatibility helper for offline fixtures only. Network callers should
+-- supply the transaction ID they generated through dns_first_a_ip_for.
+dns_first_a_ip s = (dns_first_a_ip_for s (dns_id s))
