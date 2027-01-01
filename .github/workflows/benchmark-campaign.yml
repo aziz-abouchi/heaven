@@ -25,8 +25,10 @@ on:
       - "bench/test_*.py"
       # Backend/MIR changes alter generated code and must trigger fresh evidence.
       - "src/backend/mir_qbe.zig"
+      - "src/core/mir.zig"
       - "src/core/mir/compile.zig"
       - "src/core/mir/types.zig"
+      - "src/commands/qbe_cmd.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
