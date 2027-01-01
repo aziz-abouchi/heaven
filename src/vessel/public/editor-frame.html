@@ -305,12 +305,18 @@
     // ═══════════════════════════════════════════
     // COMMUNICATION AVEC LE REPL ET L'IDE
     // ═══════════════════════════════════════════
-    const swarmChannel = new BroadcastChannel('heaven-swarm');
     function sendToRepl(code) {
-        swarmChannel.postMessage({ type: 'eval', code: code });
-        console.log('eval sent via swarm channel');
+      if (typeof code !== 'string') return;
+      if (new TextEncoder().encode(code).length > 4096) {
+        console.error('REPL input exceeds the 4096-byte limit');
+        return;
+      }
+      // The parent IDE validates the editor frame's source and relays only
+      // bounded requests to its own REPL child. Never broadcast executable code.
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'editor-eval', code }, window.location.origin);
+      }
     }
-    // REPL evaluation uses the same-origin BroadcastChannel above.
 
     // ═══════════════════════════════════════════
     // RUN AUTONOME (WASM)
