@@ -158,9 +158,9 @@ Le journal du run `53066105940` sur le HEAD `350f08eaf25c2fa4f0d1d0575cffcfa1974
 - `dns_first_a_ip` ne renvoie pas l'adresse attendue pour la réponse nominale ;
 - les tests de rejet du RDLENGTH A non égal à quatre, des pointeurs de compression forward/non canoniques, d'un owner vers un suffixe différent et d'un owner non compressé acceptent des messages que la suite attend comme invalides ;
 - les deux tests de frontière QNAME (255 octets valides et 257 octets invalides) ne donnent pas les résultats attendus ;
-- le test `dns_mutated_qtype bytes` a aussi une incohérence propre : QTYPE occupe les octets 19-20, mais la mutation de l'octet 20 à 28 produit `0x011c` (284), pas 28.
+- le test `dns_mutated_qtype bytes` modifie l'octet 20 de `1` à `28`. Comme l'octet 19 vaut `0`, le QTYPE big-endian devient bien `28` ; cette mutation est cohérente et le parseur doit rejeter la question non-A.
 
-Le dernier point est une erreur de fixture/assertion, mais il n'explique pas les échecs du chemin nominal ni les rejets manquants. Il faut donc corriger séparément la fixture, les offsets, le parcours QNAME, les bornes RR et les contrôles d'owner. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
+Le test QTYPE ne présente pas d'incohérence d'offset : ma première lecture de l'arithmétique était erronée et a été corrigée dans l'issue #1100. Les échecs du chemin nominal, les bornes QNAME et les rejets d'enregistrements restent à diagnostiquer séparément. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
 
 ## 11. Priorités de mesure : SCC MIR et scheduler (2027-01-01)
 
