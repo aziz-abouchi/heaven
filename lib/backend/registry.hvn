@@ -85,17 +85,13 @@ profile_id BEAMOTP = "beam-otp"
 
 profile_matches QBE NativeSysV = true
 profile_matches QBE NativeApple = true
-profile_matches QBE NativeWindows = false
 profile_matches WASM WasmFreestanding = true
 profile_matches WASM WasiPreview1 = true
-profile_matches WASM WasiComponent = false
-profile_matches JavaScript JSStandalone = true
-profile_matches JavaScript JSBrowser = true
-profile_matches JavaScript JSNode = true
-profile_matches JVM JVMHost = false
-profile_matches BEAM BEAMOTP = false
+-- JVM, BEAM, JavaScript and WASI Component are intentionally not admitted:
+-- their host profiles exist as design identifiers, not executable MIR paths.
 profile_matches _ _ = false
 
--- Fail-closed admission: only a known emitter/profile pair can proceed.
--- This is a registry predicate, not proof that every MIR opcode is supported.
-backend_profile_allowed backend profile = (profile_matches backend profile)
+-- Admission requires both a declared host/profile match and an actual MIR
+-- emitter. Expression exporters cannot be selected as executable backends.
+backend_profile_allowed backend profile =
+  (backend_has_mir_emitter backend) && (profile_matches backend profile)
