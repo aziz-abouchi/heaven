@@ -29,4 +29,4 @@ Les tests unitaires vérifient les instructions QBE exactes, l'absence d'appel h
 
 ## Limites et statut
 
-Cette transformation est implémentée dans la PR #1088. Elle n'est pas encore fusionnée ni validée par la CI complète. Les tests de génération ne démontrent pas à eux seuls un gain d'exécution. Aucun gain de performance, de mémoire ou d'énergie n'est revendiqué avant une campagne A/B appariée, avec vérification des résultats et inspection du code émis.
+Cette transformation a été fusionnée via la PR #1088 dans le commit `8cd1a91dbed977e4b945fcc4311b7f3f7dddab34`. Le workflow PR du HEAD exact examiné `7e4eae92c3e4549be374dea6398526b580c2c603` s'est terminé avec succès (run `53062568672`). Le workflow build-and-test post-merge de `main` était encore en cours au moment de cette mise à jour. Les tests de génération et la CI réussie valident le lowering implémenté, pas un gain d'exécution. Aucun gain de performance, de mémoire ou d'énergie n'est revendiqué avant une campagne A/B appariée, avec vérification des résultats et inspection du code émis.
