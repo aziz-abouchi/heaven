@@ -15,7 +15,7 @@ lecture de champ correspondante :
 
 - longueur minimale de l'en-tête ;
 - identifiant de transaction fourni par l'appelant ;
-- bit QR, opcode nul, absence de troncature et RCODE nul ;
+- bit QR, opcode nul, absence de troncature, bit Z réservé nul et RCODE nul (AD/CD restent distincts) ;
 - exactement une question et au moins une réponse ;
 - QNAME non compressé, labels de 1 à 63 octets, longueur encodée totale
   plafonnée à 255 octets et offsets contenus dans le message ;
@@ -36,7 +36,7 @@ utiliser l'API explicite.
 La fixture valide conserve l'adresse attendue. Des cas négatifs couvrent
 l'en-tête trop court, un QNAME tronqué, une question non-A, une réponse
 non-A, une longueur RDATA incorrecte, un pointeur de compression vers l'avant, un pointeur vers l'intérieur d'un
-label et un identifiant de transaction incorrect.
+label, le bit Z réservé et un identifiant de transaction incorrect.
 
 ## Limites de sécurité restantes
 
