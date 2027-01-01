@@ -50,7 +50,7 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 
 Unit tests cover fragmented input across reads, multiple frames in one read,
 a final frame without LF at EOF, oversized complete and incomplete frames,
-partial stdout writes, a zero-length stdout write, invalid JSON-RPC versions,
+partial stdout writes, zero-length and impossible stdout write counts, invalid JSON-RPC versions,
 invalid request-ID types, unknown-method ID preservation, parsed-invalid request error correlation, and rejection of IDs on notification-only methods. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
