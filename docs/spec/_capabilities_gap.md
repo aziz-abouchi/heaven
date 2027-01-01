@@ -182,3 +182,10 @@ La conversion secondes-vers-nanosecondes reste contrôlée par `timeoutSecondsTo
 ### Couverture de la conversion de timeout
 
 Le test `network timeout conversion rejects negative and overflowing seconds` couvre maintenant la frontière arithmétique exacte : la plus grande durée en secondes représentable en nanosecondes (`u64)) est acceptée, et la seconde immédiatement supérieure est rejetée. Les cas zéro, une seconde, valeur négative et `i64.max` restent également couverts. Il s'agit d'une extension du test source, pas d'une preuve d'exécution : le test n'a pas été lancé sur cette branche.
+
+
+### Nettoyage des sockets après échec d'allocation du handle (2027-01-01)
+
+Les chemins `@net_socket` (TCP) et `@net_socket_udp` ferment maintenant le descripteur OS si la matérialisation de la valeur entière Heaven échoue après création du socket. Pour TCP, le socket déjà enregistré est retiré via `closeTcpSocket`; pour UDP, le descripteur brut est fermé directement. Cela couvre le chemin d'échec d'allocation mémoire à cette frontière et évite de conserver un socket orphelin jusqu'à la destruction de l'Engine.
+
+**Limite inchangée :** UDP expose toujours un descripteur OS brut, n'est pas enregistré dans une table de handles possédés par Engine, et n'est pas fermé par `@net_close` ni par `Engine.deinit`. Ce correctif n'est pas présenté comme une résolution de l'ownership UDP. Les tests/builds ne sont pas déclarés exécutés.
