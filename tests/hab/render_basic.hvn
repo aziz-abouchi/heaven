@@ -13,3 +13,19 @@ test "render_div_child":
 test "render_nested":
   (html_render (node "div" (cons (node "p" (cons (leaf "hi") nil)) nil)))
     == "<div><p>hi</p></div>"
+
+test "render_escapes_untrusted_text":
+  (html_render (leaf "<script>alert('x')</script> & \"quoted\""))
+    == "&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &quot;quoted&quot;"
+
+test "render_preserves_utf8_around_escaped_text":
+  (html_render (leaf "café <amis>"))
+    == "café &lt;amis&gt;"
+
+test "render_rejects_unlisted_tag_name":
+  (html_render (node "script" (cons (leaf "alert(1)") nil)))
+    == "alert(1)"
+
+test "render_rejects_tag_name_with_attributes":
+  (html_render (node "div onmouseover=\"alert(1)\"" (cons (leaf "safe") nil)))
+    == "safe"
