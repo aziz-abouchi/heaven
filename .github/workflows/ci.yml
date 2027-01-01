@@ -318,7 +318,7 @@ jobs:
           python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Heaven allocator diagnostics (separate untimed process)
+      - name: Heaven compiler allocator diagnostics (separate untimed compile)
         run: |
           python3 bench/compare/run.py --language Heaven --runs 1 --warmups 0 --allocation-diagnostics --output "$RUNNER_TEMP/heaven-allocation-diagnostics.json" | tee "$RUNNER_TEMP/heaven-allocation-diagnostics-summary.txt"
           cat "$RUNNER_TEMP/heaven-allocation-diagnostics-summary.txt" >> "$GITHUB_STEP_SUMMARY"
