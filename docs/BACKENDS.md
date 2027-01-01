@@ -210,3 +210,41 @@ This requirement does not promise byte-for-byte recovery of arbitrary machine co
 ## 12. Référentiel actuel des backends
 
 La séparation normative entre MIR typée commune, IR de lowering, backend et profil d'hôte est définie dans [`docs/spec/_target_ir_host_profiles.md`](spec/_target_ir_host_profiles.md). Le backend JavaScript est indépendant du navigateur : `js-standalone` et `js-browser` sont deux profils distincts, auxquels s'ajoutent Node, Deno et Bun. Le backend WASM distingue freestanding, WASI Preview 1 et WASI Component Model. Les familles JVM et BEAM disposent chacune de leur propre IR de lowering (`JVMIR`, `BEAMIR`), sans revendiquer d'émetteur opérationnel. Les états d'implémentation doivent être vérifiés sur les sources et CI, jamais déduits de ce contrat.
+
+
+## 10. Backend C depuis MIR : état et contrat de migration (2027-01-02)
+
+**État vérifié du dépôt : il n'existe pas encore de backend C consommant le MIR.**
+Trois composants distincts ne doivent pas être confondus :
+
+- `src/codegen/expr_c.zig` génère du C depuis `Expr.Store`. Il couvre un sous-ensemble d'expressions et de fonctions lambda, sans consommer `MirFunction` ; ce n'est donc pas le backend C du pipeline canonique.
+- `src/backend/codegen.zig` est un émetteur d'expressions Core minimal, sans CFG, phi, fonctions MIR ni validation complète.
+- `src/commands/compile_c_cmd.zig` construit un MIR, mais appelle actuellement `mir_qbe.emitQbe` et écrit du QBE dans le chemin de sortie demandé. Le nom `compile-c` ne constitue donc pas une preuve de génération C. Cette incohérence doit être corrigée avant toute revendication de backend C opérationnel.
+
+### Contrat de la première implémentation
+
+Le backend C doit être un consommateur en lecture seule de `src/core/mir.zig:MirFunction`, après le même lowering racine et le même `mir_validate.validate` que QBE/WAT. La première tranche doit couvrir explicitement :
+
+1. constantes i64, add/sub/mul/div, cmp_lt/cmp_eq ;
+2. registres MIR à stockage local C, avec noms générés et non dérivés des symboles source ;
+3. blocs et terminators jump/branch/ret/fallthrough ;
+4. phi abaissés par affectations sur les arêtes de contrôle, pas par une sélection approximative ;
+5. rejet avant émission de tout octet pour chaque instruction ou forme non prise en charge.
+
+La seconde tranche ajoute globals, appels `fn_defs`, récursion et appels indirects/closures. Les chaînes, allocations, syscalls et ABI doivent avoir des contrats séparés. Aucune fonction inconnue ne peut être émise comme appel C libre : cela contournerait le contrôle des capacités et créerait un risque d'injection/symbole non résolu.
+
+### Sûreté de génération
+
+- Les identifiants C sont exclusivement générés depuis des indices numériques internes ; les symboles Heaven ne sont jamais interpolés directement comme identifiants ou fragments C.
+- Les littéraux et chaînes sont échappés par octet selon le standard C ; les longueurs et conversions entières sont vérifiées.
+- L'émetteur valide l'ensemble du MIR avant d'écrire le premier octet. Toute instruction inconnue produit un rejet explicite.
+- Le C produit est compilé avec un compilateur hôte choisi explicitement ; le compilateur C, ses options et sa version font partie de la provenance de l'artefact.
+- Les tests différentiels comparent interpréteur AST, interpréteur MIR, QBE, WASM et C sur le même corpus, avec exclusions explicitement motivées.
+
+### Mesures Green & Fast
+
+Comparer sur des sémantiques identiques : coût d'émission, temps de compilation C, temps d'exécution, taille de binaire, allocations et octets alloués côté Heaven, RSS/peak memory, copies observables et énergie lorsque disponible. Séparer émission, compilation native et exécution. Publier les commandes, versions, matériel, nombre de répétitions et dispersion. Ne pas annoncer C plus rapide que QBE sans mesure.
+
+### Migration vers Heaven
+
+Le premier émetteur MIR-C peut être bootstrappé en Zig, mais son contrat, ses fixtures et son oracle différentiel doivent être conçus pour une réimplémentation Heaven. Le port Heaven devra être réellement invoqué par la commande de production derrière une option explicite, puis comparé octet-à-octet lorsque le format est déterministe et sémantiquement par exécution. Le bootstrap Zig ne sera retiré qu'après couverture et validation équivalentes.
