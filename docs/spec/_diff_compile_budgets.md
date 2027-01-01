@@ -11,7 +11,9 @@ A timeout is a test failure, never a skip. The guard distinguishes:
 - successful compiler exit without the required artifact;
 - invalid timeout configuration or missing timeout utility.
 
-Partial artifacts are removed on every failure path. QBE output must be executable;
+Partial artifacts are removed on every failure path. The QBE executable's own
+5-second runtime timeout is also checked independently of stdout comparison, so
+a timed-out process cannot pass merely because it printed the expected prefix. QBE output must be executable;
 WASM output must be a regular file. The focused guard test exercises success,
 compiler failure, missing output, timeout, and invalid configuration using a
 controlled fake compiler. The full differential suite remains responsible for
