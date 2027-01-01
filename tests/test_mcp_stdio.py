@@ -27,14 +27,16 @@ def main() -> int:
     assert child.stdin is not None
 
     try:
-        # Split initialize and tools/list frames across writes to exercise the
-        # actual stdin loop rather than only the in-memory framing helper.
+        # Split initialize and tools/list frames across writes, including in
+        # the middle of a UTF-8 code point, to exercise byte framing on stdin.
         fragmented_frames = (
             (
                 b'{"jsonrpc":"2.0","id":"init",',
                 b'"method":"initialize","params":',
                 b'{"protocolVersion":"2024-11-05","capabilities":{},'
-                b'"clientInfo":{"name":"stdio-test","version":"1"}}}\n',
+                b'"clientInfo":{"name":"stdio-',
+                b'\xce',
+                b'\x94-test","version":"1"}}}\n',
             ),
             (
                 b'{"jsonrpc":"2.0","id":1,"method":"tools/',
