@@ -173,7 +173,7 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_allocation_stats_parser_accepts_exact_complete_summary(self):
         parsed = parse_allocation_stats(
             "warning\nHEAVEN_ALLOC_STATS allocation_count=12 allocated_bytes=4096 "
-            "live_bytes=128 peak_live_bytes=2048 allocation_failures=0 copied_bytes=unavailable\\n"
+            "live_bytes=128 peak_live_bytes=2048 allocation_failures=0 copied_bytes=unavailable\n"
         )
         self.assertEqual(parsed["status"], "success")
         self.assertEqual(parsed["allocation_count"], 12)
@@ -187,7 +187,7 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(parse_allocation_stats("")["status"], "missing")
         valid = ("HEAVEN_ALLOC_STATS allocation_count=1 allocated_bytes=2 live_bytes=1 "
                  "peak_live_bytes=2 allocation_failures=0 copied_bytes=unavailable")
-        self.assertEqual(parse_allocation_stats(valid + "\\n" + valid)["status"], "ambiguous")
+        self.assertEqual(parse_allocation_stats(valid + "\n" + valid)["status"], "ambiguous")
         self.assertEqual(parse_allocation_stats(valid.replace("allocated_bytes=2", "allocated_bytes=no"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid.replace("copied_bytes=unavailable", "copied_bytes=0"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid + " extra=1")["status"], "malformed")
