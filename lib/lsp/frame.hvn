@@ -99,6 +99,7 @@ parse_len_checked_start s line_end =
 parse_len_checked_digits s i sep acc count =
   if i >= sep then
     if count == 0 then 0 - 1
+    else if acc == 0 then 0 - 1
     else if acc > (max_message_bytes 0) then 0 - 1
     else acc
   else
