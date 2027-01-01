@@ -201,10 +201,6 @@
       const data = event.data;
       if (!data || !data.type) return;
       switch (data.type) {
-        case 'eval':
-          console.log('repl-frame received eval via swarm');
-          processInput(data.code);
-          break;
         case 'egraph_sync':
         case 'work_steal_request':
         case 'work_steal_response':
