@@ -41,8 +41,8 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 ## Validation
 
 Unit tests cover fragmented input across reads, multiple frames in one read,
-a final frame without LF at EOF, an oversized incomplete frame, partial stdout
-writes, and a zero-length stdout write. These tests
+a final frame without LF at EOF, oversized complete and incomplete frames,
+partial stdout writes, and a zero-length stdout write. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
 
