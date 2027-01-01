@@ -113,8 +113,8 @@ status_trim value =
 -- convenience accessors erase parse errors and cannot validate a document.
 status_valid_document source =
   (status_valid_document_result (J.json_parse source 0) source)
-status_valid_document_result JErr _ = false
-status_valid_document_result (JOk (JObj root) pos) source =
+status_valid_document_result J.JErr _ = false
+status_valid_document_result (J.JOk (J.JObj root) pos) source =
   (if (= (J.json_skip source pos) (string_length source))
     then (status_valid_fields root)
     else false)
