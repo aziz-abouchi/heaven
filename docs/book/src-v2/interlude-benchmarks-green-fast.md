@@ -182,3 +182,19 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+## État vérifié au 2027-01-02 — ne pas confondre avec les campagnes historiques
+
+Les tableaux précédents décrivent des campagnes historiques identifiées par leurs artefacts. Ils ne constituent pas la baseline actuelle à annoncer sans préciser leur date et leur commit. La dernière base comparative actuellement retenue pour le suivi courant est la campagne #165. Les seules médianes que nous conservons comme valeurs sûres dans le relevé de suivi sont :
+
+| Workload | Heaven/QBE | Comparateur | Médiane comparateur | Rapport |
+|---|---:|---|---:|---:|
+| `sum_squares_3m` | 4,371 ms | Zig | 2,048 ms | 2,13× |
+| `memory_touch_1m` | 8,184 ms | Zig | 6,449 ms | 1,27× |
+| `fib_recursive_30` | 8,814 ms | C | 4,288 ms | 2,05× |
+
+Ces chiffres sont spécifiques aux fixtures et à l'hôte de cette campagne. Heaven/QBE est derrière les références indiquées ; aucune supériorité générale n'est démontrée. Les valeurs d'énergie ne sont pas disponibles de façon exploitable et les allocations/copies ne sont pas intégralement comptabilisées. Ne pas remplacer ces absences par des estimations.
+
+La matrice courante inclut C, C++, Rust, Zig, Go, Java/HotSpot et JavaScript/Node en plus de Heaven/QBE, selon les workloads effectivement présents. Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP restent des ajouts à réaliser et qualifier. Une entrée dans une matrice ne vaut pas résultat : chaque toolchain doit compiler, passer les contrôles de sortie et publier ses échecs.
+
+La campagne statistique élargie est volontairement différée jusqu'à ce que des optimisations soient implémentées et validées. La prochaine publication devra conserver les échantillons bruts, versions, flags, warmups, ordre randomisé/contrebalancé, mesures mémoire et provenance des compteurs énergétiques. Voir [l'audit des backends et de la matrice du 2027-01-02](../../benchmarks/2027-01-02-backend-and-language-gap-audit.md).
