@@ -494,6 +494,7 @@ pub const TypedSsaMetadataValidationError = TypedMetadataValidationError || erro
     CallResultQuantityMismatch,
     CallArgumentLogicalTypeMismatch,
     CallArgumentQuantityMismatch,
+    CallArgumentArityMismatch,
 };
 
 fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared: u32) bool {
@@ -506,10 +507,12 @@ fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared:
 /// Validate one direct call against available parameter and result contracts.
 fn validateOneTypedDirectCall(function: anytype, store: anytype, call: anytype) TypedSsaMetadataValidationError!void {
     const signature = store.functionSignature(call.name) orelse return;
+    // Exact arity is part of the call contract; do not silently truncate.
+    if (call.args.len != signature.params.len) return error.CallArgumentArityMismatch;
     // Check every argument for which both sides already expose metadata.
     // Missing legacy argument metadata is tolerated during migration; it is
     // never fabricated here.
-    const checked_args = @min(call.args.len, signature.params.len);
+    const checked_args = call.args.len;
     for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
         if (function.typed_values.get(argument)) |argument_metadata| {
             if (parameter.ty) |parameter_type| {
@@ -667,4 +670,40 @@ pub fn validateSsaWithTypedMetadata(
 ) (SsaValidationError || TypedMetadataValidationError)!void {
     try validateSsa(function, parameter_regs);
     try validateTypedMetadata(function);
+}
+
+test "typed direct-call validator rejects argument arity mismatch" {
+    const expr_mod = @import("expr");
+    const allocator = @import("std").testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const parameter_name = try store.interner.intern("value");
+    const parameters = [_]expr_mod.FunctionParamSignature{.{
+        .name = parameter_name,
+        .quantity = null,
+        .ty = null,
+    }};
+    try store.setFunctionSignature("one_arg", &parameters, null);
+    const function_name = store.interner.lookup("one_arg") orelse return error.TestUnexpectedResult;
+
+    var metadata = mir_typed.ValueMetadataTable{};
+    defer metadata.deinit(allocator);
+    const arguments = [_]Reg{0, 1};
+    const instructions = [_]Instr{.{ .call_user = .{
+        .dest = 2,
+        .name = function_name,
+        .args = &arguments,
+    } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .{ .ret = 2 } }};
+    const function = .{
+        .next_value = @as(u32, 3),
+        .typed_values = metadata,
+        .blocks = .{ .items = @constCast(&blocks) },
+    };
+
+    try @import("std").testing.expectError(
+        error.CallArgumentArityMismatch,
+        validateTypedCallResults(function, &store),
+    );
 }
