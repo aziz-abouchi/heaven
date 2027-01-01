@@ -6716,9 +6716,17 @@ test "TLS capability names are parsed independently" {
 
 
 test "network timeout conversion rejects negative and overflowing seconds" {
+    const scale: u64 = 1_000_000_000;
     try std.testing.expectEqual(@as(u64, 0), try timeoutSecondsToNs(0));
-    try std.testing.expectEqual(@as(u64, 1_000_000_000), try timeoutSecondsToNs(1));
+    try std.testing.expectEqual(scale, try timeoutSecondsToNs(1));
     try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(-1));
+
+    // Exercise the exact largest representable nanosecond duration and the
+    // first second value that would overflow it.
+    const max_seconds: i64 = @intCast(std.math.maxInt(u64) / scale);
+    const max_ns = (std.math.maxInt(u64) / scale) * scale;
+    try std.testing.expectEqual(max_ns, try timeoutSecondsToNs(max_seconds));
+    try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(max_seconds + 1));
     try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(std.math.maxInt(i64)));
 }
 
