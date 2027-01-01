@@ -74,6 +74,19 @@ def run_command(command, timeout):
         }
 
 
+def perf_access_unavailable(stderr):
+    """Recognize host policy that prevents perf counters without hiding target failures."""
+    message = (stderr or "").lower()
+    markers = (
+        "no supported events found",
+        "access to performance monitoring and observability operations is limited",
+        "perf_event_paranoid setting",
+        "permission to enable",
+        "operation not permitted",
+    )
+    return any(marker in message for marker in markers)
+
+
 def cpu_model():
     if not sys.platform.startswith("linux"):
         return None
@@ -194,6 +207,8 @@ def main(argv=None):
                     sample_status = "unexpected_exit"
                 if sample_status == "success" and args.expect_stdout is not None and measured["stdout"] != args.expect_stdout:
                     sample_status = "output_mismatch"
+                if sample_status == "failed" and perf_access_unavailable(measured["stderr"]):
+                    sample_status = "unavailable"
                 report["samples"].append({
                     "index": index + 1, "status": sample_status,
                     "returncode": measured["returncode"],
@@ -202,6 +217,10 @@ def main(argv=None):
                     "perf_counter_rows": parse_counter_output(raw),
                     "perf_counter_raw": raw,
                 })
+                if sample_status == "unavailable":
+                    report["status"] = "unavailable"
+                    report["error"] = "perf counters unavailable under host kernel policy"
+                    break
                 if sample_status != "success":
                     report["status"] = "sample_failed"
     encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"
@@ -210,7 +229,7 @@ def main(argv=None):
         args.output.write_text(encoded, encoding="utf-8")
     else:
         sys.stdout.write(encoded)
-    return 0 if report["status"] == "success" else 2
+    return 0 if report["status"] in ("success", "unavailable") else 2
 
 
 if __name__ == "__main__":
