@@ -33,11 +33,13 @@ bytes belonging to a following frame could be passed to the JSON handler.
   multi-frame buffering.
 - The parser accepts the required Content-Length line plus optional CRLF-
 terminated header lines such as Content-Type. Additional header values are
-ignored after their line boundaries are checked. The current `serve_once`
+ignored after their field names and line boundaries are checked. The current `serve_once`
 path still reads one bounded stdin buffer and does not yet retain a partial
 frame across multiple reads or dispatch multiple coalesced frames. This patch
 does not claim a complete streaming LSP loop.
-- The 16 MiB body limit and 1 KiB header-scan limit are implementation policies, not LSP protocol maxima.
+- The Heaven-native parser and the native bootstrap reader use an 8 KiB aggregate header budget, a 256-byte per-line budget and a 16 MiB body budget. These are implementation policies, not LSP protocol maxima.
+- `Content-Length` is case-insensitive, must appear exactly once, and accepts only a positive unsigned decimal value with optional horizontal whitespace after the colon and after the digits. Header field names must be non-empty printable ASCII without whitespace or control bytes. Bare LF, malformed extension fields and duplicate `Content-Length` declarations are rejected.
+- The Heaven parser is a pure bounded parser over an available buffer. It does not replace the native stdio transport loop yet; partial reads, read deadlines and typed EOF/I/O/protocol outcomes remain separate migration gates.
 
 ## Validation
 
