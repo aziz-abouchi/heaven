@@ -290,3 +290,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 ## Gouvernance documentaire
 
 - [`_documentation_traceability.md`](./_documentation_traceability.md) — contrat de traçabilité entre specs, code, tests, livre et illustrations ; statuts épistémiques, validation reproductible et contrôles progressifs.
+
+## Benchmarks et backends
+
+- [`../benchmarks/2027-01-02-backend-and-language-gap-audit.md`](../benchmarks/2027-01-02-backend-and-language-gap-audit.md) — état vérifiable des comparaisons, cibles réellement disponibles, lacunes et gates avant la prochaine campagne statistique.
