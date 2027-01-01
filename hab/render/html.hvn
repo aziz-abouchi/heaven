@@ -70,4 +70,4 @@ html_render (pair t p) =
       (string_concat "<" (string_concat t
         (string_concat ">" (string_concat
           (html_children p) (string_concat "</" (string_concat t ">")))))
-      (html_children p)))
+      (html_children p))))
