@@ -21,6 +21,17 @@ class PerfOutputTests(unittest.TestCase):
         self.assertEqual(rows[0]["fields"][0], "1234")
         self.assertIn("<not supported>", rows[1]["fields"])
 
+    def test_restricted_perf_events_are_unavailable_not_benchmark_failures(self):
+        self.assertTrue(PROFILE.perf_access_unavailable(
+            "No supported events found. perf_event_paranoid setting is 4."
+        ))
+        self.assertTrue(PROFILE.perf_access_unavailable(
+            "Access to performance monitoring and observability operations is limited."
+        ))
+        self.assertFalse(PROFILE.perf_access_unavailable(
+            "target process exited with status 7"
+        ))
+
     def test_empty_output_is_empty(self):
         self.assertEqual(PROFILE.parse_counter_output(""), [])
 
