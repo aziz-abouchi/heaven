@@ -265,13 +265,14 @@ A language comparison that measures only Heaven/QBE is incomplete. Heaven backen
 separate execution targets with different startup, runtime, ABI, memory and compilation
 costs. Never combine their samples into one "Heaven" row.
 
-| Heaven target | Required measurement | Comparison class | Status |
-|---|---|---|---|
-| Native QBE executable | compile time, startup, wall/CPU, RSS, output, binary size | Native compiled | Implemented and measured by the existing native campaign |
-| MIR → WAT / WASM (WASI and freestanding hosts) | compile time, module size, validation, instantiation/startup, execution, linear-memory peak | Sandboxed WASI or JS host, reported separately | MIR→WAT emitter and `compile-wasm` path exist; separate statistical fixture/runner required |
-| JavaScript expression codegen | generated JS size, generation time, Node/browser execution, startup and heap/RSS | JS source + named engine | Legacy expression codegen exists; no MIR→JS backend is claimed; benchmark fixture required |
-| Heaven interpreter | load/parse/compile-to-interpreter time, startup, execution, allocations and RSS | Interpreter | Runtime exists; separate reproducible statistical fixture/runner required |
-| Browser WASM (freestanding JS host) | download/module bytes, compile/instantiate, warm execution, linear-memory peak, browser/engine version | Browser WASM + pinned browser engine | Host/ABI code exists; end-to-end benchmark harness and parity fixtures required |
+| Heaven execution path / host profile | Required measurement | État vérifié |
+|---|---|---|
+| Native QBE (`compile-qbe`) | compile time, startup, wall/CPU, RSS, output, binary size | Émetteur MIR→QBE réel ; campagne native existante |
+| WASM Core/WAT (`compile-wasm`) | compile time, WAT/WASM size, validation, instantiation, execution, linear-memory peak | Émetteur MIR→WAT présent ; sous-ensemble partiel ; runner statistique dédié requis |
+| Interpréteur AST (`heaven run`) | parse/load, startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément |
+| Interpréteur MIR (`run-mir`) | lowering, interpreter startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément et différentiellement |
+| JavaScript expression codegen (`expr_js`) | generation time, JS size, exactness and execution in named engine | Générateur Expr présent ; pas de backend MIR→JS complet établi |
+| Browser WASM / JS host | download, compile/instantiate, cold/warm, linear-memory/heap, browser version | Profil d'hôte à valider avec parité end-to-end ; ne pas le compter comme backend indépendant |
 
 
 ### Audit du dépôt (main, 2027-01-01)
@@ -281,14 +282,16 @@ L'état des backends a été vérifié dans `docs/BACKENDS.md`,
 `src/commands/wasm_cmd.zig` et `docs/spec/_javascript_backend_plan.md`.
 
 - QBE natif : chemin MIR→QBE réel, utilisé par le benchmark natif actuel.
-- WASM : l'émetteur MIR→WAT et la commande `compile-wasm` existent. Cela ne
-  signifie pas que tous les profils WASI/freestanding/browser ont une parité
-  fonctionnelle complète ou une campagne statistique.
-- JavaScript : le dépôt possède un ancien générateur depuis les expressions
-  (`src/codegen/expr_js.zig`), mais pas de backend MIR→JS revendiqué. La
-  spécification dédiée documente explicitement ce manque.
-- LLVM : prospectif dans `docs/BACKENDS.md`, donc exclu des résultats actuels.
-- L'interpréteur est un chemin distinct et doit avoir son propre protocole.
+- WASM : `mir_wat.zig` et `compile-wasm` émettent WAT ; la couverture MIR est
+  partielle. WASI Preview 1, freestanding, WASI Component Model et navigateur
+  sont des profils d'hôte/ABI distincts, pas une preuve d'égalité de couverture.
+- Interpréteurs : `heaven run` utilise encore l'interpréteur AST ; `run-mir`
+  exécute la MIR. Ces chemins ne doivent pas être fusionnés dans une seule ligne.
+- JavaScript : `expr_js.zig` génère depuis Expr ; il n'existe pas encore de
+  backend MIR→JS complet. Node, Bun et navigateur seront des moteurs/profils
+  distincts après réalisation et validation de ce backend.
+- LLVM, JVMIR et BEAMIR : prospectifs/architecturaux, pas des émetteurs
+  opérationnels revendiqués dans l'état vérifié.
 
 La matrice doit afficher « non implémenté », « implémenté non benché »,
 « smoke validé » et « statistiquement mesuré » comme états distincts. Un nom
