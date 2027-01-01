@@ -294,10 +294,10 @@ test "Thin Bridge E2E C04: SSA MIR arithmetic, bit and comparison corpus to QBE 
     // 3. Charger le même corpus SSA C04 que le backend Zig.
     var corpus_instrs: std.ArrayListUnmanaged(expr.Id) = .{};
     defer corpus_instrs.deinit(allocator);
-    const corpus = @embedFile("../../../tests/backend/mir_qbe_common.tsv");
+    const corpus = build_options.mir_qbe_common;
     var expected: ?i64 = null;
-    var lines = std.mem.splitScalar(u8, corpus, '\n');
-    while (lines.next()) |line| {
+    var corpus_lines = std.mem.splitScalar(u8, corpus, '\n');
+    while (corpus_lines.next()) |line| {
         const trimmed = std.mem.trim(u8, line, " \t\r");
         if (trimmed.len == 0 or trimmed[0] == '#') continue;
         var fields = std.mem.tokenizeScalar(u8, trimmed, '|');
