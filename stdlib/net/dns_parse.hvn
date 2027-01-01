@@ -21,27 +21,169 @@ dns_flags s = (peek_u16_be (string_ptr s) 2)
 dns_qdcount s = (peek_u16_be (string_ptr s) 4)
 dns_ancount s = (peek_u16_be (string_ptr s) 6)
 
--- ─── Scan du QNAME : labels (len, len bytes), termine par 0 ───
--- Retourne l'offset juste apres le 0.
-dns_qname_end ptr off =
-  if (= (peek_byte ptr off) 0) then (+ off 1) else (dns_qname_end ptr (+ (+ off 1) (peek_byte ptr off)))
+-- ─── Bounds-checked DNS response parsing ───
+-- Invalid or truncated packets return -1 instead of reading beyond the buffer.
+dns_qname_scan ptr off size steps =
+  dns_qname_scan_from ptr off size off steps
 
--- Offset fin de la question complete (qname + 4 bytes QTYPE+QCLASS).
-dns_question_end s =
-  (+ (dns_qname_end (string_ptr s) 12) 4)
+-- RFC 1035 limits the encoded domain name to 255 octets, including
+-- label-length bytes and the terminating root label.
+dns_qname_scan_from ptr off size start steps =
+  if off >= size then 0 - 1
+  else if off - start >= 255 then 0 - 1
+  else if steps > 127 then 0 - 1
+  else dns_qname_scan_byte_from ptr off size start steps (peek_byte ptr off)
 
--- ─── 1ere answer A ───
--- NAME (2 bytes si compression 0xC0xx ; sinon label direct).
--- Puis TYPE(2) CLASS(2) TTL(4) RDLEN(2) RDATA(RDLEN).
--- On suppose TYPE=A (1), RDLEN=4.
+dns_qname_scan_byte_from ptr off size start steps b =
+  if b == 0 then off + 1
+  else if b > 63 then 0 - 1
+  else if off + 1 + b >= size then 0 - 1
+  else dns_qname_scan_from ptr (off + 1 + b) size start (steps + 1)
+
+dns_question_end_checked s =
+  if (string_length s) < 12 then 0 - 1
+  else dns_question_end_after_name s (dns_qname_scan (string_ptr s) 12 (string_length s) 0)
+
+dns_question_end_after_name s name_end =
+  if name_end < 0 then 0 - 1
+  else if name_end + 4 > (string_length s) then 0 - 1
+  else name_end + 4
+
+dns_question_end s = dns_question_end_checked s
+
+dns_answer_name_end s qend =
+  if qend < 0 then 0 - 1
+  else if qend + 1 >= (string_length s) then 0 - 1
+  else if (band (peek_byte (string_ptr s) qend) 192) == 192 then
+    dns_answer_pointer_end s qend (dns_answer_pointer_target s qend)
+  else dns_qname_scan (string_ptr s) qend (string_length s) 0
+
+-- This narrow V1 parser accepts answer-name compression only when the
+-- pointer targets the sole validated question name at offset 12.
+dns_answer_pointer_target s off =
+  (+ (* (band (peek_byte (string_ptr s) off) 63) 256)
+    (peek_byte (string_ptr s) (+ off 1)))
+
+dns_answer_pointer_end s off target =
+  if target == 12 then off + 2
+  else 0 - 1
+
+dns_answer_fields_off s name_end =
+  if name_end < 0 then 0 - 1
+  else if name_end + 10 > (string_length s) then 0 - 1
+  else name_end
+
 dns_answer_rdata_off s =
-  if (= (band (peek_byte (string_ptr s) (dns_question_end s)) 192) 192)
-  then (+ (dns_question_end s) 12)
-  else (+ (dns_qname_end (string_ptr s) (dns_question_end s)) 10)
+  dns_answer_rdata_checked s (dns_question_end_checked s)
 
--- IP de la 1ere answer A, en int (big-endian 32 bits).
+dns_answer_rdata_checked s qend =
+  dns_answer_rdata_after_name s (dns_answer_fields_off s (dns_answer_name_end s qend))
+
+dns_answer_rdata_after_name s fields =
+  if fields < 0 then 0 - 1
+  else if (peek_u16_be (string_ptr s) fields) != 1 then 0 - 1
+  else if (peek_u16_be (string_ptr s) (fields + 2)) != 1 then 0 - 1
+  else if (peek_u16_be (string_ptr s) (fields + 8)) != 4 then 0 - 1
+  else if fields + 14 > (string_length s) then 0 - 1
+  else fields + 10
+
 dns_first_a_ip s =
-  (peek_u32_be (string_ptr s) (dns_answer_rdata_off s))
+  if (string_length s) < 12 then 0 - 1
+  else if (band (dns_flags s) 32768) == 0 then 0 - 1
+  else if (band (dns_flags s) 30720) != 0 then 0 - 1
+  else if (band (dns_flags s) 512) != 0 then 0 - 1
+  else if (band (dns_flags s) 15) != 0 then 0 - 1
+  else if (dns_qdcount s) != 1 then 0 - 1
+  else if (dns_ancount s) < 1 then 0 - 1
+  else dns_first_a_ip_checked s (dns_question_end_checked s)
+
+dns_first_a_ip_checked s qend =
+  if qend < 0 then 0 - 1
+  else if qend + 4 > (string_length s) then 0 - 1
+  else if (peek_u16_be (string_ptr s) (qend - 4)) != 1 then 0 - 1
+  else if (peek_u16_be (string_ptr s) (qend - 2)) != 1 then 0 - 1
+  else dns_first_a_ip_owner_checked s qend
+    (dns_answer_owner_matches_query s s)
+
+dns_first_a_ip_owner_checked s qend true =
+  dns_first_a_ip_answer s (dns_answer_rdata_checked s qend)
+dns_first_a_ip_owner_checked _ _ false = 0 - 1
+
+dns_first_a_ip_answer s rdata =
+  if rdata < 0 then 0 - 1
+  else if rdata + 4 > (string_length s) then 0 - 1
+  else peek_u32_be (string_ptr s) rdata
 
 -- ─── Conversion IP int -> "a.b.c.d" ───
 -- int_to_string est un magic. Concat avec "." manuel.
+
+-- Validate a response against the transaction identifier used by the query.
+dns_response_matches_id s expected_id =
+  if (string_length s) < 12 then false
+  else if (dns_id s) != expected_id then false
+  else if (band (dns_flags s) 32768) == 0 then false
+  else if (band (dns_flags s) 30720) != 0 then false
+  else if (band (dns_flags s) 512) != 0 then false
+  else if (band (dns_flags s) 15) != 0 then false
+  else true
+
+-- Match the echoed question as well as the transaction identifier.
+-- This prevents accepting an unrelated response with a coincidentally
+-- matching 16-bit ID.
+dns_response_matches_query response query =
+  dns_response_matches_query_id response query
+    (dns_response_matches_id response (dns_id query))
+
+dns_response_matches_query_id response query true =
+  if (dns_qdcount response) != 1 then false
+  else if (dns_qdcount query) != 1 then false
+  else dns_response_question_equal response query
+dns_response_matches_query_id _ _ false = false
+
+dns_response_question_equal response query =
+  dns_response_question_equal_bounds response query
+    (dns_question_end_checked response)
+    (dns_question_end_checked query)
+
+dns_response_question_equal_bounds response query response_end query_end =
+  if response_end < 0 then false
+  else if query_end < 0 then false
+  else if (response_end - 12) != (query_end - 12) then false
+  else (str_eq
+    (string_substring response 12 (response_end - 12))
+    (string_substring query 12 (query_end - 12)))
+
+
+-- Accept an A answer only when its owner name is the queried QNAME.
+-- Compression is intentionally narrow: only a pointer to the validated
+-- question name at offset 12 is accepted.
+dns_answer_owner_matches_query response query =
+  dns_answer_owner_matches_query_bounds response query
+    (dns_question_end_checked response)
+    (dns_question_end_checked query)
+    (dns_answer_name_end response (dns_question_end_checked response))
+
+dns_answer_owner_matches_query_bounds response query response_end query_end answer_end =
+  if response_end < 0 then false
+  else if query_end < 0 then false
+  else if answer_end < response_end then false
+  else if (band (peek_byte (string_ptr response) response_end) 192) == 192 then
+    if (answer_end - response_end) != 2 then false
+    else dns_answer_pointer_target response response_end == 12
+  else if (answer_end - response_end) != (query_end - 16) then false
+  else (str_eq
+    (string_substring response response_end (answer_end - response_end))
+    (string_substring query 12 (query_end - 16)))
+
+dns_first_a_ip_for_query response query =
+  dns_first_a_ip_for_query_checked response query
+    (dns_response_matches_query response query)
+
+dns_first_a_ip_for_query_checked response query true =
+  dns_first_a_ip_for_query_owner response query
+    (dns_answer_owner_matches_query response query)
+dns_first_a_ip_for_query_checked _ _ false = 0 - 1
+
+dns_first_a_ip_for_query_owner response query true =
+  dns_first_a_ip response
+dns_first_a_ip_for_query_owner _ _ false = 0 - 1

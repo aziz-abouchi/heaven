@@ -96,7 +96,8 @@ Wrappers UDP sur magics `@net_*_udp`. ✅
 | `udp_socket cap` | `@net_socket_udp` |
 | `udp_set_timeout cap fd secs` | `@net_set_timeout` (capability `net:set_timeout`, distinct from `net:recvfrom`) |
 | `udp_sendto cap fd ip port data` | `@net_sendto` |
-| `udp_recvfrom cap fd` | `@net_recvfrom` |
+| `udp_recvfrom cap fd` | `@net_recvfrom` (empty string on failure or zero-length datagram) |
+| `udp_close cap fd` | `@net_close_udp` (`net:close_udp`) |
 
 Convention : l'appelant acquiert les capabilities.
 
@@ -122,7 +123,7 @@ Type : `Fd = Int`.
 
 ## `stdlib/net/dns.hvn` + `dns_parse.hvn`
 
-DNS client (V0 + V1 parseur). ⚠️ Réseau non testable en sandbox.
+DNS client (V0 + parseur V1). Le parseur est écrit en Heaven et testable hors réseau. Le client vérifie le transaction ID et la question renvoyée, puis ferme explicitement le socket UDP. La couverture réseau reproductible reste à valider.
 
 ### `dns.hvn`
 | Fonction | Sémantique |
@@ -135,12 +136,11 @@ DNS client (V0 + V1 parseur). ⚠️ Réseau non testable en sandbox.
 | Fonction | Sémantique |
 |---|---|
 | `dns_id/flags/qdcount/ancount s` | header (big-endian) |
-| `dns_qname_end ptr off` | scan label (récursif) |
-| `dns_question_end s` | fin question |
+| `dns_question_end s` | fin de question (après QTYPE/QCLASS), `-1` si invalide/tronqué |
 | `dns_answer_rdata_off s` | offset RDATA |
-| `dns_first_a_ip s` | IP int de la 1re answer A |
+| `dns_first_a_ip s` | IP int de la 1re answer A, `-1` si réponse invalide/tronquée |
 
-Tests : `test_dns_v1` (8).
+Tests : `test_dns_v1` (fixtures positives et négatives). Le parseur contrôle les bornes, la longueur maximale RFC 1035 de 255 octets du QNAME, QR, opcode, TC, RCODE, QDCOUNT, ANCOUNT, QTYPE/QCLASS et TYPE/CLASS/RDLENGTH du premier enregistrement A. `dns_response_matches_query` vérifie le transaction ID et l'écho exact du QNAME/QTYPE/QCLASS. Le parseur A vérifie aussi que le propriétaire de l'enregistrement correspond au QNAME demandé (nom non compressé identique ou pointeur vers l'unique question validée). Le client réutilise la même query construite pour l'envoi et la validation, sans la reconstruire. Le premier nom de réponse compressé n'est accepté que si son pointeur cible le QNAME validé à l'offset 12. Les autres cibles, chaînes CNAME et réponses multi-enregistrements restent hors périmètre. Le QNAME de la section question doit être non compressé.
 
 ---
 

@@ -54,3 +54,163 @@ test "dns_ancount": (D.dns_ancount (dns_fake 0)) == 1
 test "dns_question_end": (D.dns_question_end (dns_fake 0)) == 23
 test "dns_first_a_ip": (D.dns_first_a_ip (dns_fake 0)) == 1572395042
 
+
+-- Malformed packet fixtures. The parser must reject before any out-of-bounds read.
+dns_short _ = (string_substring (dns_fake 0) 0 8)
+
+dns_bad_qname _ =
+  let buf = (raw_alloc 13) in
+  let _ = (poke_byte buf 4 0) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 2 129) in
+  let _ = (poke_byte buf 3 128) in
+  let _ = (poke_byte buf 4 0) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 6 0) in
+  let _ = (poke_byte buf 7 1) in
+  let _ = (poke_byte buf 12 64) in
+  (string_of_bytes buf 13)
+
+dns_no_answers _ =
+  let buf = (raw_alloc 39) in
+  let _ = (poke_byte buf 0 18) in
+  let _ = (poke_byte buf 1 52) in
+  let _ = (poke_byte buf 2 129) in
+  let _ = (poke_byte buf 3 128) in
+  let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 7 0) in
+  let _ = (poke_byte buf 12 1) in
+  let _ = (poke_byte buf 13 97) in
+  let _ = (poke_byte buf 14 3) in
+  let _ = (poke_byte buf 15 99) in
+  let _ = (poke_byte buf 16 111) in
+  let _ = (poke_byte buf 17 109) in
+  let _ = (poke_byte buf 18 0) in
+  let _ = (poke_byte buf 20 1) in
+  let _ = (poke_byte buf 22 1) in
+  (string_of_bytes buf 39)
+
+dns_wrong_type _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 26 28) in
+  s
+
+test "dns rejects short header": D.dns_first_a_ip (dns_short 0) == (0 - 1)
+test "dns rejects oversized qname label": D.dns_first_a_ip (dns_bad_qname 0) == (0 - 1)
+test "dns rejects zero answers": D.dns_first_a_ip (dns_no_answers 0) == (0 - 1)
+test "dns rejects non A answer": D.dns_first_a_ip (dns_wrong_type 0) == (0 - 1)
+test "dns rejects truncated A rdata": D.dns_first_a_ip (string_substring (dns_fake 0) 0 36) == (0 - 1)
+
+dns_wrong_id _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 1 53) in
+  s
+
+dns_error_rcode _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 3 131) in
+  s
+
+test "dns rejects mismatched transaction id": D.dns_response_matches_id (dns_wrong_id 0) 4660 == false
+test "dns rejects nonzero rcode": D.dns_first_a_ip (dns_error_rcode 0) == (0 - 1)
+
+-- Narrow checks expose which validated offset rejects the positive fixture.
+test "dns answer name end": D.dns_answer_name_end (dns_fake 0) 23 == 25
+test "dns answer fields offset": D.dns_answer_fields_off (dns_fake 0) (D.dns_answer_name_end (dns_fake 0) 23) == 25
+test "dns answer rdata offset": D.dns_answer_rdata_off (dns_fake 0) == 35
+
+test "dns response id and flags accepted": D.dns_response_matches_id (dns_fake 0) 4660 == true
+test "dns question type class accepted": (peek_u16_be (string_ptr (dns_fake 0)) ((D.dns_question_end (dns_fake 0)) - 4)) == 1
+test "dns question class accepted": (peek_u16_be (string_ptr (dns_fake 0)) ((D.dns_question_end (dns_fake 0)) - 2)) == 1
+test "dns first answer reads expected address": D.dns_first_a_ip_answer (dns_fake 0) 35 == 1572395042
+test "dns checked answer reads expected address": D.dns_first_a_ip_checked (dns_fake 0) 23 == 1572395042
+test "dns response QR mask": (band (D.dns_flags (dns_fake 0)) 32768) == 32768
+test "dns response opcode mask": (band (D.dns_flags (dns_fake 0)) 30720) == 0
+test "dns response truncation mask": (band (D.dns_flags (dns_fake 0)) 512) == 0
+test "dns response rcode mask": (band (D.dns_flags (dns_fake 0)) 15) == 0
+test "dns query count validation": D.dns_qdcount (dns_fake 0) == 1
+test "dns answer count validation": (D.dns_ancount (dns_fake 0)) == 1
+test "dns answer pointer follows validated question": (peek_u16_be (string_ptr (dns_fake 0)) (D.dns_question_end (dns_fake 0))) == 49164
+
+dns_bad_answer_pointer _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 24 0) in
+  s
+
+dns_wrong_answer_pointer _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 24 13) in
+  s
+
+test "dns accepts pointer to validated question name": D.dns_answer_name_end (dns_fake 0) 23 == 25
+test "dns rejects compression pointer into DNS header": D.dns_answer_name_end (dns_bad_answer_pointer 0) 23 == (0 - 1)
+test "dns rejects compression pointer into label payload": D.dns_first_a_ip (dns_wrong_answer_pointer 0) == (0 - 1)
+
+dns_qname_max_255 _ =
+  let buf = (raw_alloc 268) in
+  let _ = (poke_byte buf 12 63) in
+  let _ = (poke_byte buf 76 63) in
+  let _ = (poke_byte buf 140 63) in
+  let _ = (poke_byte buf 204 61) in
+  (string_of_bytes buf 268)
+
+dns_qname_over_255 _ =
+  let buf = (raw_alloc 269) in
+  let _ = (poke_byte buf 12 63) in
+  let _ = (poke_byte buf 76 63) in
+  let _ = (poke_byte buf 140 63) in
+  let _ = (poke_byte buf 204 63) in
+  (string_of_bytes buf 269)
+
+test "dns accepts maximum 255-octet encoded QNAME": D.dns_qname_scan (string_ptr (dns_qname_max_255 0)) 12 268 0 == 267
+test "dns rejects QNAME longer than 255 octets": D.dns_qname_scan (string_ptr (dns_qname_over_255 0)) 12 269 0 == (0 - 1)
+
+dns_query_fake _ =
+  let s = (string_substring (dns_fake 0) 0 23) in
+  let _ = (poke_byte (string_ptr s) 2 1) in
+  let _ = (poke_byte (string_ptr s) 3 0) in
+  s
+
+dns_wrong_question_name _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 13 98) in
+  s
+
+dns_wrong_question_type _ =
+  let s = (dns_fake 0) in
+  let _ = (poke_byte (string_ptr s) 20 28) in
+  s
+
+test "dns accepts matching echoed question": D.dns_response_matches_query (dns_fake 0) (dns_query_fake 0) == true
+test "dns rejects mismatched echoed QNAME": D.dns_response_matches_query (dns_wrong_question_name 0) (dns_query_fake 0) == false
+test "dns rejects mismatched echoed QTYPE": D.dns_response_matches_query (dns_wrong_question_type 0) (dns_query_fake 0) == false
+
+dns_qname_256 _ =
+  let buf = (raw_alloc 268) in
+  let _ = (poke_byte buf 12 63) in
+  let _ = (poke_byte buf 76 63) in
+  let _ = (poke_byte buf 140 63) in
+  let _ = (poke_byte buf 204 62) in
+  (string_of_bytes buf 268)
+
+test "dns rejects 256-octet encoded QNAME boundary": D.dns_qname_scan (string_ptr (dns_qname_256 0)) 12 268 0 == (0 - 1)
+
+dns_owner_bcom _ =
+  string_concat (@char_string 1)
+    (string_concat "b"
+      (string_concat (@char_string 3)
+        (string_concat "com" (@char_string 0))))
+
+dns_wrong_answer_owner _ =
+  dns_wrong_answer_owner_build (dns_fake 0)
+
+dns_wrong_answer_owner_build response =
+  string_concat
+    (string_substring response 0 23)
+    (string_concat
+      (dns_owner_bcom 0)
+      (string_substring response 25 14))
+
+test "dns accepts A answer owned by queried QNAME": D.dns_first_a_ip_for_query (dns_fake 0) (dns_query_fake 0) == 1572395042
+test "dns rejects A answer with unrelated owner name": D.dns_first_a_ip (dns_wrong_answer_owner 0) == (0 - 1)
+test "dns query-aware parser rejects unrelated answer owner": D.dns_first_a_ip_for_query (dns_wrong_answer_owner 0) (dns_query_fake 0) == (0 - 1)

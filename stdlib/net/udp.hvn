@@ -6,3 +6,4 @@ udp_socket cap                 = @net_socket_udp cap
 udp_set_timeout cap fd secs    = @net_set_timeout cap fd secs
 udp_sendto cap fd ip port data = @net_sendto cap fd ip port data
 udp_recvfrom cap fd            = @net_recvfrom cap fd
+udp_close cap fd               = @net_close_udp cap fd
