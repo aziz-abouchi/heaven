@@ -562,3 +562,14 @@ Ces constats sont issus d'une lecture statique du code sur la branche. Ils ne co
 6. vérification que chaque bloc ne reçoit jamais d'instruction après un terminator, que chaque phi correspond exactement aux prédécesseurs CFG, puis validation SSA et exécution différentielle interpréteur/QBE/WAT lorsque ces chemins sont supportés.
 
 Ne pas contourner ces cas en insérant `ret 0`, en réouvrant un bloc terminé ou en assouplissant le validateur. Le contrat de flot doit être corrigé à la frontière `compileExpr` et propagé de façon cohérente.
+
+
+## Relecture des conditions terminales (2027-01-01, HEAD audite)
+
+La lecture des corps exacts de `compileIf` (lignes 1888-1935) et `compileWhile` (lignes 1935-2000) confirme un cas supplémentaire à traiter dans la migration du flot :
+
+- `compileIf` compile `cond_id` dans `b_entry`, puis affecte sans vérifier son état un terminator `.branch` à `self.blocks[b_entry]`. Si la compilation de la condition a déjà terminé ce bloc ou a produit un flot terminal, le terminator est remplacé. Le type de retour `MirError!Id` ne permet pas de distinguer ce cas d'une condition normale.
+- `compileWhile` effectue le même type de reprise après compilation de `cond_id` : il ajoute `normal_exit_reg` puis affecte un `.branch` à `b_cond` sans exiger une continuation ouverte. Le correctif antérieur qui utilise le bloc final `b_cond` résout le cas d'une condition qui crée des blocs et revient normalement ; il ne résout pas une condition terminale.
+- Le cas n'est pas corrigé en vérifiant seulement `terminator == .fallthrough` après compilation : il faut propager un résultat « terminal » jusqu'au parent et ne pas créer les branches aval dans ce cas.
+
+Cette observation est une revue statique du code présent sur la branche au moment de l'audit. Elle ne prétend pas qu'un test reproduisant ce scénario a été exécuté. Elle renforce le contrat de migration : le résultat de compilation doit transporter ensemble la valeur et la continuation éventuelle, et toute écriture de terminator doit être conditionnée par l'existence d'une continuation valide.
