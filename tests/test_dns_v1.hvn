@@ -45,7 +45,9 @@ dns_fake _ =
   let _ = (poke_byte buf 36 184) in
   let _ = (poke_byte buf 37 216) in
   let _ = (poke_byte buf 38 34) in
-  (string_of_bytes buf 39)
+  let packet = (string_of_bytes buf 39) in
+  let _ = (raw_free buf 39) in
+  packet
 
 test "dns_id": (D.dns_id (dns_fake 0)) == 4660
 test "dns_flags": (D.dns_flags (dns_fake 0)) == 33152
