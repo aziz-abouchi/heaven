@@ -148,3 +148,9 @@ This snapshot records the exact pull-request heads inspected during the migratio
 The #1148 failure is not evidence that the Python oracle is wrong or that the Heaven checker is equivalent. The Heaven CLI smoke test must first load and execute the .hvn source successfully. The #1149 mismatch must be fixed at the interpreter/parser semantic boundary; weakening the differential assertion would hide a real disagreement.
 
 These are time-of-inspection states, not final outcomes. Re-fetch the run associated with each exact head before changing an acceptance label. No PR listed as pending or not accepted should be merged on the basis of this snapshot.
+
+### Follow-up after the snapshot
+
+- #1148 advanced to `80433c9b6fdfef51173051b747880a2807ce99e4`. The scanner state now nests the three Boolean flags in a `ScanFlags` constructor, keeping the outer `ScanState` constructor to five fields. This is a bounded syntax/representation simplification in response to the failed Heaven-native smoke test; it is **not yet validated**. No workflow run was returned for this exact head at the time of this follow-up.
+- #1144 advanced to `1aabacf09dd618486721b7a631cdbf057698379c` to record the exact-head CI evidence above. Its CI run `53214041018` was in progress at inspection.
+- The earlier #1148 and #1149 failures remain the last completed test evidence for their respective earlier heads. Do not transfer those conclusions to a later head, and do not mark the later heads green without their own completed runs.
