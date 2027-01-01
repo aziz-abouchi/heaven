@@ -31,6 +31,11 @@ rand_bool s =
 -- Necessite : import "lib/syscall/linux_x86_64.hvn" as S
 -- Usage : rand_os_linux 0
 
+-- Keep Result inspection in this module so callers use the same imported
+-- constructors/type identity as rand_os_result.
+rand_os_result_is_ok result = Result.result_is_ok result
+rand_os_result_unwrap result = Result.result_unwrap result
+
 -- A discriminated Result keeps every 64-bit sample representable,
 -- including -1. Short reads, EINTR and terminal errors fail closed.
 -- This helper does not retry: callers receive an explicit error.
