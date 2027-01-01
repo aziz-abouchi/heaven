@@ -10,6 +10,8 @@ import math
 import os
 import platform
 import random
+import re
+import select
 import statistics
 import subprocess
 import sys
@@ -21,6 +23,82 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 
+# Allocation counters are collected only in a separate, untimed diagnostic process.
+# They are not mixed with the standard timing samples.
+ALLOC_STATS_KEYS = (
+    "allocation_count", "allocated_bytes", "live_bytes",
+    "peak_live_bytes", "allocation_failures",
+)
+ALLOC_STATS_LINE = re.compile(r"^HEAVEN_ALLOC_STATS(?:\s+|$)")
+UNAVAILABLE_METRIC_REASONS = {
+    "allocation_count_reason": "not_collected: rerun with --allocation-diagnostics",
+    "allocated_bytes_reason": "not_collected: rerun with --allocation-diagnostics",
+    "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
+}
+
+
+def parse_allocation_stats(stderr):
+    """Parse exactly one complete, trusted allocator summary line from stderr."""
+    lines = [line.strip() for line in (stderr or "").splitlines()
+             if ALLOC_STATS_LINE.match(line)]
+    if len(lines) != 1:
+        return {"status": "missing" if not lines else "ambiguous",
+                "reason": "expected exactly one HEAVEN_ALLOC_STATS line"}
+    fields = lines[0].split()
+    if not fields or fields[0] != "HEAVEN_ALLOC_STATS":
+        return {"status": "malformed", "reason": "invalid prefix"}
+    values = {}
+    for field in fields[1:]:
+        if field.count("=") != 1:
+            return {"status": "malformed", "reason": "invalid field syntax"}
+        key, value = field.split("=", 1)
+        if key in values or key not in (*ALLOC_STATS_KEYS, "copied_bytes"):
+            return {"status": "malformed", "reason": "duplicate or unknown field"}
+        values[key] = value
+    if set(values) != {*ALLOC_STATS_KEYS, "copied_bytes"}:
+        return {"status": "malformed", "reason": "missing required fields"}
+    parsed = {}
+    for key in ALLOC_STATS_KEYS:
+        value = values[key]
+        if not value.isascii() or not value.isdecimal() or len(value) > 20:
+            return {"status": "malformed", "reason": f"invalid integer for {key}"}
+        number = int(value)
+        if number > 18446744073709551615:
+            return {"status": "malformed", "reason": f"integer out of u64 range for {key}"}
+        parsed[key] = number
+    if values["copied_bytes"] != "unavailable":
+        return {"status": "malformed", "reason": "copied_bytes must remain unavailable"}
+    parsed.update({
+        "status": "success",
+        "copied_bytes": None,
+        "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
+        "source": "HEAVEN_ALLOC_STATS",
+        "scope": "main_cli_allocator",
+    })
+    return parsed
+
+
+def build_environment(implementation, enable_mir_constant_fold):
+    """Return a build-only environment override for the opt-in MIR pass."""
+    if not enable_mir_constant_fold or implementation.get("language") != "Heaven":
+        return None
+    environment = os.environ.copy()
+    environment["HEAVEN_MIR_CONST_FOLD"] = "1"
+    return environment
+
+
+def allocation_diagnostic_command(row):
+    """Return the compiler CLI command whose allocator is actually instrumented.
+
+    The current counter is installed in the Heaven CLI process. A standalone
+    QBE executable does not contain this wrapper, so runtime commands are never
+    used for this compiler-phase diagnostic.
+    """
+    if row.get("language") != "Heaven" or row.get("compiler") != "heaven-qbe":
+        return None
+    command = row.get("compile_command")
+    return list(command) if isinstance(command, list) and command else None
+
 
 def git(*args):
     try:
@@ -28,6 +106,23 @@ def git(*args):
                               capture_output=True, check=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def git_status_snapshot(root=ROOT):
+    """Return every tracked/untracked worktree change, or None if Git is unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain=v2", "--untracked-files=all"],
+            cwd=root, text=True, capture_output=True, check=True, timeout=5,
+        )
+        return proc.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def dirty_from_status(status):
+    """Preserve unknown Git state as None; never mislabel it as clean."""
+    return None if status is None else bool(status)
 
 
 def rapl_counter():
@@ -156,8 +251,11 @@ def wait4_retry(pid, options):
             continue
 
 
-def run_measured(argv, timeout):
+def run_measured(argv, timeout, extra_env=None):
     """Measure one direct child; use wait4 rusage where the OS exposes it."""
+    child_env = os.environ.copy()
+    if extra_env:
+        child_env.update(extra_env)
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
@@ -175,7 +273,7 @@ def run_measured(argv, timeout):
                 os.chdir(ROOT)
                 os.dup2(out_file.fileno(), 1)
                 os.dup2(err_file.fileno(), 2)
-                os.execvpe(argv[0], argv, os.environ.copy())
+                os.execvpe(argv[0], argv, child_env)
             except BaseException as exc:
                 try:
                     os.write(2, (f"exec failed: {exc}\\n").encode("utf-8", "replace"))
@@ -184,40 +282,66 @@ def run_measured(argv, timeout):
         timed_out = False
         status = None
         usage = None
-        while status is None:
+        pidfd = None
+        # Linux pidfds become readable on child exit. Waiting on one avoids
+        # waking the parent every millisecond and adding scheduler jitter to
+        # short benchmark samples. Keep the portable wait4 polling fallback.
+        if hasattr(os, "pidfd_open"):
             try:
-                waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
-            except OSError as exc:
-                # Keep the child lifecycle owned by this parent even on a
-                # collection error. ECHILD means another reaper already won,
-                # so never signal a potentially reused PID in that case.
-                if exc.errno != errno.ECHILD:
+                pidfd = os.pidfd_open(pid, 0)
+            except OSError:
+                pidfd = None
+        pidfd_poller = None
+        if pidfd is not None and hasattr(select, "poll"):
+            pidfd_poller = select.poll()
+            pidfd_poller.register(pidfd, select.POLLIN)
+        try:
+            while status is None:
+                try:
+                    waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
+                except OSError as exc:
+                    # Keep the child lifecycle owned by this parent even on a
+                    # collection error. ECHILD means another reaper already won,
+                    # so never signal a potentially reused PID in that case.
+                    if exc.errno != errno.ECHILD:
+                        try:
+                            os.kill(pid, 9)
+                        except ProcessLookupError:
+                            pass
+                        try:
+                            wait4_retry(pid, 0)
+                        except OSError:
+                            pass
+                    out_file.close()
+                    err_file.close()
+                    return {"status": "wait_failed", "error": str(exc)}
+                if waited == pid:
+                    status, usage = child_status, child_usage
+                    break
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    # Recheck once at the deadline before deciding to kill.
+                    waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
+                    if waited == pid:
+                        status, usage = child_status, child_usage
+                        break
+                    timed_out = True
                     try:
                         os.kill(pid, 9)
                     except ProcessLookupError:
                         pass
+                    _, status, usage = wait4_retry(pid, 0)
+                    break
+                if pidfd_poller is not None:
                     try:
-                        wait4_retry(pid, 0)
-                    except OSError:
-                        pass
-                out_file.close()
-                err_file.close()
-                return {"status": "wait_failed", "error": str(exc)}
-            if waited == pid:
-                status, usage = child_status, child_usage
-                # wait4 exposes no child exit timestamp. If completion is
-                # observed before the timeout check kills a live child, do
-                # not infer a timeout from a delayed parent wake-up.
-                break
-            if time.perf_counter() >= deadline:
-                timed_out = True
-                try:
-                    os.kill(pid, 9)
-                except ProcessLookupError:
-                    pass
-                _, status, usage = wait4_retry(pid, 0)
-                break
-            time.sleep(0.001)
+                        pidfd_poller.poll(max(1, math.ceil(remaining * 1000)))
+                    except InterruptedError:
+                        continue
+                else:
+                    time.sleep(min(0.001, remaining))
+        finally:
+            if pidfd is not None:
+                os.close(pidfd)
         elapsed = time.perf_counter() - started
         after_energy = rapl_counter()
         out_file.seek(0)
@@ -253,7 +377,7 @@ def run_measured(argv, timeout):
     # Portable fallback: retain wall-time and output validation, but do not
     # invent per-child CPU/RSS attribution when the platform lacks wait4.
     try:
-        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
+        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file, env=child_env)
     except OSError as exc:
         out_file.close()
         err_file.close()
@@ -355,6 +479,66 @@ def bootstrap_median_ci(values, iterations=4000, confidence=0.95, seed=0):
     upper = max(0, min(iterations - 1, math.ceil((1.0 - tail) * iterations) - 1))
     return {"confidence": confidence, "method": "percentile_bootstrap_median",
             "iterations": iterations, "lower": estimates[lower], "upper": estimates[upper]}
+
+def paired_wall_comparison(left_runs, right_runs, bootstrap_iterations=4000, seed=0):
+    """Compare two implementations within matched round blocks.
+
+    A pair is admitted only when both fresh-process samples share a round index,
+    both passed output validation, and both wall durations are finite and positive.
+    The ratio is left_seconds / right_seconds (>1 means right is faster); the
+    delta is left_seconds - right_seconds (>0 also means right is faster).
+    """
+    def valid_samples(samples):
+        indexed = {}
+        duplicates = set()
+        for sample in samples:
+            index = sample.get("index")
+            wall = sample.get("wall_seconds")
+            if (isinstance(index, int) and not isinstance(index, bool) and
+                    sample.get("status") == "success" and
+                    sample.get("output_matches") is True and
+                    isinstance(wall, (int, float)) and not isinstance(wall, bool) and
+                    math.isfinite(wall) and wall > 0):
+                if index in indexed:
+                    duplicates.add(index)
+                else:
+                    indexed[index] = float(wall)
+        # Duplicate round IDs are ambiguous; discard the round instead of
+        # silently making the last row win and biasing the paired estimate.
+        for index in duplicates:
+            indexed.pop(index, None)
+        return indexed
+
+    left = valid_samples(left_runs)
+    right = valid_samples(right_runs)
+    common = sorted(left.keys() & right.keys())
+    ratios = [left[index] / right[index] for index in common]
+    deltas = [left[index] - right[index] for index in common]
+    minimum_pairs_for_ci = 101
+    ci_eligible = len(common) >= minimum_pairs_for_ci
+    return {
+        "pair_count": len(common),
+        "paired_round_indices": common,
+        "left_over_right_wall_ratio_samples": ratios,
+        "wall_delta_samples_seconds": deltas,
+        "left_over_right_wall_ratio_median": median(ratios),
+        "left_over_right_wall_ratio_median_bootstrap_ci95": (
+            bootstrap_median_ci(ratios, bootstrap_iterations, 0.95, seed)
+            if ci_eligible else None
+        ),
+        "wall_delta_median_seconds": median(deltas),
+        "wall_delta_median_bootstrap_ci95_seconds": (
+            bootstrap_median_ci(deltas, bootstrap_iterations, 0.95, seed + 1)
+            if ci_eligible else None
+        ),
+        "bootstrap_minimum_pair_count": minimum_pairs_for_ci,
+        "ci_eligibility": (
+            "eligible" if ci_eligible else
+            "no_valid_pairs" if not common else "insufficient_pairs"
+        ),
+        "interpretation": "ratio > 1 or delta > 0 means right implementation has lower wall time",
+    }
+
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
@@ -474,13 +658,23 @@ def main():
                         help="Bootstrap resamples for the median confidence interval")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
+    parser.add_argument("--mir-const-fold", action="store_true",
+                        help="Enable the experimental certified block-local MIR constant-folding pass for Heaven builds only")
+    parser.add_argument("--allocation-diagnostics", action="store_true",
+                        help="Run one separate untimed HEAVEN_ALLOC_STATS diagnostic for each Heaven workload")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
+    parser.add_argument("--require-clean-tree", action="store_true",
+                        help="Fail unless the repository worktree is clean before and after the campaign")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
     if args.runs < 1 or args.warmups < 0 or args.timeout <= 0 or args.bootstrap_iterations < 100:
         parser.error("--runs must be positive, --warmups non-negative, --timeout positive, and --bootstrap-iterations >= 100")
     rng = random.Random(args.seed)
+    status_before = git_status_snapshot()
+    dirty_before = dirty_from_status(status_before)
+    if args.require_clean_tree and dirty_before is not False:
+        parser.error("clean-tree gate failed before campaign (dirty or Git status unavailable)")
 
     manifest_path = args.manifest.resolve()
     try:
@@ -500,7 +694,13 @@ def main():
         "suite": manifest.get("suite"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
-            "commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
+            "commit": git("rev-parse", "HEAD"), "tree_sha": git("rev-parse", "HEAD^{tree}"),
+            "submodule_status": git("submodule", "status", "--recursive"),
+            "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            "dirty": dirty_before,
+            "dirty_before": dirty_before, "dirty_after": None,
+            "git_status_before": status_before,
+            "git_status_after": None,
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
@@ -510,11 +710,13 @@ def main():
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
+            "allocation_diagnostics": ("one additional untimed Heaven compile_qbe CLI invocation per workload; compiler allocator counters are not timing samples" if args.allocation_diagnostics else "disabled; use --allocation-diagnostics for separate Heaven allocator counters"),
+            "mir_constant_folding": ("enabled for Heaven compilation only via HEAVEN_MIR_CONST_FOLD=1; runtime process does not inherit the flag" if args.mir_const_fold else "disabled; default compiler behavior"),
             "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
                            "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
                            "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
+            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; allocation counters cover only the Heaven compiler CLI allocator during compile_qbe; standalone QBE runtime allocations remain uninstrumented; semantic copied bytes remain unavailable",
         },
         "workloads": [],
     }
@@ -571,6 +773,7 @@ def main():
             build_started = time.perf_counter()
             try:
                 build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
+                                        env=build_environment(impl, args.mir_const_fold),
                                         capture_output=True, text=True, timeout=args.timeout)
                 build_time = time.perf_counter() - build_started
             except FileNotFoundError as exc:
@@ -590,6 +793,7 @@ def main():
                 "language": language, **metadata, "implementation_order_index": order_index,
                 "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
                 "compile_kind": impl.get("compile_kind", "compile"),
+                "mir_constant_folding": (args.mir_const_fold if language == "Heaven" else None),
                 "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
                 "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                 "compile_command": expand(impl["compile"], values),
@@ -648,6 +852,46 @@ def main():
         for row in built_rows:
             if row.get("status") not in ("built", "invalid_result"):
                 continue
+            allocation_diagnostic = None
+            if args.allocation_diagnostics and row.get("language") == "Heaven":
+                diagnostic_command = allocation_diagnostic_command(row)
+                if diagnostic_command is None:
+                    allocation_diagnostic = {
+                        "status": "unsupported",
+                        "reason": "no Heaven compiler CLI command is available for this implementation",
+                    }
+                else:
+                    # HEAVEN_ALLOC_STATS wraps the CLI allocator in src/main.zig.
+                    # Run the compiler command, not the standalone QBE executable:
+                    # the latter does not contain the CLI's CountingAllocator.
+                    diagnostic = run_measured(
+                        diagnostic_command, args.timeout,
+                        extra_env={"HEAVEN_ALLOC_STATS": "1"},
+                    )
+                    if diagnostic.get("status") != "success":
+                        allocation_diagnostic = {
+                            "status": "failed",
+                            "reason": "compiler diagnostic invocation failed",
+                            "process_status": diagnostic.get("status"),
+                        }
+                    else:
+                        allocation_diagnostic = parse_allocation_stats(diagnostic.get("stderr"))
+                    allocation_diagnostic["phase"] = "compile"
+                    allocation_diagnostic["execution_target"] = "heaven_cli_compile_qbe"
+                    allocation_diagnostic["timing_included"] = False
+                    allocation_diagnostic["process_wall_seconds"] = diagnostic.get("wall_seconds")
+                    if allocation_diagnostic.get("status") == "success":
+                        verification = run_measured(row["run_command"], args.timeout)
+                        allocation_diagnostic["post_compile_output_matches"] = (
+                            verification.get("status") == "success" and
+                            observed_output(verification) == normalize_output(workload["expected_stdout"])
+                        )
+                        if not allocation_diagnostic["post_compile_output_matches"]:
+                            allocation_diagnostic["status"] = "failed"
+                            allocation_diagnostic["reason"] = "compiler diagnostic rebuild failed output verification"
+                    if allocation_diagnostic.get("status") != "success":
+                        hard_failure = True
+                row["allocation_diagnostics"] = allocation_diagnostic
             walls = [x.get("wall_seconds") for x in row.get("runs", []) if x.get("output_matches")]
             cpus = [x.get("cpu_seconds") for x in row.get("runs", []) if x.get("output_matches")]
             rss = [x.get("rss_peak_kib") for x in row.get("runs", []) if x.get("output_matches")]
@@ -674,8 +918,21 @@ def main():
                 "rss_available": any(v is not None for v in rss),
                 "energy_available": any(v is not None for v in energy),
                 "status": row["status"] if row["status"] != "built" else "success",
-                "allocation_count": None, "allocated_bytes": None,
+                "allocation_count": (allocation_diagnostic or {}).get("allocation_count"),
+                "allocated_bytes": (allocation_diagnostic or {}).get("allocated_bytes"),
+                "allocation_live_bytes": (allocation_diagnostic or {}).get("live_bytes"),
+                "allocation_peak_live_bytes": (allocation_diagnostic or {}).get("peak_live_bytes"),
+                "allocation_failures": (allocation_diagnostic or {}).get("allocation_failures"),
                 "copied_bytes": None,
+                "allocation_count_reason": None if (allocation_diagnostic or {}).get("status") == "success" else (
+                    UNAVAILABLE_METRIC_REASONS["allocation_count_reason"] if allocation_diagnostic is None else
+                    f"diagnostic_{allocation_diagnostic.get('status')}: {allocation_diagnostic.get('reason', 'unknown')}"
+                ),
+                "allocated_bytes_reason": None if (allocation_diagnostic or {}).get("status") == "success" else (
+                    UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"] if allocation_diagnostic is None else
+                    f"diagnostic_{allocation_diagnostic.get('status')}: {allocation_diagnostic.get('reason', 'unknown')}"
+                ),
+                "copied_bytes_reason": UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"],
             })
         for temp_dir in temp_dirs:
             temp_dir.cleanup()
@@ -684,7 +941,35 @@ def main():
         for row in rows:
             row["pareto_axes"] = shared_axes
             row["pareto_dominated"] = is_dominated(row, rows)
+        result["paired_comparisons"] = []
+        if workload["comparison_profile"] == "algorithmically_controlled":
+            comparable_rows = [row for row in rows if row.get("status") in ("success", "invalid_result")]
+            for left_index, left_row in enumerate(comparable_rows):
+                for right_row in comparable_rows[left_index + 1:]:
+                    comparison = paired_wall_comparison(
+                        left_row.get("runs", []), right_row.get("runs", []),
+                        args.bootstrap_iterations,
+                        args.seed + left_row["implementation_order_index"] * 1009 +
+                        right_row["implementation_order_index"],
+                    )
+                    result["paired_comparisons"].append({
+                        "left_language": left_row["language"],
+                        "right_language": right_row["language"],
+                        **comparison,
+                    })
         report["workloads"].append(result)
+
+    status_after = git_status_snapshot()
+    dirty_after = dirty_from_status(status_after)
+    dirty_values = (dirty_before, dirty_after)
+    aggregate_dirty = None if any(value is None for value in dirty_values) else any(dirty_values)
+    report["environment"].update({
+        "dirty": aggregate_dirty,
+        "dirty_after": dirty_after,
+        "git_status_after": status_after,
+    })
+    if args.require_clean_tree and aggregate_dirty is not False:
+        hard_failure = True
 
     output = args.output or (ROOT / "bench" / "results" /
         f"green-fast-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json")
@@ -698,7 +983,10 @@ def main():
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
-        "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
+        "cpu_available", "rss_available", "energy_available",
+        "allocation_count", "allocated_bytes", "allocation_live_bytes", "allocation_peak_live_bytes", "allocation_failures",
+        "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason",
+        "pareto_axes", "pareto_dominated",
         "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
         "cpu_accounting_sources", "rss_accounting_sources",
         "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
