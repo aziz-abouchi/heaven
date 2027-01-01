@@ -1943,7 +1943,7 @@ pub fn compileWhile(self: *MirFunction, store: *Store, cond_id: Reg, body_id: Re
 
     self.loop_exit_block = exit_block;
 
-    self.blocks.items[b_entry].terminator = .{ .jump = cond_block };
+    self.blocks.items[entry_block].terminator = .{ .jump = cond_block };
 
     var b_cond = cond_block;
     const cond_val = try self.compileExpr(store, cond_id, &b_cond, locals);
