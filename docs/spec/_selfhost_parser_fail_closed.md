@@ -30,10 +30,12 @@ separate migration gate.
 
 The parser retains the existing 5,000 top-level-form budget. The checked path
 adds a progress check to prevent a malformed parser branch from looping without
-consuming tokens. This check is linear in the token suffix in the worst case
-because it uses structural token-list equality; it is deliberately correctness-
-first and should be replaced by an explicit consumed-token cursor when the
-parser representation supports one. No performance gain is claimed.
+consuming tokens. This check can scan the remaining token suffix when a consumed prefix is
+structurally identical to the next suffix. Repeated highly regular token streams
+can therefore make the aggregate progress-check cost quadratic in token count.
+This is an explicit performance risk, not a claimed optimization. The correct
+long-term replacement is a parser result carrying an explicit consumed-token
+cursor or offset, so progress is checked in constant time.
 
 ## Validation
 
