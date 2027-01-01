@@ -45,7 +45,17 @@
           const ps = Array.from(propagatorQueue).sort((a, b) => a.sequence - b.sequence);
           for (const p of ps) {
             propagatorQueue.delete(p);
-            if (!p.disposed) p.run();
+            if (!p.disposed) {
+              try {
+                p.run();
+              } catch (error) {
+                // A failed propagation is not a successful delivery. Keep
+                // the edge pending so a later flush can retry it; disposal
+                // remains the only operation that permanently removes it.
+                if (!p.disposed) propagatorQueue.add(p);
+                throw error;
+              }
+            }
           }
         }
         // Derived dependencies also settle before effects observe the epoch.
