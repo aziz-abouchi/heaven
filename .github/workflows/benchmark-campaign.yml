@@ -136,7 +136,7 @@ jobs:
           test -x "$QBE_BIN"
           for workload in fib_recursive memory_touch; do
             source="bench/compare/programs/$workload.hvn"
-            output="$CODEGEN_DIR/$workload.bin"
+            output=".zig-qbe-tmp/$workload-capture.bin"
             rm -f "$output" .zig-qbe-tmp/prog.ssa .zig-qbe-tmp/prog.s .zig-qbe-tmp/prog
             ./zig-out/bin/heaven compile-qbe "$source" -o "$output"
             test -s .zig-qbe-tmp/prog.ssa
@@ -144,6 +144,7 @@ jobs:
             test -s "$output"
             cp .zig-qbe-tmp/prog.ssa "$CODEGEN_DIR/$workload.ssa"
             cp .zig-qbe-tmp/prog.s "$CODEGEN_DIR/$workload.qbe.s"
+            cp "$output" "$CODEGEN_DIR/$workload.bin"
             objdump -dr "$output" > "$CODEGEN_DIR/$workload.objdump.txt"
             sha256sum "$CODEGEN_DIR/$workload.ssa" "$CODEGEN_DIR/$workload.qbe.s" "$output" "$CODEGEN_DIR/$workload.objdump.txt" > "$CODEGEN_DIR/$workload.SHA256SUMS"
           done
