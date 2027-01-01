@@ -23,7 +23,7 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ### OPT-002 — SCC sparse itératif
 
-- Statut : **implémenté dans la PR #1087 ; validation CI exacte et mesures A/B encore requises**.
+- Statut : **implémenté dans la PR #1107 ; validation CI exacte et mesures A/B encore requises**.
 - Remplacement : listes d'adjacence avant/arrière et Kosaraju itératif ; la matrice booléenne dense et la fermeture transitive O(V³) sont supprimées de ce chemin.
 - Complexité annoncée par le code : O(B + V log V + E) en temps attendu et O(V + E) en espace, avec B blocs MIR inspectés. La construction du graphe inspecte chaque bloc une fois ; le coût du HashMap est attendu, pas une borne déterministe worst-case.
 - Tests ajoutés : oracle Floyd-Warshall indépendant, graphes générés, cycles disjoints, doublons, cibles absentes, déterminisme et chaîne acyclique de 1 024 sommets.
@@ -175,4 +175,4 @@ Le remplacement de la fermeture dense par une découverte SCC sparse et itérati
 - propagation des erreurs d'allocation ;
 - oracle de test Floyd-Warshall indépendant sur graphes générés, cas de cycles disjoints et chaîne acyclique de 1 024 sommets.
 
-**Statut épistémique : implémenté dans une PR, validation CI en cours ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
+**Statut épistémique : implémenté dans une PR, validation CI complète verte sur le HEAD contrôlé ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
