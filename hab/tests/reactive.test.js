@@ -109,6 +109,27 @@ test("propagators establish their relation and rerun after input changes", () =>
   assert.equal(calls, 2);
 });
 
+test("failed propagations remain pending and recover on a later flush", () => {
+  const input = R.cell(1), output = R.cell(0), unrelated = R.cell(0);
+  let shouldFail = false, calls = 0;
+  const p = R.propagator([input], value => {
+    calls += 1;
+    if (shouldFail) throw new Error("temporary propagation failure");
+    output.set(value * 2);
+  });
+  assert.equal(output.get(), 2);
+
+  shouldFail = true;
+  assert.throws(() => input.set(2), /temporary propagation failure/);
+  assert.equal(output.get(), 2);
+
+  shouldFail = false;
+  unrelated.set(1);
+  assert.equal(output.get(), 4);
+  assert.equal(calls, 3);
+  p.dispose();
+});
+
 test("scope disposal releases cells and effects", () => {
   let source, observed = 0;
   const owner = R.scope(() => {
