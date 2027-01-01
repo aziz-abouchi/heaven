@@ -3875,6 +3875,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.net.close(fd);
             return error.OutOfMemory;
         };
+        // If materializing the language-level handle fails, release the
+        // just-registered socket immediately instead of retaining an orphan.
+        errdefer engine.closeTcpSocket(handle) catch {};
         return try store.lit(.{ .int = @intCast(handle) });
     }
 
@@ -3892,6 +3895,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd = platform.net.socketUdp();
         // Never publish a failed OS socket creation as a language-level handle.
         if (fd < 0) return error.NetworkError;
+        // The raw UDP descriptor is still legacy API state, but if allocating
+        // its language value fails, do not leak the newly created OS socket.
+        errdefer platform.net.close(fd);
         return try store.lit(.{ .int = fd });
     }
 
