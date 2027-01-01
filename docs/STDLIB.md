@@ -357,9 +357,9 @@ Magic `mpst_trace(pid)`. 10+3 tests (`tests/test_mpst.hvn`,
 
 ## `lib/random.hvn`
 
-LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`).
-`rand_os_linux` : entropie OS via `raw_syscall 318` (Linux only).
-8/8 tests.
+LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`) : non cryptographique.
+`rand_os_linux` : `getrandom(2)` via `raw_syscall 318` (Linux x86_64). Retourne maintenant `Result Int` : `Ok value` pour une lecture exacte de 8 octets, `Err` pour une lecture partielle, zéro octet ou une erreur syscall. La valeur `-1` reste donc un échantillon valide et n'est pas confondue avec un statut d'échec.
+Le helper ne relance pas `EINTR` : il échoue explicitement. Les cas du helper pur sont testés avec des résultats injectés ; le syscall réel n'est pas encore fault-injecté de bout en bout. L'allocation, la couverture multi-plateforme et les usages aval doivent encore être audités avant de qualifier l'API de cryptographique.
 
 ## `lib/syscall/linux_x86_64.hvn`
 

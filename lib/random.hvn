@@ -1,4 +1,5 @@
 -- lib/random.hvn -- PRNG (2026-10-20)
+import "lib/std/result.hvn" as Result
 -- Niveau 1 : LCG deterministe (portable partout, pas crypto).
 -- Niveau 2 : urandom (Linux seulement, entropie OS reelle).
 --
@@ -26,13 +27,25 @@ rand_bool s =
   abs_pos n % 2 == 0
 
 -- ─── Niveau 2 : OS random (Linux uniquement) ───
--- Retourne un int signe issu de 4 bytes d'entropie OS.
+-- Retourne un Result portant un echantillon signe de 8 octets.
 -- Necessite : import "lib/syscall/linux_x86_64.hvn" as S
--- Usage : rand_os_linux S
+-- Usage : rand_os_linux 0
+
+-- Keep Result inspection in this module so callers use the same imported
+-- constructors/type identity as rand_os_result.
+rand_os_result_is_ok result = Result.result_is_ok result
+rand_os_result_unwrap result = Result.result_unwrap result
+
+-- A discriminated Result keeps every 64-bit sample representable,
+-- including -1. Short reads, EINTR and terminal errors fail closed.
+-- This helper does not retry: callers receive an explicit error.
+rand_os_result n value =
+  if n == 8 then (Result.Ok value)
+  else (Result.Err "getrandom did not return exactly 8 bytes")
 
 rand_os_linux _ =
   let b = raw_alloc 8 in
-  let _n = raw_syscall 318 b 8 0 in
-  let v = peek_int64 b 0 in
+  let n = raw_syscall 318 b 8 0 in
+  let v = if n == 8 then peek_int64 b 0 else 0 in
   let _f = raw_free b 8 in
-  abs_pos v
+  rand_os_result n v

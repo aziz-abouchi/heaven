@@ -23,13 +23,13 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ### OPT-002 — SCC sparse itératif
 
-- Statut : **proposé, issue ouverte #928**.
-- Remplacement envisagé : graphe d'adjacence O(V+E), Kosaraju itératif O(V+E).
-- Priorité conditionnelle : le code documente un usage visé inférieur à 100 fonctions ; mesurer d'abord V/E réels, temps de compilation et allocations. Ne pas complexifier le chemin courant si le gain est négligeable.
-- Conserver Floyd-Warshall comme oracle de test jusqu'à équivalence exacte.
-- Exiger ordre déterministe, arithmétique de capacité vérifiée, échec d'allocation géré et limites de ressources.
-- Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes.
-- Risque : changer la politique des singletons ou des appels admissibles, ou confondre découverte SCC et validité de fusion.
+- Statut : **implémenté dans la branche de resynchronisation #1119 ; validation CI exacte et mesures A/B encore requises**.
+- Remplacement : listes d'adjacence avant/arrière et Kosaraju itératif ; la matrice booléenne dense et la fermeture transitive O(V³) sont supprimées de ce chemin.
+- Complexité annoncée par le code : O(B + V log V + E) en temps attendu et O(V + E) en espace, avec B blocs MIR inspectés. La construction du graphe inspecte chaque bloc une fois ; le coût du HashMap est attendu, pas une borne déterministe worst-case.
+- Tests ajoutés : oracle Floyd-Warshall indépendant, graphes générés, cycles disjoints, doublons, cibles absentes, déterminisme et chaîne acyclique de 1 024 sommets.
+- Risque résiduel : confirmer que l'extraction des arêtes conserve exactement la règle historique de hasTailCallTo, notamment les terminaisons via bloc phi-pur ; les tests différentiels et l'oracle doivent rester actifs.
+- Mesure : aucun gain de temps de compilation ou de mémoire n'est encore revendiqué. Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes ; comparer à l'ancien chemin sur le même hôte et au même SHA de référence.
+- Promotion : ne pas supprimer l'oracle indépendant avant une période de validation ; ne pas assimiler la meilleure complexité asymptotique à un gain mesuré.
 
 ### OPT-003 — Profilage QBE/native
 
@@ -164,3 +164,15 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - L'abaissement actuel de la TCO émet directement les arguments via les locals de registres existants et ne lit ni n'écrit ces huit locals.
 - Les déclarations mortes ont été supprimées. Le test de self-tail-call vérifie désormais le nombre exact de locals de registres attendus à partir des compteurs MIR, en plus de vérifier `return_call` et l'exécution Wasmtime.
 - Effet attendu limité : WAT généré plus petit et moins de locals à traiter lors de la validation/compilation WASM. Aucun gain d'exécution n'est revendiqué.
+
+## Addendum — état de OPT-002 au 2027-01-01
+
+Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est proposé dans la PR de resynchronisation [#1119](https://github.com/aziz-abouchi/heaven/pull/1119), HEAD documentaire contrôlé `9c0660c190e8d862a32f0afa12fdab8ecea5c9fb` (l'implémentation SCC est inchangée depuis `3525514495f47bfcc7b24f471ad80462c69cbed5`) :
+
+- construction d'adjacences avant/arrière à partir des appels terminaux éligibles ;
+- Kosaraju itératif, sans récursion native ;
+- ordre déterministe des symboles, des membres et des composantes ;
+- propagation des erreurs d'allocation ;
+- oracle de test Floyd-Warshall indépendant sur graphes générés, cas de cycles disjoints et chaîne acyclique de 1 024 sommets.
+
+**Statut épistémique : implémenté dans une PR draft ; CI exacte encore en cours au contrôle du 2027-01-01 ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
