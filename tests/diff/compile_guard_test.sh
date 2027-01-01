@@ -33,6 +33,11 @@ export FAKE_MODE=missing
 if diff_compile_backend TEST "$tmp/out" file "$fake" -o "$tmp/out"; then
     echo "FAIL: missing artifact accepted" >&2; exit 1
 else [[ "$?" -eq 3 ]]; fi
+export FAKE_MODE=empty
+if diff_compile_backend TEST "$tmp/out" file "$fake" -o "$tmp/out"; then
+    echo "FAIL: empty artifact accepted" >&2; exit 1
+else [[ "$?" -eq 3 ]]; fi
+[[ ! -e "$tmp/out" ]]
 export FAKE_MODE=sleep
 if diff_compile_backend TEST "$tmp/out" file "$fake" -o "$tmp/out"; then
     echo "FAIL: hung compiler accepted" >&2; exit 1
