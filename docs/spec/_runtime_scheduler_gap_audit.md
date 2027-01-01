@@ -160,7 +160,7 @@ Le journal du run `53066105940` sur le HEAD `350f08eaf25c2fa4f0d1d0575cffcfa1974
 - les deux tests de frontière QNAME (255 octets valides et 257 octets invalides) ne donnent pas les résultats attendus ;
 - le test `dns_mutated_qtype bytes` modifie l'octet 20 de `1` à `28`. Comme l'octet 19 vaut `0`, le QTYPE big-endian devient bien `28` ; cette mutation est cohérente et le parseur doit rejeter la question non-A.
 
-Le test QTYPE ne présente pas d'incohérence d'offset : ma première lecture de l'arithmétique était erronée et a été corrigée dans l'issue #1100. Les échecs du chemin nominal, les bornes QNAME et les rejets d'enregistrements restent à diagnostiquer séparément. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
+Le test QTYPE ne présente pas d'incohérence d'offset : l'octet 19 vaut zéro et la mutation de l'octet 20 à 28 devrait donner QTYPE 28. Or l'assertion qui relit les octets mutés échoue elle-même. Les tests négatifs utilisant `dns_mutate_byte` sont donc inconclusifs tant que le helper `poke_byte` → `string_of_bytes` → `peek_u16_be` n'est pas validé ; ils ne prouvent pas que le parseur accepte ces messages. En revanche, `dns_question_end`, `dns_question_end_safe` et le chemin nominal `dns_first_a_ip` échouent directement. L'issue #1100 suit cette séparation. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
 
 ## 11. Priorités de mesure : SCC MIR et scheduler (2027-01-01)
 
