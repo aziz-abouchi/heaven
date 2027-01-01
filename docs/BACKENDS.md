@@ -210,3 +210,60 @@ This requirement does not promise byte-for-byte recovery of arbitrary machine co
 ## 12. Référentiel actuel des backends
 
 La séparation normative entre MIR typée commune, IR de lowering, backend et profil d'hôte est définie dans [`docs/spec/_target_ir_host_profiles.md`](spec/_target_ir_host_profiles.md). Le backend JavaScript est indépendant du navigateur : `js-standalone` et `js-browser` sont deux profils distincts, auxquels s'ajoutent Node, Deno et Bun. Le backend WASM distingue freestanding, WASI Preview 1 et WASI Component Model. Les familles JVM et BEAM disposent chacune de leur propre IR de lowering (`JVMIR`, `BEAMIR`), sans revendiquer d'émetteur opérationnel. Les états d'implémentation doivent être vérifiés sur les sources et CI, jamais déduits de ce contrat.
+
+
+## 7. Audit des backends VM (2027-01-01)
+
+Cet audit distingue un backend de compilation d'une bibliothèque ou d'un
+runtime embarqué. Il porte sur l'arbre source de `main` au commit
+`3a07fb35ea632790d888ab72ef70379893e4bb18`.
+
+| Cible | État vérifié | Ce qui existe | Ce qui manque avant de la déclarer backend |
+|---|---|---|---|
+| JVM | Non implémenté | Spécification de lowering et recherche de capacités JDK | Émetteur classfile, vérificateur, linkage, ABI/interop, tests de parité et harness JVM |
+| BEAM | Non implémenté | Bibliothèque OTP partielle en Heaven et spécification d'interop | Émetteur BEAM/abstract code ou format compilable, mapping processus/exceptions, vérification, OTP integration tests |
+| JavaScript MIR | Non implémenté | Générateur historique d'expressions JS | MIR→JS complet, runtime/host ABI, source maps/provenance, parité et tests de sécurité |
+| WASM | Émetteur MIR→WAT présent | `mir_wat.zig`, `compile-wasm`, tests associés | Matrice complète des capacités et harness statistique par runtime/host |
+| QBE natif | Implémenté | MIR→QBE et campagne native | Élargir workloads, métriques et plateformes |
+
+### JVM et BEAM : ne pas confondre interopérabilité et compilation
+
+Aucun fichier backend JVM ou BEAM n'est présent dans `src/backend` à cet audit.
+Les documents `_jvm_beam_backends.md` et
+`_jvm_beam_capability_research.md` sont des spécifications/recherches, pas une
+preuve d'implémentation.
+
+Le profil JVM devra produire des class files vérifiables et séparer coût de
+compilation, vérification/linkage, démarrage JVM, warmup JIT et régime chaud.
+Le GC JVM doit être déclaré comme tel : il ne réalise pas les garanties QTT et
+ne peut pas être présenté comme un profil sans GC.
+
+Le profil BEAM devra produire des modules exécutables sur une version OTP/ERTS
+épinglée. Il devra mesurer séparément démarrage de la VM, création de processus,
+mailboxes, messages, GC par processus, supervision et distribution. Un acteur
+River/Heaven n'est pas automatiquement sémantiquement équivalent à un processus
+Erlang (notamment réception sélective, links, monitors et exits).
+
+### OTP Heaven et moteur logique Prolog
+
+`core/std/otp/*.hvn` fournit des abstractions/prototypes GenServer et
+supervision en Heaven pur. La spécification `docs/spec/_otp.md` qualifie
+explicitement cet ensemble de bibliothèque/prototype partiel, pas de runtime
+OTP intégré. Il faut donc tester les garanties de cycle de vie, crash/restart,
+liens, supervision et intégration au scheduler avant toute revendication
+d'équivalence OTP.
+
+`src/runtime/prolog.zig` est un moteur logique intégré au runtime Heaven,
+pas un backend de compilation Prolog externe et pas un backend JVM/BEAM.
+Ses capacités et limites doivent être évaluées dans une campagne logique
+distincte, avec tests d'unification, substitutions, backtracking et contraintes.
+
+Statuts normalisés à employer dans les tableaux et rapports :
+- **Non implémenté** : aucun chemin d'émission/exécution complet.
+- **Prototype** : code expérimental, contrat/parité incomplets.
+- **Implémenté, non validé** : chemin existant, mais tests de conformité manquants.
+- **Validé fonctionnellement** : tests de parité et de sécurité passants.
+- **Mesuré statistiquement** : campagne reproductible, données brutes et intervalles publiés.
+
+Une spécification, un nom de cible, une bibliothèque d'interop ou un test unitaire
+ne suffisent jamais à promouvoir une cible au statut de backend implémenté.

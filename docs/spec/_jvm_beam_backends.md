@@ -1,7 +1,7 @@
 # Backends JVM et BEAM : contrats et trajectoire
 
 **Date :** 2026-12-27  
-**Statut :** spécification d'architecture et plan d'audit. Aucun backend JVM ou BEAM n'est revendiqué comme implémenté par ce document.
+**Statut :** spécification d'architecture ; audit du dépôt au 2027-01-01 : aucun backend JVM ou BEAM n'est implémenté. Ce document ne constitue pas une preuve d'exécution.
 
 ## 1. Décision : une MIR Heaven commune
 
@@ -204,3 +204,32 @@ Une émission directe de bytecode/assembly BEAM ne pourra être introduite qu'av
 - une justification mesurée montrant l'avantage par rapport à la compilation via OTP.
 
 Le statut BCE doit distinguer une émission native directe d'une émission adaptée via le compilateur OTP. Les deux peuvent produire un artefact BEAM, mais leur chaîne de confiance, leurs dépendances et leur fidélité ne sont pas identiques.
+
+
+## 10. État de réalisation vérifié (2027-01-01)
+
+Audit du dépôt : aucun émetteur JVM (class files) ni BEAM (modules exécutables)
+n'est présent dans `src/backend`. Les travaux de ce document sont donc des
+spécifications et recherches, pas des backends en cours d'exécution.
+
+Les premières étapes doivent être des jalons vérifiables indépendamment :
+
+- JVM-0 : définir sous-ensemble MIR supporté, types/layouts, exceptions, effets,
+  ABI et version de classfile ; émettre un programme minimal et le passer au
+  vérificateur de la JVM.
+- JVM-1 : fonctions, branches, appels directs, valeurs numériques et strings ;
+  comparer les résultats à l'interpréteur et QBE.
+- JVM-2 : closures, allocations, capacités et FFI explicite ; documenter les
+  écarts de GC/QTT.
+- BEAM-0 : définir valeurs, termes, closures, erreurs et ABI de processus ;
+  produire un module minimal chargeable par une version OTP épinglée.
+- BEAM-1 : appels, branches, fonctions et messages ; vérifier les résultats
+  et le comportement sous charge.
+- BEAM-2 : processus, mailbox, liens/monitors et supervision, avec mapping
+  explicite vers River ; ne pas assimiler réception FIFO à réception sélective.
+- Chaque jalon exige des tests différentiels, tests de ressources/limites,
+  provenance MIR→artefact et mesures de compilation/démarrage/exécution.
+
+Les profils JVM et BEAM ne doivent être activés dans la campagne comparative
+qu'après validation fonctionnelle, sécurité, toolchain épinglée et harness
+reproductible. La présence d'un runtime externe sur le runner ne suffit pas.
