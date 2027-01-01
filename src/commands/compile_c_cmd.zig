@@ -409,3 +409,28 @@ test "direct C MIR builder validates root and lifted functions" {
         try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
     }
 }
+
+test "compile-c preserves an existing output when MIR-to-C is unavailable" {
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    try tmp.dir.writeFile(.{ .sub_path = "input.hvn", .data = "42\n" });
+    try tmp.dir.writeFile(.{ .sub_path = "output.c", .data = "sentinel: not C\n" });
+
+    const dir_path = try tmp.dir.realpathAlloc(allocator, ".");
+    defer allocator.free(dir_path);
+    const src_path = try std.fs.path.join(allocator, &.{ dir_path, "input.hvn" });
+    defer allocator.free(src_path);
+    const out_path = try std.fs.path.join(allocator, &.{ dir_path, "output.c" });
+    defer allocator.free(out_path);
+
+    try std.testing.expectError(
+        error.CBackendNotImplemented,
+        runCompileC(allocator, src_path, out_path),
+    );
+
+    const actual = try tmp.dir.readFileAlloc(allocator, "output.c", 64);
+    defer allocator.free(actual);
+    try std.testing.expectEqualStrings("sentinel: not C\n", actual);
+}
