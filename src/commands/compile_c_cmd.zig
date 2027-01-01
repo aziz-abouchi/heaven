@@ -215,17 +215,18 @@ pub fn runCompileC(allocator: std.mem.Allocator, src_path: []const u8, out_path:
     var mf = try buildMirFunctionFromStore(allocator, heaven.store, lowered_id);
     defer mf.deinit();
 
-    const qbe_ssa = try mir_qbe.emitQbe(allocator, &mf);
-    defer allocator.free(qbe_ssa);
-
-    const wat_src = try mir_wat.emitWat(allocator, &mf);
-    defer allocator.free(wat_src);
-
-    try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = qbe_ssa });
+    // Fail closed: this command promises a C artifact, but no MIR→C emitter
+    // exists yet. The former implementation wrote QBE IL to the requested
+    // output path, which could mislabel an artifact and feed it to a C toolchain.
+    // Keep MIR construction/validation above as a diagnostic gate, but never
+    // create or overwrite the requested output until a real C emitter is wired.
+    _ = mf;
+    _ = out_path;
     platform.debug.print(
-        "✓ MIR émis ({d} octets QBE, {d} octets WAT) -> {s}\n",
-        .{ qbe_ssa.len, wat_src.len, out_path },
+        "[compile-c] backend MIR→C indisponible : aucun fichier C n'a été écrit.\n",
+        .{},
     );
+    return error.CBackendNotImplemented;
 }
 test "infix juxtaposition precedence over caret and error sentinel" {
     const allocator = std.testing.allocator;
