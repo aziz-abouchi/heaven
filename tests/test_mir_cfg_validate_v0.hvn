@@ -35,3 +35,18 @@ test "MIR CFG V0: missing branch target":
   V.mir_cfg_valid (V.MirFn 0
     (V.BCons (V.Block 0 (V.Branch 1 9))
       (V.BCons (V.Block 1 V.Return) V.BNil))) == false
+
+test "MIR CFG V0: bounded exact capacity":
+  V.mir_cfg_valid_bounded 1 (V.MirFn 0 (V.BCons (V.Block 0 V.Return) V.BNil)) == true
+
+test "MIR CFG V0: bounded zero capacity rejects nonempty":
+  V.mir_cfg_valid_bounded 0 (V.MirFn 0 (V.BCons (V.Block 0 V.Return) V.BNil)) == false
+
+test "MIR CFG V0: bounded capacity rejects overflow":
+  V.mir_cfg_valid_bounded 1
+    (V.MirFn 0
+      (V.BCons (V.Block 0 (V.Jump 1))
+        (V.BCons (V.Block 1 V.Return) V.BNil))) == false
+
+test "MIR CFG V0: bounded empty graph remains invalid":
+  V.mir_cfg_valid_bounded 0 (V.MirFn 0 V.BNil) == false
