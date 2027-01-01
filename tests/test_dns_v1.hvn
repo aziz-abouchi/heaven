@@ -87,3 +87,4 @@ test "dns parser rejects non-four-byte A data": (D.dns_first_a_ip (dns_mutate_by
 test "dns parser rejects forward compression pointers": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 24 39)) == -1
 test "dns parser rejects compression pointers into label payload": (D.dns_first_a_ip (dns_mutate_byte (dns_mutate_byte (dns_fake 0) 23 192) 24 15)) == -1
 test "dns parser rejects mismatched transaction IDs": (D.dns_first_a_ip_for (dns_fake 0) 4661) == -1
+test "dns parser rejects reserved Z flag": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 3 192)) == -1
