@@ -88,5 +88,11 @@ test "dns parser rejects forward compression pointers": (D.dns_first_a_ip (dns_m
 test "dns parser rejects compression pointers into label payload": (D.dns_first_a_ip (dns_mutate_byte (dns_mutate_byte (dns_fake 0) 23 192) 24 15)) == -1
 test "dns parser rejects mismatched transaction IDs": (D.dns_first_a_ip_for (dns_fake 0) 4661) == -1
 test "dns parser rejects reserved Z flag": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 3 192)) == -1
+test "dns parser rejects response without QR": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 2 1)) == -1
+test "dns parser rejects nonzero opcode": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 2 137)) == -1
+test "dns parser rejects truncated response": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 2 131)) == -1
+test "dns parser rejects nonzero response code": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 3 129)) == -1
+test "dns parser rejects multiple questions": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 5 2)) == -1
+test "dns parser rejects zero answers": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 7 0)) == -1
 test "dns parser rejects answer owner pointing to a different suffix": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 24 14)) == -1
 test "dns parser rejects uncompressed answer owner in V1": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 23 1)) == -1
