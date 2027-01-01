@@ -41,6 +41,9 @@ dns_question_end_safe s =
           let question_end = (+ name_end 4) in
             if (> question_end len) then -1 else question_end
 
+-- Compatibility name retained for offline fixtures and callers.
+dns_question_end s = (dns_question_end_safe s)
+
 -- End of the answer owner name. Compression pointers must point backward
 -- into the already parsed question. Reserved label encodings are rejected.
 dns_answer_name_end_safe ptr off len question_end =
