@@ -400,3 +400,58 @@ Les tests ne doivent pas être inversés. Le correctif doit isoler le contrat de
 Les mesures de performance précédentes restent le seul baseline chiffré cité ici.
 Aucun gain de vitesse, d'allocations, de mémoire ou d'énergie n'est revendiqué
 par ces corrections de tests et de documentation.
+
+
+## Vérification complémentaire — contrats backend et sécurité compile-c
+
+### PR #1155 — contrat MIR→C
+
+Le HEAD `4921a6f47ea205fe9604d104b07431db4d2380b9` a passé le workflow CI
+`53214867502` : les trois jobs `build-and-test`, `vfs-manifest` et
+`static-contracts` sont terminés avec succès. Le job principal a notamment
+exécuté les tests unitaires, le différentiel interpréteur/QBE/Wasmtime, le
+fuzz smoke à 50 graines, les tests Hab, les contrôles de preuve et de trust
+base, le contrôle de fraîcheur documentaire et les tests navigateur Studio.
+
+Cette validation confirme que le contrat documentaire et son intégration
+n'introduisent pas de régression détectée par cette CI. Elle ne constitue
+toujours pas une implémentation du backend MIR→C : aucun code émetteur C
+n'est livré par cette PR.
+
+### PR #1156 — refus sûr du backend C absent
+
+Le HEAD `84022195acb67f8f1763cf4c1b37720c3f9db20d` a un workflow
+`53216191517` dont les jobs `static-contracts` et `vfs-manifest` sont
+réussis. Au dernier relevé, `build-and-test` était encore en cours, à
+l'étape de préparation/build native et WASM. Le résultat final n'est pas
+connu et ne doit pas être anticipé.
+
+Les tests ajoutés couvrent la préservation d'un fichier existant et le refus
+de créer une sortie lorsque MIR→C n'est pas disponible. Le comportement
+fail-closed reste requis jusqu'à l'implémentation réelle et validée du backend.
+
+### Conséquence pour la suite homogène
+
+Les contrôles CI de #1155 montrent que le socle courant exécute déjà des
+vérifications transversales de Heaven, Hab et Studio. Ils ne démontrent pas
+encore que River, Hab et Studio reposent sur une implémentation intégralement
+auto-hébergée. Les frontières de responsabilité restent :
+
+- Heaven : sémantique du langage, compilation, outils natifs, politiques de
+  capacités et contrats d'exécution ;
+- River : cycle de vie des tâches/acteurs, scheduling, supervision,
+  annulation, backpressure et transport ;
+- Hab : composition d'applications Web, rendu, réactivité et frontières
+  de sécurité Web ;
+- Studio : application Hab qui compose édition, build, tests, diagnostics,
+  preuves, débogage et observabilité.
+
+Les API communes doivent transporter des identités, versions, événements,
+résultats typés, capacités et budgets explicites. Elles ne doivent pas
+introduire un second runtime, une seconde autorité de ressources ou des
+formats concurrents. Cette frontière est une règle d'architecture cible,
+pas une déclaration d'implémentation complète.
+
+Aucune performance n'est revendiquée à partir de la réussite CI : les
+benchmarks de smoke ne remplacent pas une campagne A/B dédiée et ne
+fournissent pas de comparaison avant/après pour les changements de #1155.
