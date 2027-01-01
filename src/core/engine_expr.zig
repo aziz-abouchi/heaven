@@ -3957,7 +3957,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
         const n = platform.net.recvfromUdp(fd, &buf);
-        if (n < 0) return try store.unitLit();
+        // Do not collapse socket errors into an empty datagram: callers must
+        // be able to distinguish a failed receive from a successful zero-byte
+        // payload. The platform wrapper reports failures as a negative length.
+        if (n < 0) return error.NetworkError;
         const s_sym = try store.interner.intern(buf[0..@intCast(n)]);
         return try store.lit(.{ .str = s_sym });
     }
