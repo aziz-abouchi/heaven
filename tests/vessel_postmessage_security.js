@@ -25,6 +25,10 @@ assert.ok(ide.includes("data.type !== 'editor-eval'"));
 assert.ok(ide.includes('new TextEncoder().encode(data.code).length > 4096'));
 assert.ok(ide.includes("postTo('repl-frame', { type: 'eval', code: data.code })"));
 assert.ok(!repl.includes("case 'eval':"));
+const proofRequest = repl.slice(repl.indexOf("case 'proof_request':"), repl.indexOf("case 'proof_result':"));
+assert.ok(proofRequest.includes('Ignoring unauthenticated proof_request'));
+assert.ok(!proofRequest.includes('processInput('),
+  'unauthenticated BroadcastChannel proof requests must never execute REPL input');
 
 for (const [name, source] of [['repl', repl], ['ide', ide], ['editor', editor]]) {
   assert.doesNotMatch(source, /postMessage\([\s\S]{0,240}?,\s*['"]\*['"]\s*\)/,
