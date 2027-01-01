@@ -1,13 +1,12 @@
 import "lib/random.hvn" as R
-import "lib/std/result.hvn" as E
 
 -- The syscall-result helper is injectable, so edge cases do not depend on
 -- host entropy or probabilistic output comparisons.
-test "os_result accepts exact 8-byte sample": (E.result_is_ok (R.rand_os_result 8 42)) == true
-test "os_result preserves valid negative one": (E.result_is_ok (R.rand_os_result 8 -1)) == true
-test "os_result rejects short read": (E.result_is_ok (R.rand_os_result 7 0)) == false
-test "os_result rejects EINTR without retry": (E.result_is_ok (R.rand_os_result -4 0)) == false
-test "os_result rejects zero-byte read": (E.result_is_ok (R.rand_os_result 0 0)) == false
+test "os_result accepts exact 8-byte sample": (R.rand_os_result_is_ok (R.rand_os_result 8 42)) == true
+test "os_result preserves valid negative one": (R.rand_os_result_is_ok (R.rand_os_result 8 -1)) == true
+test "os_result rejects short read": (R.rand_os_result_is_ok (R.rand_os_result 7 0)) == false
+test "os_result rejects EINTR without retry": (R.rand_os_result_is_ok (R.rand_os_result -4 0)) == false
+test "os_result rejects zero-byte read": (R.rand_os_result_is_ok (R.rand_os_result 0 0)) == false
 
 a _ = R.rand_os_linux 0
-test "os_random returns explicit success": (E.result_is_ok (a 0)) == true
+test "os_random returns explicit success": (R.rand_os_result_is_ok (a 0)) == true
