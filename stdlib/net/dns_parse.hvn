@@ -1,11 +1,12 @@
--- stdlib/dns_v1.hvn -- DNS parser V1 (Heaven pur, sans reseau)
--- Parse une reponse DNS brute (string) : header + question + 1ere answer A.
+-- stdlib/dns_parse.hvn -- DNS response parser V1 (Heaven pur).
+-- Parse une reponse DNS brute : header, question, premiere reponse A.
+-- Les entrees malformees retournent -1. Aucune lecture n'est effectuee
+-- avant validation de la longueur disponible.
 -- Reference : RFC 1035 sections 4.1.1 et 4.1.4.
--- Note : dns_qname_end est recursif, ce qui marche depuis le fix
--- selfrecursion (commit 011d934, 2026-10-19).
 
--- ─── Helpers binaires (big-endian) ───
-import "stdlib/net/ip.hvn"
+import "stdlib/net/ip.hvn" as ip
+
+-- Helpers binaires big-endian. Les appelants valident les bornes.
 peek_u16_be ptr off =
   (+ (* (peek_byte ptr off) 256) (peek_byte ptr (+ off 1)))
 
@@ -15,33 +16,77 @@ peek_u32_be ptr off =
         (* (peek_byte ptr (+ off 2)) 256))
      (peek_byte ptr (+ off 3)))
 
--- ─── Header (12 bytes) ───
 dns_id s = (peek_u16_be (string_ptr s) 0)
 dns_flags s = (peek_u16_be (string_ptr s) 2)
 dns_qdcount s = (peek_u16_be (string_ptr s) 4)
 dns_ancount s = (peek_u16_be (string_ptr s) 6)
 
--- ─── Scan du QNAME : labels (len, len bytes), termine par 0 ───
--- Retourne l'offset juste apres le 0.
-dns_qname_end ptr off =
-  if (= (peek_byte ptr off) 0) then (+ off 1) else (dns_qname_end ptr (+ (+ off 1) (peek_byte ptr off)))
+-- Scan d'un QNAME non compressé, borné par len.
+-- Retourne -1 si un label ou son terminateur sort du message.
+dns_qname_end_bounded ptr off len =
+  if (>= off len) then -1 else
+    let label = (peek_byte ptr off) in
+      if (= label 0) then (+ off 1) else
+        if (> label 63) then -1 else
+          let next = (+ (+ off 1) label) in
+            if (> next len) then -1 else
+              (dns_qname_end_bounded ptr next len)
 
--- Offset fin de la question complete (qname + 4 bytes QTYPE+QCLASS).
-dns_question_end s =
-  (+ (dns_qname_end (string_ptr s) 12) 4)
+dns_question_end_safe s =
+  let len = (string_length s) in
+    if (< len 12) then -1 else
+      let name_end = (dns_qname_end_bounded (string_ptr s) 12 len) in
+        if (< name_end 0) then -1 else
+          let question_end = (+ name_end 4) in
+            if (> question_end len) then -1 else question_end
 
--- ─── 1ere answer A ───
--- NAME (2 bytes si compression 0xC0xx ; sinon label direct).
--- Puis TYPE(2) CLASS(2) TTL(4) RDLEN(2) RDATA(RDLEN).
--- On suppose TYPE=A (1), RDLEN=4.
-dns_answer_rdata_off s =
-  if (= (band (peek_byte (string_ptr s) (dns_question_end s)) 192) 192)
-  then (+ (dns_question_end s) 12)
-  else (+ (dns_qname_end (string_ptr s) (dns_question_end s)) 10)
+-- End of the answer owner name. Compression pointers must point backward
+-- into the already parsed question. Reserved label encodings are rejected.
+dns_answer_name_end_safe ptr off len question_end =
+  if (>= off len) then -1 else
+    let first = (peek_byte ptr off) in
+      if (= (band first 192) 192) then
+        if (>= (+ off 1) len) then -1 else
+          let target = (+ (* (band first 63) 256) (peek_byte ptr (+ off 1))) in
+            if (< target 12) then -1 else
+              if (>= target question_end) then -1 else (+ off 2)
+      else
+        if (> first 63) then -1 else
+          (dns_qname_end_bounded ptr off len)
 
--- IP de la 1ere answer A, en int (big-endian 32 bits).
+-- Offset RDATA de la premiere reponse, ou -1 si le RR est tronque.
+dns_answer_rdata_off_safe s question_end =
+  let ptr = (string_ptr s) in
+  let len = (string_length s) in
+  let owner_end = (dns_answer_name_end_safe ptr question_end len question_end) in
+    if (< owner_end 0) then -1 else
+      let rdata_off = (+ owner_end 10) in
+        if (> rdata_off len) then -1 else rdata_off
+
+-- Premiere reponse A/IN uniquement. -1 signifie message invalide,
+-- question non-A, premiere reponse non-A ou RDATA tronquee.
 dns_first_a_ip s =
-  (peek_u32_be (string_ptr s) (dns_answer_rdata_off s))
+  let len = (string_length s) in
+    if (< len 12) then -1 else
+      let ptr = (string_ptr s) in
+      let flags = (dns_flags s) in
+        if (!= (band flags 32768) 32768) then -1 else
+          if (!= (band flags 30720) 0) then -1 else
+            if (!= (band flags 512) 0) then -1 else
+              if (!= (band flags 15) 0) then -1 else
+                if (!= (dns_qdcount s) 1) then -1 else
+                  if (< (dns_ancount s) 1) then -1 else
+                    let question_end = (dns_question_end_safe s) in
+                      if (< question_end 0) then -1 else
+                        if (!= (peek_u16_be ptr (- question_end 4)) 1) then -1 else
+                          if (!= (peek_u16_be ptr (- question_end 2)) 1) then -1 else
+                            let rdata_off = (dns_answer_rdata_off_safe s question_end) in
+                              if (< rdata_off 0) then -1 else
+                                if (> (+ rdata_off 4) len) then -1 else
+                                  let rr_start = (- rdata_off 10) in
+                                    if (!= (peek_u16_be ptr rr_start) 1) then -1 else
+                                      if (!= (peek_u16_be ptr (+ rr_start 2)) 1) then -1 else
+                                        if (!= (peek_u16_be ptr (+ rr_start 8)) 4) then -1 else
+                                          (peek_u32_be ptr rdata_off)
 
--- ─── Conversion IP int -> "a.b.c.d" ───
--- int_to_string est un magic. Concat avec "." manuel.
+-- Conversion IP int -> "a.b.c.d" reste dans stdlib/net/ip.hvn.
