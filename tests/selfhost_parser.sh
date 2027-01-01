@@ -21,8 +21,6 @@ exprs_size ENil = 0
 exprs_size (ECons e r) = (+ (expr_size e) (exprs_size r))
 pres_size (POk e _) = (expr_size e)
 pres_size (PErr _) = (- 0 1)
-exprs_size ENil = 0
-exprs_size (ECons e r) = (+ (expr_size e) (exprs_size r))
 file_result_size (FileOk es) = (exprs_size es)
 file_result_size (FileErr _) = (- 0 1)
 HVN
