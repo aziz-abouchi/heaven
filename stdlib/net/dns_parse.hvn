@@ -61,9 +61,10 @@ dns_answer_name_end_safe ptr off len question_end =
       if (= (band first 192) 192) then
         if (>= (+ off 1) len) then -1 else
           let target = (+ (* (band first 63) 256) (peek_byte ptr (+ off 1))) in
-            if (< target 12) then -1 else
-              if (>= target (- question_end 4)) then -1 else
-                if (!(dns_qname_offset_is_label_boundary ptr 12 (- question_end 4) target)) then -1 else (+ off 2)
+            -- V1 intentionally accepts only a full-name pointer to QNAME
+            -- offset 12. A suffix pointer could name a different owner.
+            if (!= target 12) then -1 else
+              if (!(dns_qname_offset_is_label_boundary ptr 12 (- question_end 4) target)) then -1 else (+ off 2)
       else
         if (> first 63) then -1 else
           (dns_qname_end_bounded ptr off len 0)
