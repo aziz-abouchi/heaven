@@ -1,6 +1,6 @@
 # Zig-to-Heaven migration inventory
 
-**Snapshot:** 2027-01-01  
+**Snapshot:** 2027-01-02  
 **Baseline:** `main` at `ee18af4b13b62c59f4c98d8d7be8735bb8cca7da`  
 **Purpose:** identify implementation that can move to Heaven without weakening the trusted computing base, bootstrap reproducibility, or target portability.
 
@@ -121,12 +121,12 @@ succeed. PR #1136/#1138 improve evidence capture/validation, not execution speed
 
 | Slice | Heaven implementation | Zig/bootstrap still responsible for | Acceptance state |
 |---|---|---|---|
-| STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | CI failed: 2/11 new tests fail in `status_valid_document`; parity not established |
-| LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | Initial exact-head run failed 20 LSP tests; leading SP/HTAB parser fix committed as `ff2d02f0`; new CI run pending |
+| STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | New exact-head CI `53213546024` is in progress; Developer tooling passed. Four parser/accessor isolation tests were added in commit `1b50fd2`; no result yet for the failing validation cases and parity is not established |
+| LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | Exact-head CI `53212684015` failed 5 tests involving optional headers (`Content-Type`, `Content-Length-Extra`, body extraction and offset parsing). Core framing tests and unrelated suites pass. Extra-header validation remains unresolved; no protocol migration claim |
 | Math power preprocessing | PR #1147: `core/preprocess_power.hvn` | Zig implementation remains authoritative | CI failed: 8/9 tests; output parity not established |
-| Parenthesis checker | PR #1148: `tools/check-parens.hvn` | Python oracle and multi-file CLI remain active | Initial run exposed `ArityTooHigh` and `InvalidSyntax`. Commit `0a911675` packs scanner state in `ScanState` to reduce helper arity. The tooling-tests workflow passed on this head; the full CI run `53212967370` was still in progress at the inventory refresh. Differential parity and multi-file CLI remain unvalidated |
+| Parenthesis checker | PR #1148: `tools/check-parens.hvn` | Python oracle and multi-file CLI remain active | Commit `55b6b79e` fixes a follow-up syntax issue after the `ScanState` arity refactor. Developer tooling run `53213409879` passed; exact-head full CI `53213409880` is in progress with `vfs-manifest` and `static-contracts` passed. Scanner fixtures, differential parity and multi-file CLI remain unvalidated |
 | Self-hosted parser failure handling | PR #1149: `parse_file_checked` in `lib/heaven_parse.hvn`; `heaven_eval.run` now uses typed `RunOk` / `RunErr` | Legacy `parse_file` remains for compatibility and other direct callers must migrate | CI differential fails on malformed trailing token: interpreter diverges from QBE/WASM |
-| Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
+| Backend registry | PR #1150: `lib/backend/registry.hvn` and host-admission contract | Existing Zig emitters remain authoritative; registry is not a lowering implementation | Exact-head run `53213336473` was cancelled during `build-and-test`; `static-contracts` and `vfs-manifest` passed. Backend migration is not established |\n| Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
 
 The LSP slice is deliberately not labelled as a complete migration. The Heaven parser validates an already available buffer; the next gates are a Heaven-owned bounded stream buffer, typed transport/protocol outcomes, multi-frame dispatch, and differential tests against the native reader. No Zig source is removed until those gates pass.
 
