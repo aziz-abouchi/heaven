@@ -408,3 +408,9 @@ jv_as_str (JObj l) = ""
 jv_get (JVCons x rest) 0 = x
 jv_get (JVCons _ rest) n = (jv_get rest (- n 1))
 jv_get JVNil n = JNull
+
+-- Typed views for nested JSON values.
+jv_as_arr (JArr values) = values
+jv_as_arr _ = JVNil
+jv_as_obj (JObj fields) = fields
+jv_as_obj _ = JPNil
