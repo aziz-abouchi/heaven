@@ -347,3 +347,20 @@ coût, meilleure que `engine.reductions`).
   micro-architecture.
 - Analyse de la consommation du réseau et du disque.
 - Prédiction de pannes à partir de traces par apprentissage.
+
+
+## 11. État d'implémentation du modèle abstrait — audit source (2027-01-01)
+
+Lecture croisée de `src/core/mir/cost_model.zig` et `src/core/mir/interp.zig` sur la branche de travail :
+
+- Le compteur dynamique de l'interpréteur appelle bien `onInstr` pour chaque instruction exécutée, `onPhis` à l'entrée d'un bloc contenant des phis, `onTerminator` avant le traitement du terminator et `onCall` lors de l'entrée dans une fonction.
+- Le modèle T est volontairement unitaire : une instruction ordinaire, un phi et un terminator valent chacun 1. Les instructions `jump`, `branch` et `ret` sont à 0 dans `instrT` car elles sont comptées via `onTerminator`.
+- Un `extern_call` vaut également 1 dans T, mais son nombre est compté séparément dans `externs` ; le coût réel de l'externe est inconnu et n'est pas modélisé.
+- A compte les mots de 8 octets demandés par les instructions `alloc`, en cumul, sans soustraire les libérations et sans représenter le pic mémoire résident.
+- D représente la profondeur maximale de pile de trames observée. Ce n'est ni la taille en octets de pile native ni une mesure de RSS.
+
+**Conséquence importante :** ces compteurs sont des métriques d'exécution MIR abstraites utiles à l'analyse et à la comparaison du même modèle. Ils ne sont pas des nanosecondes, des octets physiques, une consommation énergétique, ni une preuve que QBE/WASM exécutent un coût équivalent. Ils ne suffisent donc pas à établir une supériorité FAST/GREEN face à C, Rust ou Zig.
+
+Avant de publier une borne, il faut encore vérifier la concordance sur le corpus différentiel, documenter l'effet du TCO et des appels externes, et séparer explicitement les mesures physiques (temps, RSS/pic, allocations réelles, énergie) des compteurs abstraits T/A/D. Les sources consultées confirment l'instrumentation de l'interpréteur ; elles ne démontrent pas à elles seules la concordance avec tous les backends.
+
+**Validation :** audit statique du code ; aucun build, test ou benchmark n'est déclaré exécuté dans cette mise à jour.
