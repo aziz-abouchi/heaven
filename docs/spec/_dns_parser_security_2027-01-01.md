@@ -36,8 +36,8 @@ utiliser l'API explicite.
 ## Tests
 
 La fixture valide conserve l'adresse attendue. Des cas négatifs couvrent
-l'en-tête trop court, un QNAME tronqué, une question non-A, une réponse
-non-A, une longueur RDATA incorrecte, un pointeur de compression vers l'avant, un pointeur vers l'intérieur d'un
+l'en-tête trop court, un QNAME tronqué, les limites de longueur wire de 255/257 octets, une
+question non-A, une réponse non-A, une longueur RDATA incorrecte, un pointeur de compression vers l'avant, un pointeur vers l'intérieur d'un
 label, le bit Z réservé et un identifiant de transaction incorrect.
 
 ## Limites de sécurité restantes
