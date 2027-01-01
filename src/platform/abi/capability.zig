@@ -169,8 +169,13 @@ pub const NetCap = struct {
     fn destinationWithin(candidate: []const u8, allowed: []const u8) bool {
         // IP and CIDR-like tokens are never interpreted as DNS suffixes.
         // Their current contract is exact equality under ASCII case folding.
-        if (isNetworkToken(candidate) or isNetworkToken(allowed))
+        if (isNetworkToken(candidate) or isNetworkToken(allowed)) {
+            // Network-shaped values are exact-match only, but "opaque" must
+            // not mean syntactically unchecked: downstream URL/IP parsers may
+            // interpret malformed strings differently.
+            if (!isValidNetworkToken(candidate) or !isValidNetworkToken(allowed)) return false;
             return std.ascii.eqlIgnoreCase(candidate, allowed);
+        }
 
         const candidate_name = withoutSingleTerminalDot(candidate) orelse return false;
         const allowed_name = withoutSingleTerminalDot(allowed) orelse return false;
@@ -219,8 +224,11 @@ pub const NetCap = struct {
             isIpv4Like(value);
     }
 
+    /// Network-shaped strings are classified separately from DNS names so
+    /// malformed IP/CIDR spellings cannot fall through as numeric DNS labels.
     fn isIpv4Like(value: []const u8) bool {
         var has_dot = false;
+        if (value.len == 0) return false;
         for (value) |byte| {
             if (byte == '.') {
                 has_dot = true;
@@ -229,6 +237,25 @@ pub const NetCap = struct {
             }
         }
         return has_dot;
+    }
+
+    /// Validate exact IP or CIDR token syntax without implementing prefix
+    /// containment. Invalid slash/colon forms are rejected, never opaque.
+    fn isValidNetworkToken(value: []const u8) bool {
+        if (std.mem.indexOfScalar(u8, value, '/')) |slash| {
+            if (slash == 0 or slash + 1 >= value.len) return false;
+            if (std.mem.indexOfScalar(u8, value[slash + 1 ..], '/') != null) return false;
+            const host = value[0..slash];
+            const prefix = std.fmt.parseInt(u8, value[slash + 1 ..], 10) catch return false;
+            if (std.net.Address.parseIp4(host, 0)) |_| return prefix <= 32 else |_| {}
+            if (std.net.Address.parseIp6(host, 0)) |_| return prefix <= 128 else |_| {}
+            return false;
+        }
+        if (std.mem.indexOfScalar(u8, value, ':') != null)
+            return if (std.net.Address.parseIp6(value, 0)) |_| true else |_| false;
+        if (isIpv4Like(value))
+            return if (std.net.Address.parseIp4(value, 0)) |_| true else |_| false;
+        return false;
     }
 
     pub fn restrict(
@@ -521,6 +548,27 @@ test "NetCap : CIDR et IPv6 restent en egalite exacte sans matching de prefixe" 
         @as(?NetCap, null),
         ipv6_cap.restrict(ProtocolSet.initFull(), &ipv6_other, .{ .min = 443, .max = 443 }),
     );
+}
+
+test "NetCap : rejette les tokens IP et CIDR mal formes" {
+    const allowed = [_][]const u8{"192.0.2.1"};
+    const cap = NetCap.root_full(&allowed);
+    const invalid = [_][]const u8{
+        "999.999.999.999",
+        "192.0.2.1/33",
+        "2001:db8::1/129",
+        "192.0.2.1/24/25",
+        "example.com/path",
+        "foo/bar",
+        "bad:token",
+    };
+    for (invalid) |token| {
+        const candidate = [_][]const u8{token};
+        try std.testing.expectEqual(
+            @as(?NetCap, null),
+            cap.restrict(ProtocolSet.initFull(), &candidate, .{ .min = 443, .max = 443 }),
+        );
+    }
 }
 
 test "NetCap : restrict traite IP et CIDR en egalite exacte seulement" {
