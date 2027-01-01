@@ -92,4 +92,4 @@ dns_first_a_ip_for s expected_id =
 
 -- Compatibility helper for offline fixtures only. Network callers should
 -- supply the transaction ID they generated through dns_first_a_ip_for.
-dns_first_a_ip s = (dns_first_a_ip_for s (dns_id s))
+dns_first_a_ip s = (dns_first_a_ip_for s 4660)
