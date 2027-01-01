@@ -206,27 +206,10 @@
         case 'work_steal_response':
           break;
         case 'proof_request':
-          console.log('🔍 Preuve distribuée reçue:', data.payload);
-          const parts = data.payload.split('|');
-          if (parts.length >= 3) {
-            const theorem = parts[1];
-            const method = parts[2];
-            const varName = parts[3] || 'n';
-            const cmd = `prove ${theorem} by ${method}` + (varName !== 'n' ? ` on ${varName}` : '');
-            lastResult = '';
-            processInput(cmd);
-            setTimeout(() => {
-              if (lastResult) {
-                swarmChannel.postMessage({
-                  type: 'proof_result',
-                  theorem: theorem,
-                  result: lastResult,
-                  timestamp: Date.now()
-                });
-                console.log('📤 Résultat de preuve renvoyé:', lastResult);
-              }
-            }, 500);
-          }
+          // Shared BroadcastChannel messages are unauthenticated. Never turn
+          // their payload into executable REPL input. Distributed proof
+          // requests must use an authenticated, bounded parent-owned bridge.
+          console.warn('[PROOF DIST] Ignoring unauthenticated proof_request');
           break;
         case 'proof_result':
           console.log('[PROOF DIST] Received proof_result:', data);
