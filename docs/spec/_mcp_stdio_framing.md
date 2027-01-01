@@ -19,6 +19,8 @@ set of lines can reject valid fragmented messages or lose message boundaries.
 - The JSON-RPC version must be exactly `2.0`.
 - A JSON-RPC message without an `id` is a notification and produces no response,
   including when its method is unknown.
+- The `notifications/initialized` method is accepted only as a notification;
+  attaching an ID is an invalid request.
 - A present request `id` must be a string or integer. `null`, booleans,
   fractional numbers, arrays, and objects are rejected as invalid request IDs.
 - Error responses preserve a valid request ID. Malformed JSON produces a
@@ -49,8 +51,7 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 Unit tests cover fragmented input across reads, multiple frames in one read,
 a final frame without LF at EOF, oversized complete and incomplete frames,
 partial stdout writes, a zero-length stdout write, invalid JSON-RPC versions,
-invalid request-ID types, unknown-method ID preservation, and parsed-invalid
-request error correlation. These tests
+invalid request-ID types, unknown-method ID preservation, parsed-invalid request error correlation, and rejection of IDs on notification-only methods. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
 
