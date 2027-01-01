@@ -83,15 +83,10 @@ profile_id JSNode = "js-node"
 profile_id JVMHost = "jvm-host"
 profile_id BEAMOTP = "beam-otp"
 
-profile_matches QBE NativeSysV = true
-profile_matches QBE NativeApple = true
-profile_matches WASM WasmFreestanding = true
-profile_matches WASM WasiPreview1 = true
--- JVM, BEAM, JavaScript and WASI Component are intentionally not admitted:
--- their host profiles exist as design identifiers, not executable MIR paths.
-profile_matches _ _ = false
-
--- Admission requires both a declared host/profile match and an actual MIR
--- emitter. Expression exporters cannot be selected as executable backends.
-backend_profile_allowed backend profile =
-  (backend_has_mir_emitter backend) && (profile_matches backend profile)
+-- Explicit allow-list: adding a profile or emitter elsewhere cannot
+-- accidentally authorize a new backend/host combination.
+backend_profile_allowed QBE NativeSysV = true
+backend_profile_allowed QBE NativeApple = true
+backend_profile_allowed WASM WasmFreestanding = true
+backend_profile_allowed WASM WasiPreview1 = true
+backend_profile_allowed _ _ = false
