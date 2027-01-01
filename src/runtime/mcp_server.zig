@@ -189,7 +189,18 @@ pub const McpServer = struct {
             return try self.callTool(id, tool_name.string, args);
         }
 
-        return error.UnknownMethod;
+        return try self.formatErrorResponse(id.?, -32601, "Method not found");
+    }
+
+    fn formatErrorResponse(self: *McpServer, id: std.json.Value, code: i64, message: []const u8) ![]const u8 {
+        var id_buf = std.ArrayListUnmanaged(u8){};
+        defer id_buf.deinit(self.allocator);
+        try writeJsonValue(id_buf.writer(self.allocator), id);
+        return try std.fmt.allocPrint(
+            self.allocator,
+            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{s}}}",
+            .{ code, message, id_buf.items },
+        );
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
@@ -857,6 +868,20 @@ test "MCP tools/call rejects non-object params without trapping" {
     }
 }
 
+
+test "MCP unknown method error preserves the request id" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+
+    const response = try server.handleMessage(
+        \\{"jsonrpc":"2.0","id":"req-unknown-7","method":"unknown/method"}
+    );
+    defer std.testing.allocator.free(response);
+    try std.testing.expectEqualStrings(
+        "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":\"req-unknown-7\"}",
+        response,
+    );
+}
 
 test "MCP JSON-RPC requires version 2.0 and valid request id types" {
     var server = McpServer.init(std.testing.allocator);
