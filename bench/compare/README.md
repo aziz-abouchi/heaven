@@ -48,9 +48,10 @@ python3 bench/compare/run.py --language Heaven --runs 101 --warmups 3 --seed 202
 python3 bench/compare/run.py --language Heaven --mir-const-fold --runs 101 --warmups 3 --seed 20270102 --output /tmp/heaven-mir-fold-on.json
 ```
 
-Le runner injecte `HEAVEN_MIR_CONST_FOLD=1` uniquement dans l'environnement
-du processus de compilation Heaven ; le binaire mesuré ne reçoit pas ce flag.
-Les autres langages ne reçoivent jamais cette variable. Le rapport enregistre
+Le runner construit un environnement dédié à la compilation Heaven : le profil
+ON injecte `HEAVEN_MIR_CONST_FOLD=1`, tandis que le profil OFF retire explicitement
+cette variable même si le shell appelant l'avait définie. Le binaire mesuré ne
+reçoit pas ce flag et les autres langages ne reçoivent jamais cette variable. Le rapport enregistre
 le profil choisi dans la méthode et sur chaque ligne Heaven. Ces deux campagnes
 sont une comparaison exploratoire séquentielle, pas un A/B apparié strict :
 répéter dans les deux ordres ou employer un hôte isolé avant toute conclusion.
