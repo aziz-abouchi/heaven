@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const base = process.env.HEAVEN_STUDIO_BASE_URL ?? 'http://127.0.0.1:18765';
 const browser = await chromium.launch({ headless: true });
@@ -186,6 +188,44 @@ try {
   await page.locator('a[href="/hab/docs"]').click();
   await page.waitForURL('**/hab/docs');
   assert.match(await page.locator('h1').innerText(), /HEAVEN DOCS/);
+
+  // Exercise the GitHub Pages scratch editor directly from its repository file.
+  await page.goto(pathToFileURL(resolve('src/vessel/public/studio.html')).href);
+  const scratch = page.locator('#source');
+  await scratch.fill('fn main = 1\nfn next = 2');
+  await scratch.evaluate(el => el.setSelectionRange(0, el.value.length));
+  await scratch.press('Tab');
+  assert.equal(await scratch.inputValue(), '  fn main = 1\n  fn next = 2', 'Tab must indent every selected line');
+  await scratch.press('Shift+Tab');
+  assert.equal(await scratch.inputValue(), 'fn main = 1\nfn next = 2', 'Shift+Tab must remove one indentation level from selected lines');
+
+  await page.evaluate(() => {
+    const original = File.prototype.arrayBuffer;
+    const pending = new Map();
+    File.prototype.arrayBuffer = function () {
+      const name = this.name;
+      return new Promise((resolve, reject) => pending.set(name, async () => {
+        try { resolve(await original.call(this)); } catch (error) { reject(error); }
+      }));
+    };
+    window.__scratchPendingImports = pending;
+    window.__scratchRestoreArrayBuffer = () => { File.prototype.arrayBuffer = original; };
+  });
+  await page.locator('#file').setInputFiles({ name: 'older.hvn', mimeType: 'text/plain', buffer: Buffer.from('fn older = 1') });
+  await page.waitForFunction(() => window.__scratchPendingImports?.has('older.hvn'));
+  await scratch.fill('fn edited while import pending = 3');
+  await page.evaluate(async () => window.__scratchPendingImports.get('older.hvn')());
+  assert.equal(await scratch.inputValue(), 'fn edited while import pending = 3', 'a pending import must not overwrite edits made after it started');
+  await page.evaluate(() => { window.__scratchRestoreArrayBuffer(); delete window.__scratchPendingImports; delete window.__scratchRestoreArrayBuffer; });
+
+  await scratch.fill('  fn main = 1');
+  await scratch.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
+  await scratch.press('Enter');
+  assert.equal(await scratch.inputValue(), '  fn main = 1\n  ', 'Enter must preserve the current line indentation');
+  await scratch.fill('fn main = 1\nfn next = 2');
+  await scratch.evaluate(el => el.setSelectionRange(0, 'fn main = 1\n'.length));
+  await scratch.press('Tab');
+  assert.equal(await scratch.inputValue(), '  fn main = 1\nfn next = 2', 'a selection ending at the next line start must not indent that next line');
 
   assert.deepEqual(pageErrors, [], 'Browser page must not raise uncaught JavaScript errors');
   process.stdout.write('Studio headless browser smoke: OK\n');
