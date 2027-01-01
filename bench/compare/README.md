@@ -271,6 +271,7 @@ costs. Never combine their samples into one "Heaven" row.
 | WASM Core/WAT (`compile-wasm`) | compile time, WAT/WASM size, validation, instantiation, execution, linear-memory peak | Émetteur MIR→WAT présent ; sous-ensemble partiel ; runner statistique dédié requis |
 | Interpréteur AST (`heaven run`) | parse/load, startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément |
 | Interpréteur MIR (`run-mir`) | lowering, interpreter startup, execution, allocations, RSS | Chemin opérationnel ; à mesurer séparément et différentiellement |
+| HVM/HBC bytecode VM | bytecode generation/size, load+verify, cold start, warm execution, fuel, CPU/RSS/allocations | Cible prévue dans `_heaven_vm_architecture.md` ; HBC/HVM R0 non implémentés, ne pas bench-er ni compter comme disponible |
 | JavaScript expression codegen (`expr_js`) | generation time, JS size, exactness and execution in named engine | Générateur Expr présent ; pas de backend MIR→JS complet établi |
 | Browser WASM / JS host | download, compile/instantiate, cold/warm, linear-memory/heap, browser version | Profil d'hôte à valider avec parité end-to-end ; ne pas le compter comme backend indépendant |
 
@@ -292,6 +293,7 @@ L'état des backends a été vérifié dans `docs/BACKENDS.md`,
   distincts après réalisation et validation de ce backend.
 - LLVM, JVMIR et BEAMIR : prospectifs/architecturaux, pas des émetteurs
   opérationnels revendiqués dans l'état vérifié.
+- HVM/HBC : une spécification de VM Heaven à registres SSA existe (`docs/spec/_heaven_vm_architecture.md`), mais le bytecode portable, son vérificateur et son interpréteur R0 ne sont pas livrés. Le MIR interpreter existant n'est pas cette VM. Le prérequis est le MIR typé et validé ; le JIT reste un palier ultérieur facultatif.
 
 La matrice doit afficher « non implémenté », « implémenté non benché »,
 « smoke validé » et « statistiquement mesuré » comme états distincts. Un nom
