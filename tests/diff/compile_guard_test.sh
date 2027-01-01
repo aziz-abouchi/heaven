@@ -14,6 +14,7 @@ case "${FAKE_MODE:-valid}" in
     sleep) sleep 5 ;;
     fail) exit 7 ;;
     missing) exit 0 ;;
+    empty) : > "$out"; chmod +x "$out" ;;
     valid) printf 'artifact\n' > "$out"; chmod +x "$out" ;;
     *) exit 9 ;;
 esac
@@ -41,4 +42,4 @@ DIFF_COMPILE_TIMEOUT=invalid
 if diff_compile_timeout_valid; then
     echo "FAIL: invalid timeout accepted" >&2; exit 1
 fi
-echo "OK: bounded compiler success, failure, missing artifact, timeout, and invalid budget"
+echo "OK: bounded compiler success, failure, missing/empty artifacts, timeout, and invalid budget"
