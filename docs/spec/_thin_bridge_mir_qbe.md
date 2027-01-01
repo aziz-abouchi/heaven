@@ -171,3 +171,12 @@ La revue de `compileIf` et de `compileWhile` révèle un cas non résolu : `comp
 La correction correcte nécessite de propager explicitement l'absence de continuation (par exemple un résultat de compilation avec état de flux, ou un terminator `unreachable` pris en charge de bout en bout). Aucun correctif partiel n'est appliqué ici : transformer ce chemin en `ret` serait sémantiquement faux, et supprimer le merge sans changer le contrat de `compileIf` laisserait des consommateurs avec un bloc invalide. Ajouter une régression exécutable après avoir défini ce contrat. État : **défaut identifié, correction ouverte, non validé par test**.
 
 Le test de `compilePow` a été renforcé pour inspecter précisément le phi correspondant au registre retourné et vérifier que son incoming initial vient du bloc final de l'opérande `if`, puis saute vers le bloc phi. Ce test n'a pas été exécuté.
+
+
+### Portabilité WASM — corrections en attente de CI (2027-01-01)
+
+Sur cette branche, les accès d'environnement de mir_lower, heaven_expr et import ont été migrés vers les API de plateforme (getenvFlagEnabled, getenvOwned, hasEnvVar) afin de supprimer les appels à l'ancienne API platform.getenv absente de la cible freestanding. Les valeurs copiées sont libérées dans leur portée.
+
+Les diagnostics du backend QBE passent désormais par platform.debug.print plutôt que std.debug.print, et le module QBE reçoit explicitement la dépendance platform. Les chemins de diagnostic de heaven_expr sont également placés dans une branche de compilation conditionnelle native.
+
+Ces modifications visent les erreurs WASM observées sur le HEAD précédent, mais ne sont pas validées : aucun workflow ni statut de contrôle n'est remonté pour le HEAD courant. Les erreurs std.Thread/std.posix du run précédent doivent être considérées comme non résolues jusqu'à une nouvelle compilation freestanding. Ne pas fusionner sur la base de cette intention de correction.
