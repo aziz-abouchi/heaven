@@ -677,9 +677,8 @@ pub fn validateSsaWithTypedMetadata(
 
 
 test "typed direct-call validator rejects argument arity mismatch" {
-    const std = @import("std");
     const expr_mod = @import("../expr.zig");
-    const allocator = std.testing.allocator;
+    const allocator = @import("std").testing.allocator;
     var store = expr_mod.Store.init(allocator);
     defer store.deinit();
 
@@ -707,7 +706,7 @@ test "typed direct-call validator rejects argument arity mismatch" {
         .blocks = .{ .items = @constCast(&blocks) },
     };
 
-    try std.testing.expectError(
+    try @import("std").testing.expectError(
         error.CallArgumentArityMismatch,
         validateTypedCallResults(function, &store),
     );
