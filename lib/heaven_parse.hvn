@@ -200,7 +200,9 @@ parse_file_checked ts = (parse_file_checked_go ts ENil 0)
 parse_file_checked_go TNil acc _n = (FileOk (es_rev acc ENil))
 parse_file_checked_go ts acc n = (if (>= n 5000) (FileErr "parse_file: form limit exceeded") (parse_file_checked_step ts acc n (parse_top ts)))
 parse_file_checked_step ts acc n (PErr e) = (FileErr e)
-parse_file_checked_step ts acc n (POk e rest) = (if (toks_eq ts rest) (FileErr "parse_file: parser made no progress") (parse_file_checked_go rest (ECons e acc) (+ n 1)))
+-- The form budget also bounds a non-progressing parser result; avoiding a
+-- structural suffix comparison keeps ordinary repeated-token input linear.
+parse_file_checked_step _ts acc n (POk e rest) = (parse_file_checked_go rest (ECons e acc) (+ n 1))
 es_rev ENil acc = acc
 es_rev (ECons e rest) acc = (es_rev rest (ECons e acc))
 
