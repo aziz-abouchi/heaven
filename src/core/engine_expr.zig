@@ -117,6 +117,7 @@ pub const EvalError = error{
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
+    PromptIdExhausted,
 };
 
 pub const FunctionClause = struct {
@@ -2408,7 +2409,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const body_fn = try evaluate(store, env, engine, args_snap[0], depth + 1);
 
         // Ouvrir un prompt et creer un token one-shot.
-        const my_prompt = try engine.prompts.push();
+        const my_prompt = engine.prompts.push() catch |err| switch (err) {
+            error.IdExhausted => return error.PromptIdExhausted,
+            error.OutOfMemory => return error.OutOfMemory,
+        };
         defer _ = engine.prompts.pop();
 
         const token = engine.next_capture_id;
@@ -2490,7 +2494,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // init_state evalue AVANT push, pour que la frontiere ne
         // soit visible qu'au body et au handler (pas a init_state).
         const init_state = try evaluate(store, env, engine, args_snap[2], depth + 1);
-        const my_prompt = try engine.prompts.push();
+        const my_prompt = engine.prompts.push() catch |err| switch (err) {
+            error.IdExhausted => return error.PromptIdExhausted,
+            error.OutOfMemory => return error.OutOfMemory,
+        };
         defer _ = engine.prompts.pop();
 
         var ctx = RecCtx{

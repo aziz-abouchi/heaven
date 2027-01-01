@@ -41,10 +41,15 @@ pub const PromptStack = struct {
     }
 
     /// Ouvre un prompt. Retourne son id unique.
+    /// L'identifiant 0 est réservé; après épuisement de l'espace u32,
+    /// aucun identifiant n'est recyclé et l'opération échoue explicitement.
+    /// L'état n'est modifié qu'après la réussite de l'allocation.
     pub fn push(self: *PromptStack) !Prompt {
         const id = self.next_id;
-        self.next_id += 1;
+        if (id == 0) return error.IdExhausted;
+
         try self.items.append(self.allocator, id);
+        self.next_id = if (id == std.math.maxInt(Prompt)) 0 else id + 1;
         return id;
     }
 
@@ -84,6 +89,20 @@ test "prompt stack: ids uniques monotones" {
     _ = ps.pop();
     const b = try ps.push();
     try std.testing.expect(b > a);
+}
+
+test "prompt stack: id exhaustion never recycles reserved zero" {
+    var ps = PromptStack.init(std.testing.allocator);
+    defer ps.deinit();
+
+    ps.next_id = std.math.maxInt(Prompt);
+    const last = try ps.push();
+    try std.testing.expectEqual(std.math.maxInt(Prompt), last);
+    try std.testing.expectEqual(@as(Prompt, 0), ps.next_id);
+
+    try std.testing.expectError(error.IdExhausted, ps.push());
+    try std.testing.expectEqual(@as(u32, 1), ps.depth());
+    try std.testing.expectEqual(last, ps.top().?);
 }
 
 test "prompt stack: top et depth" {
