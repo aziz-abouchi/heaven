@@ -21,7 +21,8 @@ lecture de champ correspondante :
   plafonnée à 255 octets et offsets contenus dans le message ;
 - QTYPE A et QCLASS IN dans la question ;
 - nom propriétaire de la première réponse, avec pointeur de compression
-  limité à une cible antérieure située dans le QNAME de la question ;
+  limité à une cible antérieure située dans le QNAME de la question et alignée
+  sur le début réel d'un label (jamais au milieu de ses octets) ;
 - TYPE A, CLASS IN, RDLENGTH égal à 4 et quatre octets de RDATA disponibles.
 
 Les entrées invalides retournent `-1`. L'API
@@ -34,8 +35,8 @@ utiliser l'API explicite.
 
 La fixture valide conserve l'adresse attendue. Des cas négatifs couvrent
 l'en-tête trop court, un QNAME tronqué, une question non-A, une réponse
-non-A, une longueur RDATA incorrecte, un pointeur de compression vers l'avant
-et un identifiant de transaction incorrect.
+non-A, une longueur RDATA incorrecte, un pointeur de compression vers l'avant, un pointeur vers l'intérieur d'un
+label et un identifiant de transaction incorrect.
 
 ## Limites de sécurité restantes
 
