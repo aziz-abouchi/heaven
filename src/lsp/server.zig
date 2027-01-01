@@ -79,6 +79,11 @@ fn headerBudgetAllowsNextByte(consumed: usize) bool {
     return consumed < MAX_LSP_HEADER_BYTES;
 }
 
+fn stripHeaderCarriageReturn(line: []const u8) ?[]const u8 {
+    if (line.len == 0 or line[line.len - 1] != '\r') return null;
+    return line[0 .. line.len - 1];
+}
+
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     var content_len: ?usize = null;
     var header_buf: [MAX_LSP_HEADER_LINE_BYTES]u8 = undefined;
@@ -95,7 +100,7 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
 
         if (byte[0] == '\n') {
             if (header_overflow) return null;
-            const line = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', ' ', '\t' });
+            const line = stripHeaderCarriageReturn(header_buf[0..hi]) orelse return null;
             if (line.len == 0) break;
 
             parseHeaderLine(line, &content_len) catch return null;
@@ -131,13 +136,19 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
 
 fn parseHeaderLine(line: []const u8, content_len: *?usize) error{MalformedHeader, DuplicateContentLength, InvalidContentLength, MessageTooLarge}!void {
     const colon = std.mem.indexOfScalar(u8, line, ':') orelse return error.MalformedHeader;
-    const name = std.mem.trim(u8, line[0..colon], &.{ ' ', '\t' });
+    const name = line[0..colon];
     if (name.len == 0) return error.MalformedHeader;
+    for (name) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f or ch == ':') return error.MalformedHeader;
+    }
     if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return;
 
     if (content_len.* != null) return error.DuplicateContentLength;
     const value = std.mem.trim(u8, line[colon + 1 ..], &.{ ' ', '\t' });
     if (value.len == 0) return error.InvalidContentLength;
+    for (value) |digit| {
+        if (digit < '0' or digit > '9') return error.InvalidContentLength;
+    }
     const parsed = std.fmt.parseInt(usize, value, 10) catch return error.InvalidContentLength;
     if (parsed == 0) return error.InvalidContentLength;
     if (parsed > MAX_LSP_MESSAGE_BYTES) return error.MessageTooLarge;
@@ -225,6 +236,12 @@ fn extractChar(json: []const u8) u32 {
     return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
 }
 
+test "LSP framing requires CRLF header line endings" {
+    try std.testing.expectEqualStrings("Content-Length: 1", stripHeaderCarriageReturn("Content-Length: 1\\r") orelse "");
+    try std.testing.expectEqualStrings("", stripHeaderCarriageReturn("\\r") orelse "not-empty");
+    try std.testing.expect(stripHeaderCarriageReturn("Content-Length: 1") == null);
+}
+
 test "LSP header budget accepts the last byte and rejects overflow" {
     try std.testing.expect(headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES - 1));
     try std.testing.expect(!headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES));
@@ -249,6 +266,8 @@ test "LSP Content-Length rejects malformed, empty, zero and non-decimal values" 
     try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length:", &content_len));
     try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: 0", &content_len));
     try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: -1", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: +1", &content_len));
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine("Content-Length : 1", &content_len));
     try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: nope", &content_len));
 }
 
