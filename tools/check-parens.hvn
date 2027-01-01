@@ -94,6 +94,6 @@ check_parens_file path =
   (let source (readFile path)
     (if (Common.file_readable source)
       then (check_parens_scan path source (ScanState 0 1 1 0 (ScanFlags false false false)))
-      else (seq (putsln (string_concat path ": erreur: fichier absent ou illisible")) false))))
+      else (seq (putsln (string_concat path ": erreur: fichier absent ou illisible")) false)))
 
 main = (if (check_parens_file (@argv 1)) then 0 else 1)
