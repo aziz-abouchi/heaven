@@ -79,11 +79,15 @@ def parse_allocation_stats(stderr):
 
 
 def build_environment(implementation, enable_mir_constant_fold):
-    """Return a build-only environment override for the opt-in MIR pass."""
-    if not enable_mir_constant_fold or implementation.get("language") != "Heaven":
+    """Return a deterministic build-only environment for the Heaven MIR pass."""
+    if implementation.get("language") != "Heaven":
         return None
     environment = os.environ.copy()
-    environment["HEAVEN_MIR_CONST_FOLD"] = "1"
+    if enable_mir_constant_fold:
+        environment["HEAVEN_MIR_CONST_FOLD"] = "1"
+    else:
+        # A caller's shell must not silently turn the baseline into the opt-in build.
+        environment.pop("HEAVEN_MIR_CONST_FOLD", None)
     return environment
 
 
