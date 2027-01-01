@@ -248,3 +248,31 @@ Comparer sur des sémantiques identiques : coût d'émission, temps de compilati
 ### Migration vers Heaven
 
 Le premier émetteur MIR-C peut être bootstrappé en Zig, mais son contrat, ses fixtures et son oracle différentiel doivent être conçus pour une réimplémentation Heaven. Le port Heaven devra être réellement invoqué par la commande de production derrière une option explicite, puis comparé octet-à-octet lorsque le format est déterministe et sémantiquement par exécution. Le bootstrap Zig ne sera retiré qu'après couverture et validation équivalentes.
+
+## Session 2027-01-02 — registre Heaven-native des cibles
+
+Le registre exécutable de classification est désormais défini dans
+`lib/backend/registry.hvn`, avec des tests dans
+`tests/test_backend_registry.hvn`. La spécification détaillée est
+`docs/spec/_backend_registry_v1.md`.
+
+Cette tranche ne change pas encore les émetteurs. Elle rend explicite
+la distinction suivante :
+
+- QBE et WASM/WAT possèdent un émetteur MIR Zig avec couverture partielle ;
+- C et JavaScript possèdent des exports depuis Expr, pas un backend MIR ;
+- x86-64, ARM64 et RISC-V sont des cibles d'assemblage QBE, pas des
+  émetteurs natifs Heaven distincts ;
+- LLVM est recherche/legacy ;
+- JVM et BEAM n'ont pas encore d'émetteur ;
+- LaTeX est un export non exécutable.
+
+Le registre refuse par défaut les couples backend/profil qui ne sont pas
+déclarés disponibles. Il ne valide pas les permissions effectives de
+l'hôte et ne prétend pas que chaque opcode MIR est couvert.
+
+**Migration réelle restante :** QBE et WASM doivent être réimplémentés
+en Heaven et comparés à leurs oracles Zig ; JSIR et les backends JVM/BEAM
+doivent ensuite être construits sur le contrat MIR commun. Aucun statut
+« implémenté » n'est attribué à ces émetteurs tant que le chemin de
+production, les artefacts et les tests différentiels ne sont pas établis.
