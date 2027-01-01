@@ -28,7 +28,7 @@ This inventory separates *language-owned policy and orchestration* from *host pr
 
 ### Batch 0 — immediately migratable tools
 
-1. Complete the existing Heaven STATUS generator migration (#1121) and prove exact output parity.
+1. Complete the current Heaven STATUS generator migration (#1145, successor to #1121) and prove exact output parity.
 2. Port `scripts/check_parens.py` to a Heaven CLI utility. It is small, deterministic, has no subprocess dependency, and exercises bounded file reads, string scanning, line/column diagnostics and exit codes.
 3. Extend the existing Heaven doctor only for checks supported by existing safe primitives. Keep process/environment checks in Python until a bounded, capability-scoped process API is implemented.
 4. Add a migration gate that compares Heaven output with the current bootstrap implementation on the same fixtures.
@@ -87,6 +87,7 @@ See also `docs/spec/_self_hosted_toolchain.md` and `docs/spec/_zig_independence_
 |---|---|---|---|
 | STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | Exact-head CI and generated-output parity pending |
 | LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | First parser migration slice; exact-head CI pending |
+| Self-hosted parser failure handling | PR #1149: `parse_file_checked` in `lib/heaven_parse.hvn`; `heaven_eval.run` now uses typed `RunOk` / `RunErr` | Legacy `parse_file` remains for compatibility and other direct callers must migrate | Implementation and negative-path differential tests added; exact-head CI pending |
 | Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
 
 The LSP slice is deliberately not labelled as a complete migration. The Heaven parser validates an already available buffer; the next gates are a Heaven-owned bounded stream buffer, typed transport/protocol outcomes, multi-frame dispatch, and differential tests against the native reader. No Zig source is removed until those gates pass.
