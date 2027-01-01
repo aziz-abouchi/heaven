@@ -167,7 +167,7 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 ## Addendum — état de OPT-002 au 2027-01-01
 
-Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est maintenant implémenté dans la PR [#1087](https://github.com/aziz-abouchi/heaven/pull/1087), sur le HEAD courant :
+Le remplacement de la fermeture dense par une découverte SCC sparse et itérative est proposé dans la PR de resynchronisation [#1119](https://github.com/aziz-abouchi/heaven/pull/1119), HEAD `3525514495f47bfcc7b24f471ad80462c69cbed5` :
 
 - construction d'adjacences avant/arrière à partir des appels terminaux éligibles ;
 - Kosaraju itératif, sans récursion native ;
@@ -175,4 +175,4 @@ Le remplacement de la fermeture dense par une découverte SCC sparse et itérati
 - propagation des erreurs d'allocation ;
 - oracle de test Floyd-Warshall indépendant sur graphes générés, cas de cycles disjoints et chaîne acyclique de 1 024 sommets.
 
-**Statut épistémique : implémenté dans une PR, validation CI complète verte sur le HEAD contrôlé ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
+**Statut épistémique : implémenté dans une PR draft ; CI exacte encore en cours au contrôle du 2027-01-01 ; non fusionné, non prouvé.** La complexité annoncée est O(B + V log V + E) en temps et O(V + E) en espace, où B désigne le nombre de blocs MIR inspectés. Aucun gain mesuré de temps de compilation ou de mémoire n'est encore revendiqué. La comparaison de performance doit mesurer séparément la construction du graphe, le calcul SCC, les allocations et la mémoire maximale sur des graphes creux et denses.
