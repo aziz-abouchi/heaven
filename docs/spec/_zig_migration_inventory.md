@@ -131,3 +131,20 @@ succeed. PR #1136/#1138 improve evidence capture/validation, not execution speed
 The LSP slice is deliberately not labelled as a complete migration. The Heaven parser validates an already available buffer; the next gates are a Heaven-owned bounded stream buffer, typed transport/protocol outcomes, multi-frame dispatch, and differential tests against the native reader. No Zig source is removed until those gates pass.
 
 The migration order remains incremental: port policy and deterministic semantics first, isolate host effects behind explicit capabilities, then switch the production entry point after differential parity. A source file written in Heaven is not sufficient evidence that the production execution path uses it.
+
+## CI evidence snapshot — 2027-01-02
+
+This snapshot records the exact pull-request heads inspected during the migration review. A green static-contract or VFS job is not equivalent to a passing compiler/test job.
+
+| PR | Exact head | CI run | Current evidence | Decision |
+|---|---|---:|---|---|
+| #1144 migration inventory | 03ca92862f04ce4e77503e1f6da2b9cacd300360 | 53213889429 | vfs-manifest and static-contracts passed; build-and-test was still running at inspection | Pending |
+| #1145 STATUS generator | 1b50fd215e21ac538cba823225ab13076ad7c8df | 53213546024 | vfs-manifest and static-contracts passed; build-and-test was still running at inspection | Pending |
+| #1146 LSP framing | c34a23346fc37f054251f02c2f1f690b23185db3 | 53213871774 | vfs-manifest and static-contracts passed; build-and-test was still running at inspection | Pending |
+| #1148 parenthesis checker | 55b6b79ef6005dee5c8c1f8a92378541c9d3ae16 | 53213409880 | Static/VFS passed, but build-and-test failed in the Heaven-native checker smoke step. The log shows InvalidSyntax followed by ExecutionFailed; expected diagnostics were not produced. | Not accepted |
+| #1149 fail-closed parser | dd26eafaac97b0eb5211aec84693b7ba7668016a | 53210362005 | Static/VFS passed, but the interpreter/QBE/WASM differential test failed: malformed source after a valid prefix produced a non-sentinel interpreter result while QBE and WASM returned -1. | Not accepted |
+| #1150 backend registry | 86f9ba4c5424eb2fe1142aff05d65401418dc1de | 53213336473 | vfs-manifest and static-contracts passed; build-and-test was still running at inspection | Pending |
+
+The #1148 failure is not evidence that the Python oracle is wrong or that the Heaven checker is equivalent. The Heaven CLI smoke test must first load and execute the .hvn source successfully. The #1149 mismatch must be fixed at the interpreter/parser semantic boundary; weakening the differential assertion would hide a real disagreement.
+
+These are time-of-inspection states, not final outcomes. Re-fetch the run associated with each exact head before changing an acceptance label. No PR listed as pending or not accepted should be merged on the basis of this snapshot.
