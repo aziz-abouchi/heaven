@@ -154,3 +154,36 @@ These are time-of-inspection states, not final outcomes. Re-fetch the run associ
 - #1148 advanced to `80433c9b6fdfef51173051b747880a2807ce99e4`. The scanner state now nests the three Boolean flags in a `ScanFlags` constructor, keeping the outer `ScanState` constructor to five fields. This is a bounded syntax/representation simplification in response to the failed Heaven-native smoke test; it is **not yet validated**. No workflow run was returned for this exact head at the time of this follow-up.
 - #1144 advanced to `1aabacf09dd618486721b7a631cdbf057698379c` to record the exact-head CI evidence above. Its CI run `53214041018` was in progress at inspection.
 - The earlier #1148 and #1149 failures remain the last completed test evidence for their respective earlier heads. Do not transfer those conclusions to a later head, and do not mark the later heads green without their own completed runs.
+
+## Backend migration reconnaissance — 2027-01-02
+
+Source inspection on the default branch confirms the first substantial compiler-backend migration boundary:
+
+| Source | Observed size | Public entry point | Current contract |
+|---|---:|---|---|
+| `src/backend/mir_qbe.zig` | 985 lines | `emitQbe(allocator, root)` and `emitQbeLoop(allocator, root, loop_count)` | Reads `MirFunction`, emits QBE IL, rejects unresolved user calls and unsupported externs. |
+| `src/backend/mir_wat.zig` | 570 lines | `emitWat(allocator, root)` and `emitWatLoop(allocator, root, loop_count)` | Reads `MirFunction`, lays out string data, emits WAT including control flow, calls, globals and phi stores. |
+
+These are not equivalent to the expression-only C/JavaScript exporters. They are the two production MIR emitters and are therefore the correct first targets for a real Heaven migration.
+
+### Porting sequence
+
+1. Define a Heaven-visible, immutable MIR read interface covering function definitions, blocks, instructions, terminators, register IDs, string pool and symbol resolution. Avoid exposing Zig container layouts as the permanent contract.
+2. Port a small deterministic QBE vertical slice: constants, integer arithmetic, register naming and a single return block. Keep the existing Zig emitter as the differential oracle.
+3. Add branch/phi lowering, calls, globals, strings, and explicit rejection paths in separate slices. Do not silently map unsupported MIR instructions to defaults.
+4. Route one existing production compilation command through the Heaven emitter behind an explicit feature gate. Compare generated QBE and execution results against Zig before making it the default.
+5. Repeat for WAT, then remove Zig emitter dependencies only after the Heaven implementation covers the production matrix and differential gates.
+
+### Allocation and performance constraints
+
+The inspected emitters return allocated byte buffers and construct temporary maps/tables for unresolved calls, function references, globals, tail-call pairs and string layout. These are candidate measurement points, not proof of waste. Before redesigning them, instrument allocation count/bytes, peak live bytes, output size and elapsed time on the same MIR corpus. Compare at least: current Zig emitter, Heaven emitter, and a bounded-writer/arena variant where semantics permit. Keep instrumentation outside timed regions.
+
+Do not port Zig's collection APIs mechanically. The Heaven implementation should first establish whether the MIR can be traversed without materializing duplicate function tables or temporary collections, and whether output can be emitted into a caller-owned bounded sink. Any sink must report capacity exhaustion explicitly and must not truncate an artifact.
+
+### Current evidence update
+
+- #1148 head `93cba618749730c6e78874a7501a221291eff7f4`: the Developer tooling workflow completed successfully. Its `tooling-tests` job ran 46 tests, all passing, including eight Python scanner oracle tests and file-size enforcement. The separate CI workflow for this exact head was queued at the time of inspection. Therefore the Python tooling tests are **tested**, while the Heaven-native checker and full CI remain **pending**.
+- #1145 STATUS CI `53213546024`, #1146 LSP CI `53213871774`, and #1150 backend-registry CI `53213336473` remained in progress at the time of inspection. Their static-contract and VFS jobs had passed; build-and-test had not completed.
+- #1149 exact head `dd26eafaac97b0eb5211aec84693b7ba7668016a` remains failed on the interpreter/QBE/WASM differential mismatch described above.
+
+All workflow states above are snapshots. Re-fetch exact-head runs before changing acceptance labels.
