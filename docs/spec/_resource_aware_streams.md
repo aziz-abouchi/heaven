@@ -41,14 +41,14 @@ Les noms similaires dans le dépôt ne désignent pas encore un même protocole 
 |---|---|---|
 | `core/stream.hvn` | `Stream a = Cons a (Stream a) | End`, avec `delay/force`, générateurs infinis et map/filter/take/drop | Flux purement fonctionnel et paresseux ; pas de demande asynchrone, annulation ni backpressure runtime |
 | `lib/std/stream.hvn` | `SNil/SCons` strict, map/filter/take sur une séquence finie | Utilitaire de séquence strict ; ne doit pas devenir un second noyau Stream |
-| `lib/std/channel.hvn` | Valeur persistante bornée avec une seule liste ; envoi en tête et retrait en tête | Prototype de capacité, pas un canal FIFO : l'ordre est LIFO et la valeur reçue n'est pas exposée par l'API actuelle |
+| `lib/std/channel.hvn` | File persistante bornée à deux listes (`front`/`rear`), réception `Result ChannelItem`, projections explicites de la valeur et du nouvel état | FIFO séquentiel implémenté ; tests d'ordre ajoutés, validation CI en attente. Inversion différée de `rear`, coût amorti O(1) sur une séquence linéaire d'opérations. Pas encore un canal asynchrone : pas de suspension, backpressure runtime, fermeture ni annulation |
 | `src/runtime/actor/mailbox.zig` | FIFO de payloads octets possédés, bornes en nombre et en octets, copie à l'envoi et transfert au receive | Mailbox runtime utile, mais séparée des processus Core et de la sémantique Heaven-native |
 
 Conséquences :
 
 - Conserver `core/stream.hvn` comme référence du flux purement fonctionnel paresseux pendant la convergence.
 - Classer `lib/std/stream.hvn` comme utilitaire de séquence fini historique ; ne pas lui ajouter un protocole concurrent.
-- Ne pas présenter `lib/std/channel.hvn` comme un canal de messages FIFO tant que l'API ne retourne pas explicitement le message et le nouvel état du canal, avec un test d'ordre.
+- `lib/std/channel.hvn` expose désormais le message et le nouvel état via `ChannelItem`, et teste l'ordre FIFO sur deux messages. Cela établit uniquement le contrat séquentiel de la file persistante ; cela ne fournit pas encore l'attente asynchrone, le réveil, la fermeture, l'annulation ni le backpressure runtime.
 - Le runtime doit unifier les protocoles derrière une abstraction typée et possédée ; les représentations `expr.Id`, payloads sérialisés et valeurs Heaven ne sont pas interchangeables sans contrat de durée de vie/transport.
 - Aucune de ces implémentations ne fournit aujourd'hui à elle seule le contrat `Item | Pending | End | Error` avec demande bornée et annulation.
 

@@ -1,14 +1,40 @@
--- lib/std/channel.hvn — Channel borné (type local L) 2026-11-06
+-- lib/std/channel.hvn — Channel borné FIFO (file persistante à deux listes)
 import "lib/std/result.hvn" as R
 
+-- front est consommé en tête ; rear reçoit les nouveaux messages en tête.
+-- L'inversion différée de rear préserve FIFO avec coût amorti O(1).
 data L = LNil | LCons Int L
-data Channel = Channel Int Int L
+data Channel = Channel Int Int L L
+data ChannelItem = ChannelItem Int Channel
 
-channel_mk n = (Channel n 0 LNil)
-channel_size (Channel _ n _) = n
-channel_is_full (Channel cap n _) = (= cap n)
-channel_is_empty (Channel _ n _) = (= n 0)
-channel_send (Channel cap n q) v = (if (= cap n) (R.Err "full") (R.Ok (Channel cap (+ n 1) (LCons v q))))
-channel_recv (Channel cap n q) = (if (= n 0) (R.Err "empty") (channel_recv2 cap n q))
-channel_recv2 cap n (LCons x rest) = (R.Ok (Channel cap (- n 1) rest))
-channel_recv2 cap n LNil = (R.Err "empty")
+channel_mk n = (Channel n 0 LNil LNil)
+channel_size (Channel _ n _ _) = n
+channel_is_full (Channel cap n _ _) = (= cap n)
+channel_is_empty (Channel _ n _ _) = (= n 0)
+
+channel_send (Channel cap n front rear) v =
+  (if (= cap n)
+    (R.Err "full")
+    (R.Ok (Channel cap (+ n 1) front (LCons v rear))))
+
+channel_reverse LNil acc = acc
+channel_reverse (LCons x rest) acc =
+  (channel_reverse rest (LCons x acc))
+
+channel_recv (Channel cap n front rear) =
+  (if (= n 0)
+    (R.Err "empty")
+    (channel_recv_front cap n front rear))
+
+channel_recv_front cap n (LCons x rest) rear =
+  (R.Ok (ChannelItem x (Channel cap (- n 1) rest rear)))
+channel_recv_front cap n LNil rear =
+  (channel_recv_reversed cap n (channel_reverse rear LNil))
+
+channel_recv_reversed cap n (LCons x rest) =
+  (R.Ok (ChannelItem x (Channel cap (- n 1) rest LNil)))
+channel_recv_reversed cap n LNil =
+  (R.Err "empty")
+
+channel_recv_value (ChannelItem value _) = value
+channel_recv_state (ChannelItem _ state) = state

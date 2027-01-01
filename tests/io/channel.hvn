@@ -1,4 +1,4 @@
--- tests/io/channel.hvn — Channel borné (2026-11-06)
+-- tests/io/channel.hvn — Channel borné FIFO
 import "lib/std/channel.hvn" as C
 import "lib/std/result.hvn" as R
 
@@ -6,6 +6,7 @@ ch0 = (C.channel_mk 2)
 test "mk_empty": (C.channel_is_empty ch0) == true
 test "mk_size": (C.channel_size ch0) == 0
 test "mk_not_full": (C.channel_is_full ch0) == false
+test "recv_empty": (R.result_is_ok (C.channel_recv ch0)) == false
 
 s1 = (R.result_unwrap (C.channel_send ch0 42))
 test "send_size": (C.channel_size s1) == 1
@@ -18,4 +19,26 @@ s3 = (C.channel_send s2 44)
 test "send_err": (R.result_is_ok s3) == false
 
 r1 = (R.result_unwrap (C.channel_recv s2))
-test "recv_size": (C.channel_size r1) == 1
+test "recv_first_value_fifo": (C.channel_recv_value r1) == 42
+r1_state = (C.channel_recv_state r1)
+test "recv_size": (C.channel_size r1_state) == 1
+
+r2 = (R.result_unwrap (C.channel_recv r1_state))
+test "recv_second_value_fifo": (C.channel_recv_value r2) == 43
+r2_state = (C.channel_recv_state r2)
+test "recv_last_empty": (C.channel_is_empty r2_state) == true
+test "recv_last_size": (C.channel_size r2_state) == 0
+
+-- Interleaving: enqueue while the front half still contains an older item.
+i0 = (C.channel_mk 3)
+i1 = (R.result_unwrap (C.channel_send i0 10))
+i2 = (R.result_unwrap (C.channel_send i1 20))
+i3 = (C.channel_recv i2)
+i3_item = (R.result_unwrap i3)
+i3_state = (C.channel_recv_state i3_item)
+i4 = (R.result_unwrap (C.channel_send i3_state 30))
+i5 = (R.result_unwrap (C.channel_recv i4))
+test "interleaved_second_before_third": (C.channel_recv_value i5) == 20
+i6 = (C.channel_recv_state i5)
+i7 = (R.result_unwrap (C.channel_recv i6))
+test "interleaved_third_last": (C.channel_recv_value i7) == 30
