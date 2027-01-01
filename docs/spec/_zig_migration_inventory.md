@@ -455,3 +455,70 @@ pas une déclaration d'implémentation complète.
 Aucune performance n'est revendiquée à partir de la réussite CI : les
 benchmarks de smoke ne remplacent pas une campagne A/B dédiée et ne
 fournissent pas de comparaison avant/après pour les changements de #1155.
+
+
+
+## Revue de suivi — 2027-01-02 (23:30 UTC)
+
+Cette section remplace les états précédents uniquement pour les HEAD et
+workflows explicitement vérifiés ci-dessous.
+
+| PR | HEAD exact | Workflow / observation | État |
+|---|---|---|---|
+| #1144 inventaire | `5e97438f580c740698c45c41f8ec729140a64aa7` | CI `53216551474` en cours | En attente |
+| #1145 STATUS | `1b50fd215e21ac538cba823225ab13076ad7c8df` | CI `53213546024` échouée ; 8/11 tests du module | Non accepté |
+| #1146 LSP framing | `317b1abe26484093cdb7db61b2f5cb338ac29832` | CI `53215679886` en cours ; les 34 tests LSP dédiés du job inspecté passent | Validation globale en attente |
+| #1147 preprocessing puissance | `1e73aa4d357bd00a33e155cd71d77eb1b27e6e25` | CI `53209394924` échouée ; 1/9 tests passe | Non accepté |
+| #1148 parenthesis checker | `2bcbce997e7d1ea4da78f4852811a798c6fa83e4` | CI `53215165953` échouée ; smoke test Heaven termine sur `InvalidSyntax` avant les fixtures | Non accepté |
+| #1149 fail-closed parser | `dd26eafaac97b0eb5211aec84693b7ba7668016a` | CI `53210362005` échouée sur le différentiel interpréteur/QBE/WASM | Non accepté |
+| #1153 profil A/B constant folding | `0ea8b88650a6da7ec6e0bfdf762e4e2a8456eaec` | Aucun workflow associé à ce HEAD | Brouillon, aucun résultat A/B |
+| #912 constant folding MIR | `b603c36ed494478f92e19e28c0c4eab10e48ceb1` | Ancien workflow `52784968919` vert | Toujours draft ; preuves sémantiques et A/B manquantes |
+
+### Diagnostic des échecs confirmés
+
+- **#1148** : le journal confirme que `heaven --run-tests tests` échoue
+  avec `InvalidSyntax` au lancement du programme Heaven. Les fixtures du
+  scanner ne sont pas atteintes. Le diagnostic précédent qui attribuait
+  probablement le problème aux formes `if` était une hypothèse, pas une
+  cause démontrée. La réduction syntaxique par bissection doit identifier la
+  première construction rejetée avant de modifier l'algorithme.
+- **#1145** : les trois défauts restent distincts : un document valide avec
+  une section non vide est rejeté, une liste de sections vide est acceptée,
+  et un JSON malformé lève `InvalidSyntax`. Le contrat du parseur JSON et
+  la gestion d'erreur doivent être corrigés ; aucune assertion ne doit être
+  inversée pour obtenir artificiellement le vert.
+- **#1147** : les cas sans exposant et déjà en notation préfixe échouent
+  également. Le problème porte donc sur le contrat de conservation et de
+  reconstruction de l'expression, pas seulement sur la reconnaissance de
+  `^`. Le portage n'est pas équivalent à la référence Zig.
+- **#1149** : le cas de parenthèse fermante surnuméraire donne une valeur
+  interprétée différente de QBE/WASM. Conserver le test différentiel et
+  localiser si l'écart vient du parseur, du résultat évalué ou de son
+  extraction ; ne pas assouplir le test.
+
+Quatre commentaires techniques ont été publiés dans les PR #1145, #1147,
+#1148 et #1149 pour consigner ces observations et les critères de correction.
+
+### Benchmarks : décision de campagne
+
+La campagne comparative #152 (101 échantillons) reste la référence
+reproductible actuellement connue : Heaven, C, C++, Rust, Zig, Go, Java et
+Node.js sont les huit implémentations mesurées. Les résultats disponibles
+restent défavorables à Heaven face aux meilleurs natifs sur les trois
+charges publiées. Pony, Carp, Haskell, Idris 2, Lys, Prolog/SWI-Prolog,
+Erlang/OTP, Elixir et Gleam sont des candidats non encore mesurés.
+
+Aucun commit des tranches listées ici n'est une optimisation runtime mesurée.
+La campagne A/B 101 échantillons ne doit démarrer qu'après une optimisation
+intégrée, validée sur son HEAD exact, avec un profil OFF/ON contrôlé et des
+résultats de correction identiques. La campagne 501 échantillons reste
+conditionnée au succès de ce premier A/B. Ne pas présenter les compteurs
+d'allocations du compilateur CLI comme des allocations du programme QBE
+exécuté ; ne pas présenter une mesure d'énergie indisponible comme zéro.
+
+### Conséquence
+
+Aucune PR de migration ci-dessus n'est prête à être fusionnée sur la seule
+base des jobs statiques. Les migrations restent incrémentales et les
+implémentations Zig/Python de référence restent actives jusqu'à parité
+différentielle, validation de sécurité et CI complète verte sur le HEAD exact.
