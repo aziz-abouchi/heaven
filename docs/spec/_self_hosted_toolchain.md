@@ -16,6 +16,7 @@ The paths below are the current implementation locations observed in the reposit
 | Environment doctor | `tools/heaven-doctor.py` | `tools/doctor.hvn` | JSON/text output and strict-mode tests pass; Python doctor removed |
 | Parser and formatter | `src/commands/parse.zig`, `src/commands/fmt.zig`, parser modules under `src/core` | `tools/parser.hvn`, `tools/formatter.hvn` | Golden tests and formatter idempotence pass using Heaven-built tools |
 | LSP and JSON-RPC | `src/commands/lsp_cmd.zig` and associated Zig modules | `tools/lsp/*.hvn` | Framing, cancellation, UTF-16 ranges and protocol tests pass without Zig LSP implementation |
+| Native LSP framing hardening | Draft PR #1140, head `a39db1a338ed7518b857d4a79ff1604e365e2f38` | Adds duplicate/malformed Content-Length rejection, a 16 MiB inbound limit and overlong-header rejection. CI is in progress; executable boundary tests for fragmentation, EOF, overflow, malformed headers and allocation failure remain required. This is hardening, not the Heaven migration. |
 | Compiler and backends | `src/compiler`, `src/kernel`, `src/backend`, `src/core` Zig modules | `compiler/*.hvn`, `kernel/*.hvn`, `backend/*.hvn` | Heaven compiler builds and validates its own compiler and supported targets |
 | Tests, fuzzing and differential validation | `tests/**`, Zig test modules, `tools/extract_book_tests.sh` | `tools/test/*.hvn`, `tools/fuzz/*.hvn` | Heaven runner executes unit, property, differential and fuzz suites reproducibly |
 | Proof inspection and trust reporting | `src/core/proof*.zig`, `src/kernel/*.zig`, CI scripts | `tools/proof/*.hvn` | Heaven tools preserve the distinction between tested, differentially validated, trusted and proved |
@@ -51,11 +52,11 @@ New Heaven-specific tooling must not introduce a permanent implementation in Zig
 
 ## Observed migration status (2027-01-01, refreshed)
 
-This is a dated repository snapshot. PR presence is not migration completion.
+This is a dated repository snapshot based on main `ee18af4b13b62c59f4c98d8d7be8735bb8cca7da`. PR presence is not migration completion.
 
 | Work item | Current observed state | Evidence and remaining gate |
 |---|---|---|
-| STATUS generator in Heaven | Draft PR #1121, head `eda87d554ae79fbf42974eede539b996d04b328b` | Heaven renderer, typed JSON views and IO entrypoint are proposed. CI keeps the Python `--check` as oracle, runs the Heaven generator, then requires a clean `docs/STATUS.md` diff. Static contracts and VFS passed; full build/test is still running. No parity claim until the exact-head step succeeds. |
+| STATUS generator in Heaven | Draft PR #1121, head `f49c0e7dd3f5910044017145a08ea632cc87ab10`; branch diverges from current main | The Python `--check` oracle passes, but the Heaven entrypoint still fails with `EvaluationFailed` in `status_main`, followed by `ExecutionFailed`. The observed CI run is attached to the older exact head and must be rerun after resynchronization. No parity or self-hosting claim. |
 | Earlier STATUS renderer work | PR #1006 and #1070 are historical migration steps | Do not count them as completed or as independent replacements. #1070 was superseded by #1121 after excluding unrelated Studio regressions and restoring the current MCP stdio gate. |
 | Heaven-native doctor inventory | Partial implementation exists in `tools/doctor.hvn` and `tools/doctor_common.hvn` | This does not yet replace the full Python environment/process checks. Presence checks are not functional parity. |
 | Zig compiler and core tooling | Still the bootstrap implementation | No complete self-hosted compiler replacement is established. |
