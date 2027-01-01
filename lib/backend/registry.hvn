@@ -85,8 +85,16 @@ profile_id BEAMOTP = "beam-otp"
 
 -- Explicit allow-list: adding a profile or emitter elsewhere cannot
 -- accidentally authorize a new backend/host combination.
-backend_profile_allowed QBE NativeSysV = true
-backend_profile_allowed QBE NativeApple = true
-backend_profile_allowed WASM WasmFreestanding = true
-backend_profile_allowed WASM WasiPreview1 = true
-backend_profile_allowed _ _ = false
+backend_profile_allowed QBE = backend_profile_qbe
+backend_profile_allowed WASM = backend_profile_wasm
+backend_profile_allowed _ = backend_profile_denied
+
+backend_profile_qbe NativeSysV = true
+backend_profile_qbe NativeApple = true
+backend_profile_qbe _ = false
+
+backend_profile_wasm WasmFreestanding = true
+backend_profile_wasm WasiPreview1 = true
+backend_profile_wasm _ = false
+
+backend_profile_denied _ = false
