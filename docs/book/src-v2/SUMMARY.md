@@ -30,7 +30,7 @@
 
 ## Partie III — Systèmes et runtime
 
-- [Chapitre 17 — Effets algébriques](17-effects.md) <!-- conflit numérotation, cf. note haut -->
+- [Chapitre 17 — Effets algébriques](17-effects.md)
 - [Chapitre 18 — Plusieurs handlers, un abandon](18-handlers.md)
 - [Chapitre 19 — Validation : accumuler les erreurs](19-errors.md)
 - [Chapitre 19b — Cinq outils de test, tous en Heaven pur](19b-tools.md)

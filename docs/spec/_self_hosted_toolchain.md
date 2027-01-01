@@ -47,3 +47,8 @@ A green test suite is evidence of tested behavior, not a proof of semantic corre
 ## Enforcement
 
 New Heaven-specific tooling must not introduce a permanent implementation in Zig, Python, shell or another language. A temporary bootstrap implementation must reference this ledger in its documentation or source comment and must have a concrete migration issue or milestone. CI should eventually reject new untracked tool implementations and verify that migrated entry points no longer depend on their bootstrap predecessors.
+
+
+## Current evidence snapshot — 2026-12-31
+
+On main `ea09b72edbc3051b9b36916aab6c371d2f2b9234`, Zig is still required for the native/WASM build and CI. The Z0 scanner records 286 tracked Zig files, 1,227 imports, 121 module aliases, 256 reachable sources, 29 not reached and 10 unresolved imports (all in the latter set). This is an inventory snapshot, not proof that the 29 files are dead. Five `src/vessel/` files remain; WASI/WASM entrypoints are still build roots. No Zig-free CI or Stage 0/1/2 fixed point has been demonstrated. See #992, #1010, #1019 and the current [Zig independence roadmap](_zig_independence_roadmap.md).

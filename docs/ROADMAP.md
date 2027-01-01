@@ -13,7 +13,7 @@ Ordre de livraison, à ne pas confondre avec l'ordre des sections historiques ci
 5. **Architecture d'exécution** : faire converger `run` vers MIR sans conserver durablement deux chemins concurrents (#1013).
 6. **Vérité documentaire et retrait VESSEL** : claims sourcés, livres/illustrations audités, migration des derniers contrôles VESSEL avant suppression (#1020, #1019, #990).
 
-**Preuve de référence** : main `da666712e31bb89c3db7a2c7c51379f087c9d281`, CI et déploiement des livres verts. La CI utilise toujours Zig ; les benchmarks disponibles sont des smoke tests, pas une preuve de supériorité FAST/GREEN.
+**Preuve de référence (instantané du 2026-12-31)** : main `ea09b72edbc3051b9b36916aab6c371d2f2b9234` (fusion de #1067 après contrôles verts sur son HEAD exact). Déploiement Book/WASM REPL (`53014753721`) et Developer tooling (`53014753699`) réussis ; CI principale `53014753744` encore en cours au relevé. La CI principale post-merge reste à confirmer. Zig reste requis. Le scanner Z0 compte 286 fichiers, 1 227 imports, 121 alias, 256 sources atteignables, 29 non atteignables et 10 imports non résolus (tous dans les sources non atteignables). `src/vessel/wasi_main.zig` et `wasm_entry.zig` restent des racines de build WASI/wasm32. La campagne #128 (101 processus par implémentation, 101 paires Fibonacci, outputs 101/101) montre Heaven plus lent que Zig sur les trois workloads ; Fibonacci : ratio apparié 1,8532× (IC95 % 1,8483–1,8564), sur un commit d'intégration PR #982 et non sur `main`. Aucun gain FAST/GREEN global n'est revendiqué. Les smoke tests à trois échantillons ne prouvent pas la supériorité FAST/GREEN ; les trois fixtures contrôlées restent plus lentes que Zig. Consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` pour les limites.
 
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
@@ -73,7 +73,7 @@ point fixe et par une CI QBE.
 | B2 | `heaven_eval.hvn` execute `core/test_suite.hvn` | suite complete passee par l'evaluateur Heaven |
 | B3 | MIR et emission QBE en Heaven (le plus gros) | sortie identique au backend Zig |
 | B4 | Point fixe : etape 0 (Zig) compile etape 1 (Heaven), qui se compile elle-meme | etape 1 = etape 2, byte-for-byte. **Jalon final**, pas tache isolee. |
-| B0 | Dump S-expression canonique via `heaven dump-sexpr <file>` | CLI restaurée sur le sous-ensemble d'expressions Core ; sortie atomique et rejets explicites. Déclarations et `--diag` restent hors périmètre ; smoke CI en attente. |
+| B0 | Dump S-expression canonique via `heaven dump-sexpr <file>` | CLI restaurée sur le sous-ensemble d'expressions Core ; sortie atomique et rejets explicites. Déclarations et `--diag` restent hors périmètre ; smoke CLI vert sur le commit de restauration `4aac44e` (run `51558260326`) et sur main `ac087f49` (run `52993566624`). |
 
 **Ordre total** : A1→A4 (3-5 sessions), B0→B4 (6-10 sessions avec B1=3-5).
 Volume **9-15 sessions**, plus que les 6-9 initialement annonces.

@@ -11,7 +11,7 @@
 
 ## 1. Le problème du bootstrap
 
-> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven.
+> **État vérifié au 2026-12-31.** Les trois fichiers cités totalisent 334 lignes physiques (15 + 223 + 96). Ce comptage décrit uniquement ces prototypes ; il ne constitue pas un jalon de self-hosting du compilateur. Zig reste requis pour construire et tester Heaven. Le scanner Z0 intégré par #1054/#1062/#1067 compte 286 fichiers Zig suivis, 1 227 imports, 121 alias, 256 sources atteignables, 29 non atteignables et 10 imports non résolus (tous dans les sources non atteignables). Les 29 ne sont pas du code mort ; les 10 imports sont à classer/résoudre (#1010). Cinq fichiers `src/vessel/` sont recensés ; `wasi_main.zig` et `wasm_entry.zig` sont encore des racines WASI/wasm32. Zig reste requis, Stage 0/1/2 n'est pas démontré.
 
 Un compilateur écrit dans son propre langage, c'est un cercle vicieux : qui
 compile le premier compilateur ? La réponse classique :
@@ -104,7 +104,7 @@ On confond souvent trois niveaux :
 |---|---|---|
 | **Interpréteur** | évalue un AST | ✅ `heaven_eval.hvn` (96 l.) |
 | **Compilateur** | AST → code exécutable | ❌ (Zig → QBE) |
-| **Selfhost** | parser+eval .hvn marchent, type-checker+bootstrap absents | ⚠️ ~40 % |
+| **Selfhost** | parser+eval .hvn partiels, type-checker et bootstrap absents | ⚠️ prototypes uniquement |
 
 Un interpréteur en Heaven est une **brique**. Il prouve que Heaven peut
 représenter et manipuler son propre AST. Il ne prouve **pas** que Heaven peut
@@ -124,9 +124,9 @@ Pour passer de 15 + 96 lignes à un vrai compilateur selfhosté, il faudrait :
 | Type-checker en Heaven | 2–3 sessions | absent |
 | Codegen QBE en Heaven | 3–5 sessions | absent |
 | Bootstrap (compiler le tout) | 1–2 sessions | absent |
-| **Total restant** | **~8 sessions** | **~40 %** |
+| **Total restant** | **non estimable de façon fiable** | **aucun pourcentage de complétude démontré** |
 
-**Conséquence honnête** : le selfhost de Heaven n'est pas « en cours ». C'est un
+**Conséquence honnête** : les estimations de sessions et le pourcentage historique (~40 %) ci-dessus ne sont pas des mesures de progression et sont retirés. Le selfhost de Heaven n'est pas « en cours ». C'est un
 **jalon futur** (roadmap dans `_roadmap_v2.md`), et les 15 + 96 lignes actuelles
 sont des **preuves de concept** — des briques qui existent pour valider que
 Heaven *peut* manipuler son AST, pas pour valider qu'il le fait.
@@ -193,9 +193,9 @@ quelque chose.
 
 ---
 
-## État B0 — 2026-12-24 (snapshot courant)
+## État B0 — relevé historique du 2026-12-24
 
-La commande `heaven dump-sexpr <file>` est rétablie dans `src/commands/dump_sexpr.zig` sur la branche de restauration.
+La commande `heaven dump-sexpr <file>` a été restaurée dans `src/commands/dump_sexpr.zig` par le commit `4aac44e` (#9).
 
 Périmètre du patch :
 - lecture de statements avec le splitter existant ;
@@ -205,6 +205,6 @@ Périmètre du patch :
 - rejet explicite des déclarations et des nœuds Core non pris en charge, avec fichier et numéro de statement ;
 - `--diag` refusé explicitement jusqu'à ce qu'un format diagnostic séparé soit implémenté.
 
-Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. La CI doit encore confirmer ce lot.
+Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. Le smoke CLI complet a passé la CI sur ce commit (run `51558260326`, succès, 2026-12-24). Le main actuel a également repassé l'étape « Canonical dump-sexpr CLI » dans la CI `52993566624`.
 
 **Ce snapshot ne ferme pas B0 à lui seul.** B0.2 (complétude sémantique) et B0.3 (diagnostic) restent distincts. Le dump actuel est un contrat d'interchange pour le sous-ensemble d'expressions Core représentables, pas un sérialiseur complet de modules Heaven.

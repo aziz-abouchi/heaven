@@ -150,3 +150,17 @@ A failed gate blocks the corresponding independence claim. Skipping a target or 
 5. Add a first Zig-absent CI probe only after a real non-Zig compiler artifact exists.
 
 The first milestone is not deleting build.zig. It is producing one end-to-end compiler path whose correctness can be compared and whose execution does not invoke Zig. Removing the bootstrap comes later.
+
+
+## 9. Current repository evidence — 2026-12-31
+
+Verified on main `ea09b72edbc3051b9b36916aab6c371d2f2b9234` (scanner artifact `18349664949`, run `53014753744`):
+
+- 286 tracked Zig source files, 1,227 import edges and 121 build-module aliases.
+- 256 sources reachable and 29 not reached by the static graph.
+- 10 unresolved imports, all from the 29 not-reached sources; none from the 256 reachable sources.
+- The 29 not-reached sources are **not dead-code candidates without human review**. The graph is a static approximation and does not authorize deletion.
+- Five files remain under `src/vessel/`; four are reachable and three are build roots. `src/vessel/wasi_main.zig` and `src/vessel/wasm_entry.zig` are selected for WASI/wasm32 builds. VESSEL is not removed.
+- Zig remains required by native/WASM builds and CI. No Stage 0 → Stage 1 → Stage 2 fixed point and no Zig-absent CI are demonstrated.
+
+The scanner's 10 unresolved imports are tracked in #1010. Z0 is still open; Z1–Z5 remain future migration gates. The counts are an inventory snapshot, not an independence claim.
