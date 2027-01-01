@@ -124,3 +124,27 @@ Les fichiers ont été relus sur `main` après l'audit initial. Les constats sui
 5. Le constat est statique : aucune propriété de concurrence, de préemption effective, de latence ou de débit n'est prouvée par cette relecture.
 
 **Statut** : sources reconfirmées sur `main` au moment de la lecture ; audit statique uniquement. Les call sites complets, la sérialisation runtime et les mesures restent à établir.
+
+
+## 8. Frontière UDP/DNS et entropie (relecture de `main`, 2027-01-01)
+
+La relecture de `lib/random.hvn`, `lib/syscall/linux_x86_64.hvn`, `stdlib/net/dns.hvn` et `stdlib/net/udp.hvn` révèle des limites de sécurité à traiter avant tout usage de DNS comme ancrage de confiance :
+
+- `rand_os_linux` alloue 8 octets, appelle `getrandom` via `raw_syscall 318`, ignore le nombre d'octets/erreur retourné, puis lit systématiquement les 8 octets. L'état du buffer n'est donc pas établi en cas d'échec ou de retour partiel. Ce helper ne doit pas être utilisé pour une décision de sécurité.
+- `dns_build_query` encode l'identifiant DNS constant 4660.
+- `udp_recvfrom` expose seulement le résultat reçu dans son wrapper Heaven ; aucune adresse source n'est exposée par cette signature.
+- La documentation des capabilities indique que les sockets UDP exposent encore des descripteurs OS bruts, sans table de handles Engine ni provenance par socket. Le timeout et la réception restent globaux.
+- Le chemin `dns_resolve_a_com` ne lie pas contractuellement l'adresse validée à une future connexion.
+
+Ces observations sont statiques. La source exacte de `@net_recvfrom` doit être retrouvée avant d'affirmer si la source du datagramme est totalement perdue au niveau natif ou seulement masquée par le wrapper. Le chantier est suivi par les issues #1096 et #1100.
+
+## 9. Mesures de performance et de frugalité : séparation des passes
+
+La relecture de `bench/compare/run.py` et `bench/compare/README.md` confirme que :
+
+- la campagne chronométrée standard n'active pas `HEAVEN_ALLOC_STATS` et ne parse pas sa sortie stderr ;
+- les métriques d'allocations restent donc `not_collected`, et les copies sémantiques `not_instrumented` ;
+- le compteur allocateur est process-level, limité à l'allocateur principal du CLI ; il ne remplace ni RSS ni les réservations OS, et n'attribue pas les allocations aux phases ;
+- le diagnostic allocateur doit rester une passe distincte des mesures temps/énergie pour éviter que les atomiques et la sortie stderr contaminent les temps.
+
+Pour les comparaisons SCC/QBE, les rapports doivent relier les deux passes via les mêmes hashes de source, workload, binaire, flags et environnement. Toute donnée absente conserve son état et sa raison ; elle n'est jamais convertie en zéro.
