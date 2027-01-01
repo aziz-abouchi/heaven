@@ -69,3 +69,38 @@ Aucun gain de performance ou de frugalité n'est revendiqué.
 
 **Qualification actuelle :** code ajouté, comportement attendu spécifié,
 exécution CI non encore observée. Ni « testé », ni « prouvé » à ce stade.
+
+
+## Contrat Zig de production observé (référence de portage)
+
+L'inspection de `src/core/mir/validate.zig` sur la branche principale confirme que le validateur existant dépasse largement V0. Il expose plusieurs passes distinctes :
+
+- `validate` : registre dans les bornes, définitions uniques, terminators absents des listes d'instructions, phi avant les instructions ordinaires, arêtes de phi issues de vrais prédécesseurs, absence de prédécesseur phi dupliqué et aucun fallthrough non résolu ;
+- `validateSsa` : reachability de tous les blocs, paramètres d'entrée explicites, disponibilité des valeurs, ordre des définitions dans un bloc, dominance inter-blocs et couverture exacte des prédécesseurs par les phi ;
+- `validateTypedMetadata` et `validateTypedSsaMetadata` : bornes et résolution des métadonnées logiques, cohérence des contrats phi et QTT ;
+- `validateTypedCallResults` : vérification partielle des arguments et résultats des appels directs à partir des signatures disponibles.
+
+Ces passes ne prouvent pas à elles seules la sûreté mémoire, la correction sémantique des transformations, les effets/capacités, ni la préservation QTT globale. Le port Heaven doit conserver ces frontières et ne pas fusionner les statuts de validation.
+
+### Point de performance à traiter avant remplacement
+
+La passe SSA actuelle alloue une matrice dense de taille B × B, puis itère jusqu'au point fixe en parcourant les prédécesseurs potentiels. Le coût mémoire est donc quadratique en nombre de blocs, et le coût de calcul peut atteindre un ordre cubique dans les graphes denses ou les cas de convergence défavorables. La recherche d'arêtes balaie aussi les blocs, car le CFG ne possède pas ici d'index de prédécesseurs dédié.
+
+Ce constat est une propriété du code observé, pas une mesure de temps. Avant optimisation, établir un benchmark de validation seul, par tailles et formes de CFG. Comparer au minimum :
+
+1. la matrice booléenne actuelle (oracle de comportement) ;
+2. une représentation bitset compacte avec prédécesseurs préconstruits ;
+3. un algorithme de dominance à complexité mieux bornée si les tailles mesurées le justifient.
+
+Le port Heaven devra éviter de reproduire automatiquement le coût de la structure Zig. L'interface de validation reste pure et explicite, mais l'indexation interne peut être compacte et bornée. Aucun algorithme alternatif ne sera déclaré plus rapide sans mesures reproductibles.
+
+### Ordre de portage Heaven
+
+1. Port exact de `validate` et de ses diagnostics, avec fixtures MIR sérialisées de façon typée et versionnée.
+2. Port de la reachability et des paramètres explicites.
+3. Port de dominance et des usages ordinaires / phi sur arêtes.
+4. Port séparé des métadonnées QTT et des contrats d'appels.
+5. Oracle différentiel Zig/Heaven sur MIR valides et invalides, puis fuzzing.
+6. Mode audit dans le compilateur avant toute bascule fail-closed.
+
+La représentation CFG V0 actuelle ne couvre que le premier fragment de la première étape. Elle n'est pas équivalente à `validate` Zig.
