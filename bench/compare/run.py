@@ -10,6 +10,7 @@ import math
 import os
 import platform
 import random
+import re
 import select
 import statistics
 import subprocess
@@ -22,15 +23,56 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 
-# Distinguish metrics not collected by this campaign from measured zero.
-# Heaven has a separate opt-in process allocator counter (HEAVEN_ALLOC_STATS),
-# but enabling it would perturb the timed run and its output is not yet parsed
-# into campaign samples. Semantic copy accounting remains unavailable.
+# Allocation counters are collected only in a separate, untimed diagnostic process.
+# They are not mixed with the standard timing samples.
+ALLOC_STATS_KEYS = (
+    "allocation_count", "allocated_bytes", "live_bytes",
+    "peak_live_bytes", "allocation_failures",
+)
+ALLOC_STATS_LINE = re.compile(r"^HEAVEN_ALLOC_STATS(?:\s+|$)")
 UNAVAILABLE_METRIC_REASONS = {
-    "allocation_count_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
-    "allocated_bytes_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
+    "allocation_count_reason": "not_collected: rerun with --allocation-diagnostics",
+    "allocated_bytes_reason": "not_collected: rerun with --allocation-diagnostics",
     "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
 }
+
+
+def parse_allocation_stats(stderr):
+    """Parse exactly one complete, trusted allocator summary line from stderr."""
+    lines = [line.strip() for line in (stderr or "").splitlines()
+             if ALLOC_STATS_LINE.match(line)]
+    if len(lines) != 1:
+        return {"status": "missing" if not lines else "ambiguous",
+                "reason": "expected exactly one HEAVEN_ALLOC_STATS line"}
+    fields = lines[0].split()
+    if not fields or fields[0] != "HEAVEN_ALLOC_STATS":
+        return {"status": "malformed", "reason": "invalid prefix"}
+    values = {}
+    for field in fields[1:]:
+        if field.count("=") != 1:
+            return {"status": "malformed", "reason": "invalid field syntax"}
+        key, value = field.split("=", 1)
+        if key in values or key not in (*ALLOC_STATS_KEYS, "copied_bytes"):
+            return {"status": "malformed", "reason": "duplicate or unknown field"}
+        values[key] = value
+    if set(values) != {*ALLOC_STATS_KEYS, "copied_bytes"}:
+        return {"status": "malformed", "reason": "missing required fields"}
+    parsed = {}
+    for key in ALLOC_STATS_KEYS:
+        value = values[key]
+        if not value.isascii() or not value.isdecimal():
+            return {"status": "malformed", "reason": f"invalid integer for {key}"}
+        parsed[key] = int(value)
+    if values["copied_bytes"] != "unavailable":
+        return {"status": "malformed", "reason": "copied_bytes must remain unavailable"}
+    parsed.update({
+        "status": "success",
+        "copied_bytes": None,
+        "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
+        "source": "HEAVEN_ALLOC_STATS",
+        "scope": "main_cli_allocator",
+    })
+    return parsed
 
 
 def git(*args):
@@ -184,8 +226,11 @@ def wait4_retry(pid, options):
             continue
 
 
-def run_measured(argv, timeout):
+def run_measured(argv, timeout, extra_env=None):
     """Measure one direct child; use wait4 rusage where the OS exposes it."""
+    child_env = os.environ.copy()
+    if extra_env:
+        child_env.update(extra_env)
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
@@ -203,7 +248,7 @@ def run_measured(argv, timeout):
                 os.chdir(ROOT)
                 os.dup2(out_file.fileno(), 1)
                 os.dup2(err_file.fileno(), 2)
-                os.execvpe(argv[0], argv, os.environ.copy())
+                os.execvpe(argv[0], argv, child_env)
             except BaseException as exc:
                 try:
                     os.write(2, (f"exec failed: {exc}\\n").encode("utf-8", "replace"))
@@ -307,7 +352,7 @@ def run_measured(argv, timeout):
     # Portable fallback: retain wall-time and output validation, but do not
     # invent per-child CPU/RSS attribution when the platform lacks wait4.
     try:
-        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
+        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file, env=child_env)
     except OSError as exc:
         out_file.close()
         err_file.close()
@@ -588,6 +633,8 @@ def main():
                         help="Bootstrap resamples for the median confidence interval")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
+    parser.add_argument("--allocation-diagnostics", action="store_true",
+                        help="Run one separate untimed HEAVEN_ALLOC_STATS diagnostic for each Heaven workload")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--require-clean-tree", action="store_true",
@@ -636,11 +683,12 @@ def main():
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
+            "allocation_diagnostics": ("one additional untimed Heaven process per workload; allocator counters are not timing samples" if args.allocation_diagnostics else "disabled; use --allocation-diagnostics for separate Heaven allocator counters"),
             "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
                            "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
                            "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
+            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; allocation counters cover only Heaven main CLI allocator and are collected in a separate untimed run; semantic copied bytes remain unavailable",
         },
         "workloads": [],
     }
@@ -774,6 +822,23 @@ def main():
         for row in built_rows:
             if row.get("status") not in ("built", "invalid_result"):
                 continue
+            allocation_diagnostic = None
+            if args.allocation_diagnostics and row.get("language") == "Heaven":
+                diagnostic = run_measured(
+                    row["run_command"], args.timeout,
+                    extra_env={"HEAVEN_ALLOC_STATS": "1"},
+                )
+                if diagnostic.get("status") != "success" or observed_output(diagnostic) != normalize_output(workload["expected_stdout"]):
+                    allocation_diagnostic = {
+                        "status": "failed",
+                        "reason": "diagnostic process failed or produced unexpected stdout",
+                        "process_status": diagnostic.get("status"),
+                    }
+                else:
+                    allocation_diagnostic = parse_allocation_stats(diagnostic.get("stderr"))
+                allocation_diagnostic["timing_included"] = False
+                allocation_diagnostic["process_wall_seconds"] = diagnostic.get("wall_seconds")
+                row["allocation_diagnostics"] = allocation_diagnostic
             walls = [x.get("wall_seconds") for x in row.get("runs", []) if x.get("output_matches")]
             cpus = [x.get("cpu_seconds") for x in row.get("runs", []) if x.get("output_matches")]
             rss = [x.get("rss_peak_kib") for x in row.get("runs", []) if x.get("output_matches")]
@@ -800,9 +865,15 @@ def main():
                 "rss_available": any(v is not None for v in rss),
                 "energy_available": any(v is not None for v in energy),
                 "status": row["status"] if row["status"] != "built" else "success",
-                "allocation_count": None, "allocated_bytes": None,
+                "allocation_count": (allocation_diagnostic or {}).get("allocation_count"),
+                "allocated_bytes": (allocation_diagnostic or {}).get("allocated_bytes"),
+                "allocation_live_bytes": (allocation_diagnostic or {}).get("live_bytes"),
+                "allocation_peak_live_bytes": (allocation_diagnostic or {}).get("peak_live_bytes"),
+                "allocation_failures": (allocation_diagnostic or {}).get("allocation_failures"),
                 "copied_bytes": None,
-                **UNAVAILABLE_METRIC_REASONS,
+                "allocation_count_reason": None if (allocation_diagnostic or {}).get("status") == "success" else UNAVAILABLE_METRIC_REASONS["allocation_count_reason"],
+                "allocated_bytes_reason": None if (allocation_diagnostic or {}).get("status") == "success" else UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"],
+                "copied_bytes_reason": UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"],
             })
         for temp_dir in temp_dirs:
             temp_dir.cleanup()
@@ -854,6 +925,7 @@ def main():
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available",
+        "allocation_count", "allocated_bytes", "allocation_live_bytes", "allocation_peak_live_bytes", "allocation_failures",
         "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason",
         "pareto_axes", "pareto_dominated",
         "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
