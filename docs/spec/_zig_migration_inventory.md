@@ -121,9 +121,11 @@ succeed. PR #1136/#1138 improve evidence capture/validation, not execution speed
 
 | Slice | Heaven implementation | Zig/bootstrap still responsible for | Acceptance state |
 |---|---|---|---|
-| STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | Exact-head CI and generated-output parity pending |
-| LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | First parser migration slice; exact-head CI pending |
-| Self-hosted parser failure handling | PR #1149: `parse_file_checked` in `lib/heaven_parse.hvn`; `heaven_eval.run` now uses typed `RunOk` / `RunErr` | Legacy `parse_file` remains for compatibility and other direct callers must migrate | Implementation and negative-path differential tests added; exact-head CI pending |
+| STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | CI failed: 2/11 new tests fail in `status_valid_document`; parity not established |
+| LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | Initial exact-head run failed 20 LSP tests; leading SP/HTAB parser fix committed as `ff2d02f0`; new CI run pending |
+| Math power preprocessing | PR #1147: `core/preprocess_power.hvn` | Zig implementation remains authoritative | CI failed: 8/9 tests; output parity not established |
+| Parenthesis checker | PR #1148: `tools/check-parens.hvn` | Python oracle and multi-file CLI remain active | CI failed with `ArityTooHigh` and `InvalidSyntax`; scanner state must be refactored before parity testing |
+| Self-hosted parser failure handling | PR #1149: `parse_file_checked` in `lib/heaven_parse.hvn`; `heaven_eval.run` now uses typed `RunOk` / `RunErr` | Legacy `parse_file` remains for compatibility and other direct callers must migrate | CI differential fails on malformed trailing token: interpreter diverges from QBE/WASM |
 | Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
 
 The LSP slice is deliberately not labelled as a complete migration. The Heaven parser validates an already available buffer; the next gates are a Heaven-owned bounded stream buffer, typed transport/protocol outcomes, multi-frame dispatch, and differential tests against the native reader. No Zig source is removed until those gates pass.
