@@ -123,24 +123,70 @@ pub const ProofCore = struct {
 
     /// Une expression est close si elle ne contient aucun symbole libre.
     /// Conservateur : .sym → false (pas d'analyse de portée des bind).
-    /// Convention span_a : pour .apply, span_a[0] est le func_id —
-    /// les arguments réels sont span_a[1..]. La tête (payload) est un
-    /// opérateur/fonction, pas une variable libre à vérifier.
+    /// Store invariant .apply : payload = function Id and span_a =
+    /// [payload, arg0, arg1, ...]. Both representations are validated.
+    /// Symbolic function heads are resolved by evaluate(); holes/evars and
+    /// malformed references are rejected before evaluation.
     /// NOTE-AUX : bind porte sa valeur dans aux — si aux est un Id
     /// d'expression, l'ajouter au parcours (à confirmer selon l'encodage).
+    fn validSpan(store: *const Store, span: expr.Span) bool {
+        const start: usize = span.start;
+        const len: usize = span.len;
+        return start <= store.pool.items.len and len <= store.pool.items.len - start;
+    }
+
     fn exprIsClosed(store: *const Store, id: expr.Id) bool {
+        // Treat corrupt references as an open/invalid expression rather than
+        // letting Store.get panic while checking a proof candidate.
+        if (id >= store.nodes.items.len) return false;
         const node = store.get(id);
         return switch (node.tag) {
-            .lit, .hole => true,
-            .sym => false,
+            .lit => node.aux < store.lits.items.len and
+                validSpan(store, node.span_a) and validSpan(store, node.span_b),
+            // An unresolved hole is an outstanding proof obligation, never
+            // a closed expression eligible for evaluation-based proof.
+            .hole, .sym, .evar => false,
             .apply => blk: {
+                // Store invariant: payload is the function Id and span_a is
+                // [payload, arg0, arg1, ...]. Validate both representations
+                // before slicing or allowing evaluate() to consume the node.
+                if (node.payload >= store.nodes.items.len) break :blk false;
+                if (!validSpan(store, node.span_a)) break :blk false;
                 const all = node.span_a.slice(store.pool.items);
-                for (all[1..]) |arg| { // [0] = func_id (convention)
+                if (all.len == 0 or all[0] != node.payload) break :blk false;
+
+                // A hole/evar cannot be used as an executable function head.
+                // A symbolic head is resolved by evaluate() against builtins,
+                // the function registry, and the environment.
+                const head = store.get(node.payload);
+                switch (head.tag) {
+                    .hole, .evar => break :blk false,
+                    .sym => {
+                        if (head.payload >= store.interner.list.items.len) break :blk false;
+                    },
+                    else => {
+                        if (!exprIsClosed(store, node.payload)) break :blk false;
+                    },
+                }
+                for (all[1..]) |arg| {
                     if (!exprIsClosed(store, arg)) break :blk false;
                 }
                 break :blk true;
             },
-            .bind, .lambda, .relation => blk: {
+            .bind => blk: {
+                // Core layout: payload = interned name, aux = 0,
+                // span_a = [value, body], span_b = EMPTY.
+                if (node.payload >= store.interner.list.items.len or node.aux != 0) break :blk false;
+                if (!validSpan(store, node.span_a) or node.span_a.len != 2) break :blk false;
+                if (!validSpan(store, node.span_b) or node.span_b.len != 0) break :blk false;
+                for (node.span_a.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                break :blk true;
+            },
+            .lambda => blk: {
+                if (node.payload != 0 and node.payload >= store.interner.list.items.len) break :blk false;
+                if (!validSpan(store, node.span_a) or !validSpan(store, node.span_b)) break :blk false;
                 for (node.span_a.slice(store.pool.items)) |child| {
                     if (!exprIsClosed(store, child)) break :blk false;
                 }
@@ -149,7 +195,20 @@ pub const ProofCore = struct {
                 }
                 break :blk true;
             },
-            else => true,
+            .relation => blk: {
+                if (node.payload >= store.interner.list.items.len) break :blk false;
+                if (!validSpan(store, node.span_a) or !validSpan(store, node.span_b)) break :blk false;
+                for (node.span_a.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                for (node.span_b.slice(store.pool.items)) |child| {
+                    if (!exprIsClosed(store, child)) break :blk false;
+                }
+                break :blk true;
+            },
+            // Unknown, extension, and not-yet-lowered tags are not
+            // accepted as closed until their binding/semantic rules exist.
+            else => false,
         };
     }
 
@@ -605,4 +664,89 @@ test "ProofCore.theorem libère les allocations partielles après OOM" {
         try std.testing.expectEqual(@as(usize, 0), core.theorems.count());
         core.deinit();
     }
+}
+
+
+test "proof evaluation closure rejects holes and unsupported nodes" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const hole_id = try store.hole(0);
+    const universe_id = try store.universe();
+    const symbol_id = try store.sym("unbound");
+
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, hole_id));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, universe_id));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, symbol_id));
+
+    const invalid_span_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = 0,
+        .aux = 0,
+        .span_a = .{ .start = 1, .len = 1 },
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_span_id));
+
+    const child_span = try store.reserveSpan(2);
+    store.pool.items[child_span.start] = 0; // apply function head
+    store.pool.items[child_span.start + 1] = std.math.maxInt(expr.Id);
+    const invalid_child_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = 0,
+        .aux = 0,
+        .span_a = child_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, std.math.maxInt(expr.Id)));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_child_id));
+
+    const invalid_head_span = try store.reserveSpan(1);
+    store.pool.items[invalid_head_span.start] = 0;
+    const invalid_head_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = std.math.maxInt(expr.Id),
+        .aux = 0,
+        .span_a = invalid_head_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_head_id));
+
+    const mismatched_head_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = universe_id,
+        .aux = 0,
+        .span_a = child_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, mismatched_head_id));
+
+    const hole_head_span = try store.reserveSpan(1);
+    store.pool.items[hole_head_span.start] = hole_id;
+    const hole_head_id = try store.addNode(.{
+        .tag = .apply,
+        .payload = hole_id,
+        .aux = 0,
+        .span_a = hole_head_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, hole_head_id));
+
+    const invalid_lit_id = try store.addNode(.{
+        .tag = .lit,
+        .payload = 0,
+        .aux = std.math.maxInt(u32),
+        .span_a = expr.Span.EMPTY,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_lit_id));
+
+    const invalid_bind_id = try store.addNode(.{
+        .tag = .bind,
+        .payload = std.math.maxInt(u32),
+        .aux = 0,
+        .span_a = child_span,
+        .span_b = expr.Span.EMPTY,
+    });
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_bind_id));
 }
