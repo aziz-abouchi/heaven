@@ -16,8 +16,11 @@ set of lines can reject valid fragmented messages or lose message boundaries.
 - At normal EOF, a non-empty final line without LF is processed once.
 - A frame larger than 1 MiB fails closed with `error.FrameTooLarge`.
 - Empty or whitespace-only lines are ignored.
+- The JSON-RPC version must be exactly `2.0`.
 - A JSON-RPC message without an `id` is a notification and produces no response,
   including when its method is unknown.
+- A present request `id` must be a string or integer. `null`, booleans,
+  fractional numbers, arrays, and objects are rejected as invalid request IDs.
 - A stdin read error is propagated. It is not treated as normal EOF, and a
   buffered partial frame is not dispatched after an input failure. Stdout may
 legally accept fewer bytes than requested; the server therefore loops until
@@ -42,7 +45,8 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 
 Unit tests cover fragmented input across reads, multiple frames in one read,
 a final frame without LF at EOF, oversized complete and incomplete frames,
-partial stdout writes, and a zero-length stdout write. These tests
+partial stdout writes, a zero-length stdout write, invalid JSON-RPC versions,
+and invalid request-ID types. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
 
