@@ -75,9 +75,18 @@ pub const Scheduler = struct {
         if (items.len == 0) return null;
 
         // FIFO and the not-yet-implemented energy policy use stable
-        // insertion order. Priority and EDF rotate equal-ranked candidates.
+        // insertion order. Return the first runnable task immediately rather
+        // than scanning the entire queue after its selection.
         const rotates_ties = self.policy == .priority or self.policy == .edf;
-        const scan_start = if (rotates_ties) self.cursor % items.len else 0;
+        if (!rotates_ties) {
+            for (items, 0..) |task, index| {
+                if (task.state == .ready) return index;
+            }
+            return null;
+        }
+
+        // Priority and EDF rotate equal-ranked candidates.
+        const scan_start = self.cursor % items.len;
         var best_index: ?usize = null;
 
         var index = scan_start;
