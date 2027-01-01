@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2027-01-01.** Les capacités évoluent avec le
+> **État éditorial du README : 2027-01-02.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
