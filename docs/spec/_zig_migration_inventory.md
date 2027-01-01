@@ -358,3 +358,45 @@ reproductibles, avec l'environnement d'optimisation contrôlé.
 - Au moment de cette mise à jour, le run CI exact `53215970714` est en cours : `vfs-manifest` et `static-contracts` sont réussis, `build-and-test` est encore en cours. Aucun résultat final n'est revendiqué.
 - Le backend MIR→C reste non implémenté. Le contrat de `docs/spec/_mir_c_backend.md` est une spécification, pas un émetteur opérationnel.
 - Les PR #1150, #1155, #1144 et #1146 ont également un job `build-and-test` en cours au moment de ce relevé ; leurs validations ne sont donc pas encore considérées comme acquises.
+
+
+## Vérification des têtes et des échecs — 2027-01-02 23:27 UTC
+
+Cette section actualise les observations précédentes à partir des têtes PR
+relues et de leurs workflows. Les statuts sont attachés aux SHA exacts.
+
+| PR | HEAD exact | Workflow / preuve | Conclusion |
+|---|---|---|---|
+| #1144 inventaire | `f536fdd4694cd66042bc9c4a2ddbe15912b6f466` | CI `53216184468` en cours ; aucun résultat final | En attente |
+| #1145 STATUS | `1b50fd215e21ac538cba823225ab13076ad7c8df` | CI `53213546024` terminée en échec ; jobs static-contracts et vfs-manifest réussis | 8/11 tests du module STATUS réussissent ; trois échouent |
+| #1146 LSP | `317b1abe26484093cdb7db61b2f5cb338ac29832` | CI `53215679886` en cours | Correctif docgen précédent intégré, nouvelle validation en attente |
+| #1148 parenthesis checker | `2bcbce997e7d1ea4da78f4852811a798c6fa83e4` | Developer tooling `53215165951` réussi ; CI `53215165953` échouée au smoke test Heaven natif | Non accepté |
+| #1149 parser fail-closed | `dd26eafaac97b0eb5211aec84693b7ba7668016a` | CI `53210362005` échouée sur le différentiel | Non accepté |
+| #1150 registre backend | `3ba42b91a4f797dade5f05d2564dbf9fc8c3824a` | CI `53215689970` en cours | En attente |
+| #1155 contrat MIR→C | `4921a6f47ea205fe9604d104b07431db4d2380b9` | CI `53214867502` en cours | Spécification seulement, aucun émetteur C |
+| #1156 compile-c fail-closed | `84022195acb67f8f1763cf4c1b37720c3f9db20d` | CI `53216191517` en cours | Tests de non-écriture ajoutés, validation en attente |
+
+### Analyse des échecs confirmés
+
+**#1145 — STATUS.** Le journal montre précisément :
+- le document valide avec une section non vide est rejeté ;
+- le document valide avec une liste vide est accepté ;
+- le JSON malformé déclenche `InvalidSyntax` au lieu d'un résultat d'erreur exploitable.
+
+Les tests ne doivent pas être inversés. Le correctif doit isoler le contrat de `json_parse`, la forme de `JRes`, l'accès au tableau et le comportement sur une entrée malformée. Le générateur doit convertir l'erreur de parsing en rejet contrôlé, sans panique ni acceptation par défaut.
+
+**#1148 — scanner de parenthèses.** Les tests de l'outillage Python réussissent, mais la CI principale échoue au smoke test Heaven. Le journal indique que le lancement de `tools/check-parens.hvn` produit `InvalidSyntax`, puis `ExecutionFailed`, avant que les assertions de diagnostic puissent être vérifiées. Cela ne prouve pas une erreur dans l'algorithme de scan : le programme Heaven ne franchit pas encore correctement l'analyse/exécution. La priorité est de réduire le fichier à un cas minimal accepté par le compilateur, puis de réintroduire les fonctions une à une. Ne pas modifier les diagnostics attendus pour masquer cette erreur.
+
+**#1149 — parser fail-closed.** Le différentiel complet rapporte toujours un cas isolé : sur une source contenant un token fermant supplémentaire, QBE et WASM renvoient `-1`, tandis que l'interpréteur renvoie le texte de l'expression de test au lieu d'une valeur. Les autres cas du corpus affiché passent. Le résultat suggère un défaut de chemin d'évaluation/extraction dans le harnais ou dans l'interpréteur ; il ne suffit pas à incriminer `parse_file_checked` seul. Conserver le test différentiel et instrumenter séparément le résultat de parsing, l'évaluation de l'expression externe et la sérialisation du résultat.
+
+### Décisions de migration
+
+1. Ne fusionner aucune des PR ci-dessus tant que son HEAD exact n'a pas passé les contrôles requis.
+2. Corriger les deux défauts d'intégration Heaven (#1145, #1148) avant d'étendre leur périmètre fonctionnel.
+3. Ne pas déclarer le parser fail-closed terminé tant que le différentiel #1149 n'est pas résolu.
+4. Continuer l'implémentation MIR→C uniquement avec un validateur exhaustif et une émission atomique/bornée ; le fail-closed de #1156 reste le comportement correct tant que l'émetteur manque.
+5. Pour le portage des émetteurs QBE/WAT, la prochaine étape technique reste l'interface MIR immuable et un vertical slice Heaven réellement branché sur une commande de compilation. Un fichier Heaven non appelé par le chemin de production ne compte pas comme remplacement de Zig.
+
+Les mesures de performance précédentes restent le seul baseline chiffré cité ici.
+Aucun gain de vitesse, d'allocations, de mémoire ou d'énergie n'est revendiqué
+par ces corrections de tests et de documentation.
