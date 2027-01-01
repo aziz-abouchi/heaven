@@ -2,14 +2,16 @@ import "lib/random.hvn" as R
 
 -- rand_os_linux tire un nouveau random a chaque appel (par design).
 -- Ne PAS tester `a 0 == a 0` (compare 2 appels independants).
--- On teste : valeurs dans une plage plausible + variabilite entre appels.
+-- Un int64 aleatoire est signe : son signe ne constitue pas un invariant.
+-- On verifie seulement que le sentinel d'echec n'est pas retourne et que
+-- deux appels distincts produisent des valeurs differentes (collision negligeable).
 
 a _ = R.rand_os_linux 0
 b _ = R.rand_os_linux 0
 
 different x y = not (x == y)
-positive x = gt x 0
+available x = not (x == -1)
 
-test "os_positive_a": positive (a 0) == true
-test "os_positive_b": positive (b 0) == true
+test "os_result_a_available": available (a 0) == true
+test "os_result_b_available": available (b 0) == true
 test "os_var": different (a 0) (b 0) == true
