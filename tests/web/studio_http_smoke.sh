@@ -103,4 +103,8 @@ if [[ "$api_post" != "studio-e2e-payload" ]]; then
 fi
 printf 'HTTP OK /api/test POST body echo\n'
 
-HEAVEN_STUDIO_BASE_URL="$base" node tests/web/studio_browser_smoke.mjs
+if [[ "${HEAVEN_STUDIO_SKIP_BROWSER:-0}" == "1" ]]; then
+  printf 'Studio browser smoke: SKIPPED (HEAVEN_STUDIO_SKIP_BROWSER=1)\n'
+else
+  HEAVEN_STUDIO_BASE_URL="$base" node tests/web/studio_browser_smoke.mjs
+fi
