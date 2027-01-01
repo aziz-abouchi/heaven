@@ -13,9 +13,7 @@ status_emit source =
 status_main =
   (let source (readFile "docs/status.json") in
     (if (status_source_readable source)
-      (if (Status.status_valid_document source)
-        (status_emit source)
-        (print "ERROR: docs/status.json is invalid or has no sections"))
+      (status_emit source)
       (print "ERROR: docs/status.json is missing or unreadable")))
 
 status_main
