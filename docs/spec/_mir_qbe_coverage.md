@@ -470,3 +470,28 @@ La revue de `compileIf` et de `compileWhile` révèle un cas non résolu : `comp
 La correction correcte nécessite de propager explicitement l'absence de continuation (par exemple un résultat de compilation avec état de flux, ou un terminator `unreachable` pris en charge de bout en bout). Aucun correctif partiel n'est appliqué ici : transformer ce chemin en `ret` serait sémantiquement faux, et supprimer le merge sans changer le contrat de `compileIf` laisserait des consommateurs avec un bloc invalide. Ajouter une régression exécutable après avoir défini ce contrat. État : **défaut identifié, correction ouverte, non validé par test**.
 
 Le test de `compilePow` a été renforcé pour inspecter précisément le phi correspondant au registre retourné et vérifier que son incoming initial vient du bloc final de l'opérande `if`, puis saute vers le bloc phi. Ce test n'a pas été exécuté.
+
+
+## Relecture au HEAD de travail — 2027-01-01
+
+Cette section prévaut sur les descriptions historiques ci-dessus lorsqu'elles se contredisent. Elle est fondée sur une lecture des sources de la branche, pas sur une exécution.
+
+### État exact du pont Heaven
+
+- `src/selfhost/compiler/mir_to_heaven.zig` expose des helpers qui construisent des ADT Heaven à partir de noms de registres et de valeurs fournis manuellement par les tests. Il ne contient pas de conversion exhaustive depuis un `MirFunction` réel.
+- Le test C04 lit `tests/backend/mir_qbe_common.tsv`, construit les instructions Heaven une par une et vérifie l'IL QBE produit. Il construit séparément un CFG Heaven manuel à quatre blocs avec un phi. Il ne dérive pas ce CFG du MIR Zig.
+- `CfgMirFn` contient quatre champs ; l'émetteur actuel ignore explicitement le deuxième champ. Son rôle doit être fixé dans le contrat avant toute conversion fidèle (pool de chaînes, métadonnées ou champ réservé).
+- Le modèle Heaven reste incomplet : les appels ont une arité fixe de deux dans `CallInstr`, les closures sont développées en opérations mémoire simplifiées, et les fonctions multiples, pools, globals, ABI et l'ensemble des instructions MIR ne sont pas représentés fidèlement.
+- Le corpus C04 couvre constantes entières, opérations arithmétiques/binaires, comparaisons et retour. Il ne couvre pas les chaînes, globals, heap, appels, closures, fonctions multiples ni les terminators/phi issus du compilateur Zig.
+
+**Conclusion : le pont n'est pas encore un adaptateur MIR réel. Aucune parité MIR→QBE complète n'est démontrée.**
+
+### Régression de flux de contrôle à résoudre
+
+La revue de `compileIf` montre qu'il crée toujours un bloc de fusion et retourne ce bloc comme continuation. Lorsque les deux branches terminent le contrôle (par exemple deux `break` dans le corps d'un `while`), il n'y a aucun incoming vers le merge ; le compilateur y place néanmoins un zéro de secours. `compileWhile` peut ensuite transformer ce bloc inaccessible en source d'une arête de retour vers la condition. Le validateur SSA détecte alors le bloc inaccessible. Le correctif exige un résultat de compilation qui représente explicitement la terminaison du flot, ou un terminator `unreachable` propagé et pris en charge dans toutes les passes ; ne pas masquer ce cas en relâchant le validateur.
+
+Les correctifs précédents de `compileWhile` (condition avec CFG imbriqué) et `compilePow` (opérandes avec CFG imbriqué) ont des tests de régression dans `src/core/test_mir_soundness.zig`. Le test `compilePow` vérifie maintenant le phi retourné et son prédécesseur initial exact. **Ces tests ne sont pas confirmés exécutés.**
+
+### CI et preuve
+
+Au contrôle du HEAD `57433aa9439c0b10428dbb8c244d1e8b8a066e92`, aucun workflow run ni status n'est retourné pour le commit. La branche est divergente de `main` (171 commits en avance, 27 en retard) et la PR #1068 reste non fusionnable. Ne pas considérer les tests présents comme verts, ne pas merger et ne pas annoncer une certification.
