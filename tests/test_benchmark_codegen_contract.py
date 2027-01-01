@@ -33,7 +33,7 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
 
     def test_perf_expected_stdout_preserves_the_trailing_line_ending(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("EXPECTED_STDOUT=
+        self.assertIn(r"EXPECTED_STDOUT=
     def test_backend_changes_trigger_fresh_codegen_evidence(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         for path in (
@@ -65,7 +65,7 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-832040\\n'", workflow)
+832040\n'", workflow)
         self.assertNotIn('EXPECTED_STDOUT="$(printf', workflow)
 
     def test_backend_changes_trigger_fresh_codegen_evidence(self):
