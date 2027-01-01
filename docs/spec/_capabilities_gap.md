@@ -203,3 +203,8 @@ Cette correction améliore l'observabilité des erreurs mais ne résout pas l'ow
 Le commit `e2dfb81` applique le même contrat à `@net_sendto` : le wrapper `sendtoUdp` retourne `-1` si la conversion de l'adresse IPv4 ou l'appel système échoue ; le moteur retourne maintenant `error.NetworkError` au lieu d'exposer `-1` comme une longueur envoyée. Les erreurs ne sont donc plus confondues avec un résultat numérique ordinaire. Le contrôle de capability sur la destination `IP:port` est conservé.
 
 La correction n'authentifie toujours pas le fd fourni : l'ownership UDP Engine, les grants hôte et les tests multi-plateformes restent ouverts. Aucun build, test ou benchmark n'est revendiqué.
+
+
+### Test de contrat des résultats UDP (2027-01-01)
+
+Le commit `76002e3` factorise la conversion du résultat des wrappers UDP dans `udpResultOrError` et ajoute un test unitaire pur : `-1` doit produire `NetworkError`, tandis que `0` et une longueur positive restent des résultats valides. Cela protège explicitement la distinction entre échec système et datagramme vide sans dépendre d'un réseau réel. Le test est ajouté mais n'a pas été exécuté dans cet environnement.
