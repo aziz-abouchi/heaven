@@ -1300,5 +1300,5 @@ test "QBE rejects phi nodes missing a real CFG predecessor input" {
     try mf.blocks.items[merge].instrs.append(allocator, .{ .phi = .{ .dest = merged, .incoming = incoming } });
     mf.blocks.items[merge].terminator = .{ .ret = merged };
 
-    try std.testing.expectError(error.MissingPhiInput, qbe.emitQbe(allocator, &mf));
+    try std.testing.expectError(error.MissingPhiInput, emitQbe(allocator, &mf));
 }
