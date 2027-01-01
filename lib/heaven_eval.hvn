@@ -86,7 +86,10 @@ eval_top_data HP.ENil env = env
 eval_top_data (HP.ECons (HP.ESym s) rest) env = (eval_top_data rest (EnvCons s (VCon s) env))
 eval_top_data (HP.ECons _ rest) env = (eval_top_data rest env)
 
-run src = (eval_file (HP.parse_file (HP.lex src)) EnvNil)
+-- Public evaluation path uses the checked parser and fails closed.
+run src = (run_parsed (HP.parse_file_checked (HP.lex src)))
+run_parsed (HP.FileOk es) = (eval_file es EnvNil)
+run_parsed (HP.FileErr e) = (VErr (string_concat "parse: " e))
 run_expr src expr = (eval (HP.pok_expr (HP.parse_one (HP.lex expr))) (run src))
 
 vint_of (VInt n) = n
