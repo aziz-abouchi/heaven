@@ -52,6 +52,10 @@ pub fn build(b: *std.Build) void {
     // CWD : `zig build test` execute les binaires depuis .zig-cache/,
     // pas depuis la racine du repo.
     options.addOptionPath("qbe_path", .{ .cwd_relative = b.pathFromRoot("vendor/qbe-1.3/qbe") });
+    // Inject the canonical C04 corpus as build metadata; Zig forbids embedding
+    // a source file outside the test module package root.
+    const mir_qbe_common = std.fs.cwd().readFileAlloc(b.allocator, b.pathFromRoot("tests/backend/mir_qbe_common.tsv"), 64 * 1024) catch @panic("missing tests/backend/mir_qbe_common.tsv");
+    options.addOption([]const u8, "mir_qbe_common", mir_qbe_common);
 
     // 2. Module platform
     // Resolution par nom strict : {arch}_{os}.zig, pas de fallback.
@@ -1606,6 +1610,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "mir", .module = mir_mod },
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "engine_expr", .module = engine_expr_mod },
+            .{ .name = "platform", .module = platform_mod },
         },
     }) });
     test_mir_qbe.root_module.addOptions("build_options", options);
