@@ -37,6 +37,27 @@ Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--lang
 
 `--require-clean-tree` refuse de démarrer si l'état Git est sale ou impossible à déterminer ; c'est le mode recommandé pour une campagne de référence. Le fichier `results-local.json` est un exemple de destination locale : ne pas le committer comme baseline sans revue de provenance et des résultats. Les 3 répétitions de CI restent un smoke test, distinct d'une campagne complète à 101 répétitions. La campagne mesure les performances du binaire existant ; elle ne constitue pas à elle seule une attribution causale ni une preuve de gain. Pour chaque hotspot, compléter par `profile_perf.py`, puis comparer avant/après sur le même SHA de fixtures et le même hôte.
 
+## Profil expérimental MIR constant-folding
+
+La passe certifiée block-local est opt-in et désactivée par défaut. Après avoir
+construit le compilateur contenant le changement, comparer les profils sur le
+même hôte et le même manifeste :
+
+```sh
+python3 bench/compare/run.py --language Heaven --runs 101 --warmups 3 --seed 20270102 --output /tmp/heaven-mir-fold-off.json
+python3 bench/compare/run.py --language Heaven --mir-const-fold --runs 101 --warmups 3 --seed 20270102 --output /tmp/heaven-mir-fold-on.json
+```
+
+Le runner injecte `HEAVEN_MIR_CONST_FOLD=1` uniquement dans l'environnement
+du processus de compilation Heaven ; le binaire mesuré ne reçoit pas ce flag.
+Les autres langages ne reçoivent jamais cette variable. Le rapport enregistre
+le profil choisi dans la méthode et sur chaque ligne Heaven. Ces deux campagnes
+sont une comparaison exploratoire séquentielle, pas un A/B apparié strict :
+répéter dans les deux ordres ou employer un hôte isolé avant toute conclusion.
+Le flag ne doit être utilisé qu'avec un compilateur contenant la passe
+expérimentale. Ce protocole ne constitue pas un résultat de performance et
+n'active pas l'optimisation par défaut.
+
 ## Mesures réellement collectées
 
 | Mesure | Source | Portée | Limite |
