@@ -978,7 +978,7 @@ test "MIR compilePow updates the enclosing expression continuation" {
     var current = entry;
     const result = try mf.compileExpr(&store, try store.apply(try store.sym("pow"), &.{ base, exponent }), &current, locals);
     try std.testing.expect(current != entry);
-    try std.testing.expectEqual(mir.TerminatorTag.fallthrough, std.meta.activeTag(mf.blocks.items[current].terminator));
+    try std.testing.expect(std.meta.activeTag(mf.blocks.items[current].terminator) == .fallthrough);
     mf.blocks.items[current].terminator = .{ .ret = result };
     try mir.mir_validate.validateSsa(&mf, &.{});
 }
