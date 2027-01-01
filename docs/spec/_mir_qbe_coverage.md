@@ -504,3 +504,16 @@ Le type `BasicBlock.terminator` dans `src/core/mir/types.zig` ne représente que
 La correction durable doit définir un résultat de compilation explicite (valeur + bloc de continuation optionnel/état de flot) ou introduire un état terminal explicite dans le MIR et le propager à tous les consommateurs, validateurs, interpréteurs et backends. Avant de choisir, inventorier tous les usages de `BasicBlock.terminator`, les passes de fusion/TCO, l'interpréteur, QBE, WASM et les outils d'inspection. Un terminator `unreachable` isolé, sans migration exhaustive, serait une nouvelle source d'incohérence.
 
 Cas de test à couvrir une fois le contrat décidé : les deux branches `break`, les deux branches `ret`, une branche terminale et l'autre normale, un `if` terminal imbriqué dans la condition de boucle, et un `if` terminal dans une expression de puissance. Vérifier la validité SSA, l'absence d'arêtes depuis un bloc sans continuation et le comportement natif.
+
+
+### Traçage des consommateurs du terminator (2027-01-01)
+
+L'inventaire initial confirme que le contrat de flot est transversal :
+
+- `src/core/mir/types.zig` déclare exactement `jump`, `branch`, `ret`, `fallthrough` dans `BasicBlock.terminator`.
+- `src/core/mir/validate.zig` rejette `fallthrough` non résolu et considère `ret/fallthrough` sans successeur dans `cfgHasEdge`.
+- `src/core/mir/interp.zig` traite `fallthrough` comme `NoReturn` à l'exécution.
+- `src/backend/mir_qbe.zig` possède son propre calcul de prédécesseurs/edges pour valider les phi, puis valide les références de blocs avant émission.
+- `src/core/mir/compile.zig` contient des consommateurs directs dans `compileIf`, `compileWhile`, `compilePow`, `compileBreak`, et de nombreux appels récursifs à `compileExpr`. Une modification de signature devra donc être migrée à tous les appels, pas uniquement aux quatre helpers de contrôle.
+
+Cet inventaire n'est pas encore exhaustif : les transformations (fusion SCC/TCO), autres backends et outils qui lisent ou réécrivent les terminators doivent être recherchés avant de figer le nouveau type. Le prochain changement de code doit commencer par ce recensement complet et une matrice de tests, pas par l'ajout isolé d'un nouveau tag.
