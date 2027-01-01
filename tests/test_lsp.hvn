@@ -82,4 +82,6 @@ test "frame parser rejects bare LF": F.frame_valid (bare_lf_frame 0) == false
 test "frame parser rejects whitespace before Content-Length colon": F.frame_valid "Content-Length : 2\r\n\r\nHI" == false
 zero_length_frame _ = "Content-Length: 0\r\n\r\n"
 test "frame parser rejects zero Content-Length": F.frame_valid (zero_length_frame 0) == false
+zero_length_trailing_frame _ = "Content-Length: 0 \r\n\r\n"
+test "frame parser rejects zero Content-Length with trailing whitespace": F.frame_valid (zero_length_trailing_frame 0) == false
 
