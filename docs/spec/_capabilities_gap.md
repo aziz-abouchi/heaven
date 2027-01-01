@@ -90,3 +90,18 @@ Ces constats confirment les risques déjà listés : un entier de descripteur n'
 6. Tests adversariaux : fd négatif, fd d'un autre processus/Engine, fd fermé/réutilisé, mauvais kind, scope hors ressource, timeout négatif/débordant, double close, table pleine et échec d'allocation.
 
 **Aucun correctif de sécurité UDP n'est revendiqué ici.** Cette mise à jour est un audit de source ; les tests du dépôt ne sont pas déclarés exécutés.
+
+
+### Complément de traçage UDP (2027-01-01)
+
+Relecture des branches natives dans `src/core/engine_expr.zig` :
+
+- `@net_sendto` construit bien une ressource `IP:port` et appelle `checkCap(..., .net_sendto, resource)`. Le contrôle de destination existe donc ; le défaut n'est pas l'absence de cette vérification. En revanche, le descripteur passé au syscall reste un entier libre, non résolu via une table de sockets UDP de cet Engine.
+- `@net_recvfrom` vérifie une capability `.net_recvfrom` sur la ressource vide `""`, puis transmet le descripteur entier à `recvfromUdp`. La permission n'est pas liée à une socket Engine-owned, ni à une ressource locale explicite.
+- `@net_set_timeout` suit le même modèle de capability globale sur ressource vide et accepte un descripteur entier sans vérifier sa propriété.
+- `@net_socket_udp` vérifie `.net_socket_udp` sur ressource vide, ouvre la socket et renvoie directement le fd. Contrairement à `@net_connect`, le chemin UDP ne passe pas par `registerTcpSocket` (et ne doit pas être forcé dans une table TCP : il faut une table typée UDP).
+- `@net_close` est actuellement implémenté par la voie TCP : il résout `tcpSocketRecord`, vérifie `.net_close` sur la ressource du socket puis ferme le handle. Il ne constitue pas un cycle de fermeture UDP.
+
+La frontière de confiance est double : (1) un fd arbitraire peut désigner une ressource OS qui n'appartient pas à cet Engine ; (2) le système de capabilities actuel est un registre interne consulté par `checkCap`, mais l'acquisition exposée au langage ne prouve pas à elle seule une décision de grant de l'hôte. Il faut donc corriger séparément l'identité/propriété du socket et l'autorité qui crée les grants. La vérification destination de `sendto` doit être conservée dans la migration.
+
+Tests adversariaux requis : fd d'un autre Engine, fd OS arbitraire, handle fermé, handle stale après fermeture, capability sendto sur mauvaise destination, recv/timeout/close avec capability étrangère, échec d'allocation après création OS (fermeture obligatoire), exhaustion de handles et cleanup `deinit`. Les tests doivent prouver le refus avant tout syscall.
