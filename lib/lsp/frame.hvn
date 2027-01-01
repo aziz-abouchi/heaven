@@ -59,7 +59,7 @@ frame_extra_headers_valid s i sep =
 frame_extra_headers_line s i sep line_end =
   if line_end <= i then false
   else if line_end >= sep then false
-  else if line_end - i > 256 then false
+  else if line_end - i > 255 then false
   else if not (extra_header_valid s i line_end) then false
   else frame_extra_headers_valid s (line_end + 2) sep
 
@@ -194,7 +194,7 @@ parse_frame_from_values s off sep line_end declared =
 frame_header_line_valid s off line_end sep =
   if off < 0 then false
   else if line_end < off + 15 then false
-  else if line_end - off > 256 then false
+  else if line_end - off > 255 then false
   else if line_end > sep then false
   else if line_end + 1 >= (string_length s) then false
   else if (peek_byte (string_ptr s) line_end) != 13 then false
