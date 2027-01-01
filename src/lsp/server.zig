@@ -90,17 +90,7 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
             const line = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', ' ', '\t' });
             if (line.len == 0) break;
 
-            if (std.mem.indexOfScalar(u8, line, ':')) |colon| {
-                const name = std.mem.trim(u8, line[0..colon], &.{ ' ', '\t' });
-                if (std.ascii.eqlIgnoreCase(name, "Content-Length")) {
-                    if (content_len != null) return null;
-                    const value = std.mem.trim(u8, line[colon + 1 ..], &.{ ' ', '\t' });
-                    if (value.len == 0) return null;
-                    const parsed = std.fmt.parseInt(usize, value, 10) catch return null;
-                    if (parsed == 0 or parsed > MAX_LSP_MESSAGE_BYTES) return null;
-                    content_len = parsed;
-                }
-            }
+            parseHeaderLine(line, &content_len) catch return null;
 
             hi = 0;
             header_overflow = false;
@@ -129,6 +119,21 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
         total += n;
     }
     return buf;
+}
+
+fn parseHeaderLine(line: []const u8, content_len: *?usize) error{MalformedHeader, DuplicateContentLength, InvalidContentLength, MessageTooLarge}!void {
+    const colon = std.mem.indexOfScalar(u8, line, ':') orelse return error.MalformedHeader;
+    const name = std.mem.trim(u8, line[0..colon], &.{ ' ', '\t' });
+    if (name.len == 0) return error.MalformedHeader;
+    if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return;
+
+    if (content_len.* != null) return error.DuplicateContentLength;
+    const value = std.mem.trim(u8, line[colon + 1 ..], &.{ ' ', '\t' });
+    if (value.len == 0) return error.InvalidContentLength;
+    const parsed = std.fmt.parseInt(usize, value, 10) catch return error.InvalidContentLength;
+    if (parsed == 0) return error.InvalidContentLength;
+    if (parsed > MAX_LSP_MESSAGE_BYTES) return error.MessageTooLarge;
+    content_len.* = parsed;
 }
 
 fn writeMessage(content: []const u8) void {
@@ -210,4 +215,33 @@ fn extractChar(json: []const u8) u32 {
     var end: usize = 0;
     while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
     return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
+}
+
+test "LSP Content-Length accepts case-insensitive header and surrounding whitespace" {
+    var content_len: ?usize = null;
+    try parseHeaderLine(" content-length : 42 \t", &content_len);
+    try std.testing.expectEqual(@as(?usize, 42), content_len);
+}
+
+test "LSP Content-Length rejects duplicate declarations" {
+    var content_len: ?usize = null;
+    try parseHeaderLine("Content-Length: 1", &content_len);
+    try std.testing.expectError(error.DuplicateContentLength, parseHeaderLine("content-length: 2", &content_len));
+}
+
+test "LSP Content-Length rejects malformed, empty, zero and non-decimal values" {
+    var content_len: ?usize = null;
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine("not-a-header", &content_len));
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine(": 2", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length:", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: 0", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: -1", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: nope", &content_len));
+}
+
+test "LSP Content-Length rejects payloads above the allocation ceiling" {
+    var content_len: ?usize = null;
+    const oversized = try std.fmt.allocPrint(std.testing.allocator, "Content-Length: {d}", .{MAX_LSP_MESSAGE_BYTES + 1});
+    defer std.testing.allocator.free(oversized);
+    try std.testing.expectError(error.MessageTooLarge, parseHeaderLine(oversized, &content_len));
 }
