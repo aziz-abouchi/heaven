@@ -1,0 +1,63 @@
+# Benchmark and backend status audit — 2027-01-02
+
+This is an evidence-bounded planning snapshot. It does not replace a fresh benchmark run or CI validation.
+
+## Existing benchmark evidence
+
+The latest campaign that can currently be used as a comparative baseline is campaign #165. Its controlled workloads include Heaven/QBE, C, C++, Rust, Zig, Go, Java/HotSpot and JavaScript/Node.
+
+The only medians retained here as safe to quote are:
+
+| Workload | Heaven/QBE | Comparator | Comparator | Relative result |
+|---|---:|---|---:|---:|
+| sum_squares_3m | 4.371 ms | Zig | 2.048 ms | Heaven 2.13x slower |
+| memory_touch_1m | 8.184 ms | Zig | 6.449 ms | Heaven 1.27x slower |
+| fib_recursive_30 | 8.814 ms | C | 4.288 ms | Heaven 2.05x slower |
+
+These are workload-specific observations, not a language ranking. Do not extrapolate them to all programs or targets. There is no validated energy measurement in this campaign. Allocation and copy accounting is incomplete; host perf counters were unavailable in the recorded environment.
+
+## Required language expansion
+
+Add independently versioned and reproducible toolchains for Pony, Carp, Haskell (GHC), Idris 2, Lys, SWI-Prolog and Erlang/OTP. Elixir and Gleam are useful additional BEAM comparisons. Record compiler/runtime versions, flags, CPU governor, OS, host, warmup, sample count, raw samples and failures. Avoid silently omitting languages that cannot compile a workload: report the reason.
+
+Workloads must cover arithmetic, recursion, allocation/GC, data structures, parsing, concurrency/message passing, startup/compile time and memory pressure. Compare equivalent semantics and include language-idiomatic implementations; do not force every language into one artificial coding style.
+
+## Heaven backend matrix — actual scope
+
+- QBE native: operational for a subset; not complete MIR coverage.
+- WASM: partial MIR emission and partial host profiles; not a complete WebAssembly implementation.
+- JavaScript: existing expression exporter is not a validated MIR backend. The MIR backend begins as a separately scoped implementation.
+- C: expression exporter, not a complete MIR backend.
+- JVM: no operational classfile backend.
+- BEAM: no operational BEAM backend or OTP integration backend.
+- Heaven VM/HBC: architecture proposal only; no complete VM or stable bytecode format.
+- LLVM: research/investigation, not a production backend.
+
+Every backend needs an explicit target IR, host profile, capability/import contract, validator, unsupported-feature rejection, conformance suite, differential tests and artifact-level tests. A registry entry is not proof of implementation.
+
+## Benchmark each Heaven target separately
+
+Report native/QBE, WASM (freestanding and WASI separately), JavaScript (Node and browser separately), C export, JVM, BEAM and Heaven VM only when each target can execute the same eligible workload correctly. Never compare a backend that cannot run a workload by substituting another backend's result. Include compile time, startup, steady-state latency, throughput, peak RSS, allocation/copy counts and energy only where measured with a trustworthy instrument.
+
+## Optimization gates before the next statistical campaign
+
+1. Land optimizations behind explicit flags or guarded passes with semantic-preservation tests.
+2. Run differential AST/MIR/QBE/WASM tests and adversarial validator tests.
+3. Establish allocation/copy instrumentation and memory peak methodology.
+4. Record machine and energy measurement provenance; if energy instrumentation is unavailable, mark energy unavailable.
+5. Run paired, randomized A/B trials on the same host with raw samples, warmups and confidence intervals.
+6. Publish regressions as well as improvements. Do not cherry-pick workloads or samples.
+
+The full statistical expansion is intentionally blocked until optimization changes are implemented and validated. Existing results remain the baseline; no new performance improvement is claimed by this document.
+
+## Migration priorities
+
+Migrate pure, deterministic logic first: MIR cost model, diagnostics, scope/symbol utilities, rational arithmetic, then logic/e-graph passes. Keep Zig bootstrap, build orchestration and platform/FFI adapters until Heaven has differential parity and CI coverage. Migrate QBE/WASM lowering only after the common MIR contract and validator are mandatory and complete for the relevant opcode subset.
+
+## Related tracking
+
+- Backend completion epic: #1151
+- JavaScript MIR backend: #1152
+- Typed MIR validator and common gate: #1154
+- Documentation and Book v2 synchronization: #1157
+- Benchmark harness and protocol: #465
