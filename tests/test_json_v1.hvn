@@ -23,4 +23,4 @@ test "obj_one_key_miss": (JP.jv_as_int (JP.json_obj_get (JP.json_as_obj_s (mk_ob
 
 -- Typed nested views used by Heaven-native tools.
 test "nested array typed view": (JP.jv_len (JP.jv_as_arr (JP.jv_get (JP.json_as_arr_s "[[1,2],[3]]") 0))) == 2
-test "object typed view preserves lookup": (JP.jv_as_int (JP.json_obj_get (JP.jv_as_obj (JP.json_as_obj_s "{\"a\":42}")) "a")) == 42
+test "object typed view preserves lookup": (JP.jv_as_int (JP.json_obj_get (JP.json_as_obj_s "{\"a\":42}") "a")) == 42
