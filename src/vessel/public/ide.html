@@ -164,11 +164,22 @@
     // ÉCOUTE DES MESSAGES (pour le statut, etc.)
     // ═══════════════════════════════════════════
     window.addEventListener('message', (e) => {
-      const replFrame = document.getElementById('repl-frame');
-      if (e.origin !== window.location.origin || !replFrame ||
-          e.source !== replFrame.contentWindow) return;
+      if (e.origin !== window.location.origin) return;
       const data = e.data;
       if (!data || typeof data !== 'object') return;
+
+      // Only the known editor iframe may request evaluation. The parent is
+      // the sole relay and enforces the same UTF-8 byte limit as the REPL.
+      const editorFrame = document.getElementById('editor-frame');
+      if (editorFrame && e.source === editorFrame.contentWindow) {
+        if (data.type !== 'editor-eval' || typeof data.code !== 'string') return;
+        if (new TextEncoder().encode(data.code).length > 4096) return;
+        postTo('repl-frame', { type: 'eval', code: data.code });
+        return;
+      }
+
+      const replFrame = document.getElementById('repl-frame');
+      if (!replFrame || e.source !== replFrame.contentWindow) return;
 
       if (data.type === 'log' && typeof data.text === 'string' && data.text.length <= 8192) {
         console.log('[REPL] ' + data.text);
