@@ -107,9 +107,7 @@ status_trim_char value index 13 = (status_trim_end value (- index 1))
 status_trim_char _ index _ = (+ index 1)
 
 status_trim value =
-  (status_cat
-    (string_substring value 0 (status_trim_end value (- (string_length value) 1)))
-    "\n")
+  (string_substring value 0 (status_trim_end value (- (string_length value) 1)))
 
 status_valid_document source =
   (let root (J.json_as_obj_s source) in
