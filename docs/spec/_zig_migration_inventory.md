@@ -189,7 +189,7 @@ Do not port Zig's collection APIs mechanically. The Heaven implementation should
 All workflow states above are snapshots. Re-fetch exact-head runs before changing acceptance labels.
 
 
-## Actualisation de suivi — 2027-01-02, 22:xx UTC
+## Actualisation de suivi — 2027-01-02
 
 Cette actualisation remplace les états précédents uniquement pour les HEADs
 explicitement indiqués ci-dessous. Elle ne transforme pas un job en cours en
