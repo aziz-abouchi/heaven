@@ -20,3 +20,7 @@ test "obj_empty_get": (JP.jv_as_int (JP.json_obj_get (JP.json_as_obj_s "{}") "z"
 mk_obj _ = (let b (raw_alloc 16) (let z0 (poke_byte b 0 123) (let z1 (poke_byte b 1 34) (let z2 (poke_byte b 2 97) (let z3 (poke_byte b 3 34) (let z4 (poke_byte b 4 58) (let z5 (poke_byte b 5 52) (let z6 (poke_byte b 6 50) (let z7 (poke_byte b 7 125) (string_of_bytes b 8))))))))))
 test "obj_one_key_hit": (JP.jv_as_int (JP.json_obj_get (JP.json_as_obj_s (mk_obj 0)) "a")) == 42
 test "obj_one_key_miss": (JP.jv_as_int (JP.json_obj_get (JP.json_as_obj_s (mk_obj 0)) "z")) == 0
+
+-- Typed nested views used by Heaven-native tools.
+test "nested array typed view": (JP.jv_len (JP.jv_as_arr (JP.jv_get (JP.json_as_arr_s "[[1,2],[3]]") 0))) == 2
+test "object typed view preserves lookup": (JP.jv_as_int (JP.json_obj_get (JP.jv_as_obj (JP.json_as_obj_s "{\"a\":42}")) "a")) == 42
