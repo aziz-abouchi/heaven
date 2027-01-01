@@ -68,22 +68,24 @@ def main() -> int:
 
     lines = [line for line in stdout.splitlines() if line]
     responses = [json.loads(line) for line in lines]
-    if len(responses) != 5:
-        raise AssertionError(f"expected 5 responses (notification excluded), got {len(responses)}: {lines!r}")
+    if len(responses) != 6:
+        raise AssertionError(f"expected 6 responses (notification excluded), got {len(responses)}: {lines!r}")
 
     ids = [response.get("id") for response in responses]
-    expected_ids = [1, "second", "unknown-3", "bad-version", None]
+    expected_ids = ["init", 1, "second", "unknown-3", "bad-version", None]
     if ids != expected_ids:
         raise AssertionError(f"response IDs mismatch: expected {expected_ids!r}, got {ids!r}")
 
-    if "result" not in responses[0] or "result" not in responses[1]:
+    if responses[0].get("result", {}).get("protocolVersion") != "2024-11-05":
+        raise AssertionError(f"initialize response is invalid: {responses[0]!r}")
+    if "result" not in responses[1] or "result" not in responses[2]:
         raise AssertionError("tools/list requests did not return results")
-    if responses[2].get("error", {}).get("code") != -32601:
-        raise AssertionError(f"unknown method did not return -32601: {responses[2]!r}")
-    if responses[3].get("error", {}).get("code") != -32600:
-        raise AssertionError(f"invalid JSON-RPC version did not return -32600: {responses[3]!r}")
-    if responses[4].get("error", {}).get("code") != -32700:
-        raise AssertionError(f"malformed JSON did not return -32700: {responses[4]!r}")
+    if responses[3].get("error", {}).get("code") != -32601:
+        raise AssertionError(f"unknown method did not return -32601: {responses[3]!r}")
+    if responses[4].get("error", {}).get("code") != -32600:
+        raise AssertionError(f"invalid JSON-RPC version did not return -32600: {responses[4]!r}")
+    if responses[5].get("error", {}).get("code") != -32700:
+        raise AssertionError(f"malformed JSON did not return -32700: {responses[5]!r}")
 
     print("OK: MCP subprocess fragmented stdin, multiple frames, notification suppression, and JSON-RPC error correlation")
     return 0
