@@ -42,7 +42,9 @@ def _metric(
     if value is not None:
         status = "measured"
     elif unavailable_reason:
-        status = "not_instrumented"
+        # Distinguish an existing counter that this campaign did not collect
+        # from a metric for which no semantic instrumentation exists.
+        status = "not_collected" if unavailable_reason.startswith("not_collected:") else "not_instrumented"
     elif available is False:
         status = "unavailable"
     else:

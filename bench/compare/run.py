@@ -22,13 +22,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 
-# Explicitly distinguish absent instrumentation from measured zero or a missing
-# field. These reasons are emitted with null values until counters are wired to
-# allocator/copy boundaries; no estimate is inferred from RSS or wall time.
+# Distinguish metrics not collected by this campaign from measured zero.
+# Heaven has a separate opt-in process allocator counter (HEAVEN_ALLOC_STATS),
+# but enabling it would perturb the timed run and its output is not yet parsed
+# into campaign samples. Semantic copy accounting remains unavailable.
 UNAVAILABLE_METRIC_REASONS = {
-    "allocation_count_reason": "not_instrumented: Heaven allocator boundaries are not yet counted",
-    "allocated_bytes_reason": "not_instrumented: allocator requested/committed bytes are not yet counted",
-    "copied_bytes_reason": "not_instrumented: copy and move operations are not yet attributed",
+    "allocation_count_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
+    "allocated_bytes_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
+    "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
 }
 
 

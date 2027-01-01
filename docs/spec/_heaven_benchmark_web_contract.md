@@ -27,9 +27,11 @@ A metric is an observation, not a bare number. It carries value, unit, scope, so
 
 - `measured`: a numeric observation exists, including a legitimate zero;
 - `unavailable`: the runner explicitly confirmed that the measurement source is unavailable;
+- `not_collected`: the instrumentation exists, but this campaign did not enable or collect it;
+- `not_instrumented`: the measurement requires instrumentation that does not yet exist (for example semantic copied-byte attribution);
 - `not_reported`: the aggregate is null but no explicit availability result proves why.
 
-Do not collapse `not_reported` into `unavailable`, and never substitute zero for either state.
+Do not collapse `not_reported`, `not_collected`, or `not_instrumented` into `unavailable`, and never substitute zero for any null state.
 
 ## FAST and GREEN dimensions
 
