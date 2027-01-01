@@ -255,3 +255,30 @@ générateur ne doit ni paniquer ni accepter un document vide.
 Aucun de ces états ne justifie une fusion. La migration STATUS, LSP et checker
 reste en cours jusqu'à validation complète sur le HEAD exact et comparaison
 avec les sorties de référence.
+
+
+## Verification refresh — 2027-01-02 23:xx UTC
+
+This section supersedes earlier CI snapshots in the active-slice table above. Statuses are for the exact PR head SHAs shown here; they are not claims about later pushes.
+
+| PR | Exact head | Latest evidence at refresh | Interpretation |
+|---|---|---|---|
+| #1144 inventory | `e15cc5b65b4428bc98236de0425844cc59422499` | `build-and-test` still running; `static-contracts` and `vfs-manifest` passed | Documentation PR remains unmerged; wait for full CI. |
+| #1145 STATUS generator | `1b50fd215e21ac538cba823225ab13076ad7c8df` | Main CI run `53213546024` failed; three validation tests fail | Do not call the migration complete. JSON parser/result handling and malformed-input behavior need correction. |
+| #1146 LSP framing | `c34a23346fc37f054251f02c2f1f690b23185db3` | Run `53213871774` concluded failure | The optional-header whitespace fix did not establish the full framing contract. Inspect exact failing test logs before another change. |
+| #1147 math power preprocessing | `1e73aa4d357bd00a33e155cd71d77eb1b27e6e25` | Run `53209394924` failed | Not equivalent to the Zig reference; keep draft. |
+| #1148 parenthesis checker | `2bcbce997e7d1ea4da78f4852811a798c6fa83e4` | Tooling run `53215165951` passed; full run `53215165953` still running at refresh | The checker source delimiter was corrected in this head. Do not merge until the complete build/test run passes. It still accepts only one path because no supported argv-count primitive has been established. |
+| #1149 fail-closed parser | `dd26eafaac97b0eb5211aec84693b7ba7668016a` | Run `53210362005` failed | Interpreter/QBE/WASM error behavior still diverges. |
+| #1153 MIR benchmark profile | `0ea8b88650a6da7ec6e0bfdf762e4e2a8456eaec` | No workflow run associated with this head | Draft harness only; no A/B result or optimization gain. Depends on #912. |
+| #912 MIR constant folding | `b603c36ed494478f92e19e28c0c4eab10e48ceb1` | Workflow run `52784968919` passed | Passing CI is not sufficient for activation: semantic boundary tests, shift semantics, integrated folded counters and paired performance evidence remain required. |
+
+## Documentation and book freshness audit — 2027-01-02
+
+A repository snapshot audit found that the editorial metadata is not fully synchronized with the current work:
+
+- `docs/STATUS.md` still says its last update was 2026-12-31 and is generated from `docs/status.json`; update the source/generator, not the generated file by hand.
+- The v2 book source `docs/book/src-v2/SUMMARY.md` still labels its editorial state 2026-12-31 and reports 36 chapters. Confirm the current chapter inventory and build before changing the count.
+- `docs/spec/_backend_strategy.md` and `docs/spec/_targets_status.md` explicitly contain historical snapshots and caveats; do not present their older target tables as current backend support.
+- The book build/link history does not prove that every technical claim, SVG or code sample is semantically correct. Preserve the audit caveats in `docs/STATUS.md` and track a separate chapter-by-chapter verification pass.
+
+The next documentation gate is to regenerate STATUS from its canonical input, run the v1 and v2 mdBook builds, validate internal/external links and code snippets where executable, and update the v2 changelog only for changes that passed those checks. No successful mdBook build or full editorial audit is claimed by this inventory update.
