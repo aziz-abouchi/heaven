@@ -1012,7 +1012,9 @@ test "MIR compilePow preserves the final block of an if operand" {
     defer locals.deinit();
 
     const entry = try mf.newBlock();
-    const result = try mf.compilePow(&store, base, exponent, entry, locals);
+    var current = entry;
+    const result = try mf.compilePow(&store, base, exponent, &current, locals);
+    mf.blocks.items[current].terminator = .{ .ret = result };
 
     // The returned accumulator is the header phi. Its initial incoming edge
     // must originate at the final block produced by compiling the if operand,
