@@ -517,3 +517,24 @@ L'inventaire initial confirme que le contrat de flot est transversal :
 - `src/core/mir/compile.zig` contient des consommateurs directs dans `compileIf`, `compileWhile`, `compilePow`, `compileBreak`, et de nombreux appels récursifs à `compileExpr`. Une modification de signature devra donc être migrée à tous les appels, pas uniquement aux quatre helpers de contrôle.
 
 Cet inventaire n'est pas encore exhaustif : les transformations (fusion SCC/TCO), autres backends et outils qui lisent ou réécrivent les terminators doivent être recherchés avant de figer le nouveau type. Le prochain changement de code doit commencer par ce recensement complet et une matrice de tests, pas par l'ajout isolé d'un nouveau tag.
+
+
+### Complément d'inventaire — consommateurs MIR confirmés (2027-01-01)
+
+Une relecture ciblée des sources de la branche a confirmé des consommateurs supplémentaires du terminator. Cet inventaire est une photographie du code consulté, pas une preuve d'exhaustivité ni de parité backend.
+
+| Fichier | Consommation observée | Conséquence pour une évolution du flot |
+|---|---|---|
+| `src/core/mir/types.zig` | `copyBlocksForFusion` et `copyBlocksForFusionN` recopient les terminators en décalant registres et blocs. | Tout nouvel état terminal doit être copié explicitement ; les transformations SCC doivent préserver le sens du contrôle. |
+| `src/core/mir.zig` | `hasTailCallTo` reconnaît les retours directs et les sauts vers un bloc phi-only terminé par `ret`; l'interpréteur et le dump MIR commutent sur les quatre tags. | Le TCO dépend de la forme des terminators ; le dump et l'interpréteur doivent être migrés et testés. |
+| `src/backend/mir_wat.zig` | L'émetteur WAT inspecte les terminators pour le TCO, les transferts de phi et l'émission jump/branch/ret/fallthrough. | Ajouter un tag sans lowering WAT explicite n'est pas compatible. |
+| `src/backend/mir_qbe.zig` | Validation CFG/phi puis émission des terminators ; `fallthrough` est rejeté. | Conserver le rejet strict des états non résolus. |
+| `src/core/mir/validate.zig` | Validation structurelle/SSA et calcul des prédécesseurs à partir des terminators. | Le contrat de reachability et les règles de prédécesseurs doivent être définis avant migration. |
+| `src/core/mir/interp.zig` | Exécute jump/branch/ret ; `fallthrough` donne `NoReturn`. | L'interpréteur est un oracle de comportement seulement après alignement de ses erreurs et transitions. |
+| `src/core/x86_64.zig` | Émet jump/branch/ret/fallthrough, mais le lowering des instructions est rudimentaire et ne constitue pas une preuve de backend natif complet. | Ne pas compter ce fichier comme backend paritaire sans audit sémantique et tests différentiels. |
+| `src/commands/mir_lower.zig`, `src/commands/compile_c_cmd.zig` | Appellent `compileExpr`, puis posent `ret` si le bloc courant reste en `fallthrough`. | Ces wrappers devront consommer le résultat de flot optionnel au lieu de supposer qu'un registre existe toujours. |
+| `src/core/mir.zig` (clonage) | `cloneFunction` copie directement le terminator ; d'autres chemins de construction créent des blocs en `fallthrough`. | Clonage, fusion, sérialisation/dump et builders doivent être inclus dans la matrice. |
+
+Le contrat actuel de `compileExpr` reste `MirError!Reg` avec un `*BlockId` mutable. Le choix de migration recommandé reste un résultat explicite, par exemple `CompileResult{ value: ?Reg, continuation: ?BlockId }`, mais ce type n'est qu'une proposition : il faut vérifier les expressions sans valeur, les `break` avec valeur, les retours, les closures levées et les effets avant de le figer. Une union de flot typée peut être préférable si elle rend impossible l'état incohérent « valeur absente mais continuation présente ».
+
+**Tests de migration obligatoires :** chaque constructeur de terminator, chaque transformateur de blocs, chaque consommateur d'exécution et chaque backend doit avoir au moins un test de comportement ou un test de rejet explicite. Pour le cas `if` à deux branches terminales, vérifier en particulier qu'aucun bloc merge artificiel ne devient source d'une arête, que le phi n'invente aucune valeur, et que l'interpréteur, QBE et WAT s'accordent. Les sources listées ci-dessus ont été inspectées statiquement ; aucun build ni test n'est revendiqué par cette mise à jour documentaire.
