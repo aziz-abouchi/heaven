@@ -871,8 +871,14 @@ def main():
                 "allocation_peak_live_bytes": (allocation_diagnostic or {}).get("peak_live_bytes"),
                 "allocation_failures": (allocation_diagnostic or {}).get("allocation_failures"),
                 "copied_bytes": None,
-                "allocation_count_reason": None if (allocation_diagnostic or {}).get("status") == "success" else UNAVAILABLE_METRIC_REASONS["allocation_count_reason"],
-                "allocated_bytes_reason": None if (allocation_diagnostic or {}).get("status") == "success" else UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"],
+                "allocation_count_reason": None if (allocation_diagnostic or {}).get("status") == "success" else (
+                    UNAVAILABLE_METRIC_REASONS["allocation_count_reason"] if allocation_diagnostic is None else
+                    f"diagnostic_{allocation_diagnostic.get('status')}: {allocation_diagnostic.get('reason', 'unknown')}"
+                ),
+                "allocated_bytes_reason": None if (allocation_diagnostic or {}).get("status") == "success" else (
+                    UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"] if allocation_diagnostic is None else
+                    f"diagnostic_{allocation_diagnostic.get('status')}: {allocation_diagnostic.get('reason', 'unknown')}"
+                ),
                 "copied_bytes_reason": UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"],
             })
         for temp_dir in temp_dirs:
