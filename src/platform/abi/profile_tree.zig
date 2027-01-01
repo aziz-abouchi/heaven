@@ -23,6 +23,8 @@ pub const TreeError = error{
     OrphanProfile,
     /// Le parent creerait un cycle.
     CycleDetected,
+    /// A 64-bit content identifier is already occupied by different content.
+    HashCollision,
 };
 
 pub const ProfileTree = struct {
@@ -62,6 +64,12 @@ pub const ProfileTree = struct {
             }
         }
 
+        if (self.profiles.get(p.id)) |existing| {
+            // Identical content is an idempotent insertion. A hash collision
+            // must never silently replace an existing profile.
+            if (!profileContentEqual(existing, p)) return TreeError.HashCollision;
+            return p.id;
+        }
         try self.profiles.put(self.allocator, p.id, p);
         return p.id;
     }
@@ -138,6 +146,37 @@ pub const ProfileTree = struct {
         return d;
     }
 };
+
+fn scalarEqual(comptime T: type, a: T, b: T) bool {
+    if (T == f64) return @as(u64, @bitCast(a)) == @as(u64, @bitCast(b));
+    return a == b;
+}
+
+fn metricEqual(comptime T: type, a: profile_mod.Metric(T), b: profile_mod.Metric(T)) bool {
+    return switch (a) {
+        .unavailable => b == .unavailable,
+        .measured => |av| switch (b) {
+            .measured => |bv| scalarEqual(T, av, bv),
+            else => false,
+        },
+        .estimated => |av| switch (b) {
+            .estimated => |bv| scalarEqual(T, av, bv),
+            else => false,
+        },
+    };
+}
+
+fn profileContentEqual(a: Profile, b: Profile) bool {
+    return a.parent == b.parent and
+        a.scope == b.scope and
+        metricEqual(u64, a.wall_time, b.wall_time) and
+        metricEqual(u64, a.cpu_time, b.cpu_time) and
+        metricEqual(u64, a.rss, b.rss) and
+        metricEqual(u64, a.peak_rss, b.peak_rss) and
+        metricEqual(f64, a.energy, b.energy) and
+        metricEqual(u64, a.instructions, b.instructions) and
+        metricEqual(u64, a.allocations, b.allocations);
+}
 
 // ─────────────────────────────────────────────────────────────
 // Tests
@@ -315,7 +354,7 @@ test "ProfileTree : dedup content-addressed" {
     p2.wall_time = .{ .measured = 100 };
     const id2 = try tree.add(p2);
 
-    // Meme contenu -> meme id -> une seule entree (put ecrase).
+    // Meme contenu -> meme id -> une seule entree (insertion idempotente).
     try testing.expectEqual(id1, id2);
     try testing.expectEqual(@as(u32, 1), tree.count());
 }
@@ -334,4 +373,41 @@ test "ProfileTree : profils differents -> ids differents" {
 
     try testing.expect(id1 != id2);
     try testing.expectEqual(@as(u32, 2), tree.count());
+}
+
+
+test "ProfileTree : refuses to overwrite different content on id collision" {
+    var tree = ProfileTree.init(testing.allocator);
+    defer tree.deinit();
+
+    var incoming = emptyProfile();
+    incoming.wall_time = .{ .measured = 100 };
+    const id = incoming.computeId();
+
+    var occupied = emptyProfile();
+    occupied.wall_time = .{ .measured = 200 };
+    occupied.id = id;
+    try tree.profiles.put(testing.allocator, id, occupied);
+
+    try testing.expectError(TreeError.HashCollision, tree.add(incoming));
+    try testing.expectEqual(@as(u32, 1), tree.count());
+    try testing.expectEqual(@as(?u64, 200), tree.get(id).?.wall_time.valueOrNull());
+}
+
+
+test "ProfileTree : deduplicates identical NaN payload by bit identity" {
+    var tree = ProfileTree.init(testing.allocator);
+    defer tree.deinit();
+
+    const nan_value: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    var first = emptyProfile();
+    first.energy = .{ .measured = nan_value };
+    const first_id = try tree.add(first);
+
+    var second = emptyProfile();
+    second.energy = .{ .measured = nan_value };
+    const second_id = try tree.add(second);
+
+    try testing.expectEqual(first_id, second_id);
+    try testing.expectEqual(@as(u32, 1), tree.count());
 }

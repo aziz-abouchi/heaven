@@ -446,3 +446,36 @@ complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
 ## Benchmark harness data-integrity corrections — 2026-12-28
 
 `bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
+
+
+## Identité canonique des profils et collisions
+
+Le calcul de `Profile.computeId()` encode désormais explicitement les scalaires en little-endian. Les valeurs `f64` sont encodées à partir de leurs bits IEEE-754, et les tags de `ScopeKind` sont explicites. Le calcul ne dépend plus de `std.mem.asBytes` ni de l'endianness native.
+
+La disposition des champs et les tags restent compatibles avec les identifiants historiques produits sur les hôtes little-endian, sous réserve d'un même contenu logique. Les identifiants produits sur une architecture big-endian par l'ancienne implémentation ne sont pas garantis identiques : aucune version de schéma ne permettait de les distinguer.
+
+`ProfileTree.add()` traite une insertion de contenu identique comme idempotente. Si un identifiant existant correspond à un contenu différent, l'insertion retourne `HashCollision` au lieu d'écraser le profil.
+
+**Limite de confiance :** ProfileId reste un hash Wyhash 64 bits. Il sert à l'identité et à la déduplication dans ce modèle, pas à l'authentification, à l'intégrité cryptographique ni à la preuve d'origine. Une collision est détectée à l'insertion dans un arbre, mais Wyhash ne devient pas pour autant résistant aux collisions adversariales.
+
+
+### Identité bit-à-bit des valeurs flottantes
+
+Pour les champs flottants de Profile (actuellement energy), l'identité canonique encode les bits IEEE-754 de la valeur en little-endian. Par conséquent, +0.0 et -0.0 ont des identités distinctes, même si une comparaison numérique ordinaire les considère égaux. Les charges utiles NaN sont également distinguées par leur motif de bits. Cette règle définit l'identité des données ; elle ne signifie pas que toutes les valeurs flottantes sont physiquement valides pour une métrique. Les contraintes de domaine (valeurs finies, non négativité, etc.) doivent être définies et validées séparément par le contrat de chaque métrique.
+
+Les tags ScopeKind sont explicitement fixés sur un octet (local=0, remote=1, nested=2) afin que l'identité ne dépende pas d'une représentation implicite du compilateur.
+
+
+Les tests d'identité bit-à-bit couvrent aussi deux payloads NaN distincts et les deux signes de l'infini. Ces valeurs sont conservées distinctes par `computeId()` ; cela ne signifie pas qu'elles sont des mesures physiques valides. La validation du domaine énergétique relève du chantier #528 et doit rester distincte du calcul d'identité.
+
+
+### Cohérence de ProfileDiff avec l'identité flottante
+
+`ProfileDiff` compare maintenant les valeurs `f64` bit à bit, comme `Profile.computeId()`.
+Cela évite deux incohérences : +0.0 et -0.0 ne sont plus déclarés identiques
+alors que leur identité diffère ; deux NaN ayant le même payload sont
+déclarés identiques, tandis que deux payloads distincts sont déclarés
+différents. Cette comparaison décrit l'identité de représentation, pas
+la validité physique de la mesure. La validation du domaine reste séparée
+et relève du chantier #528.
+

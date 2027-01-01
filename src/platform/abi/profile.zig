@@ -22,10 +22,10 @@ pub const ProfileId = u64;
 
 /// Portée du profil. Utilisé pour distinguer mesures locales et
 /// distantes.
-pub const ScopeKind = enum {
-    local,
-    remote,
-    nested,  // profil imbriqué dans un autre
+pub const ScopeKind = enum(u8) {
+    local = 0,
+    remote = 1,
+    nested = 2, // profil imbrique dans un autre
 };
 
 pub const Profile = struct {
@@ -60,10 +60,12 @@ pub const Profile = struct {
         hashField(&hasher, "energy", self.energy);
         hashField(&hasher, "instructions", self.instructions);
         hashField(&hasher, "allocations", self.allocations);
+        // Canonical identity: explicit tags and little-endian integers.
+        // Never hash native struct memory or host-endian representations.
         if (self.parent) |p| {
-            hasher.update(std.mem.asBytes(&p));
+            hashInt(&hasher, u64, p);
         }
-        hasher.update(std.mem.asBytes(&self.scope));
+        hashInt(&hasher, u8, @intFromEnum(self.scope));
         self.id = hasher.final();
         return self.id;
     }
@@ -87,17 +89,32 @@ fn hashField(hasher: *std.hash.Wyhash, name: []const u8, m: anytype) void {
     hasher.update(name);
     switch (m) {
         .measured => |v| {
-            hasher.update(&[_]u8{1});
-            hasher.update(std.mem.asBytes(&v));
+            hashInt(hasher, u8, 1);
+            hashMetricValue(hasher, v);
         },
         .estimated => |v| {
-            hasher.update(&[_]u8{2});
-            hasher.update(std.mem.asBytes(&v));
+            hashInt(hasher, u8, 2);
+            hashMetricValue(hasher, v);
         },
         .unavailable => {
-            hasher.update(&[_]u8{3});
+            hashInt(hasher, u8, 3);
         },
     }
+}
+
+fn hashMetricValue(hasher: *std.hash.Wyhash, value: anytype) void {
+    const T = @TypeOf(value);
+    if (T == f64) {
+        hashInt(hasher, u64, @as(u64, @bitCast(value)));
+    } else {
+        hashInt(hasher, T, value);
+    }
+}
+
+fn hashInt(hasher: *std.hash.Wyhash, comptime T: type, value: T) void {
+    var encoded: [@sizeOf(T)]u8 = undefined;
+    std.mem.writeInt(T, &encoded, value, .little);
+    hasher.update(&encoded);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -283,8 +300,15 @@ fn fieldDiff(comptime T: type, m1: Metric(T), m2: Metric(T)) FieldStatus {
     // Memes precisions : comparer valeurs.
     const v1 = m1.valueOrNull().?;
     const v2 = m2.valueOrNull().?;
-    if (v1 == v2) return .identical;
+    if (scalarEqual(T, v1, v2)) return .identical;
     return .changed;
+}
+
+/// Profile identity and ProfileDiff use the same bitwise equality for f64.
+/// This keeps signed zero and NaN payload semantics consistent.
+fn scalarEqual(comptime T: type, a: T, b: T) bool {
+    if (T == f64) return @as(u64, @bitCast(a)) == @as(u64, @bitCast(b));
+    return a == b;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -315,6 +339,33 @@ test "diff : valeurs differentes -> changed" {
     p2.rss = .{ .measured = 8192 };
     const d = diff(p1, p2);
     try std.testing.expectEqual(FieldStatus.changed, d.rss);
+}
+
+test "diff : f64 signed zero follows canonical bit identity" {
+    var positive = Profile.empty();
+    var negative = Profile.empty();
+    positive.energy = .{ .measured = 0.0 };
+    negative.energy = .{ .measured = -0.0 };
+    try std.testing.expectEqual(FieldStatus.changed, diff(positive, negative).energy);
+}
+
+test "diff : equal NaN payloads are identical" {
+    const nan: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    var left = Profile.empty();
+    var right = Profile.empty();
+    left.energy = .{ .measured = nan };
+    right.energy = .{ .measured = nan };
+    try std.testing.expectEqual(FieldStatus.identical, diff(left, right).energy);
+}
+
+test "diff : distinct NaN payloads are changed" {
+    const nan_a: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_b: f64 = @bitCast(@as(u64, 0x7ff8000000000002));
+    var left = Profile.empty();
+    var right = Profile.empty();
+    left.energy = .{ .measured = nan_a };
+    right.energy = .{ .measured = nan_b };
+    try std.testing.expectEqual(FieldStatus.changed, diff(left, right).energy);
 }
 
 test "diff : precisions differentes -> precision_changed" {
@@ -478,4 +529,63 @@ test "wallTimeWithFallback : u64" {
     const r = wallTimeWithFallback(p);
     try std.testing.expect(r.isMeasured());
     try std.testing.expectEqual(@as(u64, 1234), r.value.?);
+}
+
+
+test "Profile : computeId encodes parent and metrics canonically" {
+    var root = Profile.empty();
+    root.wall_time = .{ .measured = 0x0102030405060708 };
+    root.energy = .{ .estimated = 42.5 };
+    const root_id = root.computeId();
+
+    var equivalent = Profile.empty();
+    equivalent.wall_time = .{ .measured = 0x0102030405060708 };
+    equivalent.energy = .{ .estimated = 42.5 };
+    try std.testing.expectEqual(root_id, equivalent.computeId());
+
+    var child_a = Profile.empty();
+    child_a.parent = root_id;
+    child_a.scope = .nested;
+    var child_b = child_a;
+    try std.testing.expectEqual(child_a.computeId(), child_b.computeId());
+    child_b.parent = root_id +% 1;
+    try std.testing.expect(child_a.id != child_b.computeId());
+}
+
+test "Profile : computeId preserves distinct IEEE-754 signed zero bit patterns" {
+    var positive = Profile.empty();
+    positive.energy = .{ .measured = 0.0 };
+    const positive_id = positive.computeId();
+
+    var negative = Profile.empty();
+    negative.energy = .{ .measured = -0.0 };
+    const negative_id = negative.computeId();
+
+    try std.testing.expect(positive_id != negative_id);
+}
+
+
+test "Profile : computeId preserves distinct NaN payloads without validating physical domain" {
+    const nan_a: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_b: f64 = @bitCast(@as(u64, 0x7ff8000000000002));
+
+    var first = Profile.empty();
+    first.energy = .{ .measured = nan_a };
+    const first_id = first.computeId();
+
+    var second = Profile.empty();
+    second.energy = .{ .measured = nan_b };
+    const second_id = second.computeId();
+
+    try std.testing.expect(first_id != second_id);
+}
+
+test "Profile : computeId distinguishes positive and negative infinity" {
+    var positive = Profile.empty();
+    positive.energy = .{ .measured = std.math.inf(f64) };
+
+    var negative = Profile.empty();
+    negative.energy = .{ .measured = -std.math.inf(f64) };
+
+    try std.testing.expect(positive.computeId() != negative.computeId());
 }
