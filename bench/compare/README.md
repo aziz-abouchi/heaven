@@ -100,7 +100,17 @@ catégorie homogène.
 | Carp | Natif, langage fonctionnel à gestion mémoire explicite/contrôlée | carp + LLVM/toolchain réellement utilisée | À intégrer |
 | Haskell | Natif, strictness/optimisation, GC et runtime RTS | GHC + version RTS | À intégrer |
 | Idris 2 | Natif via backend disponible et séparément interpréteur si pertinent | Idris 2 + backend/version | À intégrer |
+| Lys (lys-lang) | Natif/wasm selon backend réellement pris en charge ; compilation et coût du runtime | Révision du dépôt lys-lang, compilateur et backend exacts | À intégrer après audit |
+| Prolog | VM logique, un moteur de référence initial (SWI-Prolog), puis autres moteurs séparément | SWI-Prolog + version ; moteurs distincts, flags et JIT/indexing | À intégrer |
 | Erlang/OTP | BEAM, processus légers, messages, GC par processus | Erlang/OTP + BEAM | À intégrer |
+
+Lys et Prolog exigent des profils dédiés : ne pas assimiler Lys à un backend
+LLVM/WASM sans vérifier le dépôt et la version réellement testés ; ne pas
+traiter « Prolog » comme un compilateur unique. SWI-Prolog constitue un premier
+moteur explicitement nommé, et tout autre moteur (par exemple GNU Prolog) doit
+être une implémentation distincte avec ses propres options et capacités.
+Les benchmarks logiques doivent inclure unification, backtracking, indexing,
+tail recursion, contraintes/CLP si disponibles et un résultat exact validé.
 
 Les versions exactes, options de compilation, backend et runtime doivent être
 capturés dans les artefacts. Ne pas supposer qu'un paquet système est stable ou
