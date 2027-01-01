@@ -257,3 +257,58 @@ La première campagne appariée de 101 rounds (#126, seed 126) est documentée d
 ## Revue mainline du 2026-12-30
 
 Les résultats smoke du commit `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97` sont détaillés dans [la revue GREEN & FAST du 30 décembre](../../docs/benchmarks/green-fast-2026-12-30.md). Le rapport source indique `environment.dirty=true` et ne doit pas servir de baseline propre. La CI du run 5282 a conclu success, sans lever cette réserve de provenance. Les décisions TCO, SCC et profilage sont suivies dans [`_optimization_decisions_2026-12-30.md`](../../docs/spec/_optimization_decisions_2026-12-30.md).
+
+
+## Heaven multi-backend benchmark matrix
+
+A language comparison that measures only Heaven/QBE is incomplete. Heaven backends are
+separate execution targets with different startup, runtime, ABI, memory and compilation
+costs. Never combine their samples into one "Heaven" row.
+
+| Heaven target | Required measurement | Comparison class | Status |
+|---|---|---|---|
+| Native QBE executable | compile time, startup, wall/CPU, RSS, output, binary size | Native compiled | Existing native fixture path |
+| WASM/WASI | compile time, module size, instantiation/startup, execution, linear-memory peak, fuel/instructions when available | Sandboxed WASI runtime | Separate fixture/runner required |
+| JavaScript backend | generated JS size, generation time, Node and browser execution separately, startup and heap/RSS | JS source + named engine | Separate fixture/runner required |
+| Heaven interpreter | load/parse/compile-to-interpreter time, startup, execution, allocations and RSS | Interpreter | Separate fixture/runner required |
+| Browser WASM | download/module bytes, compile/instantiate, warm execution, linear-memory peak, browser/engine version | Browser WASM | Separate browser harness required |
+
+### Required parity rules
+
+- Every target must execute the same semantic workload and validate the same exact result.
+- Keep native QBE, WASI, JavaScript, interpreter and browser measurements in separate
+  result groups. A backend unavailable for a workload is reported as unavailable, never
+  silently omitted from a required matrix.
+- Record compiler commit, backend revision, target triple, optimization flags, runtime
+  and engine versions, host/browser, module/binary/source size and fixture hashes.
+- Separate compilation, loading, startup, warmup, steady-state, execution and teardown.
+  Do not compare a cold interpreter process with a warmed native loop as if equivalent.
+- For WASI, record the runtime (for example Wasmtime or Wasmer) and version. Do not treat
+  WASI as a single runtime. Record fuel only when the runtime exposes a documented,
+  calibrated counter; fuel is not CPU time or energy.
+- For JavaScript, identify whether execution is Node/V8, Bun/JSC or a browser engine.
+  Generated JS syntax checking is not a performance measurement.
+- For browser targets, pin browser build and automation version, isolate background load,
+  and report both cold and warm runs. Browser measurements are a distinct campaign from
+  native Linux measurements.
+- Measure allocations/copies only when the backend exposes reliable counters. Otherwise
+  publish null and state the instrumentation gap; do not infer allocations from RSS.
+- Keep a shared workload core where semantics permit, plus backend-specific adapters.
+  Audit integer overflow, recursion, tail-call behavior, host calls, memory bounds and
+  observable side effects before labeling a workload algorithmically controlled.
+
+### Rollout gates
+
+1. Audit which backends are implemented and maintained at the selected Heaven commit;
+   a planned or experimental backend must not be listed as available.
+2. Add one smoke fixture per supported backend and exact-output validation.
+3. Add resource/time limits and malformed-input tests to WASM/JS host adapters.
+4. Add statistical runner profiles with at least 101 fresh-process samples; use longer
+   steady-state runs for JIT runtimes and browser engines.
+5. Only after backend correctness, security checks and optimization A/B validation,
+   run the 501-sample reference campaign. Preserve raw artifacts and compare against the
+   previous baseline without overwriting it.
+
+The next reference report must publish a backend-by-backend table, not a single Heaven
+aggregate. At minimum it must show availability, correctness, wall time, CPU, peak RSS,
+artifact size, compilation time, runtime/engine, and missing metrics for each target.
