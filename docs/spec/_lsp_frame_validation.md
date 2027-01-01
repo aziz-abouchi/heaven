@@ -52,8 +52,10 @@ is claimed.
 
 The Zig stdio reader applies separate limits before allocating a body:
 
+- CRLF is required for every header line and for the terminating blank line; bare LF is rejected;
 - 256 bytes maximum per header line;
 - 8 KiB maximum for the complete header section, including line endings and the terminating blank line;
+- exactly one case-insensitive Content-Length field, with an unsigned decimal value greater than zero;
 - 16 MiB maximum for the declared body.
 
 The aggregate header budget prevents an unbounded sequence of individually
