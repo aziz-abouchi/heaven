@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
+> **État éditorial du README : 2027-01-01.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -140,7 +140,7 @@ du code non fiable.
 
 Le dernier instantané éditorial de statut dans
 [`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json` est daté du
-**2026-12-25**. Il synthétise les jalons récents, mais ne remplace pas
+**2026-12-31**. Il synthétise les jalons récents, mais ne remplace pas
 la vérification du code, des tests et de la CI avant une décision ou une annonce. Les limites connues
 sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
@@ -191,7 +191,7 @@ python3 scripts/status_gen.py --check
 - Tests Heaven : <!-- DOCGEN:tests_heaven -->1937<!-- /DOCGEN --> au total.
 - Suite de régression : <!-- DOCGEN:test_regression -->97/97<!-- /DOCGEN -->.
 - Fichiers de tests : <!-- DOCGEN:test_files_count -->163<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1840/1840<!-- /DOCGEN -->.
-- Mesure générée le : <!-- DOCGEN:date -->2026-12-31<!-- /DOCGEN -->.
+- Mesure générée le : <!-- DOCGEN:date -->2027-01-01<!-- /DOCGEN -->.
 
 Ces nombres sont des résultats d'exécution datés, pas une garantie de
 correction, de couverture exhaustive ou de soundness formelle. Une suite
