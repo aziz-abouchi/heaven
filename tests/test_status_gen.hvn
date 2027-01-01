@@ -1,0 +1,21 @@
+-- Pure regression tests for the Heaven-native status generator.
+import "tools/status_gen_lib.hvn" as Status
+import "stdlib/json/parse.hvn" as J
+
+test "status tier stable": (Status.status_tier "stable") == "✅"
+test "status tier partial": (Status.status_tier "partiel") == "⚠️"
+test "status tier unknown is preserved": (Status.status_tier "experimental") == "experimental"
+test "status table pipe escaping": (string_length (Status.status_escape "left|right")) == 11
+test "status trailing whitespace is normalized": (Status.status_trim "value  ") == "value"
+test "status three-column header is stable": (Status.status_table_header 3) == "| Élément | Statut | Note |\n|---|---|---|\n"
+test "status four-column header is stable": (Status.status_table_header 4) == "| Élément | Statut | Preuve | Limitation |\n|---|---|---|---|\n"
+
+test "status document accepts a non-empty valid section list": (Status.status_valid_document "{\"updated\":\"2027-01-01\",\"sections\":[{\"level\":2,\"title\":\"Intro\",\"kind\":\"raw\",\"content\":\"Body\"}]}") == true
+test "status document rejects empty section list": (Status.status_valid_document "{\"updated\":\"2027-01-01\",\"sections\":[]}") == false
+test "status document rejects malformed JSON": (Status.status_valid_document "{broken") == false
+
+-- Isolate parser, object lookup and array cardinality from document policy.
+test "status JSON parser returns object": (J.json_as_obj_s "{\\"updated\\":\\"2027-01-01\\",\\"sections\\":[]}") != JPNil
+test "status JSON updated field is visible": (string_length (J.jv_as_str (J.json_obj_get (J.json_as_obj_s "{\\"updated\\":\\"2027-01-01\\",\\"sections\\":[]}") "updated"))) == 10
+test "status JSON non-empty sections cardinality": (J.jv_len (J.jv_as_arr (J.json_obj_get (J.json_as_obj_s "{\\"updated\\":\\"2027-01-01\\",\\"sections\\":[{\\"level\\":2}]}") "sections"))) == 1
+test "status JSON empty sections cardinality": (J.jv_len (J.jv_as_arr (J.json_obj_get (J.json_as_obj_s "{\\"updated\\":\\"2027-01-01\\",\\"sections\\":[]}") "sections"))) == 0

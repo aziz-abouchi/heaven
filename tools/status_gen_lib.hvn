@@ -1,0 +1,133 @@
+-- Heaven-native STATUS.md generator primitives.
+-- Rendering is split into small helpers to keep parser nesting bounded.
+-- Kept pure so fixtures can exercise rendering without filesystem effects.
+import "stdlib/json/parse.hvn" as J
+
+status_cat a b = string_concat a b
+status_cat3 a b c = string_concat a (string_concat b c)
+
+status_root_field root key = J.json_obj_get root key
+status_field value key = J.json_obj_get (J.jv_as_obj value) key
+status_string value key = J.jv_as_str (status_field value key)
+status_array value key = J.jv_as_arr (status_field value key)
+status_int value key = J.jv_as_int (status_field value key)
+
+status_tier "stable" = "✅"
+status_tier "partiel" = "⚠️"
+status_tier "roadmap" = "🚧"
+status_tier "absent" = "❌"
+status_tier other = other
+
+status_escape value = status_escape_go value 0 0 ""
+status_escape_go value index start acc =
+  if (>= index (string_length value)) then
+    (status_cat acc (string_substring value start (- (string_length value) start)))
+  else if (= (string_char_at value index) 124) then
+    (status_escape_go value (+ index 1) (+ index 1)
+      (status_cat acc
+        (status_cat (string_substring value start (- index start)) "\\|")))
+  else
+    (status_escape_go value (+ index 1) start acc)
+
+status_table_header 3 =
+  "| Élément | Statut | Note |\n|---|---|---|\n"
+status_table_header _ =
+  "| Élément | Statut | Preuve | Limitation |\n|---|---|---|---|\n"
+
+status_render_row feature 3 =
+  (status_cat3 "| " (status_escape (status_string feature "name"))
+    (status_cat3 " | " (status_tier (status_string feature "tier"))
+      (status_cat3 " | " (status_escape (status_string feature "proof")) " |")))
+status_render_row feature _ =
+  (status_cat3 "| " (status_escape (status_string feature "name"))
+    (status_cat3 " | " (status_tier (status_string feature "tier"))
+      (status_cat3 " | " (status_escape (status_string feature "proof"))
+        (status_cat3 " | " (status_escape (status_string feature "limit")) " |"))))
+
+status_render_rows features columns index =
+  if (>= index (J.jv_len features)) then ""
+  else if (= (+ index 1) (J.jv_len features)) then
+    (status_render_row (J.jv_get features index) columns)
+  else
+    (status_cat3 (status_render_row (J.jv_get features index) columns) "\n"
+      (status_render_rows features columns (+ index 1)))
+
+status_render_table_body section =
+  (let features (status_array section "features") in
+    (if (= (J.jv_len features) 0) then "(pas de tableau)\n"
+      else (status_render_nonempty_table section features)))
+
+status_render_nonempty_table section features =
+  (let columns (status_int section "n_cols") in
+    (let leading (status_string section "leading_text") in
+      (let rows (status_render_rows features columns 0) in
+        (status_render_table_tail columns leading rows
+          (status_string section "trailing_text")))))
+
+status_render_table_tail columns leading rows trailing =
+  (let leading_prefix
+    (if (> (string_length leading) 0) (status_cat leading "\n\n") "") in
+    (let suffix
+      (if (> (string_length trailing) 0)
+        (status_cat3 "\n\n" trailing "\n")
+        "\n") in
+      (status_cat3 leading_prefix (status_table_header columns)
+        (status_cat rows suffix))))
+
+status_render_section section =
+  (let prefix (if (= (status_int section "level") 2) "## " "### ") in
+    (let title (status_string section "title") in
+      (let kind (status_string section "kind") in
+        (let heading (status_cat3 prefix title "\n\n") in
+          (if (= kind "raw")
+            (status_cat3 heading (status_string section "content") "\n")
+            (status_cat heading (status_render_table_body section)))))))
+
+status_render_sections sections index =
+  if (>= index (J.jv_len sections)) then ""
+  else if (= (+ index 1) (J.jv_len sections)) then
+    (status_render_section (J.jv_get sections index))
+  else
+    (status_cat3 (status_render_section (J.jv_get sections index)) "\n"
+      (status_render_sections sections (+ index 1)))
+
+status_header updated =
+  (status_cat3
+    "# Heaven — Statut des fonctionnalités\n\nDernière mise à jour : "
+    updated
+    "\n\nCe document est **genere** depuis `docs/status.json` par\n`scripts/status_gen.py`. Ne pas editer a la main.\n\nLégende :\n- ✅ **stable** — implémenté, testé, comportement fiable\n- ⚠️ **partiel** — implémenté, limitations connues\n- 🚧 **roadmap** — non implémenté, spec existe (voir `ROADMAP.md`)\n- ❌ **absent** — non implémenté, aucune spec\n\n---\n\n")
+
+status_trim_end value index =
+  if (< index 0) then 0
+  else (status_trim_char value index (string_char_at value index))
+status_trim_char value index 32 = (status_trim_end value (- index 1))
+status_trim_char value index 9 = (status_trim_end value (- index 1))
+status_trim_char value index 10 = (status_trim_end value (- index 1))
+status_trim_char value index 13 = (status_trim_end value (- index 1))
+status_trim_char _ index _ = (+ index 1)
+
+status_trim value =
+  (string_substring value 0 (status_trim_end value (- (string_length value) 1)))
+
+-- Parse the complete JSON value before inspecting its fields. The string
+-- convenience accessors erase parse errors and cannot validate a document.
+status_valid_document source =
+  (status_valid_document_result (J.json_parse source 0) source)
+status_valid_document_result J.JErr _ = false
+status_valid_document_result (J.JOk (J.JObj root) pos) source =
+  (if (= (J.json_skip source pos) (string_length source))
+    then (status_valid_fields root)
+    else false)
+status_valid_document_result _ _ = false
+status_valid_fields root =
+  (let updated (J.jv_as_str (J.json_obj_get root "updated")) in
+    (let sections (J.jv_as_arr (J.json_obj_get root "sections")) in
+      (if (> (string_length updated) 0)
+        then (> (J.jv_len sections) 0)
+        else false)))
+
+status_render_document source =
+  (let root (J.json_as_obj_s source) in
+    (let updated (J.jv_as_str (status_root_field root "updated")) in
+      (let sections (J.jv_as_arr (status_root_field root "sections")) in
+        (status_trim (status_cat (status_header updated) (status_render_sections sections 0))))))

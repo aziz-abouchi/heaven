@@ -404,6 +404,12 @@ jv_as_str JNull = ""
 jv_as_str (JArr l) = ""
 jv_as_str (JObj l) = ""
 
+-- Typed views for nested JSON values.
+jv_as_arr (JArr values) = values
+jv_as_arr _ = JVNil
+jv_as_obj (JObj fields) = fields
+jv_as_obj _ = JPNil
+
 -- jv_get (absent en V1 initial, ajoute 2026-10-19)
 jv_get (JVCons x rest) 0 = x
 jv_get (JVCons _ rest) n = (jv_get rest (- n 1))
