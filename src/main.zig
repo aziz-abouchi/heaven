@@ -627,7 +627,7 @@ pub fn main() !void {
         std.process.exit(2);
     }
     if (std.mem.eql(u8, args[1], "--http-serve") and args.len >= 3) {
-        if (platform.getenv("HEAVEN_DEBUG_HTTP") != null) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
+        if (platform.hasEnvVar("HEAVEN_DEBUG_HTTP")) std.debug.print("[main] --http-serve block entered port={s}\n", .{args[2]});
         const port = std.fmt.parseInt(u16, args[2], 10) catch |err| {
             platform.debug.print("invalid port '{s}': {any}\n", .{ args[2], err });
             return error.InvalidPort;
@@ -830,7 +830,7 @@ pub fn main() !void {
     // HEAVEN_NO_REPL=1 (ou stdin non-TTY) -> skip REPL. Evite SIGTTOU
     // quand lance en arriere-plan (bash &, docker -d, systemd).
     // Le REPL interactif necessite un TTY foreground.
-    const no_repl_env = platform.getenv("HEAVEN_NO_REPL");
+    const no_repl_env = platform.hasEnvVar("HEAVEN_NO_REPL");
     const is_tty = platform.isatty();
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
     // (used by scripts/doctest.py to pipe commands). =1 or any other
