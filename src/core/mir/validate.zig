@@ -494,6 +494,7 @@ pub const TypedSsaMetadataValidationError = TypedMetadataValidationError || erro
     CallResultQuantityMismatch,
     CallArgumentLogicalTypeMismatch,
     CallArgumentQuantityMismatch,
+    CallArgumentArityMismatch,
 };
 
 fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared: u32) bool {
@@ -506,10 +507,15 @@ fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared:
 /// Validate one direct call against available parameter and result contracts.
 fn validateOneTypedDirectCall(function: anytype, store: anytype, call: anytype) TypedSsaMetadataValidationError!void {
     const signature = store.functionSignature(call.name) orelse return;
+    // A direct MIR call must match the declared arity exactly. Silently
+    // truncating to the shorter slice would validate a malformed call while
+    // ignoring an argument or a missing parameter.
+    if (call.args.len != signature.params.len) return error.CallArgumentArityMismatch;
+
     // Check every argument for which both sides already expose metadata.
     // Missing legacy argument metadata is tolerated during migration; it is
     // never fabricated here.
-    const checked_args = @min(call.args.len, signature.params.len);
+    const checked_args = call.args.len;
     for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
         if (function.typed_values.get(argument)) |argument_metadata| {
             if (parameter.ty) |parameter_type| {
