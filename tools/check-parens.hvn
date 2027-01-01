@@ -1,0 +1,71 @@
+-- tools/check-parens.hvn
+-- Read-only parenthesis checker. First CLI slice accepts one path.
+-- Input is bounded by the default ReadFile handler (1 MiB).
+import io
+import stdio
+import "tools/doctor_common.hvn" as Common
+
+check_parens_scan path source i line col depth quoted escaped comment =
+  if i >= (string_length source) then
+    if depth == 0 then
+      (putsln (string_concat path ": OK"))
+      true
+    else
+      (seq
+        (putsln (string_concat path (string_concat ": déséquilibre — manque " (string_concat (int_to_string depth) " ')'"))))
+        false)
+  else
+    let byte = (peek_byte (string_ptr source) i) in
+    if comment then
+      if byte == 10 then
+        check_parens_scan path source (i + 1) (line + 1) 1 depth false false false
+      else
+        check_parens_scan path source (i + 1) line (col + 1) depth false false true
+    else if quoted then
+      if escaped then
+        if byte == 10 then
+          check_parens_scan path source (i + 1) (line + 1) 1 depth true false false
+        else
+          check_parens_scan path source (i + 1) line (col + 1) depth true false false
+      else if byte == 92 then
+        check_parens_scan path source (i + 1) line (col + 1) depth true true false
+      else if byte == 34 then
+        check_parens_scan path source (i + 1) line (col + 1) depth false false false
+      else if byte == 10 then
+        check_parens_scan path source (i + 1) (line + 1) 1 depth true false false
+      else
+        check_parens_scan path source (i + 1) line (col + 1) depth true false false
+    else if byte == 45 then
+      if (i + 1) < (string_length source) then
+        if (peek_byte (string_ptr source) (i + 1)) == 45 then
+          check_parens_scan path source (i + 2) line (col + 2) depth false false true
+        else
+          check_parens_scan path source (i + 1) line (col + 1) depth false false false
+      else
+        check_parens_scan path source (i + 1) line (col + 1) depth false false false
+    else if byte == 34 then
+      check_parens_scan path source (i + 1) line (col + 1) depth true false false
+    else if byte == 40 then
+      check_parens_scan path source (i + 1) line (col + 1) (depth + 1) false false false
+    else if byte == 41 then
+      if depth == 0 then
+        (seq
+          (putsln (string_concat path (string_concat ":" (string_concat (int_to_string line) (string_concat ":" (string_concat (int_to_string col) ": ')' non appariée"))))))
+          false)
+      else
+        check_parens_scan path source (i + 1) line (col + 1) (depth - 1) false false false
+    else if byte == 10 then
+      check_parens_scan path source (i + 1) (line + 1) 1 depth false false false
+    else
+      check_parens_scan path source (i + 1) line (col + 1) depth false false false
+
+check_parens_file path =
+  let source = (readFile path) in
+  if (Common.file_readable source) then
+    check_parens_scan path source 0 1 1 0 false false false
+  else
+    (seq
+      (putsln (string_concat path ": erreur: fichier absent ou illisible"))
+      false)
+
+main = if (check_parens_file (@argv 1)) then 0 else 1
