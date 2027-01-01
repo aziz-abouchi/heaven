@@ -91,7 +91,7 @@ update();return;
 if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){
 const start=source.selectionStart,end=source.selectionEnd,value=source.value;
 const lineStart=value.lastIndexOf('\n',start-1)+1;
-const indent=(value.slice(lineStart,start).match(/^\\s*/)||[''])[0];
+const indent=(value.slice(lineStart,start).match(/^\s*/)||[''])[0];
 if(indent){e.preventDefault();source.setRangeText('\n'+indent,start,end,'end');update();}
 }
 });
