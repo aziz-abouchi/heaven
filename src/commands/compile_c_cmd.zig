@@ -218,7 +218,6 @@ pub fn runCompileC(allocator: std.mem.Allocator, src_path: []const u8, out_path:
     // output path, which could mislabel an artifact and feed it to a C toolchain.
     // Keep MIR construction/validation above as a diagnostic gate, but never
     // create or overwrite the requested output until a real C emitter is wired.
-    _ = mf;
     _ = out_path;
     platform.debug.print(
         "[compile-c] backend MIR→C indisponible : aucun fichier C n'a été écrit.\n",
