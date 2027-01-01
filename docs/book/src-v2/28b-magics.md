@@ -72,7 +72,7 @@ le backend via les tests `heaven_expr.zig`, le shell via les tests
 4. **Strip** — `std.mem.endsWith(u8, s, " + C")` retire le suffixe ->
    `"x^3/3"`.
 5. **Reparse** — `parseExpression("x^3/3")` -> AST `(/ (^ x 3) 3)`.
-6. **Format** — `formatInfix(id)` -> `"(/ (^ x 3) 3)"`.
+6. **Format** — `formatInfix(id)` -> `"x ^ 3 / 3"` (sortie infixe).
 
 Six etapes, ~40 lignes de Zig. Le cout principal est le double parsing
 (entree + sortie), qu'on pourrait eviter avec une API
