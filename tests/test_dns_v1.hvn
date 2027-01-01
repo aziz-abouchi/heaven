@@ -83,3 +83,4 @@ test "dns parser rejects non-A question": (D.dns_first_a_ip (dns_mutate_byte (dn
 test "dns parser rejects non-A answer": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 26 28)) == -1
 test "dns parser rejects non-four-byte A data": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 34 16)) == -1
 test "dns parser rejects forward compression pointers": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 24 39)) == -1
+test "dns parser rejects mismatched transaction IDs": (D.dns_first_a_ip_for (dns_fake 0) 4661) == -1
