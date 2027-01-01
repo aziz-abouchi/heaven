@@ -12,6 +12,10 @@ A local reactive epoch has these phases: accept a validated write set; publish a
 
 A scheduler never suspends midway through partially published transaction state. Preemption occurs at declared safe points between propagation units, not inside atomic publication.
 
+### Sélection des tâches dans l'ordonnanceur actuel
+
+Les politiques FIFO et `energy_aware` (qui reste un repli FIFO, pas une optimisation énergétique mesurée) parcourent les slots dans l'ordre d'insertion et retournent dès la première tâche `ready`. Le coût de sélection est ainsi proportionnel au préfixe parcouru, sans scan inutile de la fin de la file. Les politiques priorité et EDF conservent un scan complet afin de choisir le meilleur rang tout en faisant tourner les égalités. Cette optimisation ne constitue pas une preuve de débit : les performances doivent être mesurées sur des charges représentatives.
+
 ## Cancellation and ownership
 
 Each asynchronous propagator belongs to a scope and owns its queue slot, timer, continuation and subscriptions. Scope cancellation marks work cancelled, removes pending queue entries and releases resources exactly once. QTT multiplicity 1 is the target for exclusive continuation/resource transfer; shared omega work requires immutable inputs or explicit synchronization.
