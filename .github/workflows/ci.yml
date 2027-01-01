@@ -374,6 +374,10 @@ jobs:
 
       - name: MCP registry lifecycle (blocking)
         run: bash tests/mcp/registry_lifecycle.sh
+      - name: MCP stdio subprocess framing and JSON-RPC validation
+        env:
+          HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
+        run: python3 tests/test_mcp_stdio.py
 
       - name: Export live agent capability manifest (blocking)
         run: |
