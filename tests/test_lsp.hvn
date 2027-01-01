@@ -78,6 +78,6 @@ test "frame parser rejects malformed extension field name": F.frame_valid (malfo
 test "frame parser rejects extension field without colon": F.frame_valid (missing_extension_colon_frame 0) == false
 test "frame parser rejects bare LF": F.frame_valid (bare_lf_frame 0) == false
 test "frame parser rejects whitespace before Content-Length colon": F.frame_valid "Content-Length : 2\r\n\r\nHI" == false
-zero_length_frame _ = "Content-Length: 0\\r\\n\\r\\n"
+zero_length_frame _ = "Content-Length: 0\r\n\r\n"
 test "frame parser rejects zero Content-Length": F.frame_valid (zero_length_frame 0) == false
 
