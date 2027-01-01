@@ -78,6 +78,15 @@ def parse_allocation_stats(stderr):
     return parsed
 
 
+def build_environment(implementation, enable_mir_constant_fold):
+    """Return a build-only environment override for the opt-in MIR pass."""
+    if not enable_mir_constant_fold or implementation.get("language") != "Heaven":
+        return None
+    environment = os.environ.copy()
+    environment["HEAVEN_MIR_CONST_FOLD"] = "1"
+    return environment
+
+
 def allocation_diagnostic_command(row):
     """Return the compiler CLI command whose allocator is actually instrumented.
 
@@ -649,6 +658,8 @@ def main():
                         help="Bootstrap resamples for the median confidence interval")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
+    parser.add_argument("--mir-const-fold", action="store_true",
+                        help="Enable the experimental certified block-local MIR constant-folding pass for Heaven builds only")
     parser.add_argument("--allocation-diagnostics", action="store_true",
                         help="Run one separate untimed HEAVEN_ALLOC_STATS diagnostic for each Heaven workload")
     parser.add_argument("--require-all", action="store_true",
@@ -700,6 +711,7 @@ def main():
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
             "allocation_diagnostics": ("one additional untimed Heaven compile_qbe CLI invocation per workload; compiler allocator counters are not timing samples" if args.allocation_diagnostics else "disabled; use --allocation-diagnostics for separate Heaven allocator counters"),
+            "mir_constant_folding": ("enabled for Heaven compilation only via HEAVEN_MIR_CONST_FOLD=1; runtime process does not inherit the flag" if args.mir_const_fold else "disabled; default compiler behavior"),
             "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
                            "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
                            "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
@@ -761,6 +773,7 @@ def main():
             build_started = time.perf_counter()
             try:
                 build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
+                                        env=build_environment(impl, args.mir_const_fold),
                                         capture_output=True, text=True, timeout=args.timeout)
                 build_time = time.perf_counter() - build_started
             except FileNotFoundError as exc:
@@ -780,6 +793,7 @@ def main():
                 "language": language, **metadata, "implementation_order_index": order_index,
                 "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
                 "compile_kind": impl.get("compile_kind", "compile"),
+                "mir_constant_folding": (args.mir_const_fold if language == "Heaven" else None),
                 "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
                 "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                 "compile_command": expand(impl["compile"], values),
