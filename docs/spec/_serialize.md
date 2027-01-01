@@ -6,7 +6,7 @@ Format binaire pour sauvegarder/recharger un `Store` entier.
 
 Little-endian, tailles fixes. Pas de varint, pas de compression.
 
-### Header (14 octets)
+### Header (22 octets)
 
     [4]  magic   "HVN1"
     [1]  version 0x01
@@ -25,12 +25,15 @@ Little-endian, tailles fixes. Pas de varint, pas de compression.
 ### Section Literals
 
     Pour chaque lit (0..lit_count) :
-      [1]     tag     (0=int, 1=float, 2=str, 3=boolean)
-      [8]     payload selon tag
-              - int   : i64 LE
-              - float : f64 LE (bitcast u64)
-              - str   : u32 LE (Sym vers intern)
-              - bool  : u8 (0|1), suivi de 7 octets de padding
+      [1]     tag     (0=int, 1=float, 2=str, 3=boolean, 4=unit, 5=runtime)
+      [payload] selon tag :
+              - int     : i64 LE (8 octets)
+              - float   : f64 LE (bitcast u64, 8 octets)
+              - str     : u32 LE (Sym vers intern, 4 octets)
+              - bool    : u8 (0|1, 1 octet)
+              - unit    : aucun payload
+              - runtime : [1] kind (0=theorem, 1=proof, 2=skill, 3=agent)
+                          [4] id u32 LE
 
 ### Section Nodes
 
