@@ -61,3 +61,21 @@ test "frame parser accepts optional Content-Type header": F.frame_valid (optiona
 test "frame parser extracts body after optional Content-Type": F.parse_body_checked (optional_content_type_frame 0) == "HI"
 test "offset parser accepts optional Content-Type header": F.parse_frame_from_checked (optional_content_type_frame 0) 0 == (pair true (pair "HI" (string_length (optional_content_type_frame 0))))
 test "parse_len accepts complete header with optional fields": F.parse_len (optional_content_type_frame 0) == 2
+
+-- Case-insensitive field name and optional horizontal whitespace are accepted.
+lowercase_length_frame _ = "cOnTeNt-LeNgTh:\\t5 \\r\\n\\r\\nHELLO"
+test "frame parser accepts case-insensitive Content-Length": F.parse_frame_checked (lowercase_length_frame 0) == (pair true "HELLO")
+test "offset parser accepts case-insensitive Content-Length": F.parse_frame_from_checked (lowercase_length_frame 0) 0 == (pair true (pair "HELLO" (string_length (lowercase_length_frame 0))))
+
+-- Duplicate length declarations and malformed extension fields are rejected.
+duplicate_length_frame _ = "Content-Length: 2\\r\\ncontent-length: 2\\r\\n\\r\\nHI"
+malformed_extension_frame _ = "Content-Length: 2\\r\\nBad Header: x\\r\\n\\r\\nHI"
+missing_extension_colon_frame _ = "Content-Length: 2\\r\\nnot-a-field\\r\\n\\r\\nHI"
+bare_lf_frame _ = "Content-Length: 2\\n\\nHI"
+test "frame parser rejects duplicate Content-Length": F.frame_valid (duplicate_length_frame 0) == false
+test "offset parser rejects duplicate Content-Length": F.frame_valid_from (duplicate_length_frame 0) 0 == false
+test "frame parser rejects malformed extension field name": F.frame_valid (malformed_extension_frame 0) == false
+test "frame parser rejects extension field without colon": F.frame_valid (missing_extension_colon_frame 0) == false
+test "frame parser rejects bare LF": F.frame_valid (bare_lf_frame 0) == false
+test "frame parser rejects whitespace before Content-Length colon": F.frame_valid "Content-Length : 2\\r\\n\\r\\nHI" == false
+
