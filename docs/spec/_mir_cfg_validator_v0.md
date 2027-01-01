@@ -3,8 +3,9 @@
 **Statut :** prototype Heaven ajouté dans
 `src/selfhost/compiler/mir_cfg_validate_v0.hvn`. Il n'est pas encore
 connecté à `MirFunction`, au lowering de production ou aux backends.
-Les tests déclarés dans le fichier doivent encore être exécutés par le
-runner de tests Heaven avant que le prototype puisse être qualifié de testé.
+Les huit tests d'intégration sont dans
+`tests/test_mir_cfg_validate_v0.hvn` et sont destinés au runner
+`test-files`. Leur exécution sur le SHA courant reste à confirmer par CI.
 
 ## Périmètre exact
 
@@ -53,8 +54,8 @@ Aucun gain de performance ou de frugalité n'est revendiqué.
 
 ## Suite nécessaire pour l'intégration
 
-1. Exécuter les huit tests sur le runner Heaven natif et compiler le module
-   via le pipeline réel.
+1. Faire passer les huit tests `tests/test_mir_cfg_validate_v0.hvn` dans
+   `test-files`, puis compiler le module via le pipeline réel.
 2. Ajouter un adaptateur typé et versionné depuis la représentation MIR
    de production, sans parsing de texte non fiable.
 3. Étendre le validateur aux IDs de blocs, registres, instructions,
