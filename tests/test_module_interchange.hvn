@@ -1,0 +1,46 @@
+-- tests/test_module_interchange.hvn
+-- Build fixtures with small expressions supported by the surface parser.
+import "lib/module_interchange.hvn" as MI
+
+quote = @char_string 34
+quoted s = (string_concat quote (string_concat s quote))
+cat a b = (string_concat a b)
+cat3 a b c = (string_concat a (string_concat b c))
+cat5 a b c d e = (string_concat a (string_concat b (string_concat c (string_concat d e))))
+demo_name = quoted "Demo"
+fixture_type_a_name = quoted "A"
+fixture_type_b_name = quoted "B"
+fixture_fun_f_name = quoted "f"
+fixture_fun_g_name = quoted "g"
+open_paren = @char_string 40
+module_prefix = (string_concat open_paren "module ")
+module_source body = (cat5 module_prefix demo_name " 1 " body ")")
+type_tail = " (params) (constructors))"
+fixture_type_a = (cat3 (string_concat open_paren "type ") fixture_type_a_name type_tail)
+fixture_type_b = (cat3 (string_concat open_paren "type ") fixture_type_b_name type_tail)
+function_tail = " (clauses))"
+fixture_fun_f = (cat3 (string_concat open_paren "function ") fixture_fun_f_name function_tail)
+fixture_fun_g = (cat3 (string_concat open_paren "function ") fixture_fun_g_name function_tail)
+types_empty = "(types)"
+functions_empty = "(functions)"
+types_pair = (cat3 fixture_type_a " " fixture_type_b)
+functions_pair = (cat3 fixture_fun_f " " fixture_fun_g)
+types_full = (cat3 (string_concat open_paren "types ") types_pair ")")
+functions_full = (cat3 (string_concat open_paren "functions ") functions_pair ")")
+empty_body = (cat3 types_empty " " functions_empty)
+declarations_body = (cat3 types_full " " functions_full)
+wrong_types = (cat3 (string_concat open_paren "types ") fixture_fun_f ")")
+wrong_body = (cat3 wrong_types " " functions_empty)
+empty_module = (module_source empty_body)
+declarations_module = (module_source declarations_body)
+wrong_kind_module = (module_source wrong_body)
+module_counts (MI.ModuleOk name types functions) = ((MI.expr_count types) + (MI.expr_count functions))
+module_counts (MI.ModuleErr message) = 0
+module_error (MI.ModuleErr message) = true
+module_error (MI.ModuleOk name types functions) = false
+
+test "module envelope accepts empty version 1 module": (MI.parse_module_dump empty_module) == (MI.ModuleOk "Demo" MI.XNil MI.XNil)
+test "module envelope preserves declaration order and counts": (module_counts (MI.parse_module_dump declarations_module)) == 4
+test "module envelope rejects unsupported versions": (module_error (MI.parse_module_dump (cat5 module_prefix demo_name " 2 " "(types) (functions)" ")"))) == true
+test "module envelope rejects wrong declaration kinds": (module_error (MI.parse_module_dump wrong_kind_module)) == true
+test "module envelope rejects malformed input": (module_error (MI.parse_module_dump (cat5 module_prefix demo_name " 1 " "(types)" ""))) == true
