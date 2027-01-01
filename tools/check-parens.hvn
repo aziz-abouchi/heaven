@@ -5,7 +5,7 @@ import io
 import stdio
 import "tools/doctor_common.hvn" as Common
 
-check_parens_eof path depth quoted = (if quoted (seq (putsln (string_concat path ": erreur: chaîne non terminée")) false) (if (= depth 0) (seq (putsln (string_concat path ": OK")) true) (seq (putsln (string_concat path (string_concat ": déséquilibre — manque " (string_concat (int_to_string depth) " ')'")))) false))
+check_parens_eof path depth quoted = (if quoted (seq (putsln (string_concat path ": erreur: chaîne non terminée")) false) (if (= depth 0) (seq (putsln (string_concat path ": OK")) true) (seq (putsln (string_concat path (string_concat ": déséquilibre — manque " (string_concat (int_to_string depth) " ')'")))) false)))
 check_parens_next path source i line col depth quoted escaped comment = (check_parens_scan path source (+ i 1) line (+ col 1) depth quoted escaped comment)
 check_parens_newline path source i line depth quoted = (check_parens_scan path source (+ i 1) (+ line 1) 1 depth quoted false false)
 check_parens_scan path source i line col depth quoted escaped comment = (if (>= i (string_length source)) (check_parens_eof path depth quoted) (check_parens_step path source i line col depth quoted escaped comment (peek_byte (string_ptr source) i)))
