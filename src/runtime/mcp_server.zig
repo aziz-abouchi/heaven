@@ -373,7 +373,9 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
             return self.formatToolError(id, message);
         }
 
-        const result_text = blk: {
+        // Every dispatch branch returns an allocator-owned buffer; the mutable
+        // slice type makes accidental static-string returns a compile error.
+        const result_text: []u8 = blk: {
             // 5 tools Heaven (kind=0 dans le registre) : dispatch via
             // TT.run_tool (Session 46, B3). Liste fermée = 5 noms, cf.
             // lib/tool_registry.hvn (kind=0).
@@ -387,24 +389,24 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
             }
             if (std.mem.eql(u8, name, "heaven_eval")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
-                const res = h.eval(expr_str) catch break :blk "error: eval failed";
+                const res = h.eval(expr_str) catch break :blk try self.allocator.dupe(u8, "error: eval failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_derive")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.derive(expr_str, var_name) catch break :blk "error: derive failed";
+                const res = h.derive(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "error: derive failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_integrate")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.integrate(expr_str, var_name) catch break :blk "error: integrate failed";
+                const res = h.integrate(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "error: integrate failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_simplify")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
-                const res = h.simplify(expr_str) catch break :blk "error: simplify failed";
+                const res = h.simplify(expr_str) catch break :blk try self.allocator.dupe(u8, "error: simplify failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_expand")) {
@@ -413,19 +415,19 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
             } else if (std.mem.eql(u8, name, "heaven_solve")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.solve(expr_str, var_name) catch break :blk "no solution";
+                const res = h.solve(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "no solution");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_theorems")) {
                 // Correctif 2d8d8d2 (qui retournait les rewrite rules
                 // via describeKB — mauvais type). h.listTheorems() appelle
                 // proof_core.formatAll() : '═══ Axioms ═══' + '═══ Theorems ═══'.
-                const res = h.listTheorems() catch break :blk "error: theorems failed";
+                const res = h.listTheorems() catch break :blk try self.allocator.dupe(u8, "error: theorems failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "mlcpd_parse")) {
                 const json_data = getArgString(args, "json") orelse break :blk try self.allocator.dupe(u8, "error: missing 'json'");
-                var parsed = mlcpd_mod.parseMlcpdJson(self.allocator, json_data) catch break :blk "error: MLCPD parse failed";
+                var parsed = mlcpd_mod.parseMlcpdJson(self.allocator, json_data) catch break :blk try self.allocator.dupe(u8, "error: MLCPD parse failed");
                 defer parsed.deinit();
                 break :blk try std.fmt.allocPrint(self.allocator, "{{\"nodes\":{d},\"language\":\"{s}\"}}", .{
                     parsed.nodeCount(),
@@ -436,16 +438,16 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                 const json2 = getArgString(args, "json2") orelse break :blk try self.allocator.dupe(u8, "error: missing 'json2'");
                 var he = self.heaven.?;
 
-                var p1 = mlcpd_mod.parseMlcpdJson(self.allocator, json1) catch break :blk "error: parse failed for json1";
+                var p1 = mlcpd_mod.parseMlcpdJson(self.allocator, json1) catch break :blk try self.allocator.dupe(u8, "error: parse failed for json1");
                 defer p1.deinit();
                 p1.normalizeParsedFile();
 
-                var p2 = mlcpd_mod.parseMlcpdJson(self.allocator, json2) catch break :blk "error: parse failed for json2";
+                var p2 = mlcpd_mod.parseMlcpdJson(self.allocator, json2) catch break :blk try self.allocator.dupe(u8, "error: parse failed for json2");
                 defer p2.deinit();
                 p2.normalizeParsedFile();
 
-                const id1 = p1.toExprIr(he.store) catch break :blk "error: conversion failed for json1";
-                const id2 = p2.toExprIr(he.store) catch break :blk "error: conversion failed for json2";
+                const id1 = p1.toExprIr(he.store) catch break :blk try self.allocator.dupe(u8, "error: conversion failed for json1");
+                const id2 = p2.toExprIr(he.store) catch break :blk try self.allocator.dupe(u8, "error: conversion failed for json2");
 
                 var equiv_result = mlcpd_equiv_mod.proveEquivalence(self.allocator, he.store, id1, id2) catch |err| {
                     break :blk try std.fmt.allocPrint(self.allocator, "{{\"error\":\"equivalence proof failed: {}\"}}", .{err});
@@ -542,8 +544,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
         const escaped = try escapeJson(self.allocator, result_text);
         defer self.allocator.free(escaped);
 
-        const is_error = std.mem.startsWith(u8, result_text, "error:") or
-                        std.mem.startsWith(u8, result_text, "{\"error\":");
+        const is_error = isToolErrorResult(result_text);
         const content = try std.fmt.allocPrint(self.allocator,
             \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
         , .{ escaped, if (is_error) "true" else "false" });
@@ -552,6 +553,24 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
         return self.formatResponse(id, content);
     }
 };
+
+/// Tool failures may originate in Heaven-native tools with different casing
+/// ("ERROR:" vs "error:"). MCP isError must reflect the semantic failure,
+/// not the spelling chosen by the implementation.
+fn isToolErrorResult(result_text: []const u8) bool {
+    const trimmed = std.mem.trim(u8, result_text, " \\t\\r\\n");
+    if (trimmed.len >= 6 and std.ascii.eqlIgnoreCase(trimmed[0..6], "error:")) return true;
+    return std.mem.startsWith(u8, trimmed, "{\\\"error\\\":");
+}
+
+test "MCP tool error classification is case-insensitive and fail-closed" {
+    try std.testing.expect(isToolErrorResult("error: failed"));
+    try std.testing.expect(isToolErrorResult("ERROR: File not found"));
+    try std.testing.expect(isToolErrorResult("  Error: invalid input"));
+    try std.testing.expect(isToolErrorResult("{\\\"error\\\":\\\"failed\\\"}"));
+    try std.testing.expect(!isToolErrorResult("ERRORS: this is ordinary text"));
+    try std.testing.expect(!isToolErrorResult("file contents"));
+}
 
 fn isSafeToolName(name: []const u8) bool {
     if (name.len == 0) return false;

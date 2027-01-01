@@ -4301,7 +4301,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (std.mem.indexOfScalar(u8, path_str, 0) != null or containsParentPathSegment(path_str))
             return error.CapabilityDenied;
         try checkCap(engine, @intCast(cap_lit.int), .fs_read, path_str);
-        const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch {
+        const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch |read_err| {
+            debugPrint("[fs_read] read failed path={s} error={any}\\n", .{ path_str, read_err });
             const err_str = "ERROR: File not found or unreadable";
             const err_sym = try store.interner.intern(err_str);
             return try store.lit(.{ .str = err_sym });
