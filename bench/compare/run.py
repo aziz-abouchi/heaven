@@ -27,8 +27,8 @@ DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 # but enabling it would perturb the timed run and its output is not yet parsed
 # into campaign samples. Semantic copy accounting remains unavailable.
 UNAVAILABLE_METRIC_REASONS = {
-    "allocation_count_reason": "not_instrumented: campaign does not enable or collect HEAVEN_ALLOC_STATS",
-    "allocated_bytes_reason": "not_instrumented: campaign does not enable or collect HEAVEN_ALLOC_STATS",
+    "allocation_count_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
+    "allocated_bytes_reason": "not_collected: campaign does not enable or collect HEAVEN_ALLOC_STATS",
     "copied_bytes_reason": "not_instrumented: semantic copy and move operations are not attributed",
 }
 
