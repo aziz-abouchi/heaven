@@ -165,6 +165,9 @@ class GreenFastHarnessTests(unittest.TestCase):
         })
         for reason in UNAVAILABLE_METRIC_REASONS.values():
             self.assertTrue(reason.startswith("not_instrumented:"))
+        self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
+        self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"])
+        self.assertIn("semantic copy", UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"])
 
     def test_metadata_survives_unavailable_toolchains(self):
         metadata = implementation_metadata(
