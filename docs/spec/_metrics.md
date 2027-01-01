@@ -446,3 +446,20 @@ complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
 ## Benchmark harness data-integrity corrections — 2026-12-28
 
 `bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
+
+
+## Versioned per-metric evidence envelope (v2 building block)
+
+`profile_envelope.Envelope` is the first code tranche for the versioned evidence model tracked in #517. It is separate from the legacy HVP1 `Profile` wire format: this change does not reinterpret or silently upgrade HVP1 payloads.
+
+Each envelope carries one typed metric and its unit, attribution scope, source, collection method identifier, clock domain, observation timestamp, window, quality, availability reason and fixed-size provenance digest. Its content identity hashes each field using explicit little-endian scalar encoding rather than native struct layout. The v2 enum tags are explicitly numbered and regression-tested; existing values must never be reordered or reused. New values are append-only and require a schema-version decision.
+
+Validation rejects:
+- metric/unit mismatches;
+- unavailable values without a reason, or available values with an unavailable reason;
+- measured/estimated quality that contradicts the `Metric` precision;
+- timestamps for metrics whose required clock domain is unavailable;
+- unsupported schema versions;
+- quality claims attached to unavailable values (unavailable is represented as `partial`, never as exact or estimated).
+
+The provenance field is a digest supplied by the collector, not proof of authenticity. Authentication, provider identity/version, canonical HVP2 wire encoding, bounded decoding, ProfileTree aggregation and HVP1 compatibility remain follow-up work in #517. No ProfileTree insertion is performed by this tranche.
