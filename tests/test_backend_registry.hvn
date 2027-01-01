@@ -15,3 +15,4 @@ test "WASM freestanding profile accepted": B.backend_profile_allowed B.WASM B.Wa
 test "WASI component not falsely enabled": B.backend_profile_allowed B.WASM B.WasiComponent == false
 test "browser is not an implicit QBE host": B.backend_profile_allowed B.QBE B.JSBrowser == false
 test "backend identifiers stable": B.backend_id B.JavaScript == "javascript" && B.backend_id B.BEAM == "beam"
+test "native Windows QBE profile not assumed": B.backend_profile_allowed B.QBE B.NativeWindows == false
