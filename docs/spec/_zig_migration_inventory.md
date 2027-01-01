@@ -294,3 +294,57 @@ The #1148 full CI run `53215165953` was still running at this follow-up; its `st
 ### Documentation-gate repair on #1146 — 2027-01-02
 
 After identifying the failing `docgen.py --check` gate, refreshed the generated README markers on the LSP branch in commit `317b1abe26484093cdb7db61b2f5cb338ac29832`: Heaven test total 1937 → 1960 and test-file count 1840/1840 → 1863/1863, matching the CI extraction log. The new head had not yet produced a workflow run at the time of this note. This is a generated-documentation repair; it does not add LSP protocol coverage. Re-run the exact-head CI before considering #1146 validated.
+
+
+## Backend C et suivi des tranches — 2027-01-02
+
+### Backend C : état réel
+
+- PR #1155 définit le contrat MIR→C11 : entrée MIR validée, variables locales
+  pour les registres, blocs/terminateurs explicites, affectations de φ-nœuds
+  sur les arêtes, validation exhaustive avant émission, rejet des opérations
+  non supportées et validation différentielle.
+- PR #1156 corrige le comportement de `compile-c` : l'ancien chemin écrivait
+  du QBE IL dans le fichier demandé comme C. Le nouveau chemin refuse
+  explicitement l'émission tant que MIR→C n'existe pas. Un premier défaut de
+  compilation Zig (discard redondant de `mf`, déjà utilisé par defer) a été
+  corrigé dans le commit `885bbf259310018d91bcef8cea1d9a4d7adcaaac`.
+- Ces deux PR ne constituent pas encore un backend C. L'émetteur et ses tests
+  d'intégration restent à implémenter. Le contrat impose notamment des
+  identifiants générés, une sortie bornée et aucun appel au shell avec des
+  arguments interpolés.
+
+### Registre des backends
+
+La PR #1150 a introduit un registre Heaven-native. Son premier CI a révélé
+des échecs de tests sur l'admission des profils et sur des assertions
+combinées. Les fonctions d'admission ont été réécrites sous forme curryfiée
+et les assertions combinées séparées dans les commits
+`edadfab6edf5a09a78827ffca0b50a6d538b051c` et
+`3ba42b91a4f797dade5f05d2564dbf9fc8c3824a`. Le nouveau HEAD doit encore
+passer le CI exact ; aucune correction n'est considérée validée avant ce
+résultat.
+
+### Performance et frugalité
+
+Le dernier baseline comparatif conservé pour trois charges reste défavorable
+à Heaven face à Zig : sum_squares_3m (3,680823 ms contre 1,533353 ms),
+memory_touch_1m (6,307475 ms contre 5,024602 ms), fib_recursive_30
+(5,790506 ms contre 3,116973 ms). Ces chiffres sont des observations de la
+campagne existante, pas des mesures de ce HEAD. Les allocations, copies et
+énergie n'étaient pas mesurées. Aucun gain ultérieur n'est revendiqué ici.
+
+La prochaine tranche de mesure doit isoler le coût de compilation, lowering
+MIR, émission, exécution et instrumentation ; rapporter allocations, octets
+alloués, mémoire maximale, copies, taille d'artefact et énergie uniquement
+si la mesure est disponible. Les profils ON/OFF doivent être appariés et
+reproductibles, avec l'environnement d'optimisation contrôlé.
+
+### État CI des nouvelles tranches
+
+| PR | HEAD inspecté | État observé au 2027-01-02 | Conclusion |
+|---|---|---|---|
+| #1150 registre backend | `3ba42b91a4f797dade5f05d2564dbf9fc8c3824a` | Correctifs poussés ; aucun run exact-head retourné au moment de l'actualisation | Validation en attente |
+| #1155 contrat MIR→C | `4921a6f47ea205fe9604d104b07431db4d2380b9` | Build-and-test en cours lors de la dernière lecture | Contrat documentaire seulement |
+| #1156 compile-c fail-closed | `885bbf259310018d91bcef8cea1d9a4d7adcaaac` | Nouveau run CI en cours lors de la dernière lecture | Correctif non encore validé |
+
