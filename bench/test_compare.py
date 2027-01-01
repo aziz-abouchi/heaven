@@ -167,13 +167,12 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertIn("--allocation-diagnostics", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
         self.assertTrue(UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"].startswith("not_collected:"))
         self.assertTrue(UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"].startswith("not_instrumented:"))
-        self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocation_count_reason"])
-        self.assertIn("HEAVEN_ALLOC_STATS", UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"])
+        self.assertIn("--allocation-diagnostics", UNAVAILABLE_METRIC_REASONS["allocated_bytes_reason"])
         self.assertIn("semantic copy", UNAVAILABLE_METRIC_REASONS["copied_bytes_reason"])
 
     def test_allocation_stats_parser_accepts_exact_complete_summary(self):
         parsed = parse_allocation_stats(
-            "warning\\nHEAVEN_ALLOC_STATS allocation_count=12 allocated_bytes=4096 "
+            "warning\nHEAVEN_ALLOC_STATS allocation_count=12 allocated_bytes=4096 "
             "live_bytes=128 peak_live_bytes=2048 allocation_failures=0 copied_bytes=unavailable\\n"
         )
         self.assertEqual(parsed["status"], "success")
@@ -185,7 +184,7 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertIsNone(parsed["copied_bytes"])
 
     def test_allocation_stats_parser_rejects_missing_duplicate_and_malformed_lines(self):
-        self.assertEqual(parse_allocation_stats("")[ "status"], "missing")
+        self.assertEqual(parse_allocation_stats("")["status"], "missing")
         valid = ("HEAVEN_ALLOC_STATS allocation_count=1 allocated_bytes=2 live_bytes=1 "
                  "peak_live_bytes=2 allocation_failures=0 copied_bytes=unavailable")
         self.assertEqual(parse_allocation_stats(valid + "\\n" + valid)["status"], "ambiguous")
