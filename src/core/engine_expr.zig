@@ -3976,7 +3976,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (fd_lit != .int or sec_lit != .int) return error.TypeError;
         if (fd_lit.int < 0) return error.InvalidInput;
         const ns = try timeoutSecondsToNs(sec_lit.int);
-        if (ns > 0) platform.net.setRecvTimeout(fd_lit.int, ns);
+        // A zero timeval disables the timeout on POSIX; always apply it so
+        // callers can clear a previously configured receive timeout.
+        platform.net.setRecvTimeout(fd_lit.int, ns) catch return error.NetworkError;
         return try store.unitLit();
     }
 
