@@ -119,3 +119,21 @@ Une inspection complémentaire de `Engine.deinit` et de `closeTcpSocket` dans `s
 Cette distinction importe pour le correctif : copier mécaniquement `tcp_sockets` serait insuffisant. Il faut définir une structure UDP typée, décider si le handle encode un slot+génération ou un identifiant monotone non réutilisé, et définir le comportement de fermeture en présence d'opérations concurrentes. L'identifiant monotone évite la réutilisation tant que le compteur ne déborde pas ; il faut alors refuser l'épuisement avant toute création OS, comme le fait déjà le chemin TCP pour ses handles.
 
 **Portée de l'inspection :** elle confirme l'absence de table UDP dans les champs, les opérations et le cleanup consultés. Elle ne constitue pas un audit complet de toutes les ressources natives du runtime. Aucun correctif de code ni test d'exécution n'est revendiqué.
+
+
+### Complément — contrats d'erreur et d'ownership observés dans les magics UDP (2027-01-01)
+
+Lecture des corps exacts de `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout`, `@net_close` et de `Engine.deinit` dans `src/core/engine_expr.zig` :
+
+- `@net_socket_udp` retourne le résultat de `platform.net.socketUdp()` comme entier sans tester `fd < 0`. Un échec de création peut donc être présenté au programme comme une valeur entière ordinaire au lieu d'un diagnostic d'ouverture. Aucun enregistrement Engine-owned n'est fait.
+- `@net_sendto` valide le type entier du fd et la plage du port, vérifie bien la capability sur `IP:port`, puis appelle `sendtoUdp(fd, ...)`. Il ne valide ni l'appartenance du fd à l'Engine, ni que ce fd est un socket UDP encore ouvert.
+- `@net_recvfrom` valide seulement que le fd est un littéral entier ; aucune borne de signe ni résolution de handle n'est faite avant `recvfromUdp`. Le contrôle de capability porte sur la ressource vide.
+- `@net_set_timeout` rejette les fd négatifs, mais accepte zéro et ne vérifie pas l'appartenance à l'Engine. Il n'appelle le setter que lorsque le timeout converti est strictement positif ; le sens de zéro (désactivation, no-op ou autre) doit être documenté et testé plutôt que supposé.
+- `@net_close` ne traite que les handles présents dans `tcp_sockets` via `tcpSocketRecord` et `closeTcpSocket`. Un fd UDP brut n'a pas de chemin de fermeture associé dans cette API.
+- `Engine.deinit` ferme les entrées de `tcp_sockets`, après avoir libéré les connexions TLS, mais aucune table UDP n'existe à parcourir. Le cycle de vie UDP n'est donc pas borné par la durée de vie de l'Engine.
+
+Les cas de test de sécurité doivent vérifier le refus avant syscall, pas seulement l'erreur finale : socket UDP dont l'ouverture échoue ; fd négatif, zéro, arbitraire et déjà fermé ; fd appartenant à un autre Engine ; handle fermé puis réutilisation OS du même numéro ; mauvais kind/scope de capability ; timeout zéro, négatif et débordant ; OOM entre ouverture OS et publication du handle ; exhaustion de l'espace de handles ; destruction Engine avec sockets ouvertes. Les tests doivent aussi vérifier qu'aucune fermeture ne cible un fd qui n'a jamais été possédé par l'Engine.
+
+**Correction de conception requise :** créer un handle UDP opaque distinct du fd OS ; enregistrer la socket et sa ressource avant de publier le handle ; fermer le fd sur tout échec d'enregistrement ; résoudre chaque opération par ce handle ; lier les grants à une ressource définie ; fermer/invalider à `@net_close` et à `Engine.deinit`. Préserver le contrôle `sendto` existant sur la destination. Ne pas traiter la valeur numérique du handle comme une autorisation : le grant doit provenir du contexte hôte.
+
+**État :** audit statique plus précis, aucune modification runtime, aucun test exécuté ou revendiqué. La priorité est de concevoir les contrats d'erreur et d'autorité avant l'implémentation afin d'éviter de transformer un fd brut en simple handle opaque tout en conservant la même faille d'autorisation.
