@@ -99,7 +99,7 @@ parse_len_checked_start s line_end =
 parse_len_checked_digits s i sep acc count =
   if i >= sep then
     if count == 0 then 0 - 1
-    else if acc > 16777216 then 0 - 1
+    else if acc > (max_message_bytes 0) then 0 - 1
     else acc
   else
     parse_len_checked_step s i sep acc count
@@ -144,7 +144,7 @@ find_sep_from s off =
   else find_sep_from_at s off off
 
 find_sep_from_at s i start =
-  if i - start >= 8192 then 0 - 1
+  if i - start > 8188 then 0 - 1
   else if i + 4 > (string_length s) then 0 - 1
   else if (string_matches_at s i "\r\n\r\n") then i
   else find_sep_from_at s (i + 1) start
@@ -225,7 +225,7 @@ frame_from_next (pair _ (pair _ next)) = next
 frame_valid_from_bounds s off sep declared =
   if off < 0 then false
   else if sep < off + 16 then false
-  else if sep - off > 8192 then false
+  else if sep - off > 8188 then false
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
@@ -256,7 +256,7 @@ parse_body_checked s =
 
 frame_valid_bounds s sep declared =
   if sep < 0 then false
-  else if sep > 8192 then false
+  else if sep > 8188 then false
   else if declared < 0 then false
   else if sep + 4 > (string_length s) then false
   else declared <= ((string_length s) - (sep + 4))
