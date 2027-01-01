@@ -129,14 +129,14 @@ pub const McpServer = struct {
                 error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
                 else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
             };
-            _ = try platform.writeStdout(err_msg);
+            try writeStdoutAll(err_msg);
             return;
         };
 
         if (response.len > 0) {
             defer self.allocator.free(response);
-            _ = try platform.writeStdout(response);
-            _ = try platform.writeStdout("\n");
+            try writeStdoutAll(response);
+            try writeStdoutAll("\n");
         }
     }
 
@@ -599,6 +599,25 @@ const McpFrameBuffer = struct {
     }
 };
 
+fn writeAllWith(context: anytype, comptime write_fn: anytype, bytes: []const u8) !void {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const written = try write_fn(context, bytes[offset..]);
+        if (written == 0) return error.WriteZero;
+        if (written > bytes.len - offset) return error.InvalidWriteCount;
+        offset += written;
+    }
+}
+
+fn writeStdoutAll(bytes: []const u8) !void {
+    const StdoutWriter = struct {
+        fn write(_: void, remaining: []const u8) !usize {
+            return platform.writeStdout(remaining);
+        }
+    };
+    try writeAllWith({}, StdoutWriter.write, bytes);
+}
+
 fn processMcpFrame(server: *McpServer, line: []const u8) !void {
     try server.processLine(line);
 }
@@ -905,6 +924,33 @@ test "MCP NDJSON framing rejects an oversized incomplete frame" {
     );
 }
 
+
+test "MCP stdout writer retries short writes until the full frame is sent" {
+    const ShortWriter = struct {
+        bytes: std.ArrayListUnmanaged(u8) = .empty,
+        max_chunk: usize,
+
+        fn write(self: *@This(), remaining: []const u8) !usize {
+            const count = @min(remaining.len, self.max_chunk);
+            try self.bytes.appendSlice(std.testing.allocator, remaining[0..count]);
+            return count;
+        }
+    };
+
+    var writer = ShortWriter{ .max_chunk = 3 };
+    defer writer.bytes.deinit(std.testing.allocator);
+    try writeAllWith(&writer, ShortWriter.write, "abcdefgh");
+    try std.testing.expectEqualStrings("abcdefgh", writer.bytes.items);
+}
+
+test "MCP stdout writer rejects a zero-length write to avoid a silent truncated frame" {
+    const ZeroWriter = struct {
+        fn write(_: void, _: []const u8) !usize {
+            return 0;
+        }
+    };
+    try std.testing.expectError(error.WriteZero, writeAllWith({}, ZeroWriter.write, "response"));
+}
 
 test "MCP JSON-RPC notifications without ids produce no response" {
     const allocator = std.testing.allocator;
