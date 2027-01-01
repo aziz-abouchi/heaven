@@ -2,7 +2,7 @@
 -- IMPORTANT : imports sans "as" et usage unprefixed.
 -- Le qualifié `SV.foo` casse (thunk au lieu de fonction) — bug runtime
 -- documenté dans _runtime_gaps.md. On utilise unprefixed.
-import "core/std/otp/supervisor.hvn"
+import "hab/supervisor.hvn"
 import "hab/component_actor.hvn"
 
 -- ─── App = liste de child_mk ───
