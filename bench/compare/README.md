@@ -100,12 +100,16 @@ catégorie homogène.
 | Carp | Natif, langage fonctionnel à gestion mémoire explicite/contrôlée | carp + LLVM/toolchain réellement utilisée | À intégrer |
 | Haskell | Natif, strictness/optimisation, GC et runtime RTS | GHC + version RTS | À intégrer |
 | Idris 2 | Natif via backend disponible et séparément interpréteur si pertinent | Idris 2 + backend/version | À intégrer |
-| Lys (lys-lang) | Natif/wasm selon backend réellement pris en charge ; compilation et coût du runtime | Révision du dépôt lys-lang, compilateur et backend exacts | À intégrer après audit |
+| Lys (lys-lang) | WebAssembly (WASM) ; coût du compilateur TypeScript/Node et du runtime WASM séparés | Révision du dépôt lys-lang, compilateur et backend exacts | À intégrer après audit |
 | Prolog | VM logique, un moteur de référence initial (SWI-Prolog), puis autres moteurs séparément | SWI-Prolog + version ; moteurs distincts, flags et JIT/indexing | À intégrer |
 | Erlang/OTP | BEAM, processus légers, messages, GC par processus | Erlang/OTP + BEAM | À intégrer |
 
-Lys et Prolog exigent des profils dédiés : ne pas assimiler Lys à un backend
-LLVM/WASM sans vérifier le dépôt et la version réellement testés ; ne pas
+Lys et Prolog exigent des profils dédiés : le dépôt lys-lang décrit Lys comme
+un langage qui compile vers WebAssembly ; mesurer séparément compilation,
+validation/exécution WASM et runtime hôte, sans le classer comme natif LLVM.
+Carp émet du C puis appelle un compilateur C externe : enregistrer le C généré,
+le compilateur (par défaut Clang sur Linux/macOS selon la documentation Carp)
+et ses flags, sans attribuer au seul Carp les performances du backend. Ne pas
 traiter « Prolog » comme un compilateur unique. SWI-Prolog constitue un premier
 moteur explicitement nommé, et tout autre moteur (par exemple GNU Prolog) doit
 être une implémentation distincte avec ses propres options et capacités.
@@ -133,6 +137,29 @@ reproductible d'une toolchain épinglée et le backend effectif avant d'activer
    travail, en séparant latence, débit, mémoire et coût de démarrage.
 4. **Compilation** : compiler cold/warm/incrémental et taille des artefacts
    constituent une campagne distincte des temps d'exécution.
+
+### Workloads spécifiques à ajouter
+
+| Famille | Workload proposé | Mesures et contrôles |
+|---|---|---|
+| Fonctionnel | map/filter/fold sur séquence déterministe | même cardinalité, checksum exact, allocations et copies si instrumentables |
+| Fonctionnel | parcours d'arbre équilibré et dégénéré | mêmes nœuds visités, profondeur, stack et temps |
+| Fonctionnel | fermeture/capture et appels de fonctions d'ordre supérieur | mêmes appels et résultats, coût d'allocation/capture |
+| Mémoire | construction et parcours d'une collection | structure idiomatique identifiée, live/peak, GC ou ownership documentés |
+| Logique | unification de termes plats et composés | mêmes substitutions, occurs-check documenté, nombre de résolutions |
+| Logique | backtracking sur N-Queens ou graphe de contraintes | même nombre de solutions et ordre/stratégie de recherche déclaré |
+| Logique | requêtes sur base de faits avec sélectivité variable | mêmes réponses, indexation/JITI et temps de construction séparés |
+| Acteurs | ping-pong, fan-out et fan-in | même nombre de messages acquittés, latence p50/p95/p99, débit |
+| Acteurs | saturation + backpressure + arrêt/annulation | bornes mémoire, messages rejetés/perdus, temps de drainage |
+
+Pour Prolog, chaque résultat doit identifier le moteur (initialement SWI-Prolog),
+sa version, les flags, le JIT indexing, le nombre de clauses et le mode de
+compilation. Pour Lys, le workload WASM doit comparer le même module et le même
+runtime hôte (Node ou navigateur/headless), et publier compilation séparément
+de l'exécution. Pour Carp, archiver le C généré et enregistrer le compilateur C
+exact ; un test A/B de Carp ne peut attribuer au langage une variation due à
+Clang ou GCC. Pour Haskell, enregistrer les flags GHC et RTS ; comparer les
+modes GC/RTS dans des sous-profils distincts.
 
 ### Règles d'intégration et de publication
 
