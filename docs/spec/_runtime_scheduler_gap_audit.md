@@ -136,7 +136,7 @@ La relecture de `lib/random.hvn`, `lib/syscall/linux_x86_64.hvn`, `stdlib/net/dn
 - La documentation des capabilities indique que les sockets UDP exposent encore des descripteurs OS bruts, sans table de handles Engine ni provenance par socket. Le timeout et la réception restent globaux.
 - Le chemin `dns_resolve_a_com` ne lie pas contractuellement l'adresse validée à une future connexion.
 
-Ces observations sont statiques. La source exacte de `@net_recvfrom` doit être retrouvée avant d'affirmer si la source du datagramme est totalement perdue au niveau natif ou seulement masquée par le wrapper. Le chantier est suivi par les issues #1096 et #1100.
+La perte de provenance est confirmée au niveau natif : `src/platform/net_sockets.zig:recvfromUdp` appelle `std.posix.recvfrom(fd, buf, 0, null, null)`, avec les pointeurs d'adresse et de port source à `null`. `src/core/engine_expr.zig:@net_recvfrom` ne conserve ensuite que les octets reçus et retourne une chaîne ; `stdlib/net/udp.hvn` ne publie que `udp_recvfrom cap fd`. La source du datagramme est donc effectivement abandonnée par l'adaptateur natif, et pas seulement masquée par le wrapper Heaven. Le correctif devra préserver le pair source dans le résultat et ajouter un test de rejet d'une réponse provenant d'un pair différent. Cela établit une limitation d'interface, pas à lui seul une exploitation démontrée. Le chantier est suivi par les issues #1096 et #1100.
 
 ## 9. Mesures de performance et de frugalité : séparation des passes
 
