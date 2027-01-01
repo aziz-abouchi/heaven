@@ -156,7 +156,7 @@ La frontière de confiance est donc plus précise que « UDP n'a pas de close »
 
 ## Durcissement partiel des erreurs UDP (2027-01-01)
 
-Le commit `a76ec77` apporte trois gardes défensives dans `src/core/engine_expr.zig` :
+Le commit `a76ec77` apporte trois gardes défensives dans `src/core/engine_expr.zig`. Une vérification ultérieure a détecté que `NetworkError` n'était pas déclaré dans `EvalError`; le commit `07636ae` ajoute explicitement cette variante avant de considérer le correctif comme cohérent au niveau du contrat d'erreurs :
 
 1. `@net_socket_udp` convertit désormais le retour négatif de `platform.net.socketUdp()` en `error.NetworkError` au lieu de publier `-1` comme littéral.
 2. `@net_sendto` rejette un fd négatif avant l'appel à `sendtoUdp`.
@@ -164,4 +164,4 @@ Le commit `a76ec77` apporte trois gardes défensives dans `src/core/engine_expr.
 
 La convention du wrapper est vérifiée dans `src/platform/net_sockets.zig` sur cette branche : `socketUdp() i64` retourne `-1` lorsque `std.posix.socket` échoue. Cette correction ferme donc précisément le chemin où l'échec de création était exposé comme entier utilisable.
 
-**Limite explicite :** ce changement ne résout pas l'ownership. Un fd positif arbitraire, fermé ou appartenant à un autre Engine peut encore atteindre les wrappers. Aucun handle opaque, table UDP, fermeture Engine-owned ou grant lié à une ressource n'a été ajouté. Aucun test/build n'a été exécuté dans le cadre de ce commit ; ne pas considérer ce durcissement partiel comme une correction complète de la frontière UDP.
+**Limite explicite :** ce changement ne résout pas l'ownership. Un fd positif arbitraire, fermé ou appartenant à un autre Engine peut encore atteindre les wrappers. Aucun handle opaque, table UDP, fermeture Engine-owned ou grant lié à une ressource n'a été ajouté. Aucun test/build n'a été exécuté pour ces changements. Le contrat d'erreurs est maintenant déclaré, mais la compilation reste à vérifier. Ne pas considérer ce durcissement partiel comme une correction complète de la frontière UDP.
