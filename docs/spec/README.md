@@ -75,6 +75,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
 
+## Benchmarks et backends
+
+- [`../benchmarks/2027-01-02-backend-and-language-gap-audit.md`](../benchmarks/2027-01-02-backend-and-language-gap-audit.md) — état vérifiable des comparaisons, cibles réellement disponibles, lacunes et gates avant la prochaine campagne statistique.
+
 ## Profiling et optimisation
 
 - [`_green_fast_optimization_followup.md`](./_green_fast_optimization_followup.md) — contrat de provenance, préconditions de passes, niveaux de validation et publication des résultats.
