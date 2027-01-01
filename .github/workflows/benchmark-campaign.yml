@@ -23,6 +23,10 @@ on:
       - "bench/compare/manifest.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
+      # Backend/MIR changes alter generated code and must trigger fresh evidence.
+      - "src/backend/mir_qbe.zig"
+      - "src/core/mir/compile.zig"
+      - "src/core/mir/types.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
@@ -172,11 +176,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Upload raw campaign
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/heaven-benchmark/
-          if-no-files-found: warn
-          retention-days: 90
