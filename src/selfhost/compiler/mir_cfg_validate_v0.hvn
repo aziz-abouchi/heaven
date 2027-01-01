@@ -23,9 +23,9 @@ valid_terminator (Jump target) blocks = has_label target blocks
 valid_terminator (Branch yes no) blocks =
   and_bool (has_label yes blocks) (has_label no blocks)
 
-valid_blocks BNil = true
-valid_blocks (BCons (Block label term) rest) =
-  and_bool (valid_terminator term (BCons (Block label term) rest)) (valid_blocks rest)
+valid_blocks all BNil = true
+valid_blocks all (BCons (Block label term) rest) =
+  and_bool (valid_terminator term all) (valid_blocks all rest)
 
 mir_cfg_valid (MirFn entry blocks) =
   and_bool (has_label entry blocks)
@@ -45,6 +45,11 @@ test "MIR CFG: branch targets":
     (BCons (Block "entry" (Branch "left" "right"))
       (BCons (Block "left" Return)
         (BCons (Block "right" Return) BNil))))) == true
+
+test "MIR CFG: backward jump target":
+  (mir_cfg_valid (MirFn "entry"
+    (BCons (Block "entry" Return)
+      (BCons (Block "loop" (Jump "entry")) BNil)))) == true
 
 -- Tests négatifs : entrée absente, cible absente et label dupliqué.
 test "MIR CFG: missing entry":
