@@ -358,7 +358,7 @@ Magic `mpst_trace(pid)`. 10+3 tests (`tests/test_mpst.hvn`,
 ## `lib/random.hvn`
 
 LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`).
-`rand_os_linux` : entropie OS via `raw_syscall 318` (Linux only).
+`rand_os_linux` : `getrandom(2)` via `raw_syscall 318` (Linux only). Le buffer n'est lu que si le syscall retourne exactement 8 octets ; erreur ou lecture partielle → sentinel `-1`, que tout appelant doit rejeter. Pas encore une API crypto complète : reprise EINTR et propagation vérifiée dans tous les appels restent à faire.
 8/8 tests.
 
 ## `lib/syscall/linux_x86_64.hvn`
