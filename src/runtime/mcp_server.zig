@@ -184,7 +184,9 @@ pub const McpServer = struct {
         }
 
         if (std.mem.eql(u8, method_str, "notifications/initialized")) {
-            return ""; // Pas de réponse pour les notifications
+            // The no-id notification path returned above. This method must not
+            // be sent as a request expecting a response.
+            return error.InvalidJson;
         }
 
         if (std.mem.eql(u8, method_str, "tools/list")) {
@@ -930,6 +932,13 @@ test "MCP JSON-RPC requires version 2.0 and valid request id types" {
         \\{"jsonrpc":"2.0","method":"notifications/initialized"}
     );
     try std.testing.expectEqualStrings("", notification);
+
+    try std.testing.expectError(
+        error.InvalidJson,
+        server.handleMessage(
+            \\{"jsonrpc":"2.0","id":9,"method":"notifications/initialized"}
+        ),
+    );
 }
 
 test "MCP JSON-RPC response preserves escaped string request id" {
