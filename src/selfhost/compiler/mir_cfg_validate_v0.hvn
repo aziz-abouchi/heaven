@@ -31,6 +31,18 @@ mir_cfg_valid (MirFn entry blocks) =
   and_bool (has_block entry blocks)
     (and_bool (unique_blocks blocks) (valid_blocks blocks))
 
+-- Admission bornee : limite le nombre de blocs avant les parcours recursifs.
+-- Le validateur reste O(B^2), mais le cout et la profondeur sont plafonnes
+-- par max_blocks. Un budget negatif est refuse comme un budget nul.
+block_count_within _ BNil = true
+block_count_within limit (BCons _ rest) =
+  if (limit <= 0) then false else (block_count_within (limit - 1) rest)
+
+mir_cfg_valid_bounded max_blocks (MirFn entry blocks) =
+  if (block_count_within max_blocks blocks)
+    then (mir_cfg_valid (MirFn entry blocks))
+    else false
+
 -- Tests de base également repris dans tests/test_mir_cfg_validate_v0.hvn.
 test "MIR CFG: single entry return":
   (mir_cfg_valid (MirFn 0 (BCons (Block 0 Return) BNil))) == true
