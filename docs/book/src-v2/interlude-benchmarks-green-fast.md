@@ -182,3 +182,22 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+
+## État comparatif vérifié au 2027-01-02
+
+La dernière baseline comparative retenue ici est la campagne #165. Les mesures de smoke CI à trois répétitions sont des diagnostics et ne remplacent pas cette campagne. Les médianes publiées pour les trois workloads sont :
+
+| Workload | Heaven/QBE | Référence | Rapport |
+|---|---:|---:|---:|
+| `sum_squares_3m` | 4,371 ms | Zig 2,048 ms | Heaven 2,13× plus lent |
+| `memory_touch_1m` | 8,184 ms | Zig 6,449 ms | Heaven 1,27× plus lent |
+| `fib_recursive_30` | 8,814 ms | C 4,288 ms | Heaven 2,05× plus lent |
+
+Ces chiffres sont spécifiques aux fixtures, options et à l'hôte de la campagne #165. Ils ne constituent pas un classement universel et ne doivent pas être fusionnés avec les anciens tableaux issus d'autres runners. La liste de comparateurs déjà représentés dans la matrice comprend C, C++, Rust, Zig, Go, Java/HotSpot et JavaScript/Node, avec participation variable selon le workload.
+
+Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP sont des ajouts demandés et suivis dans le chantier d'instrumentation/adaptateurs ; ils ne sont pas encore des résultats comparatifs validés. Elixir et Gleam sont des extensions possibles pour la famille BEAM. Chaque adaptateur devra épingler versions et options, vérifier la sortie, conserver les échantillons bruts et déclarer les métriques absentes comme indisponibles.
+
+Les comparaisons Heaven doivent aussi séparer les backends : QBE natif et WASM/WASI sur le sous-ensemble réellement commun ; JavaScript uniquement lorsque le lowering MIR existe ; JVM, BEAM et Heaven VM uniquement lorsqu'ils sont opérationnels. Il faut distinguer coût d'émission, compilation externe, startup, warmup/JIT, exécution steady-state, mémoire et énergie. Un backend planifié n'est pas un candidat benchmarkable.
+
+À ce jour, aucune mesure énergétique fiable n'est revendiquée pour la campagne de référence. Le RSS de processus n'est pas équivalent aux allocations vivantes ou cumulées. Les optimisations doivent être appliquées et validées avant de relancer une campagne statistique complète ; aucun gain n'est présumé.
