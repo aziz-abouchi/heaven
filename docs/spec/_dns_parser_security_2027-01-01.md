@@ -21,8 +21,9 @@ lecture de champ correspondante :
   plafonnée à 255 octets et offsets contenus dans le message ;
 - QTYPE A et QCLASS IN dans la question ;
 - nom propriétaire de la première réponse, avec pointeur de compression
-  limité à une cible antérieure située dans le QNAME de la question et alignée
-  sur le début réel d'un label (jamais au milieu de ses octets) ;
+  limité à l'offset 12, début du QNAME de la question, afin que le propriétaire
+  de la réponse corresponde exactement au nom demandé ; les pointeurs vers
+  un suffixe différent ou le milieu d'un label sont rejetés ;
 - TYPE A, CLASS IN, RDLENGTH égal à 4 et quatre octets de RDATA disponibles.
 
 Les entrées invalides retournent `-1`. L'API
@@ -47,8 +48,9 @@ du premier RR A. Il ne rend pas le résolveur DNS sûr contre l'usurpation :
   pas de génération imprévisible d'identifiant ;
 - le chemin UDP actuel ne lie pas encore la réponse à une identité de serveur
   authentifiée ;
-- le parseur ne vérifie pas que le QNAME de la réponse correspond au nom
-  demandé par le client ;
+- le parseur V1 accepte uniquement un pointeur de propriétaire complet vers le
+  QNAME demandé ; les autres formes de compression sont volontairement
+  rejetées plutôt que normalisées ;
 - seuls le premier RR A et le format classique sont traités ; CNAME, AAAA,
   plusieurs réponses, EDNS et validation DNSSEC ne sont pas couverts ;
 - la résolution et la connexion TCP ne sont pas liées atomiquement à une
