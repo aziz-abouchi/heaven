@@ -74,6 +74,8 @@ dns_truncated_qname _ =
   let _ = (poke_byte buf 3 128) in
   let _ = (poke_byte buf 4 0) in
   let _ = (poke_byte buf 5 1) in
+  let _ = (poke_byte buf 6 0) in
+  let _ = (poke_byte buf 7 1) in
   let _ = (poke_byte buf 12 63) in
     (string_of_bytes buf 13)
 
