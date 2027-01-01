@@ -124,12 +124,27 @@ pub const McpServer = struct {
     fn processLine(self: *McpServer, line: []const u8) !void {
         if (line.len == 0) return;
         const response = self.handleMessage(line) catch |err| {
-            const err_msg = switch (err) {
-                error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
-                error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
-                else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
+            // Distinguish malformed JSON from a valid JSON value that is not a
+            // valid request. Preserve a usable request ID for error correlation.
+            const parsed = std.json.parseFromSlice(std.json.Value, self.allocator, line, .{}) catch {
+                try writeStdoutAll("{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n");
+                return;
             };
-            try writeStdoutAll(err_msg);
+            defer parsed.deinit();
+
+            var request_id: ?std.json.Value = null;
+            if (parsed.value == .object) {
+                if (parsed.value.object.get("id")) |candidate| {
+                    if (candidate == .string or candidate == .integer) request_id = candidate;
+                }
+            }
+
+            const code: i64 = if (err == error.InvalidJson) -32600 else -32603;
+            const message = if (err == error.InvalidJson) "Invalid Request" else "Internal error";
+            const error_response = try self.formatErrorResponse(request_id, code, message);
+            defer self.allocator.free(error_response);
+            try writeStdoutAll(error_response);
+            try writeStdoutAll("\n");
             return;
         };
 
@@ -189,13 +204,17 @@ pub const McpServer = struct {
             return try self.callTool(id, tool_name.string, args);
         }
 
-        return try self.formatErrorResponse(id.?, -32601, "Method not found");
+        return try self.formatErrorResponse(id, -32601, "Method not found");
     }
 
-    fn formatErrorResponse(self: *McpServer, id: std.json.Value, code: i64, message: []const u8) ![]const u8 {
+    fn formatErrorResponse(self: *McpServer, id: ?std.json.Value, code: i64, message: []const u8) ![]const u8 {
         var id_buf = std.ArrayListUnmanaged(u8){};
         defer id_buf.deinit(self.allocator);
-        try writeJsonValue(id_buf.writer(self.allocator), id);
+        if (id) |value| {
+            try writeJsonValue(id_buf.writer(self.allocator), value);
+        } else {
+            try id_buf.appendSlice(self.allocator, "null");
+        }
         return try std.fmt.allocPrint(
             self.allocator,
             "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{s}}}",
