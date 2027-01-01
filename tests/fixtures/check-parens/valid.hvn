@@ -1,0 +1,2 @@
+-- balanced source with parentheses in a comment: ))))
+(let value "-- ) inside string" in value)
