@@ -458,7 +458,8 @@ test "resolveImportPath -- résout un fichier via HEAVEN_PATH" {
         try f.writeAll("fn id(x) = x\n");
     }
 
-    const prev_env = platform.getenv("HEAVEN_PATH");
+    const prev_env = try platform.getenvOwned(allocator, "HEAVEN_PATH");
+    defer if (prev_env) |value| allocator.free(value);
     const env_val = try std.fmt.allocPrint(
         allocator,
         "{s}{s}",
