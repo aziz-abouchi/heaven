@@ -353,6 +353,9 @@ jobs:
       - name: Run Hab component tree tests
         run: ./zig-out/bin/heaven test tests/hab/render_basic.hvn
 
+      - name: Test Heaven port of Zig power preprocessing
+        run: ./zig-out/bin/heaven test tests/test_power_preprocess.hvn
+
       - name: Check Heaven partial-information propagator domain
         run: ./zig-out/bin/heaven test tests/test_knowledge_propagator.hvn
 
