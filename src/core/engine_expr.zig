@@ -117,6 +117,9 @@ pub const EvalError = error{
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
+    TaskIdExhausted,
+    DuplicateTaskId,
+    DuplicateLiveActorTask,
 };
 
 pub const FunctionClause = struct {
@@ -826,6 +829,27 @@ pub const Engine = struct {
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
+
+    /// Admit a scheduler task without consuming an identifier on failure.
+    /// Zero is the permanent exhausted sentinel; maxInt(u64) is usable once.
+    fn addScheduledTask(self: *Engine, body_fn: Id, current_state: Id) EvalError!u64 {
+        const task_id = self.next_task_id;
+        if (task_id == 0) return error.TaskIdExhausted;
+
+        self.scheduler.add(.{
+            .id = task_id,
+            .body_fn = @intCast(body_fn),
+            .current_state = @intCast(current_state),
+            .state = .ready,
+        }) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.DuplicateTaskId => return error.DuplicateTaskId,
+            error.DuplicateLiveActorTask => return error.DuplicateLiveActorTask,
+        };
+
+        self.next_task_id = if (task_id == std.math.maxInt(u64)) 0 else task_id + 1;
+        return task_id;
+    }
 
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
         if (fd < 0) return error.InvalidInput;
@@ -2266,14 +2290,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (args_snap.len != 2) return error.ArityMismatch;
         const body_fn = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const init_state = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const task_id = engine.next_task_id;
-        engine.next_task_id += 1;
-        try engine.scheduler.add(.{
-            .id = task_id,
-            .body_fn = @intCast(body_fn),
-            .current_state = @intCast(init_state),
-            .state = .ready,
-        });
+        const task_id = try engine.addScheduledTask(body_fn, init_state);
         return try store.int(@intCast(task_id));
     }
 
@@ -4320,14 +4337,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Le thunk (lambda) est garde brut (PAS eager-eval) : sinon
         // on aurait la valeur 42 et store.apply(42_id, ...) echouerait.
         if (args_snap.len != 1) return error.ArityMismatch;
-        const task_id: u64 = engine.next_task_id;
-        engine.next_task_id += 1;
-        try engine.scheduler.add(.{
-            .id = task_id,
-            .body_fn = @intCast(args_snap[0]),
-            .current_state = @intCast(try store.unitLit()),
-            .state = .ready,
-        });
+        const unit = try store.unitLit();
+        const task_id = try engine.addScheduledTask(args_snap[0], unit);
         return try store.int(@intCast(task_id));
     }
 
@@ -5895,6 +5906,47 @@ test "engine evaluates lowered expression" {
     const lowered = try engine.store.lowerRec(frontend);
     try engine.store.assertCoreExpr(lowered);
     _ = try engine.eval(lowered);
+}
+
+test "scheduler task ids: final id is used once and exhaustion is stable" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    engine.next_task_id = std.math.maxInt(u64);
+
+    const last_id = try engine.addScheduledTask(value, value);
+    try std.testing.expectEqual(std.math.maxInt(u64), last_id);
+    try std.testing.expectEqual(@as(u64, 0), engine.next_task_id);
+    try std.testing.expectError(error.TaskIdExhausted, engine.addScheduledTask(value, value));
+    try std.testing.expectEqual(@as(usize, 1), engine.scheduler.tasks.items.len);
+}
+
+test "scheduler task ids: failed admission does not consume an id" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    try engine.scheduler.add(.{
+        .id = 1,
+        .body_fn = @intCast(value),
+        .current_state = @intCast(value),
+        .state = .ready,
+    });
+
+    try std.testing.expectError(error.DuplicateTaskId, engine.addScheduledTask(value, value));
+    try std.testing.expectEqual(@as(u64, 1), engine.next_task_id);
+    try std.testing.expectEqual(@as(usize, 1), engine.scheduler.tasks.items.len);
 }
 
 test "TLS rejects unknown handles for read write and close" {

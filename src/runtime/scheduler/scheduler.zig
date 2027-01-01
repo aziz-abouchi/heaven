@@ -28,7 +28,25 @@ pub const Scheduler = struct {
         self.tasks.deinit(self.allocator);
     }
 
-    pub fn add(self: *Scheduler, task: Task) !void {
+    pub const AddError = error{ DuplicateTaskId, DuplicateLiveActorTask };
+
+    /// TaskId is the scheduler's stable logical identity. Actor wakeup also
+    /// assumes at most one non-terminal task per actor. Enforce both invariants
+    /// before append, so rejection leaves scheduler storage untouched.
+    ///
+    /// The current coordinator is serialized, so this check needs no lock.
+    /// It is O(n); indexed lookup belongs with the future worker-safe scheduler.
+    pub fn add(self: *Scheduler, task: Task) (AddError || std.mem.Allocator.Error)!void {
+        for (self.tasks.items) |existing| {
+            if (existing.id == task.id) return AddError.DuplicateTaskId;
+            if (task.actor_id) |actor_id| {
+                const existing_actor_id = existing.actor_id orelse continue;
+                if (existing_actor_id != actor_id) continue;
+                if (existing.state == .finished or existing.state == .cancelled) continue;
+                if (task.state == .finished or task.state == .cancelled) continue;
+                return AddError.DuplicateLiveActorTask;
+            }
+        }
         try self.tasks.append(self.allocator, task);
     }
 
@@ -456,6 +474,37 @@ pub const Scheduler = struct {
 };
 
 
+test "scheduler rejects duplicate task identity without mutation" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 41, .state = .ready });
+    try std.testing.expectError(
+        Scheduler.AddError.DuplicateTaskId,
+        scheduler.add(.{ .id = 41, .state = .blocked }),
+    );
+    try std.testing.expectEqual(@as(usize, 1), scheduler.tasks.items.len);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+}
+
+test "scheduler permits actor task history but rejects duplicate live actor tasks" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 70, .actor_id = 9, .state = .finished });
+    try scheduler.add(.{ .id = 71, .actor_id = 9, .state = .blocked });
+    try std.testing.expectError(
+        Scheduler.AddError.DuplicateLiveActorTask,
+        scheduler.add(.{ .id = 72, .actor_id = 9, .state = .ready }),
+    );
+    try std.testing.expectEqual(@as(usize, 2), scheduler.tasks.items.len);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
+
+    // A terminal replacement is historical state, not a second live actor.
+    try scheduler.add(.{ .id = 73, .actor_id = 9, .state = .finished });
+    try std.testing.expectEqual(@as(usize, 3), scheduler.tasks.items.len);
+}
+
 test "scheduler does not select a preempted task without explicit requeue" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
@@ -502,18 +551,23 @@ test "scheduler wakes the unique live blocked task for an actor after mailbox de
     try std.testing.expectEqual(@as(TaskId, 10), scheduler.taskAt(selected).?.id);
 }
 
-test "scheduler actor wake rejects missing, runnable, and ambiguous tasks transactionally" {
+test "scheduler rejects duplicate live actor tasks and preserves wake state" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
     try scheduler.add(.{ .id = 1, .actor_id = 1, .state = .ready });
     try scheduler.add(.{ .id = 2, .actor_id = 2, .state = .blocked });
-    try scheduler.add(.{ .id = 3, .actor_id = 2, .state = .blocked });
+    try std.testing.expectError(Scheduler.AddError.DuplicateLiveActorTask, scheduler.add(.{
+        .id = 3,
+        .actor_id = 2,
+        .state = .blocked,
+    }));
     try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotFound, scheduler.wakeActor(99));
     try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotBlocked, scheduler.wakeActor(1));
-    try std.testing.expectError(Scheduler.ActorWakeError.AmbiguousActorTasks, scheduler.wakeActor(2));
+    const index = try scheduler.wakeActor(2);
+    try std.testing.expectEqual(@as(usize, 1), index);
+    try std.testing.expectEqual(@as(usize, 2), scheduler.tasks.items.len);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
-    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
-    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(2).?.state);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(1).?.state);
 }
 
 test "scheduler clock advances monotonically" {
@@ -743,13 +797,13 @@ test "wait registration rejects invalid states and generation overflow transacti
     try std.testing.expectError(Scheduler.WaitError.InvalidTaskIndex, scheduler.beginWait(2, 3));
 }
 
-test "wait resolution uses stable task slots without scanning or misrouting duplicate IDs" {
+test "wait resolution uses stable task slots with distinct task identities" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
 
     try scheduler.add(.{ .id = 47, .state = .ready });
     const key = try scheduler.beginWait(0, 300);
-    try scheduler.add(.{ .id = 47, .state = .blocked });
+    try scheduler.add(.{ .id = 48, .state = .blocked });
 
     try scheduler.wakeWait(key);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
