@@ -30,9 +30,14 @@ rand_bool s =
 -- Necessite : import "lib/syscall/linux_x86_64.hvn" as S
 -- Usage : rand_os_linux S
 
+-- Consume the buffer only after getrandom has filled all 8 bytes.
+-- A negative errno or a short read is an explicit failure sentinel (-1).
+rand_os_result n b =
+  if (= n 8) then abs_pos (peek_int64 b 0) else -1
+
 rand_os_linux _ =
   let b = raw_alloc 8 in
-  let _n = raw_syscall 318 b 8 0 in
-  let v = peek_int64 b 0 in
+  let n = raw_syscall 318 b 8 0 in
+  let result = rand_os_result n b in
   let _f = raw_free b 8 in
-  abs_pos v
+  result
