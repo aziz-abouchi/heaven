@@ -177,3 +177,8 @@ Le correctif suivant complète le durcissement des wrappers de timeout :
 - L'appel est effectué aussi pour une durée nulle : sur POSIX, un timeval nul désactive le timeout. L'ancien garde `ns > 0` empêchait de réinitialiser un timeout précédemment configuré.
 
 La conversion secondes-vers-nanosecondes reste contrôlée par `timeoutSecondsToNs`. La configuration est maintenant observable, mais les wrappers UDP acceptent encore des FD OS bruts : l'ownership Engine, les handles opaques, le contrôle d'un FD fermé/arbitraire et les grants liés à la socket restent des lacunes ouvertes. Aucun test/build/benchmark n'a été exécuté pour ces changements ; la sémantique POSIX et la compilation de toutes les cibles restent à valider.
+
+
+### Couverture de la conversion de timeout
+
+Le test `network timeout conversion rejects negative and overflowing seconds` couvre maintenant la frontière arithmétique exacte : la plus grande durée en secondes représentable en nanosecondes (`u64)) est acceptée, et la seconde immédiatement supérieure est rejetée. Les cas zéro, une seconde, valeur négative et `i64.max` restent également couverts. Il s'agit d'une extension du test source, pas d'une preuve d'exécution : le test n'a pas été lancé sur cette branche.
