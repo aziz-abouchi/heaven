@@ -36,39 +36,6 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
         self.assertIn("printf -v EXPECTED_STDOUT", workflow)
         self.assertIn("832040" + chr(92) + "012", workflow)
         self.assertNotIn('EXPECTED_STDOUT="$(printf', workflow)
-    def test_backend_changes_trigger_fresh_codegen_evidence(self):
-        workflow = WORKFLOW.read_text(encoding="utf-8")
-        for path in (
-            "src/backend/mir_qbe.zig",
-            "src/core/mir.zig",
-            "src/core/mir/compile.zig",
-            "src/core/mir/types.zig",
-            "src/commands/qbe_cmd.zig",
-        ):
-            with self.subTest(path=path):
-                self.assertIn(path, workflow)
-
-    def test_codegen_capture_precedes_metadata_and_artifact_upload(self):
-        workflow = WORKFLOW.read_text(encoding="utf-8")
-        capture = workflow.index("name: Capture QBE codegen evidence")
-        host = workflow.index("name: Capture host metadata")
-        upload = workflow.index("name: Upload raw campaign")
-        self.assertLess(capture, host)
-        self.assertLess(host, upload)
-
-    def test_static_ci_runs_this_contract(self):
-        ci = CI.read_text(encoding="utf-8")
-        self.assertIn("Benchmark codegen evidence contract", ci)
-        self.assertIn(
-            "python3 -m unittest discover -s tests -p 'test_benchmark_codegen_contract.py' -v",
-            ci,
-        )
-
-
-if __name__ == "__main__":
-    unittest.main()
-832040\n'", workflow)
-        self.assertNotIn('EXPECTED_STDOUT="$(printf', workflow)
 
     def test_backend_changes_trigger_fresh_codegen_evidence(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
