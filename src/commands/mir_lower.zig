@@ -63,6 +63,20 @@ pub fn compileRoot(
         mf.allocator.free(scc_infos);
     }
 
+    // M1: conservative block-local constant folding is opt-in until
+    // differential campaigns and performance baselines justify broader use.
+    const enable_const_fold = if (platform.getenv("HEAVEN_MIR_CONST_FOLD")) |value|
+        value.len > 0 and !std.mem.eql(u8, value, "0")
+    else
+        false;
+    if (enable_const_fold) {
+        _ = try mir.constant_fold.optimize(&mf);
+        var optimize_it = mf.fn_defs.iterator();
+        while (optimize_it.next()) |entry_fn| {
+            _ = try mir.constant_fold.optimize(&entry_fn.value_ptr.fn_mir);
+        }
+    }
+
     // Reject incomplete CFGs before any MIR consumer sees them.
     try mir.mir_validate.validate(&mf);
     try mf.validateTypedSsaMetadata();

@@ -2518,6 +2518,22 @@ pub fn build(b: *std.Build) void {
     const test_mir_fold_certificate_step = b.step("test-mir-fold-certificate", "Run independent MIR constant-fold certificate tests");
     test_mir_fold_certificate_step.dependOn(&run_test_mir_fold_certificate.step);
 
+    const test_mir_constant_fold = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/mir/constant_fold.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+        },
+    }) });
+    const run_test_mir_constant_fold = b.addRunArtifact(test_mir_constant_fold);
+    test_step.dependOn(&run_test_mir_constant_fold.step);
+    const test_mir_constant_fold_step = b.step(
+        "test-mir-constant-fold",
+        "Run conservative block-local MIR constant-folding tests",
+    );
+    test_mir_constant_fold_step.dependOn(&run_test_mir_constant_fold.step);
+
     const test_mir_soundness = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/test_mir_soundness.zig"),
         .target = target,
