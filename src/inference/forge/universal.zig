@@ -14,11 +14,16 @@ const IngestError = error{
     SourceTooLarge,
 };
 
-/// Ingesteur universel Tree-sitter — Green & Fast
-/// - Zero-copy parsing (slices directes du source)
-/// - Interning agressif des symboles
-/// - Arena allocator pour les temporaires
-/// - Support multi-langage (Heaven, Zig, C, Pie, etc.)
+/// Ingesteur universel Tree-sitter — compatibilité Matrix/Forge.
+/// - Tree-sitter lit le buffer source fourni ; les payloads Matrix qui en dépendent
+///   sont copiés dans l'arena de l'ingestor et restent valides jusqu'à deinit.
+/// - Les allocations de payload ne sont pas temporaires : Matrix les emprunte.
+/// - L'appelant peut libérer son buffer source après ingest.
+/// - Matrix ne doit plus être consultée après deinit de l'ingestor ; Matrix.deinit
+///   peut ensuite s'exécuter car freeNodePayloads ignore les variants arena-owned.
+/// - Matrix.clear retire les nœuds mais ne récupère pas l'arena : les ingestions
+///   répétées peuvent donc accumuler de la mémoire jusqu'à deinit.
+/// - Support multi-langage (Heaven, Zig, C, Pie, etc.).
 pub const UniversalIngestor = struct {
     matrix: *matrix_lib.Matrix,
     allocator: std.mem.Allocator,
