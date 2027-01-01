@@ -25,7 +25,7 @@ dns_qname_end_bounded ptr off len name_len =
   if (> name_len 255) then -1 else
     if (>= off len) then -1 else
       let label = (peek_byte ptr off) in
-        if (= label 0) then (+ off 1) else
+        if (= label 0) then (if (> name_len 254) then -1 else (+ off 1)) else
           if (> label 63) then -1 else
             let next = (+ (+ off 1) label) in
             let next_name_len = (+ name_len (+ label 1)) in
