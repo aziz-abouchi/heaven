@@ -52,6 +52,12 @@ test "dns_flags": (D.dns_flags (dns_fake 0)) == 33152
 test "dns_qdcount": (D.dns_qdcount (dns_fake 0)) == 1
 test "dns_ancount": (D.dns_ancount (dns_fake 0)) == 1
 test "dns_question_end": (D.dns_question_end (dns_fake 0)) == 23
+test "dns_question_end_safe": (D.dns_question_end_safe (dns_fake 0)) == 23
+test "dns_question_type bytes": (D.peek_u16_be (string_ptr (dns_fake 0)) 19) == 1
+test "dns_question_class bytes": (D.peek_u16_be (string_ptr (dns_fake 0)) 21) == 1
+test "dns_answer_owner_end": (D.dns_answer_name_end_safe (string_ptr (dns_fake 0)) 23 39 23) == 25
+test "dns_answer_rdata_offset": (D.dns_answer_rdata_off_safe (dns_fake 0) 23) == 35
+test "dns_mutated_qtype bytes": (D.peek_u16_be (string_ptr (dns_mutate_byte (dns_fake 0) 20 28)) 19) == 28
 test "dns_first_a_ip": (D.dns_first_a_ip (dns_fake 0)) == 1572395042
 
 
