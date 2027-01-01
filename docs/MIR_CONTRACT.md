@@ -242,3 +242,18 @@ Ce contrat décrit le MIR actuellement présent dans le dépôt. Il ne constitue
 Le MIR générique doit rester indépendant des détails de chaque cible. Les choix propres à une ABI, aux layouts, aux exceptions, à l'ordonnanceur, à la mémoire ou aux appels natifs appartiennent à des couches MIR-JVM, MIR-BEAM ou MIR-native dérivées du Core/MIR et d'un profil de capacités versionné. Ces couches sont prospectives : aucune n'est déclarée implémentée ici.
 
 Un lowering ciblé doit être justifié par l'une des stratégies Reuse, Adapt, Lower ou Implement, et satisfaire les tests de compatibilité sémantique. Il doit conserver les informations de source nécessaires aux diagnostics et aux vérifications différentielles. Voir `spec/_target_native_compilation.md`.
+
+
+## 13. Curseur de continuation du lowering
+
+Toute expression MIR qui crée des blocs de contrôle et possède une continuation
+normale doit mettre à jour le curseur de bloc transmis par son appelant. En
+particulier, `compilePow` compile ses opérandes, construit une boucle et laisse
+la continuation dans son bloc de sortie : le curseur doit désigner ce bloc de
+sortie. Le laisser sur le bloc d'entrée peut faire ajouter des instructions
+après un terminateur et laisser un bloc de sortie en `fallthrough` non résolu.
+
+Le test de soundness compile une puissance dont la base est un `if`, ferme la
+continuation par un `ret` et exécute le validateur SSA. Cette vérification
+structurelle ne remplace pas un test d'équivalence d'exécution sur chaque
+backend.

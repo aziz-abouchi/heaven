@@ -1258,7 +1258,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return try self.compileBreak(store, args[0], target_block.*, locals);
             }
             if ((std.mem.eql(u8, op_name, "^") or std.mem.eql(u8, op_name, "pow")) and args.len == 2) {
-                return try self.compilePow(store, args[0], args[1], target_block.*, locals);
+                return try self.compilePow(store, args[0], args[1], target_block, locals);
             }
 
             // Support des lambdas inline parsées comme symboles "λ" ou "lambda"
@@ -2015,15 +2015,15 @@ pub fn compilePow(
     store: *Store,
     base_id: Id,
     exp_id: Id,
-    entry_block: BlockId,
+    current_block: *BlockId,
     locals: std.AutoHashMap(u32, Reg),
 ) MirError!Reg {
-    var b_entry = entry_block;
+    var b_entry = current_block.*;
     const base_val = try self.compileExpr(store, base_id, &b_entry, locals);
     const exp_val = try self.compileExpr(store, exp_id, &b_entry, locals);
 
     const acc0 = self.newReg();
-    try self.blocks.items[entry_block].instrs.append(self.allocator, .{
+    try self.blocks.items[b_entry].instrs.append(self.allocator, .{
         .const_int = .{ .dest = acc0, .value = 1 },
     });
 
@@ -2031,7 +2031,7 @@ pub fn compilePow(
     const body_block = try self.newBlock();
     const exit_block = try self.newBlock();
 
-    self.blocks.items[entry_block].terminator = .{ .jump = hdr_block };
+    self.blocks.items[b_entry].terminator = .{ .jump = hdr_block };
 
     const cur_acc = self.newReg();
     const cur_exp = self.newReg();
@@ -2039,7 +2039,7 @@ pub fn compilePow(
     const exp_next = self.newReg();
 
     const hdr_acc_in = try self.allocator.dupe(PhiEntry, &.{
-        .{ .value = acc0, .block = entry_block },
+        .{ .value = acc0, .block = b_entry },
         .{ .value = acc_next, .block = body_block },
     });
     errdefer self.allocator.free(hdr_acc_in);
@@ -2048,7 +2048,7 @@ pub fn compilePow(
     });
 
     const hdr_exp_in = try self.allocator.dupe(PhiEntry, &.{
-        .{ .value = exp_val, .block = entry_block },
+        .{ .value = exp_val, .block = b_entry },
         .{ .value = exp_next, .block = body_block },
     });
     errdefer self.allocator.free(hdr_exp_in);
@@ -2083,6 +2083,10 @@ pub fn compilePow(
     self.blocks.items[body_block].terminator = .{ .jump = hdr_block };
 
     self.blocks.items[exit_block].terminator = .fallthrough;
+    // The loop exit is the continuation of the enclosing expression. Keep
+    // the caller cursor in sync so later instructions are not appended to
+    // the already-terminated entry block and the exit is not left orphaned.
+    current_block.* = exit_block;
     return cur_acc;
 }
 

@@ -955,3 +955,30 @@ test "MIR SSA validator rejects a phi missing a predecessor input" {
         mir.mir_validate.validateSsa(&mf, &.{}),
     );
 }
+
+
+test "MIR compilePow updates the enclosing expression continuation" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const base = try store.apply(
+        try store.sym("if"),
+        &.{ try store.boolean(true), try store.int(3), try store.int(4) },
+    );
+    const exponent = try store.int(2);
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    const entry = try mf.newBlock();
+    var locals = std.AutoHashMap(u32, mir.Reg).init(alloc);
+    defer locals.deinit();
+
+    var current = entry;
+    const result = try mf.compileExpr(&store, try store.apply(try store.sym("pow"), &.{ base, exponent }), &current, locals);
+    try std.testing.expect(current != entry);
+    try std.testing.expect(std.meta.activeTag(mf.blocks.items[current].terminator) == .fallthrough);
+    mf.blocks.items[current].terminator = .{ .ret = result };
+    try mir.mir_validate.validateSsa(&mf, &.{});
+}
