@@ -71,35 +71,53 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     }
 }
 
+const MAX_LSP_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_LSP_HEADER_LINE_BYTES: usize = 256;
+
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
-    var content_len: usize = 0;
-    var header_buf: [256]u8 = undefined;
+    var content_len: ?usize = null;
+    var header_buf: [MAX_LSP_HEADER_LINE_BYTES]u8 = undefined;
     var hi: usize = 0;
+    var header_overflow = false;
 
     while (true) {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
+
         if (byte[0] == '\n') {
-            const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
-            if (trimmed.len == 0) break;
-            if (std.mem.startsWith(u8, trimmed, "Content-Length: ")) {
-                content_len = std.fmt.parseInt(usize, trimmed["Content-Length: ".len..], 10) catch 0;
+            if (header_overflow) return null;
+            const line = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', ' ', '\t' });
+            if (line.len == 0) break;
+
+            if (std.mem.indexOfScalar(u8, line, ':')) |colon| {
+                const name = std.mem.trim(u8, line[0..colon], &.{ ' ', '\t' });
+                if (std.ascii.eqlIgnoreCase(name, "Content-Length")) {
+                    if (content_len != null) return null;
+                    const value = std.mem.trim(u8, line[colon + 1 ..], &.{ ' ', '\t' });
+                    if (value.len == 0) return null;
+                    const parsed = std.fmt.parseInt(usize, value, 10) catch return null;
+                    if (parsed == 0 or parsed > MAX_LSP_MESSAGE_BYTES) return null;
+                    content_len = parsed;
+                }
             }
+
             hi = 0;
-        } else {
-            if (hi < header_buf.len) {
+            header_overflow = false;
+        } else if (!header_overflow) {
+            if (hi == header_buf.len) {
+                header_overflow = true;
+            } else {
                 header_buf[hi] = byte[0];
                 hi += 1;
             }
         }
     }
 
-    if (content_len == 0) return null;
-
-    const buf = allocator.alloc(u8, content_len) catch return null;
+    const body_len = content_len orelse return null;
+    const buf = allocator.alloc(u8, body_len) catch return null;
     var total: usize = 0;
-    while (total < content_len) {
+    while (total < body_len) {
         const n = platform.readStdin(buf[total..]) catch {
             allocator.free(buf);
             return null;
