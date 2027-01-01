@@ -47,3 +47,24 @@ A green test suite is evidence of tested behavior, not a proof of semantic corre
 ## Enforcement
 
 New Heaven-specific tooling must not introduce a permanent implementation in Zig, Python, shell or another language. A temporary bootstrap implementation must reference this ledger in its documentation or source comment and must have a concrete migration issue or milestone. CI should eventually reject new untracked tool implementations and verify that migrated entry points no longer depend on their bootstrap predecessors.
+
+
+## Observed migration status (2027-01-01)
+
+This section is a dated repository snapshot, not a claim that the migration ledger above is complete.
+
+| Work item | Observed state | Evidence and remaining gate |
+|---|---|---|
+| STATUS generator in Heaven | Partial implementation on PR #1070; draft and not mergeable at the inspected HEAD | Heaven renderer and IO path exist on the branch. Python remains the byte-for-byte oracle in CI. The PR had no workflow run associated with its current HEAD at inspection time; rebase/resolve merge conflicts, then require exact-output parity and full CI. |
+| First renderer work | PR #1006 remains an earlier migration step; not evidence that the Python orchestration has been removed | Verify its current diff and relation to #1070 before consolidating; do not count both as independent completed migrations. |
+| Heaven-native doctor inventory | PR #1023 remains draft | The inventory is partial and does not replace environment/process checks performed by the Python doctor. A presence check is not validation. |
+| Zig compiler and core tooling | Still the bootstrap implementation | No complete self-hosted compiler replacement is established by these tool migrations. |
+| Build, tests, fuzzing, benchmarks and security checks | Migration remains open | Each tool family needs a Heaven implementation, differential/error-path coverage, workflow switch, and removal commit for its predecessor. |
+
+### Snapshot rules
+
+- A PR being open, having a branch, or containing `.hvn` files is not a completed migration.
+- A CI run counts only when it is attached to the exact current head SHA.
+- Python or Zig retained as a parity oracle is temporary only; its removal is a separate acceptance gate.
+- No performance or frugality improvement is claimed until paired, reproducible measurements exist.
+- Reconcile this table whenever a migration PR is rebased, merged, closed, or materially changed.
