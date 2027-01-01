@@ -208,3 +208,20 @@ La correction n'authentifie toujours pas le fd fourni : l'ownership UDP Engine, 
 ### Test de contrat des résultats UDP (2027-01-01)
 
 Le commit `76002e3` factorise la conversion du résultat des wrappers UDP dans `udpResultOrError` et ajoute un test unitaire pur : `-1` doit produire `NetworkError`, tandis que `0` et une longueur positive restent des résultats valides. Cela protège explicitement la distinction entre échec système et datagramme vide sans dépendre d'un réseau réel. Le test est ajouté mais n'a pas été exécuté dans cet environnement.
+
+
+### Audit ciblé du cycle de vie UDP — état observé au HEAD `8f24efb` (2027-01-01)
+
+Inspection de `src/core/engine_expr.zig` :
+
+- `@net_socket_udp` retourne encore le descripteur OS brut. Il n'existe pas de table `udp_sockets` Engine-owned ni de fonction de résolution de handle UDP.
+- `@net_sendto`, `@net_recvfrom` et `@net_set_timeout` acceptent un entier FD fourni par le programme ; ils ne vérifient donc pas que le FD appartient à cet Engine, qu'il désigne un socket UDP vivant, ou qu'il n'a pas été fermé/réutilisé.
+- Les capabilities de réception et de timeout sont contrôlées avec la ressource vide `""`, pas avec une identité de socket. `sendto` conserve, lui, le contrôle de destination `IP:port`.
+- `@net_close` résout exclusivement les handles TCP. `Engine.deinit` ferme les connexions TLS puis les sockets TCP, mais aucune ressource UDP n'est enregistrée pour être nettoyée.
+- Le `errdefer` de création UDP ferme le FD si la matérialisation de la valeur échoue ; il ne corrige aucun des défauts d'ownership ci-dessus.
+
+Conséquence : la capability seule ne rend pas les opérations UDP sûres contre un FD forgé, étranger ou périmé. Ne pas exposer cette API comme sandboxée/isolée. La correction doit migrer ensemble la création, les trois opérations, la fermeture, le nettoyage `deinit`, les scopes de capability et les tests. La migration doit partager un espace de handles non ambigu avec TCP (ou utiliser un encodage typé prouvé sans collision), vérifier l'épuisement avant l'appel système et fermer le FD si l'enregistrement échoue.
+
+Tests obligatoires avant de déclarer le correctif terminé : FD brut arbitraire refusé ; handle inconnu/périmé refusé ; handle d'un autre Engine refusé ; handle TCP refusé par les opérations UDP ; fermeture invalide le handle ; `deinit` ferme tous les sockets ; échec d'allocation/enregistrement ferme le FD ; grants recv/timeout insuffisants refusés ; destination sendto hors grant refusée. Aucun de ces tests n'est revendiqué comme exécuté ici.
+
+Cette section est un audit de code, pas une preuve d'exécution. Aucun build, test, fuzz ou benchmark n'a été exécuté pour cet état.
