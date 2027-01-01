@@ -13,7 +13,7 @@ Ordre de livraison, à ne pas confondre avec l'ordre des sections historiques ci
 5. **Architecture d'exécution** : faire converger `run` vers MIR sans conserver durablement deux chemins concurrents (#1013).
 6. **Vérité documentaire et retrait VESSEL** : claims sourcés, livres/illustrations audités, migration des derniers contrôles VESSEL avant suppression (#1020, #1019, #990).
 
-**Preuve de référence** : main `da666712e31bb89c3db7a2c7c51379f087c9d281`, CI et déploiement des livres verts. La CI utilise toujours Zig ; les benchmarks disponibles sont des smoke tests, pas une preuve de supériorité FAST/GREEN.
+**Instantané vérifié le 2026-12-31** : main `f7ffb5596521ae693d4743b088a38d9b9d545765` (fusion #1035). Le déploiement Book/WASM REPL est vert sur ce SHA ; la CI principale (`52986438705`) est encore en cours au moment de ce relevé (static-contracts et vfs-manifest verts, build-and-test en cours). Ne pas déclarer la CI complète verte avant sa conclusion. La CI utilise toujours Zig ; les benchmarks disponibles sont des smoke tests, pas une preuve de supériorité FAST/GREEN.
 
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
