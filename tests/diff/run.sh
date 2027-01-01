@@ -72,18 +72,22 @@ for f in "${selected_files[@]}"; do
         echo "SKIP $n (qbe desactive)"
         QBE_SKIP=$((QBE_SKIP+1))
     else
+        qbe_compiled=0
+        qbe_run_rc=1
         if diff_compile_backend "QBE" "/tmp/$n.q" executable "$H" compile-qbe "$f" -o "/tmp/$n.q"; then
+            qbe_compiled=1
             b_raw=$(timeout 5 "/tmp/$n.q" 2>/dev/null)
+            qbe_run_rc=$?
             b=$(filter_output "$b_raw" 'Memory clean|^\(\)$|^$')
         else
             qbe_compile_rc=$?
             b="QBE_COMPILE_FAIL(status=$qbe_compile_rc)"
         fi
-        if [ "$a_norm" = "$b" ]; then
+        if [ "$qbe_compiled" = "1" ] && [ "$qbe_run_rc" -eq 0 ] && [ "$a_norm" = "$b" ]; then
             echo "OK  $n"
             QBE_OK=$((QBE_OK+1))
         else
-            echo "FAIL $n: i='$a' q='$b'"
+            echo "FAIL $n: i='$a' q='$b' (compiled=$qbe_compiled run_exit=$qbe_run_rc)"
             QBE_FAIL=$((QBE_FAIL+1))
         fi
     fi
