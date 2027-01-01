@@ -160,15 +160,11 @@ pub const MirFunction = struct {
         return pairs.toOwnedSlice(allocator);
     }
 
-    /// Generalisation : retourne les SCCs (composantes fortement
-    /// connexes) de taille >= 2 dans le graphe des tail-calls.
-    /// Chaque SCC est une liste de symbols, le caller doit liberer
-    /// chaque slice et le slice externe.
-    ///
-    /// Algorithme : fermeture transitive (Floyd-Warshall booleen) sur
-    /// la matrice d'adjacence. Pour N fonctions (< 100), le cout
-    /// O(N^3) est negligeable.
-    
+    /// SCCs de taille >= 2 des appels terminaux admissibles.
+    /// Voir l'implementation sparse iterative ci-dessous et son contrat
+    /// de complexite O(B + V log V + E) attendu, O(V + E) en espace.
+    /// Chaque slice membre et le slice externe appartiennent au caller.
+
     // TCO ACCESSOR (2026-11-12)
     pub fn fnDefsMut(self: *MirFunction) *@TypeOf(self.fn_defs) {
         return &self.fn_defs;
