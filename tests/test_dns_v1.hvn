@@ -89,3 +89,4 @@ test "dns parser rejects compression pointers into label payload": (D.dns_first_
 test "dns parser rejects mismatched transaction IDs": (D.dns_first_a_ip_for (dns_fake 0) 4661) == -1
 test "dns parser rejects reserved Z flag": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 3 192)) == -1
 test "dns parser rejects answer owner pointing to a different suffix": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 24 14)) == -1
+test "dns parser rejects uncompressed answer owner in V1": (D.dns_first_a_ip (dns_mutate_byte (dns_fake 0) 23 1)) == -1
