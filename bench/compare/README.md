@@ -14,6 +14,10 @@ Sur `main`, le manifeste contient **trois workloads**. `sum_squares_3m` et `memo
 
 Les deux premiers workloads sont idiomatiques et utilisent des stratégies différentes selon le langage. Fibonacci est déclaré algorithmiquement contrôlé avec la stratégie récursive non terminale commune. Cette étiquette est un contrat à auditer, pas une preuve d'équivalence du code machine.
 
+### Limite du profil mémoire Heaven/QBE
+
+Le backend QBE natif utilise actuellement une région BSS statique de 16 MiB et un bump-pointer global au processus. `raw_alloc` avance ce pointeur ; `raw_free` est un no-op dans cette version du backend. Le workload `memory_touch_1m` demande bien une libération, mais cela ne restitue pas la région et ne teste donc pas un allocateur général avec réutilisation/libération effective. La région QBE est également documentée comme non thread-safe et sans reset par acteur/tâche. Les résultats mémoire sont descriptifs du profil bump actuel ; ils ne démontrent ni la qualité d'un allocateur général, ni une propriété de mémoire récupérée, ni une capacité concurrente sûre. Voir `docs/spec/_memory.md` pour le statut exact du modèle mémoire.
+
 La CI exécute un smoke benchmark de trois répétitions. Il vérifie la disponibilité des toolchains, les sorties et l'exécution du runner. Trois répétitions ne constituent pas une campagne statistique suffisante pour publier un classement.
 
 ### Extension C++ et Go
