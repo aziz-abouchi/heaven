@@ -147,14 +147,19 @@ pub const McpServer = struct {
         const root = parsed.value;
         if (root != .object) return error.InvalidJson;
 
+        const version = root.object.get("jsonrpc") orelse return error.InvalidJson;
+        if (version != .string or !std.mem.eql(u8, version.string, "2.0")) return error.InvalidJson;
+
         const method = root.object.get("method") orelse return error.InvalidJson;
         if (method != .string) return error.InvalidJson;
         const method_str = method.string;
 
         const id = root.object.get("id");
-        // JSON-RPC notifications have no id and must never produce a response.
-        // Ignore them before dispatch, including unknown notification methods.
+        // JSON-RPC notifications omit id. If present, MCP request IDs must be
+        // strings or integers; null and other JSON values are invalid IDs.
+        // Reject malformed IDs before dispatch to avoid ambiguous correlation.
         if (id == null) return "";
+        if (id.? != .string and id.? != .integer) return error.InvalidJson;
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -852,6 +857,36 @@ test "MCP tools/call rejects non-object params without trapping" {
     }
 }
 
+
+test "MCP JSON-RPC requires version 2.0 and valid request id types" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+
+    const invalid_messages = [_][]const u8{
+        \\{"id":1,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"1.0","id":1,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":null,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":true,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":1.5,"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":[],"method":"tools/list"}
+        ,
+        \\{"jsonrpc":"2.0","id":{},"method":"tools/list"}
+        ,
+    };
+    for (invalid_messages) |message| {
+        try std.testing.expectError(error.InvalidJson, server.handleMessage(message));
+    }
+
+    const notification = try server.handleMessage(
+        \\{"jsonrpc":"2.0","method":"notifications/initialized"}
+    );
+    try std.testing.expectEqualStrings("", notification);
+}
 
 test "MCP JSON-RPC response preserves escaped string request id" {
     const allocator = std.testing.allocator;
