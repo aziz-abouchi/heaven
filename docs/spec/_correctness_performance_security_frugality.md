@@ -23,6 +23,33 @@ Un parcours de bout en bout doit préserver au minimum :
 
 Une couche ne peut pas déclarer une garantie que la couche suivante ne sait pas préserver ou vérifier. Les adaptateurs spécialisés restent remplaçables derrière des contrats stables.
 
+## 1.1. La suite Heaven : composants distincts, contrats communs
+
+La suite regroupe plusieurs surfaces qui doivent rester cohérentes sans être artificiellement confondues :
+
+| Composant | Responsabilité | Contrat transversal |
+|---|---|---|
+| **Heaven** | Langage, types, effets, Core et compilation | Sémantique, provenance des diagnostics et fidélité des transformations |
+| **River** | Runtime, processus légers, continuations, supervision et I/O | Ownership, identité des tâches, annulation, deadlines, budgets et erreurs |
+| **Hab** | Framework applicatif et modèle de composants | Isolation des composants, transitions déterministes, capacités et cycle de vie |
+| **Studio** | Édition, navigation, diagnostics et workflows de développement | Cohérence des diagnostics, validation des projets, absence d'accès implicite non autorisé |
+| **Outils et distribution** | CLI, tests, benchmarks, packaging, manifests et déploiement | Reproductibilité, provenance, intégrité des artefacts et compatibilité déclarée |
+
+Ces responsabilités sont des frontières d'architecture. Leur présence dans le tableau ne signifie pas que chaque fonction est déjà implémentée ou stable. Le statut livré doit être établi par le code, les tests et les spécifications propres à chaque composant.
+
+Les contrats communs à imposer aux échanges entre composants sont :
+
+- **Identité** : identifiants de processus, requêtes, composants et artefacts non ambigus, avec portée et durée de vie explicites.
+- **Ownership** : transfert ou emprunt explicite des buffers, messages, handles et ressources ; aucun transfert implicite de propriété à travers FFI ou RPC.
+- **Annulation et échéances** : propagation structurée des cancellation tokens et deadlines, avec résultat explicite lorsque l'opération ne peut pas être interrompue.
+- **Autorité** : capacités minimales, non élargies par un adaptateur, vérifiées au point d'utilisation.
+- **Erreurs** : représentation structurée commune distinguant au minimum invalidité, refus, indisponibilité, expiration, annulation et défaillance interne.
+- **Budgets** : limites de mémoire, CPU, temps, tâches, I/O et réseau transportées ou vérifiées aux frontières pertinentes.
+- **Provenance** : chaque diagnostic, résultat de test, mesure et certificat doit identifier son origine et la version de l'artefact concerné.
+- **Compatibilité** : versions de contrats et capacités négociées explicitement ; une fonctionnalité absente ne doit jamais être simulée comme disponible.
+
+Une intégration entre deux composants est acceptée seulement si ses conversions préservent ces propriétés ou déclarent précisément les pertes et restrictions. Les adaptateurs navigateur, natifs, WASM et distribués doivent respecter la même sémantique observable ou annoncer leur profil de capacité.
+
 ## 2. Principe directeur : sémantique Heaven, mécanismes spécialisés
 
 Heaven définit :
