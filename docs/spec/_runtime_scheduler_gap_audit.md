@@ -161,3 +161,28 @@ Le journal du run `53066105940` sur le HEAD `350f08eaf25c2fa4f0d1d0575cffcfa1974
 - le test `dns_mutated_qtype bytes` a aussi une incohérence propre : QTYPE occupe les octets 19-20, mais la mutation de l'octet 20 à 28 produit `0x011c` (284), pas 28.
 
 Le dernier point est une erreur de fixture/assertion, mais il n'explique pas les échecs du chemin nominal ni les rejets manquants. Il faut donc corriger séparément la fixture, les offsets, le parcours QNAME, les bornes RR et les contrôles d'owner. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
+
+## 11. Priorités de mesure : SCC MIR et scheduler (2027-01-01)
+
+### 11.1 SCC sparse de la PR #1087
+
+La relecture du patch de `src/core/mir.zig` montre que le chemin dense Floyd-Warshall a été remplacé par deux listes d'adjacence et Kosaraju itératif. Le graphe est construit en inspectant les blocs MIR, avec une table symbole→indice ; le résultat est trié pour rester déterministe. L'oracle dense reste dans les tests, pas dans le chemin de production.
+
+Le contrat annoncé par le patch est O(B + V log V + E) en temps attendu et O(V + E) en espace, avec B blocs MIR inspectés. La partie hash-map relève d'une complexité attendue, pas d'une borne worst-case déterministe. Les listes d'adjacence peuvent contenir des arêtes dupliquées : c'est correct pour Kosaraju, mais cela augmente le coût proportionnellement aux doublons.
+
+**Critères avant promotion** :
+- CI complète verte sur le HEAD exact et comparaison différentielle de la partition SCC ;
+- campagne A/B dense-oracle versus sparse sur graphes creux/denses, tailles croissantes, cycles disjoints et doublons ;
+- séparer construction d'arêtes, deux passes DFS, allocations, octets demandés et pic vivant ;
+- conserver le coût de HashMap et des listes par sommet dans l'analyse ;
+- ne revendiquer aucun gain avant médianes, dispersion et p95 reproductibles.
+
+L'implémentation est présente dans une PR ouverte, pas fusionnée. L'oracle et les tests ajoutés sont des validations en cours, pas une preuve formelle.
+
+### 11.2 Scheduler : scan global connu
+
+`Scheduler.next()` parcourt `tasks.items` en entier pour choisir une tâche prête. `expireTimedWaits()` parcourt également le tableau des tâches pour expirer les attentes. Cela donne un coût O(N) par sélection et par expiration, N étant le nombre de tâches stockées. Le coût réel dépend de la distribution des états et n'a pas été mesuré.
+
+L'issue #769 suit déjà le remplacement éventuel par des ready queues et un index ActorId→TaskId. Il ne faut pas réimplémenter cette piste en parallèle sans consolider l'issue. La première étape est un benchmark contrôlé à 1k/10k/100k tâches, en variant les proportions ready/blocked/terminal, et en mesurant sélection, wakeup, expirations, allocations, RSS et latences p50/p95/p99. Le modèle de transitions et les invariants de WaitKey doivent être validés avant toute structure de file.
+
+**Décision** : pas de work stealing, lock-free queue ou timer wheel avant mesure d'un goulot et définition des invariants de concurrence.
