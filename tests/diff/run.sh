@@ -74,7 +74,12 @@ for f in "${selected_files[@]}"; do
     else
         if diff_compile_backend "QBE" "/tmp/$n.q" executable "$H" compile-qbe "$f" -o "/tmp/$n.q"; then
             b_raw=$(timeout 5 "/tmp/$n.q" 2>/dev/null)
-            b=$(filter_output "$b_raw" 'Memory clean|^\(\)$|^        if [ "$a_norm" = "$b" ]; then
+            b=$(filter_output "$b_raw" 'Memory clean|^\\(\\)$|^$')
+        else
+            qbe_compile_rc=$?
+            b="QBE_COMPILE_FAIL(status=$qbe_compile_rc)"
+        fi
+        if [ "$a_norm" = "$b" ]; then
             echo "OK  $n"
             QBE_OK=$((QBE_OK+1))
         else
