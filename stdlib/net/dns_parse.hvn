@@ -66,8 +66,10 @@ dns_answer_name_end_safe ptr off len question_end =
             if (!= target 12) then -1 else
               if (!(dns_qname_offset_is_label_boundary ptr 12 (- question_end 4) target)) then -1 else (+ off 2)
       else
-        if (> first 63) then -1 else
-          (dns_qname_end_bounded ptr off len 0)
+        -- V1 accepts only the exact compression pointer to the question QNAME.
+        -- Reject uncompressed or suffix-encoded owners until full name
+        -- canonicalization and equality are implemented.
+        -1
 
 -- Offset RDATA de la premiere reponse, ou -1 si le RR est tronque.
 dns_answer_rdata_off_safe s question_end =
