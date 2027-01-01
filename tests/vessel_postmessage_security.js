@@ -16,6 +16,16 @@ assert.match(ide, /e\.source !== replFrame\.contentWindow/);
 assert.match(editor, /e\.origin !== window\.location\.origin/);
 assert.match(editor, /e\.source !== window\.parent/);
 
+// Executable editor input must travel through the parent-owned iframe bridge,
+// never through a same-origin BroadcastChannel visible to unrelated documents.
+assert.match(editor, /type: 'editor-eval'/);
+assert.doesNotMatch(editor, /new BroadcastChannel\\('heaven-swarm'\\)/);
+assert.match(ide, /e\\.source === editorFrame\\.contentWindow/);
+assert.match(ide, /data\\.type !== 'editor-eval'/);
+assert.match(ide, /new TextEncoder\\(\\)\\.encode\\(data\\.code\\)\\.length > 4096/);
+assert.match(ide, /postTo\\('repl-frame', \\{ type: 'eval', code: data\\.code \\}\\)/);
+assert.doesNotMatch(repl, /case 'eval':/);
+
 for (const [name, source] of [['repl', repl], ['ide', ide], ['editor', editor]]) {
   assert.doesNotMatch(source, /postMessage\([\s\S]{0,240}?,\s*['"]\*['"]\s*\)/,
     name + ' must not use wildcard postMessage target origins');
