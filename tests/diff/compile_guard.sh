@@ -37,3 +37,21 @@ diff_compile_backend() {
     fi
     return 0
 }
+
+# Usage: diff_run_bounded SECONDS COMMAND [ARG...]
+# Bound generated-program execution as well as compiler subprocesses. GNU
+# timeout escalates TERM to KILL after a short grace period.
+diff_run_bounded() {
+    local budget="$1" rc
+    shift
+    if [[ ! "$budget" =~ ^[1-9][0-9]*$ ]] || [[ "$#" -eq 0 ]] || ! command -v timeout >/dev/null 2>&1; then
+        echo "DIFF execution: invalid budget or command" >&2
+        return 2
+    fi
+    timeout --signal=TERM --kill-after=2s "$budget" "$@"
+    rc=$?
+    if [[ "$rc" -eq 124 || "$rc" -eq 137 ]]; then
+        return 124
+    fi
+    return "$rc"
+}
