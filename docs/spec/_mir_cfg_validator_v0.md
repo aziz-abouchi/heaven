@@ -104,3 +104,25 @@ Le port Heaven devra éviter de reproduire automatiquement le coût de la struct
 6. Mode audit dans le compilateur avant toute bascule fail-closed.
 
 La représentation CFG V0 actuelle ne couvre que le premier fragment de la première étape. Elle n'est pas équivalente à `validate` Zig.
+
+
+## Admission bornée (extension V0)
+
+Une extension Heaven ajoute `mir_cfg_valid_bounded max_blocks fn`. Elle
+refuse le graphe avant validation complète lorsque le nombre de blocs dépasse
+la limite. Le parcours de comptage consomme au plus `max_blocks + 1`
+étapes et la limite borne donc la profondeur des parcours récursifs ultérieurs.
+Une limite nulle ou négative refuse tout graphe non vide ; le graphe vide
+reste invalide car il ne possède pas de bloc d'entrée.
+
+Quatre tests supplémentaires couvrent la capacité exacte, la capacité nulle,
+le dépassement et le graphe vide. Cette mesure protège contre les entrées
+disproportionnées dans ce prototype, mais ne change pas sa complexité
+quadratique dans la limite admise. Elle ne constitue pas encore un budget
+global en octets, en temps CPU ou en profondeur de pile. La limite est fournie
+par l'appelant et n'est pas encore reliée à la politique de ressources du
+compilateur.
+
+**Statut :** code et tests ajoutés sur la branche de la PR ; exécution CI du
+nouveau HEAD à confirmer. Ce contrôle n'est pas encore intégré au validateur
+MIR de production.
