@@ -11,7 +11,6 @@ while [[ "$#" -gt 0 ]]; do
     if [[ "$1" == "-o" ]]; then out="$2"; shift 2; else shift; fi
 done
 case "${FAKE_MODE:-valid}" in
-    sleep) sleep 5 ;;
     partial_sleep) printf 'partial\n' > "$out"; sleep 5 ;;
     fail) exit 7 ;;
     missing) exit 0 ;;
