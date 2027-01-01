@@ -1258,7 +1258,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return try self.compileBreak(store, args[0], target_block.*, locals);
             }
             if ((std.mem.eql(u8, op_name, "^") or std.mem.eql(u8, op_name, "pow")) and args.len == 2) {
-                return try self.compilePow(store, args[0], args[1], target_block.*, locals);
+                return try self.compilePow(store, args[0], args[1], target_block, locals);
             }
 
             // Support des lambdas inline parsées comme symboles "λ" ou "lambda"
@@ -2015,10 +2015,10 @@ pub fn compilePow(
     store: *Store,
     base_id: Id,
     exp_id: Id,
-    entry_block: BlockId,
+    current_block: *BlockId,
     locals: std.AutoHashMap(u32, Reg),
 ) MirError!Reg {
-    var b_entry = entry_block;
+    var b_entry = current_block.*;
     const base_val = try self.compileExpr(store, base_id, &b_entry, locals);
     const exp_val = try self.compileExpr(store, exp_id, &b_entry, locals);
 
@@ -2083,6 +2083,10 @@ pub fn compilePow(
     self.blocks.items[body_block].terminator = .{ .jump = hdr_block };
 
     self.blocks.items[exit_block].terminator = .fallthrough;
+    // Continue the enclosing expression in the loop exit block. Leaving the
+    // caller cursor at b_entry would append instructions after its jump and
+    // leave the real continuation unresolved.
+    current_block.* = exit_block;
     return cur_acc;
 }
 
