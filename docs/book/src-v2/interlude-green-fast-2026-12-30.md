@@ -83,3 +83,12 @@ La campagne #44 a été annulée pendant le bootstrap/documentation avant le lan
 ## Fiabilité de la campagne
 
 L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.
+
+
+## Découverte des SCC MIR : complexité et preuve
+
+La découverte des composantes fortement connexes du graphe des appels terminaux est une opération de compilation, distincte du coût d'exécution des programmes. L'ancienne implémentation utilisait une matrice dense et une fermeture de Floyd-Warshall : O(V²) mémoire et O(V³) temps.
+
+Une implémentation candidate remplace ce chemin par un graphe d'adjacence sparse et Kosaraju itératif. Elle conserve la règle de sélection des appels terminaux et l'exclusion des self-edges, trie les symboles et les composantes pour stabiliser le résultat, et évite la récursion native dans le parcours du graphe. Les tests différentiels utilisent encore Floyd-Warshall comme oracle sur des graphes générés.
+
+Cette transformation vise une meilleure mise à l'échelle de la compilation lorsque le graphe est creux. Elle ne prouve pas à elle seule une réduction du temps de compilation réel : il faut encore mesurer plusieurs tailles de graphes, séparer construction et décomposition, et comparer temps, allocations et mémoire maximale. Elle n'implique aucun gain direct sur le temps d'exécution des programmes compilés.

@@ -147,20 +147,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Gate : A/B apparié AB/BA sur même hôte, mêmes entrées et mêmes binaires hors lowering, au moins 101 paires et bootstrap des deltas ; voir #946. Profilage Fibonacci séparé ; variantes alignées suivies dans #926.
 
 
-### OPT-020 — Contrat d'exécution de la TCO WASM
+### OPT-019 — Remplacement sparse de la découverte SCC MIR
 
-- Statut : **test de régression ajouté ; validation CI exacte en attente**.
-- Le backend WAT avait un test d'émission général, mais aucun test isolé ne démontrait qu'un self-tail-call était effectivement abaissé en `return_call` et exécuté avec une profondeur importante.
-- Une fixture MIR dédiée construit `f42(n) = if n == 0 then 42 else f42(n - 1)`, appelle `f42(100000)`, vérifie qu'un unique `return_call $f42` est émis et qu'un unique appel ordinaire reste au point d'entrée.
-- Le test exécute ensuite le WAT avec Wasmtime et vérifie le résultat exact. Si Wasmtime est absent, le test suit la convention existante `SkipZigTest` et est marqué comme ignoré ; ses assertions d'émission ont toutefois été exécutées avant l'appel à Wasmtime.
-- Ce test couvre le self-tail-call WASM. Il ne prouve pas encore la parité complète des SCC mutuellement récursives, les cas d'effets/handlers, ni l'équivalence de toutes les formes de CFG.
-- Aucun gain de performance n'est revendiqué : le but est de verrouiller la sémantique et l'utilisation réelle de `return_call`.
-
-
-### OPT-021 — Suppression des locals WASM TCO inutilisés
-
-- Statut : **optimisation implémentée dans la PR #979 ; CI exacte en attente**.
-- L'émetteur WAT déclarait huit locals i64 supplémentaires par fonction au motif de temporaires TCO.
-- L'abaissement actuel de la TCO émet directement les arguments via les locals de registres existants et ne lit ni n'écrit ces huit locals.
-- Les déclarations mortes ont été supprimées. Le test de self-tail-call vérifie désormais le nombre exact de locals de registres attendus à partir des compteurs MIR, en plus de vérifier `return_call` et l'exécution Wasmtime.
-- Effet attendu limité : WAT généré plus petit et moins de locals à traiter lors de la validation/compilation WASM. Aucun gain d'exécution n'est revendiqué.
+- Statut : **implémentation candidate dans la PR #978 ; CI et audit sémantique en attente**.
+- Changement : remplacement de la matrice dense et de Floyd-Warshall en production par une construction d'adjacence sparse et Kosaraju itératif.
+- Complexité : O(B + V log V + E) en temps attendu et O(V + E) en espace, où B est le nombre de blocs MIR inspectés. Le tri des symboles et résultats assure la stabilité; les listes d'arêtes ne sont pas triées (les doublons sont tolérés par Kosaraju).
+- La construction scanne chaque bloc MIR une seule fois par fonction, ne retient que les cibles présentes dans `fn_defs`, et conserve la règle d'éligibilité des tail-calls existante (dernier `call_user`, retour direct de son résultat ou saut vers bloc phi-pur qui retourne).
+- Politique préservée : les self-edges sont exclus et seules les composantes de taille >= 2 sont retournées. La découverte SCC ne garantit toujours pas l'éligibilité à la fusion (notamment arités et contrats des fonctions).
+- Déterminisme : symboles, membres et composantes triés ; DFS itératifs pour éviter la récursion native sur les graphes profonds.
+- Tests ajoutés : plusieurs cycles disjoints, cibles inconnues, stabilité répétée et différentiel contre un oracle Floyd-Warshall sur graphes générés.
+- Limite : les benchmarks de compilation V/E et les mesures allocations/peak-memory restent à produire. Aucun gain de compilation n'est revendiqué avant campagne appariée.
+- Rollback : conserver le commit parent comme référence ; si les tests différentiels ou la CI échouent, ne pas promouvoir cette branche.
