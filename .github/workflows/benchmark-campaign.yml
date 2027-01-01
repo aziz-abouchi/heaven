@@ -103,6 +103,8 @@ jobs:
           g++ --version
           go version
           zig version
+      # This PR-triggered run is a post-#1088 mainline baseline. It is not a
+      # causal A/B comparison; paired A/B is tracked separately in #926.
       - name: Run campaign
         env:
           HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
