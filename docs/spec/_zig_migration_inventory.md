@@ -187,3 +187,48 @@ Do not port Zig's collection APIs mechanically. The Heaven implementation should
 - #1149 exact head `dd26eafaac97b0eb5211aec84693b7ba7668016a` remains failed on the interpreter/QBE/WASM differential mismatch described above.
 
 All workflow states above are snapshots. Re-fetch exact-head runs before changing acceptance labels.
+
+
+## Actualisation de suivi — 2027-01-02, 22:xx UTC
+
+Cette actualisation remplace les états précédents uniquement pour les HEADs
+explicitement indiqués ci-dessous. Elle ne transforme pas un job en cours en
+validation réussie.
+
+| PR | HEAD inspecté | Dernier état vérifié | Décision |
+|---|---|---|---|
+| #1144 inventaire | `b74730ce62b677387df6d960bdabb1e668b8192e` | CI `53214315462` en cours | En attente |
+| #1145 STATUS | `1b50fd215e21ac538cba823225ab13076ad7c8df` | `tooling-tests` vert ; CI complète `53213546024` en cours | Pas de parité complète démontrée |
+| #1146 LSP framing | `c34a23346fc37f054251f02c2f1f690b23185db3` | CI `53213871774` en cours | Correctif non encore validé |
+| #1147 math preprocessing | `1e73aa4d357bd00a33e155cd71d77eb1b27e6e25` | CI précédente en échec, 8/9 tests | Bloqué |
+| #1148 parenthesis checker | `93cba618749730c6e78874a7501a221291eff7f4` | `tooling-tests` vert ; CI complète `53214233443` en cours | Syntaxe du scanner corrigée, validation native en attente |
+| #1149 fail-closed parser | `dd26eafaac97b0eb5211aec84693b7ba7668016a` | Différentiel AST/interpréteur/QBE/WASM en échec | Bloqué |
+| #1153 profil benchmark MIR | `0ea8b88650a6da7ec6e0bfdf762e4e2a8456eaec` | PR draft dépendant de #912 ; aucun workflow déclenché sur cette branche de base | Pas de résultat de test ni de benchmark |
+
+### Correctifs et garde-fous récents
+
+- #1148 : le scanner Heaven a reçu une correction de fermeture d'expression
+  dans le chemin de lecture de fichier. Un contrôle lexical des parenthèses
+  sur le fichier complet donne maintenant un solde nul ; seul le CI Heaven
+  natif peut confirmer que le parseur et le runtime acceptent effectivement
+  le programme.
+- #1153 : le profil OFF retire explicitement
+  `HEAVEN_MIR_CONST_FOLD` de l'environnement de compilation, même si le shell
+  appelant l'avait exportée. Cela évite de comparer deux campagnes qui auraient
+  toutes deux activé l'optimisation par accident. Le profil ON est limité au
+  processus de compilation Heaven ; les autres langages et le binaire mesuré
+  ne reçoivent pas cette variable.
+- #1153 : le contrat d'environnement a des tests unitaires dédiés et une étape
+  CI explicite. La PR est volontairement draft et dépend de #912, car sans le
+  compilateur qui lit ce flag le profil ON serait un no-op trompeur.
+- #912 : malgré son ancien CI vert, la PR reste draft et ne doit pas être
+  fusionnée. Sa base doit être resynchronisée avec `main`, les statistiques
+  `folded_instructions` sont encore ignorées à l'intégration, et les
+  différences de sémantique des shifts doivent être résolues dans toute la
+  chaîne interpréteur/certificat/QBE/WASM. Les tests de bord et différentiels
+  exigés restent à fournir. Aucun gain de performance n'est établi.
+
+La prochaine campagne 101 échantillons reste bloquée jusqu'à ce qu'une
+optimisation soit intégrée, validée sur son HEAD exact, et qu'un protocole
+avant/après reproductible soit prêt. La campagne 501 échantillons reste
+réservée à une amélioration confirmée par le premier A/B.
