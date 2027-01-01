@@ -1048,6 +1048,18 @@ test "MCP stdout writer retries short writes until the full frame is sent" {
     try std.testing.expectEqualStrings("abcdefgh", writer.bytes.items);
 }
 
+test "MCP stdout writer rejects an impossible write count" {
+    const InvalidWriter = struct {
+        fn write(_: void, remaining: []const u8) !usize {
+            return remaining.len + 1;
+        }
+    };
+    try std.testing.expectError(
+        error.InvalidWriteCount,
+        writeAllWith({}, InvalidWriter.write, "response"),
+    );
+}
+
 test "MCP stdout writer rejects a zero-length write to avoid a silent truncated frame" {
     const ZeroWriter = struct {
         fn write(_: void, _: []const u8) !usize {
