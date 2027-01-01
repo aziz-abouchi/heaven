@@ -1,0 +1,64 @@
+-- MIR-CFG V0 : validateur Heaven-native d'un sous-ensemble structurel.
+-- Prototype de self-hosting, pas encore le validateur de MirFunction production.
+-- V0 couvre l'entrée, l'unicité des labels et les cibles de terminators.
+
+data BlockList = BNil | BCons Block BlockList
+data Terminator = Return | Jump String | Branch String String
+data Block = Block String Terminator
+data MirFn = MirFn String BlockList
+
+has_label target BNil = false
+has_label target (BCons (Block label _) rest) =
+  if (target == label) then true else (has_label target rest)
+
+not_bool value = if value then false else true
+and_bool left right = if left then right else false
+
+unique_blocks BNil = true
+unique_blocks (BCons (Block label _) rest) =
+  and_bool (not_bool (has_label label rest)) (unique_blocks rest)
+
+valid_terminator Return blocks = true
+valid_terminator (Jump target) blocks = has_label target blocks
+valid_terminator (Branch yes no) blocks =
+  and_bool (has_label yes blocks) (has_label no blocks)
+
+valid_blocks BNil = true
+valid_blocks (BCons (Block label term) rest) =
+  and_bool (valid_terminator term (BCons (Block label term) rest)) (valid_blocks rest)
+
+mir_cfg_valid (MirFn entry blocks) =
+  and_bool (has_label entry blocks)
+    (and_bool (unique_blocks blocks) (valid_blocks blocks))
+
+-- Tests positifs : retour et sauts vers des labels présents.
+test "MIR CFG: single entry return":
+  (mir_cfg_valid (MirFn "entry" (BCons (Block "entry" Return) BNil))) == true
+
+test "MIR CFG: forward jump":
+  (mir_cfg_valid (MirFn "entry"
+    (BCons (Block "entry" (Jump "exit"))
+      (BCons (Block "exit" Return) BNil)))) == true
+
+test "MIR CFG: branch targets":
+  (mir_cfg_valid (MirFn "entry"
+    (BCons (Block "entry" (Branch "left" "right"))
+      (BCons (Block "left" Return)
+        (BCons (Block "right" Return) BNil))))) == true
+
+-- Tests négatifs : entrée absente, cible absente et label dupliqué.
+test "MIR CFG: missing entry":
+  (mir_cfg_valid (MirFn "missing" (BCons (Block "entry" Return) BNil))) == false
+
+test "MIR CFG: missing jump target":
+  (mir_cfg_valid (MirFn "entry" (BCons (Block "entry" (Jump "missing")) BNil))) == false
+
+test "MIR CFG: duplicate labels":
+  (mir_cfg_valid (MirFn "entry"
+    (BCons (Block "entry" Return)
+      (BCons (Block "entry" Return) BNil)))) == false
+
+test "MIR CFG: missing branch target":
+  (mir_cfg_valid (MirFn "entry"
+    (BCons (Block "entry" (Branch "left" "missing"))
+      (BCons (Block "left" Return) BNil)))) == false
