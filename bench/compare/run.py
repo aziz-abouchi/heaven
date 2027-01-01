@@ -78,6 +78,19 @@ def parse_allocation_stats(stderr):
     return parsed
 
 
+def allocation_diagnostic_command(row):
+    """Return the compiler CLI command whose allocator is actually instrumented.
+
+    The current counter is installed in the Heaven CLI process. A standalone
+    QBE executable does not contain this wrapper, so runtime commands are never
+    used for this compiler-phase diagnostic.
+    """
+    if row.get("language") != "Heaven" or row.get("compiler") != "heaven-qbe":
+        return None
+    command = row.get("compile_command")
+    return list(command) if isinstance(command, list) and command else None
+
+
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, text=True,
@@ -686,12 +699,12 @@ def main():
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
-            "allocation_diagnostics": ("one additional untimed Heaven process per workload; allocator counters are not timing samples" if args.allocation_diagnostics else "disabled; use --allocation-diagnostics for separate Heaven allocator counters"),
+            "allocation_diagnostics": ("one additional untimed Heaven compile_qbe CLI invocation per workload; compiler allocator counters are not timing samples" if args.allocation_diagnostics else "disabled; use --allocation-diagnostics for separate Heaven allocator counters"),
             "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
                            "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
                            "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; allocation counters cover only Heaven main CLI allocator and are collected in a separate untimed run; semantic copied bytes remain unavailable",
+            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; allocation counters cover only the Heaven compiler CLI allocator during compile_qbe; standalone QBE runtime allocations remain uninstrumented; semantic copied bytes remain unavailable",
         },
         "workloads": [],
     }
@@ -827,20 +840,43 @@ def main():
                 continue
             allocation_diagnostic = None
             if args.allocation_diagnostics and row.get("language") == "Heaven":
-                diagnostic = run_measured(
-                    row["run_command"], args.timeout,
-                    extra_env={"HEAVEN_ALLOC_STATS": "1"},
-                )
-                if diagnostic.get("status") != "success" or observed_output(diagnostic) != normalize_output(workload["expected_stdout"]):
+                diagnostic_command = allocation_diagnostic_command(row)
+                if diagnostic_command is None:
                     allocation_diagnostic = {
-                        "status": "failed",
-                        "reason": "diagnostic process failed or produced unexpected stdout",
-                        "process_status": diagnostic.get("status"),
+                        "status": "unsupported",
+                        "reason": "no Heaven compiler CLI command is available for this implementation",
                     }
                 else:
-                    allocation_diagnostic = parse_allocation_stats(diagnostic.get("stderr"))
-                allocation_diagnostic["timing_included"] = False
-                allocation_diagnostic["process_wall_seconds"] = diagnostic.get("wall_seconds")
+                    # HEAVEN_ALLOC_STATS wraps the CLI allocator in src/main.zig.
+                    # Run the compiler command, not the standalone QBE executable:
+                    # the latter does not contain the CLI's CountingAllocator.
+                    diagnostic = run_measured(
+                        diagnostic_command, args.timeout,
+                        extra_env={"HEAVEN_ALLOC_STATS": "1"},
+                    )
+                    if diagnostic.get("status") != "success":
+                        allocation_diagnostic = {
+                            "status": "failed",
+                            "reason": "compiler diagnostic invocation failed",
+                            "process_status": diagnostic.get("status"),
+                        }
+                    else:
+                        allocation_diagnostic = parse_allocation_stats(diagnostic.get("stderr"))
+                    allocation_diagnostic["phase"] = "compile"
+                    allocation_diagnostic["execution_target"] = "heaven_cli_compile_qbe"
+                    allocation_diagnostic["timing_included"] = False
+                    allocation_diagnostic["process_wall_seconds"] = diagnostic.get("wall_seconds")
+                    if allocation_diagnostic.get("status") == "success":
+                        verification = run_measured(row["run_command"], args.timeout)
+                        allocation_diagnostic["post_compile_output_matches"] = (
+                            verification.get("status") == "success" and
+                            observed_output(verification) == normalize_output(workload["expected_stdout"])
+                        )
+                        if not allocation_diagnostic["post_compile_output_matches"]:
+                            allocation_diagnostic["status"] = "failed"
+                            allocation_diagnostic["reason"] = "compiler diagnostic rebuild failed output verification"
+                    if allocation_diagnostic.get("status") != "success":
+                        hard_failure = True
                 row["allocation_diagnostics"] = allocation_diagnostic
             walls = [x.get("wall_seconds") for x in row.get("runs", []) if x.get("output_matches")]
             cpus = [x.get("cpu_seconds") for x in row.get("runs", []) if x.get("output_matches")]
