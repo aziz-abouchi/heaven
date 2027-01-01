@@ -47,7 +47,8 @@ extra_header_valid s off end =
 extra_header_valid_colon s off end colon =
   if colon <= off then false
   else if not (header_name_valid s off colon 0) then false
-  else if content_length_name_matches s off 0 then false
+  else if colon - off == 14 then
+    if content_length_name_matches s off 0 then false else true
   else true
 
 frame_extra_headers_valid s i sep =
