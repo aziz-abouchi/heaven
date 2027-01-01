@@ -81,6 +81,42 @@ Migration is not automatically a performance optimization. Measure cold/warm sta
 
 See also `docs/spec/_self_hosted_toolchain.md` and `docs/spec/_zig_independence_roadmap.md`.
 
+## Benchmark expansion plan
+
+The current native language comparison contains Heaven, C, C++, Rust, Zig, Go,
+Java and Node.js. The following requested candidates are **not yet measured**:
+Pony, Carp, Haskell, Idris 2, Lys, Prolog/SWI-Prolog, Erlang/OTP, Elixir and
+Gleam. They must be added as separate implementations only where equivalent
+semantics and a reproducible toolchain can be established; missing workloads
+must be marked unsupported, never silently omitted from the report.
+
+Heaven backends must be benchmarked independently rather than represented by a
+single "Heaven" row:
+
+| Heaven execution path | Current status | Benchmark gate |
+|---|---|---|
+| AST interpreter | Operational | Shared semantic suite; startup and steady-state |
+| MIR interpreter | Operational | Same workload inputs and output validation |
+| QBE native | Operational | Native compiler/runtime split; executable and toolchain provenance |
+| WASM/WASI | Partial coverage; WASI E2E is separate from emitter tests | Wasmtime/WASI profile, module size, startup, wall/CPU/RSS |
+| JavaScript | Legacy Expr generator only; not a complete MIR backend | Do not label a full Heaven JS backend until MIR coverage and semantic parity exist |
+| Heaven VM / HBC | Architecture proposal, not implemented | No benchmark row until a runnable verified implementation exists |
+| JVM / BEAM | No Heaven backend | Compare JVM/BEAM runtimes as language baselines, not as Heaven targets |
+
+The first backend campaign should use the same validated workload corpus and
+record compilation time separately from execution. Report unsupported cases,
+runtime versions, host/kernel/CPU, warmups, sample count, output checksums,
+wall/CPU time and peak RSS. Record energy only when a trustworthy per-process
+or attributable host measurement is available. Do not mix AST/MIR interpreter
+numbers with optimized native results in a single ranking.
+
+The next benchmark gate is a paired 101-sample A/B on the same host after a
+production optimization has passed correctness tests. The 501-sample campaign
+is reserved for a measured improvement that survives that gate. PR #912
+(constant folding) and PR #978 (sparse SCC discovery) are candidates, not
+performance wins until their exact-head checks and before/after measurements
+succeed. PR #1136/#1138 improve evidence capture/validation, not execution speed.
+
 ## Active implementation slices (2027-01-01)
 
 | Slice | Heaven implementation | Zig/bootstrap still responsible for | Acceptance state |
