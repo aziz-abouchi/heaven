@@ -32,6 +32,26 @@ class PerfOutputTests(unittest.TestCase):
         self.assertEqual(command[-4:], ["--", "/tmp/a program", "--flag", "value"])
         self.assertIn("cycles,instructions", command)
 
+    def test_timeout_must_be_finite_and_positive(self):
+        for timeout in (0, -1, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    PROFILE.validate_options(1, 0, timeout, ("cycles",))
+
+    def test_run_and_warmup_bounds_are_checked(self):
+        for runs, warmups in ((0, 0), (1001, 0), (1, -1), (1, 101)):
+            with self.subTest(runs=runs, warmups=warmups):
+                with self.assertRaises(ValueError):
+                    PROFILE.validate_options(runs, warmups, 1.0, ("cycles",))
+
+    def test_event_names_must_be_valid_and_unique(self):
+        for events in ((), ("",), ("cycles,instructions",), ("bad event",),
+                       ("cycles", "cycles")):
+            with self.subTest(events=events):
+                with self.assertRaises(ValueError):
+                    PROFILE.validate_options(1, 0, 1.0, events)
+        PROFILE.validate_options(1, 0, 1.0, ("cycles", "instructions"))
+
     def test_run_command_reports_nonzero_exit(self):
         import sys
         sample = PROFILE.run_command([sys.executable, "-c", "raise SystemExit(7)"], 5)
