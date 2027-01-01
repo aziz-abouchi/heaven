@@ -35,8 +35,10 @@ class BenchmarkCodegenEvidenceTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         for path in (
             "src/backend/mir_qbe.zig",
+            "src/core/mir.zig",
             "src/core/mir/compile.zig",
             "src/core/mir/types.zig",
+            "src/commands/qbe_cmd.zig",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, workflow)
