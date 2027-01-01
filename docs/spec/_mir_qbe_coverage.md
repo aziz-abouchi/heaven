@@ -538,3 +538,27 @@ Une relecture ciblée des sources de la branche a confirmé des consommateurs su
 Le contrat actuel de `compileExpr` reste `MirError!Reg` avec un `*BlockId` mutable. Le choix de migration recommandé reste un résultat explicite, par exemple `CompileResult{ value: ?Reg, continuation: ?BlockId }`, mais ce type n'est qu'une proposition : il faut vérifier les expressions sans valeur, les `break` avec valeur, les retours, les closures levées et les effets avant de le figer. Une union de flot typée peut être préférable si elle rend impossible l'état incohérent « valeur absente mais continuation présente ».
 
 **Tests de migration obligatoires :** chaque constructeur de terminator, chaque transformateur de blocs, chaque consommateur d'exécution et chaque backend doit avoir au moins un test de comportement ou un test de rejet explicite. Pour le cas `if` à deux branches terminales, vérifier en particulier qu'aucun bloc merge artificiel ne devient source d'une arête, que le phi n'invente aucune valeur, et que l'interpréteur, QBE et WAT s'accordent. Les sources listées ci-dessus ont été inspectées statiquement ; aucun build ni test n'est revendiqué par cette mise à jour documentaire.
+
+
+### Complément — propagation des expressions terminales dans les producteurs (2027-01-01)
+
+La relecture de `compileWhile` et `compilePow` montre un risque plus large que le merge sans prédécesseur de `compileIf` :
+
+- `compileWhile` installe `loop_exit_block` avant de compiler la condition. Si cette condition produit elle-même un flot terminal (par exemple un `if` dont toutes les branches font `break`), le code reprend néanmoins avec le `b_cond` retourné par adresse, ajoute une constante de sortie et remplace son terminator par un `branch`. Le fait que `compileExpr` retourne un registre ne prouve pas que le bloc reste ouvert.
+- `compileWhile` compile également le corps puis ajoute un saut vers l'en-tête uniquement si le terminator courant vaut `fallthrough`. Ce garde-fou est utile, mais il ne compense pas l'absence d'un résultat de compilation indiquant explicitement si une continuation existe.
+- `compilePow` compile la base et l'exposant dans `b_entry` puis ajoute l'initialisation de l'accumulateur et un saut vers l'en-tête sans vérifier que le bloc final est encore `fallthrough`. Une sous-expression terminale peut donc être suivie d'une émission dans un bloc déjà terminé ou d'un remplacement de terminator.
+- `compileIf` traite une branche terminale et une branche normale en conservant un incoming unique, ce qui peut être valide. Lorsque les deux branches sont terminales, il matérialise encore un merge sans prédécesseur et une valeur zéro synthétique, qui ne représentent pas le flot source.
+
+Ces constats sont issus d'une lecture statique du code sur la branche. Ils ne constituent pas une preuve qu'un programme utilisateur précis déclenche déjà chaque cas, et aucun test d'exécution n'est revendiqué.
+
+**Règle de correction :** chaque appel récursif de compilation doit rendre explicite la continuation. Un résultat typé doit distinguer au minimum « valeur avec bloc de continuation » de « flot terminal » ; les consommateurs (`bind`, application, condition, boucle, puissance, wrappers de fonctions et commandes) ne doivent émettre aucune instruction après un résultat terminal. Les constructions de contrôle doivent relier uniquement des prédécesseurs réellement terminés par l'arête attendue. Il faut préserver les valeurs de `break` et leur bloc source pour les phi de sortie, sans créer de continuation factice.
+
+**Tests de régression à ajouter avant certification :**
+1. `while` dont la condition contient un `if` terminal sur les deux branches ;
+2. `while` dont le corps contient un `if` terminal sur les deux branches ;
+3. `pow` dont la base, puis séparément l'exposant, est une expression terminale ;
+4. `if` avec une branche terminale et une branche normale, puis deux branches terminales ;
+5. `bind` et application dont une sous-expression termine le flot ;
+6. vérification que chaque bloc ne reçoit jamais d'instruction après un terminator, que chaque phi correspond exactement aux prédécesseurs CFG, puis validation SSA et exécution différentielle interpréteur/QBE/WAT lorsque ces chemins sont supportés.
+
+Ne pas contourner ces cas en insérant `ret 0`, en réouvrant un bloc terminé ou en assouplissant le validateur. Le contrat de flot doit être corrigé à la frontière `compileExpr` et propagé de façon cohérente.
