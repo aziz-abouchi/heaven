@@ -1,14 +1,9 @@
 -- hab/render/html.hvn — HTML renderer pour Tree Hab.
--- Sécurité : le texte des feuilles est toujours échappé et les noms de
--- balises sont validés par allowlist. Le modèle Tree actuel ne porte pas
--- d'attributs : aucune chaîne utilisateur ne peut devenir un attribut.
--- Les balises inconnues sont supprimées, mais leurs enfants sont conservés.
--- Les contenus HTML bruts devront passer par une API séparée, explicitement
--- fiable et protégée par une capability ; ne pas contourner cet échappement.
+-- Les feuilles sont échappées ; les tags sont une allowlist stricte.
+-- Le Tree ne porte pas d'attributs. Pas de HTML brut dans cette API.
+-- Les tags inconnus sont omis, leurs enfants sont conservés.
 
--- Échappement HTML des cinq caractères sensibles. On copie des segments
--- UTF-8 complets entre caractères spéciaux : ne jamais découper un caractère
--- multioctet en sous-chaînes d'un seul octet.
+-- Echappement des cinq caractères HTML sensibles.
 html_escape_char c =
   (if (c == 38) "&amp;"
     (if (c == 60) "&lt;"
@@ -31,10 +26,7 @@ html_escape_from s start i =
 
 html_escape s = (html_escape_from s 0 0)
 
--- Allowlist stricte de balises conteneurs. Pas de script/style/iframe,
--- pas de balises void, pas d'attributs, pas de noms personnalisés.
--- Allowlist stricte de balises conteneurs. Les clauses exactes évitent
--- de traiter un nom contenant des attributs comme une balise autorisée.
+-- Allowlist stricte de balises conteneurs sans attributs.
 html_tag_allowed "div" = true
 html_tag_allowed "span" = true
 html_tag_allowed "p" = true
@@ -59,17 +51,28 @@ html_tag_allowed "h5" = true
 html_tag_allowed "h6" = true
 html_tag_allowed _ = false
 
--- cata sur la liste de children
 html_children nil = ""
 html_children (cons c rest) =
   (string_concat (html_render c) (html_children rest))
 
--- Catamorphisme principal : pair("leaf", payload) ou pair(tag, children).
-html_render (pair t p) =
-  (if (t == "leaf")
-    (html_escape p)
-    (if (html_tag_allowed t)
-      (string_concat "<" (string_concat t
-        (string_concat ">" (string_concat
-          (html_children p) (string_concat "</" (string_concat t ">")))))
-      (html_children p))))
+-- Helpers distincts pour garder chaque branche if simple et explicite.
+html_render_allowed t p =
+  (string_concat "<"
+    (string_concat t
+      (string_concat ">"
+        (string_concat (html_children p)
+          (string_concat "</" (string_concat t ">"))))))
+
+html_render_rejected p = (html_children p)
+
+html_render_tag t p =
+  (if (html_tag_allowed t)
+    (html_render_allowed t p)
+    (html_render_rejected p))
+
+html_render_leaf p = (html_escape p)
+
+html_render_nonleaf t p = (html_render_tag t p)
+
+html_render (pair "leaf" p) = (html_render_leaf p)
+html_render (pair t p) = (html_render_nonleaf t p)
