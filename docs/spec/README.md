@@ -2,6 +2,14 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
+## Suite de développement et applications Web
+
+- [`_heaven_studio_functional_spec.md`](./_heaven_studio_functional_spec.md) — spécification fonctionnelle de Heaven Studio : écrans, interactions, services, capacités, audit de l'existant, critères d'acceptation et chantiers parallèles.
+- [`_heaven_web_ide.md`](./_heaven_web_ide.md) — frontière architecturale et jalons de l'application Web IDE construite avec Hab.
+- [`_heaven_development_environment.md`](./_heaven_development_environment.md) — responsabilités et contrats des outils HDE autonomes.
+- [`_web_suite_architecture.md`](./_web_suite_architecture.md) — architecture native/WASM, protocoles, sécurité et état de maturité de la suite Web.
+
+
 ## Architecture et pilotage
 
 - [`../ENVIRONMENT.md`](../ENVIRONMENT.md) — reference des variables d'environnement, valeurs par defaut, portees, risques et limites de portabilite.

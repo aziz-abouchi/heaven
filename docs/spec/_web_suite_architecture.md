@@ -196,6 +196,8 @@ Les vérifications source suivantes affinent l'état de maturité ci-dessus. Ell
 Chaque jalon doit avoir des tests, une preuve de provenance, une documentation mise à jour et un état de maturité exact.
 
 ## 11. Documents associés
+- [Spécification fonctionnelle de Heaven Studio](./_heaven_studio_functional_spec.md) — écrans, interactions, audit de l'existant, capacités et plan de livraison parallèle.
+
 
 - [Heaven Web IDE](./_heaven_web_ide.md)
 - [HDE](./_heaven_development_environment.md)

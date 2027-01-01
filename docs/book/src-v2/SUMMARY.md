@@ -58,6 +58,8 @@
 - [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
 - [Target-Native First et compilation bidirectionnelle](interlude-target-native-first.md) — politique d'architecture ; JVM/BEAM prospectifs.
 - [Suite Web, HDE et confiance distribuée](interlude-suite-web-p2p.md) — autorité native/WASM, contrats Web, raisonnement et sécurité P2P.
+- [Concevoir Heaven Studio](interlude-heaven-studio.md) — expérience de développement unifiée, outils autonomes, parcours développeur et principes de disponibilité réelle.
+
 
 ## Interludes de mesure et de méthode
 

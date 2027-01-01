@@ -2,6 +2,9 @@
 
 **Statut :** architecture cible. Les applications et intégrations décrites ont des niveaux de maturité distincts ; ce document n'affirme pas qu'elles sont déjà disponibles de bout en bout.
 
+**Spécification produit associée :** [Heaven Studio — spécification fonctionnelle](./_heaven_studio_functional_spec.md), qui décrit les écrans, interactions, services backend, capacités, tests et critères d'acceptation de l'application qui compose les outils HDE.
+
+
 ## 1. Principe fondamental
 
 Hab est le **framework web généraliste** de l'écosystème Heaven. Il permet de construire des applications web, qu'elles soient liées au développement Heaven ou non.
