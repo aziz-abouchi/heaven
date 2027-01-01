@@ -59,7 +59,8 @@ pub fn resolveImportPath(allocator: std.mem.Allocator, path: []const u8) error{N
         } else |_| {}
 
         // 2. HEAVEN_PATH
-        const env_val = platform.getenv("HEAVEN_PATH") orelse return error.NotFound;
+        const env_val = (try platform.getenvOwned(allocator, "HEAVEN_PATH")) orelse return error.NotFound;
+        defer allocator.free(env_val);
         var it = std.mem.splitScalar(u8, env_val, ':');
         while (it.next()) |dir| {
             if (dir.len == 0) continue;
