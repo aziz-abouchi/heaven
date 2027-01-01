@@ -2,6 +2,8 @@
 
 **Date** : 2026-09-29
 **Statut** : SUPERSEDED 2026-10-19. MPST V0 (`stdlib/mpst.hvn`) + V1-runtime (`mpst_trace`) fonctionnels. Multipartite (V2) reste à faire (`_mpst_plan.md`).
+
+> **Rectification d'état (2026-12-29).** Ce document conserve des décisions historiques, mais certaines formulations de C1 sur la préemption native décrivent une cible, pas une capacité démontrée. Le scheduler actuel sélectionne des tâches dans un coordinateur mono-thread ; il n'intègre pas encore un pool de workers OS et une continuation d'évaluateur reprenable de bout en bout n'est pas établie. Pour l'état réel et les gates, consulter `_preemptive_continuations_qtt.md` et `_parallelism_roadmap.md`. Ne pas déduire une exécution multi-cœur de l'existence des acteurs ou du scheduler.
 **But** : figer la cible, poser les décisions, définir les prototypes.
 
 ## Constat
