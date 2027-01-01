@@ -116,6 +116,7 @@ pub const EvalError = error{
     ExtensionNotLowered,
     NotALambda,
     CapabilityDenied,
+    NetworkError,
     // AddClause capacity errors (2026-11-13)
     TooManyClauses,
     ArityTooHigh,
