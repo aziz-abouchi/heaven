@@ -7,6 +7,7 @@
 (function() {
   const VFS = new Map();       // path -> Uint8Array
   let pending = null;          // fichier en cours de copie
+  const utf8Decoder = new TextDecoder();
 
   async function vfsInit(basePath) {
     try {
@@ -26,24 +27,28 @@
   }
 
   function readWasmString(memory, ptr, len) {
-    return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
+    return utf8Decoder.decode(new Uint8Array(memory.buffer, ptr, len));
   }
 
   function makeVfsImports(getMemory) {
     return {
       js_vfs_read_file: (ptr, len) => {
+        // A new read invalidates any copy left pending by an interrupted
+        // read/copy pair. This also releases the previous cached-file ref.
+        pending = null;
         const path = readWasmString(getMemory(), ptr, len);
         const data = VFS.get(path);
         // HEAVEN:VFS_DEBUG (active via window.HEAVEN_VFS_DEBUG)
         if (window.HEAVEN_VFS_DEBUG) console.log('[vfs] read', JSON.stringify(path), '->', data ? data.length + ' bytes' : 'NOT FOUND');
         if (!data) return 0;
         pending = data;
-        return data.length;
+        // Zero is reserved for "not found"; +1 preserves empty files.
+        return data.length + 1;
       },
       js_vfs_copy_buffer: (outPtr, len) => {
         if (!pending) return;
         const n = Math.min(pending.length, len);
-        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.slice(0, n));
+        new Uint8Array(getMemory().buffer, outPtr, n).set(pending.subarray(0, n));
         pending = null;
       },
     };
