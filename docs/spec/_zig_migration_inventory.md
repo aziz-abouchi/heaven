@@ -1,0 +1,82 @@
+# Zig-to-Heaven migration inventory
+
+**Snapshot:** 2027-01-01  
+**Baseline:** `main` at `ee18af4b13b62c59f4c98d8d7be8735bb8cca7da`  
+**Purpose:** identify implementation that can move to Heaven without weakening the trusted computing base, bootstrap reproducibility, or target portability.
+
+This inventory separates *language-owned policy and orchestration* from *host primitives and target-specific machinery*. The goal is not to translate every Zig line mechanically. It is to make Heaven own its compiler semantics, tools, diagnostics, policy and orchestration while retaining small, auditable host adapters where necessary.
+
+## Migration classification
+
+| Area | Current Zig / other implementation | Can migrate? | Priority | Guardrail / exit condition |
+|---|---|---:|---:|---|
+| Repository doctor and diagnostics | `tools/heaven-doctor.py`, partial `tools/doctor*.hvn` | Yes, incrementally | P0 | Heaven implementation must match JSON/text schema, exit codes, strict mode, missing-tool and timeout behavior. Keep Python oracle until differential tests pass. Process/environment probes need a bounded host process capability; do not fake them with file-presence checks. |
+| STATUS/documentation inventory | Python generator; draft Heaven port PR #1121 | Yes | P0 | Deterministic output, same input set, exact `--check` semantics and clean generated diff. Merge only after exact-head CI and generated-output parity. |
+| Small deterministic source utilities | `scripts/check_parens.py`, related scripts | Yes | P0 | Good first standalone migration: bounded file reads, comment handling, exact line/column diagnostics, nonzero exit on malformed input. Add corpus and adversarial tests before replacing Python entry point. |
+| CLI policy and dispatch | `src/commands/*.zig`, `src/core/commands/*.zig`, `bin/heaven.hvn` prototype | Yes, in layers | P1 | Heaven owns command routing, options, diagnostics and exit policy. Keep host adapters for filesystem/process/signal operations until capability contracts exist. |
+| LSP and JSON-RPC policy | Zig command and transport modules | Yes, in layers | P1 | Heaven owns protocol state, JSON-RPC validation, document versions, cancellation and diagnostics. Keep bounded byte-stream and OS process adapters as minimal host primitives. Do not migrate before framing/parser tests pass. |
+| Formatter and source analysis | Zig Tree-sitter adapter and formatter | Partially | P1 | Formatter policy and transforms can move; Tree-sitter grammar/parser C ABI may remain an external host dependency initially. Require golden corpus, idempotence and no-write-on-parse-error tests. |
+| Test orchestration / differential runner | Python and shell under `tests/**`, Zig test harness | Yes, incrementally | P1 | Heaven should own test discovery, result model, budgets, reporting and differential policy. Keep compiler/build invocation behind an explicit host capability; preserve timeouts and process isolation. |
+| Benchmark orchestration and report analysis | Python `bench/**`, Zig benchmark commands | Yes, in layers | P1 | Heaven can own manifest, workload selection, statistics/report schemas and comparisons. Keep monotonic clock, process isolation, affinity and hardware-counter access in host adapters. Never fabricate unavailable energy/allocation metrics. |
+| Compiler frontend / Core / typer / MIR | Zig `src/core`, compiler modules | Yes; core objective | P2 | Move semantics only after stable serialized fixtures, golden diagnostics, positive/negative differential tests and MIR verifier. No big-bang rewrite. |
+| QBE/WAT/WASM emitters | Zig `src/backend` | Yes, after MIR contract | P2 | Heaven can own emitters; retain QBE, assembler, linker and WASI SDK as explicit external tools. Compare emitted code and execution against Zig reference. |
+| Proof kernel / dependent conversion | Zig `src/kernel`, `src/core/proof*.zig` | Technically, but high risk | P3 | Do not move until kernel judgments, substitution/ownership, conversion and rejection behavior have independent properties and audit coverage. A self-hosted kernel is not automatically sound. |
+| Runtime allocators, scheduler, atomics, syscalls | Zig platform/runtime modules | Not as a direct rewrite | P3 | Keep minimal low-level host/target adapters until Heaven has explicit ownership, memory, atomic, scheduler and capability contracts. River remains the scheduler authority. |
+| Build bootstrap and linker/assembler integration | `build.zig`, `build.sh`, external toolchains | Partially | P2 | Heaven may own orchestration and policy; retain a minimal Stage-0 bootstrap and external compiler/linker/assembler dependencies until Stage-1/Stage-2 fixed-point and Zig-absent CI pass. |
+
+## Recommended execution order
+
+### Batch 0 — immediately migratable tools
+
+1. Complete the existing Heaven STATUS generator migration (#1121) and prove exact output parity.
+2. Port `scripts/check_parens.py` to a Heaven CLI utility. It is small, deterministic, has no subprocess dependency, and exercises bounded file reads, string scanning, line/column diagnostics and exit codes.
+3. Extend the existing Heaven doctor only for checks supported by existing safe primitives. Keep process/environment checks in Python until a bounded, capability-scoped process API is implemented.
+4. Add a migration gate that compares Heaven output with the current bootstrap implementation on the same fixtures.
+
+### Batch 1 — Heaven-owned orchestration
+
+5. Move test discovery, test result aggregation and benchmark report analysis into Heaven. Keep process spawning, monotonic clocks, hardware counters and isolation behind explicit host interfaces.
+6. Move CLI command policy and LSP protocol state into Heaven after bounded framing and structured JSON parsing are validated.
+7. Move formatter policy while retaining Tree-sitter as a declared external parser dependency if needed.
+
+### Batch 2 — compiler self-hosting
+
+8. Stabilize and serialize AST/Core/MIR fixtures.
+9. Move parser/elaboration/Core/MIR construction and verification in separate differential slices.
+10. Move QBE/WAT/WASM emitters only after MIR semantics and verifier are stable.
+11. Establish Stage 0 → Stage 1 → Stage 2 reproducible compiler builds before claiming self-hosting.
+
+### Batch 3 — trusted and low-level components
+
+12. Reassess proof-kernel migration only with independent soundness evidence.
+13. Retain the smallest necessary host/target primitives for memory, process, filesystem, networking, atomics and scheduling. Their policy and orchestration should be Heaven-owned, but their existence does not make the language non-self-hosted.
+
+## First implementation slice: parenthesis checker
+
+The first new code migration should be `scripts/check_parens.py` → `tools/check-parens.hvn`.
+
+Required compatibility:
+- accept one or more source paths through `@argv`;
+- ignore `--` line comments, but do not misinterpret comment markers inside string literals;
+- detect an unmatched closing parenthesis at its exact 1-based line and column;
+- report a positive remaining depth at EOF;
+- preserve deterministic output and return nonzero if any input is invalid;
+- reject unreadable/oversized inputs safely and never write to source files.
+
+The existing Python implementation strips comments with a regular expression before scanning, which also strips `--` inside string literals. The Heaven replacement must correct that behavior, with regression fixtures, rather than preserve the bug.
+
+**Do not delete the Python implementation** until Heaven output/exit behavior passes the shared fixture corpus and CI invokes the Heaven utility. A later cleanup commit removes the bootstrap script and its tests only after parity is established.
+
+## Measurement and acceptance
+
+Every migration records:
+- old and new implementation paths;
+- behavior/CLI compatibility and intentional bug fixes;
+- positive, negative, boundary and adversarial tests;
+- differential results and exact source SHA;
+- build/test runtime and memory impact where measurable;
+- bootstrap dependency retained or removed.
+
+Migration is not automatically a performance optimization. Measure cold/warm startup, wall/CPU time and peak RSS on representative inputs. Keep the simpler or safer implementation if Heaven is slower until an optimization is justified. Energy remains unavailable unless a trustworthy, attributable measurement source exists.
+
+See also `docs/spec/_self_hosted_toolchain.md` and `docs/spec/_zig_independence_roadmap.md`.
