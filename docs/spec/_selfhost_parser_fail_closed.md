@@ -29,13 +29,13 @@ separate migration gate.
 ## Resource and complexity notes
 
 The parser retains the existing 5,000 top-level-form budget. The checked path
-adds a progress check to prevent a malformed parser branch from looping without
-consuming tokens. This check can scan the remaining token suffix when a consumed prefix is
-structurally identical to the next suffix. Repeated highly regular token streams
-can therefore make the aggregate progress-check cost quadratic in token count.
-This is an explicit performance risk, not a claimed optimization. The correct
-long-term replacement is a parser result carrying an explicit consumed-token
-cursor or offset, so progress is checked in constant time.
+uses the existing 5,000-form budget as a hard termination bound. A malformed
+parser branch that returns success without consuming input therefore fails with
+a form-limit error after at most 5,000 iterations. The implementation avoids a
+structural comparison of the remaining token suffix on every successful form,
+which would make highly regular repeated-token inputs quadratic. An explicit
+consumed-token cursor remains the cleaner long-term contract, but no such
+representation is claimed today.
 
 ## Validation
 
