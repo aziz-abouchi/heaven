@@ -6,6 +6,8 @@ pp_char s i = (string_char_at s i)
 pp_len s = (string_length s)
 pp_sub s start finish = (string_substring s start (- finish start))
 pp_cat3 a b c = (string_concat a (string_concat b c))
+pp_cat5 a b c d e =
+  (string_concat a (string_concat b (string_concat c (string_concat d e))))
 
 pp_ltrim s i =
   if (>= i (pp_len s)) then i
@@ -94,8 +96,8 @@ pp_rewrite s caret =
           (if (and (> lhs_end lhs_start) (> rhs_end rhs_start))
             (let rewritten
               (pp_cat3 (pp_sub s 0 lhs_start)
-                (pp_cat3 "(^ " (pp_cat3 (pp_sub s lhs_start lhs_end)
-                  (pp_cat3 " " (pp_cat3 (pp_sub s rhs_start rhs_end) ")")) "")
+                (pp_cat5 "(^ " (pp_sub s lhs_start lhs_end) " "
+                  (pp_sub s rhs_start rhs_end) ")")
                 (pp_sub s rhs_end (pp_len s))) in
               (pp_preprocess rewritten))
             s)))))
