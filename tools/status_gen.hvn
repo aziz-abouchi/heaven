@@ -1,0 +1,21 @@
+-- Deterministic STATUS.md generation, implemented in Heaven.
+import io
+import "tools/status_gen_lib.hvn" as Status
+
+status_source_readable content = content != "ERROR: File not found or unreadable"
+
+status_emit source =
+  (if (Status.status_valid_document source)
+    (print (Status.status_render_document source))
+    (print "ERROR: docs/status.json is invalid or has no sections"))
+
+
+status_main =
+  (let source (readFile "docs/status.json") in
+    (if (status_source_readable source)
+      (if (Status.status_valid_document source)
+        (status_emit source)
+        (print "ERROR: docs/status.json is invalid or has no sections"))
+      (print "ERROR: docs/status.json is missing or unreadable")))
+
+status_main
