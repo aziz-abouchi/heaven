@@ -147,6 +147,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_ffi_architecture.md`](./_ffi_architecture.md) — modèle FFI commun, contrats ABI/ownership/effets/capacités, fidélité bidirectionnelle et feuille de route multi-runtime ; architecture proposée, non implémentation complète.
 - [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — contrat et audit du futur backend MIR vers JavaScript ; génération depuis les expressions existante distincte d'un backend MIR, non implémenté.
 - [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats des backends JVM et BEAM, lowering dédié, runtime et interopérabilité ; architecture prospective, non implémentée.
 
