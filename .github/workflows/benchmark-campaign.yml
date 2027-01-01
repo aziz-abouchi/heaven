@@ -164,7 +164,8 @@ jobs:
           set -euo pipefail
           CODEGEN_DIR="$RUNNER_TEMP/heaven-benchmark/codegen"
           # Bash command substitution strips trailing newlines; ANSI-C quoting preserves the exact protocol output.
-          EXPECTED_STDOUT=
+          EXPECTED_STDOUT='832040
+'
           python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --timeout 30 --expect-stdout "$EXPECTED_STDOUT" --output "$CODEGEN_DIR/fib_recursive.perf.json" -- "$CODEGEN_DIR/fib_recursive.bin"
       - name: Capture host metadata
         if: always()
