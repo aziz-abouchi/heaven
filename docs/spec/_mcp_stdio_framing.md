@@ -19,8 +19,11 @@ set of lines can reject valid fragmented messages or lose message boundaries.
 - A JSON-RPC message without an `id` is a notification and produces no response,
   including when its method is unknown.
 - A stdin read error is propagated. It is not treated as normal EOF, and a
-  buffered partial frame is not dispatched after an input failure.
-- Stdout write errors are propagated instead of silently dropping a response.
+  buffered partial frame is not dispatched after an input failure. Stdout may
+legally accept fewer bytes than requested; the server therefore loops until
+the entire response and its newline have been written.
+- Stdout writes are retried until the complete response is sent; errors are propagated.
+- A zero-length successful write fails explicitly with `error.WriteZero`, avoiding an infinite loop or silent truncation.
 
 ## Implementation and trade-offs
 
@@ -38,7 +41,8 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 ## Validation
 
 Unit tests cover fragmented input across reads, multiple frames in one read,
-a final frame without LF at EOF, and an oversized incomplete frame. These tests
+a final frame without LF at EOF, an oversized incomplete frame, partial stdout
+writes, and a zero-length stdout write. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
 
