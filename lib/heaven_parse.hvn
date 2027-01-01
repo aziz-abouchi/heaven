@@ -62,6 +62,7 @@ data Expr = ELitI Int | ELitS Str | ESym Str | EApply Expr Expr | EBind Str Expr
 data PRes = POk Expr Toks | PErr Str
 data Exprs = ENil | ECons Expr Exprs
 data Strs = SNil | SCons Str Strs
+data FileRes = FileOk Exprs | FileErr Str
 
 parse_one TNil = (PErr "fin de flux")
 parse_one (TCons t rest) = (parse_one_go t rest 0)
@@ -191,6 +192,15 @@ parse_file_go TNil acc _n = (es_rev acc ENil)
 parse_file_go ts acc n = (if (> n 5000) (es_rev acc ENil) (let r (parse_top ts) (parse_file_go2 r acc n)))
 parse_file_go2 (PErr e) acc _n = (es_rev acc ENil)
 parse_file_go2 (POk e rest) acc n = (parse_file_go rest (ECons e acc) (+ n 1))
+
+-- Checked file parser: unlike the compatibility API above, never returns a
+-- partial AST on malformed input, non-progress, or the form-count limit.
+-- FileOk carries the complete AST; FileErr preserves the first diagnostic.
+parse_file_checked ts = (parse_file_checked_go ts ENil 0)
+parse_file_checked_go TNil acc _n = (FileOk (es_rev acc ENil))
+parse_file_checked_go ts acc n = (if (>= n 5000) (FileErr "parse_file: form limit exceeded") (parse_file_checked_step ts acc n (parse_top ts)))
+parse_file_checked_step ts acc n (PErr e) = (FileErr e)
+parse_file_checked_step ts acc n (POk e rest) = (if (toks_eq ts rest) (FileErr "parse_file: parser made no progress") (parse_file_checked_go rest (ECons e acc) (+ n 1)))
 es_rev ENil acc = acc
 es_rev (ECons e rest) acc = (es_rev rest (ECons e acc))
 
