@@ -190,6 +190,7 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(parse_allocation_stats(valid + "\n" + valid)["status"], "ambiguous")
         self.assertEqual(parse_allocation_stats(valid.replace("allocated_bytes=2", "allocated_bytes=no"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid.replace("copied_bytes=unavailable", "copied_bytes=0"))["status"], "malformed")
+        self.assertEqual(parse_allocation_stats(valid.replace("allocation_count=1", "allocation_count=18446744073709551616"))["status"], "malformed")
         self.assertEqual(parse_allocation_stats(valid + " extra=1")["status"], "malformed")
 
     def test_run_measured_can_set_environment_for_separate_diagnostic(self):
