@@ -74,7 +74,7 @@ for f in "${selected_files[@]}"; do
     else
         if diff_compile_backend "QBE" "/tmp/$n.q" executable "$H" compile-qbe "$f" -o "/tmp/$n.q"; then
             b_raw=$(timeout 5 "/tmp/$n.q" 2>/dev/null)
-            b=$(filter_output "$b_raw" 'Memory clean|^\\(\\)$|^$')
+            b=$(filter_output "$b_raw" 'Memory clean|^\(\)$|^$')
         else
             qbe_compile_rc=$?
             b="QBE_COMPILE_FAIL(status=$qbe_compile_rc)"
