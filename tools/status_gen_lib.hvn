@@ -109,11 +109,22 @@ status_trim_char _ index _ = (+ index 1)
 status_trim value =
   (string_substring value 0 (status_trim_end value (- (string_length value) 1)))
 
+-- Parse the complete JSON value before inspecting its fields. The string
+-- convenience accessors erase parse errors and cannot validate a document.
 status_valid_document source =
-  (let root (J.json_as_obj_s source) in
-    (let updated (J.jv_as_str (status_root_field root "updated")) in
-      (let sections (J.jv_as_arr (status_root_field root "sections")) in
-        (and (> (string_length updated) 0) (> (J.jv_len sections) 0)))))
+  (status_valid_document_result (J.json_parse source 0) source)
+status_valid_document_result JErr _ = false
+status_valid_document_result (JOk (JObj root) pos) source =
+  (if (= (J.json_skip source pos) (string_length source))
+    then (status_valid_fields root)
+    else false)
+status_valid_document_result _ _ = false
+status_valid_fields root =
+  (let updated (J.jv_as_str (J.json_obj_get root "updated")) in
+    (let sections (J.jv_as_arr (J.json_obj_get root "sections")) in
+      (if (> (string_length updated) 0)
+        then (> (J.jv_len sections) 0)
+        else false)))
 
 status_render_document source =
   (let root (J.json_as_obj_s source) in
