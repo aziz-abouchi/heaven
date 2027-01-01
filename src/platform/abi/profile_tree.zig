@@ -95,6 +95,10 @@ pub const ProfileTree = struct {
             }
         }
     }
+    // Hash-map iteration order is intentionally unspecified. Sort only the
+    // materialized result so callers receive a stable sequence without
+    // maintaining a second index or changing insertion complexity.
+    std.mem.sort(ProfileId, out.items, {}, std.sort.asc(ProfileId));
     return out.toOwnedSlice(allocator);
 }
 
@@ -334,4 +338,57 @@ test "ProfileTree : profils differents -> ids differents" {
 
     try testing.expect(id1 != id2);
     try testing.expectEqual(@as(u32, 2), tree.count());
+}
+
+
+test "ProfileTree : children are ordered by ProfileId regardless of insertion order" {
+    var first = ProfileTree.init(testing.allocator);
+    defer first.deinit();
+    var second = ProfileTree.init(testing.allocator);
+    defer second.deinit();
+
+    var root_a = emptyProfile();
+    root_a.wall_time = .{ .measured = 100 };
+    const root_a_id = try first.add(root_a);
+
+    var root_b = emptyProfile();
+    root_b.wall_time = .{ .measured = 100 };
+    const root_b_id = try second.add(root_b);
+    try testing.expectEqual(root_a_id, root_b_id);
+
+    var a1 = emptyProfile();
+    a1.wall_time = .{ .measured = 11 };
+    a1.parent = root_a_id;
+    a1.scope = .nested;
+    const a1_id = try first.add(a1);
+
+    var a2 = emptyProfile();
+    a2.wall_time = .{ .measured = 22 };
+    a2.parent = root_a_id;
+    a2.scope = .nested;
+    const a2_id = try first.add(a2);
+
+    var b2 = emptyProfile();
+    b2.wall_time = .{ .measured = 22 };
+    b2.parent = root_b_id;
+    b2.scope = .nested;
+    const b2_id = try second.add(b2);
+
+    var b1 = emptyProfile();
+    b1.wall_time = .{ .measured = 11 };
+    b1.parent = root_b_id;
+    b1.scope = .nested;
+    const b1_id = try second.add(b1);
+
+    try testing.expectEqual(a1_id, b1_id);
+    try testing.expectEqual(a2_id, b2_id);
+
+    const first_children = try first.children(root_a_id, testing.allocator);
+    defer testing.allocator.free(first_children);
+    const second_children = try second.children(root_b_id, testing.allocator);
+    defer testing.allocator.free(second_children);
+
+    try testing.expectEqualSlices(ProfileId, first_children, second_children);
+    try testing.expectEqual(@min(a1_id, a2_id), first_children[0]);
+    try testing.expectEqual(@max(a1_id, a2_id), first_children[1]);
 }

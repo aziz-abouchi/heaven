@@ -446,3 +446,10 @@ complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
 ## Benchmark harness data-integrity corrections — 2026-12-28
 
 `bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
+
+
+## Traversal déterministe de ProfileTree
+
+`ProfileTree.children(parent)` retourne désormais les identifiants des enfants directs triés par `ProfileId` croissant. L'itération interne de `AutoHashMapUnmanaged` n'est pas déterministe et ne doit pas devenir un ordre observable dans les rapports, snapshots ou artefacts dérivés.
+
+Le tri est effectué sur le résultat matérialisé. Aucun index secondaire persistant n'est ajouté : le coût de maintenance et de mémoire d'un tel index n'est pas justifié sans benchmark. `ancestors()` conserve son ordre sémantique parent direct vers racine. Cette modification stabilise uniquement l'ordre des enfants ; elle ne définit pas encore un ordre global de parcours de l'arbre.
