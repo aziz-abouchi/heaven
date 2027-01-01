@@ -542,6 +542,19 @@ fn timeoutSecondsToNs(seconds: i64) !u64 {
     return value * scale;
 }
 
+/// Convert the platform UDP convention (-1 = syscall/address failure) into
+/// an explicit engine error without rejecting valid zero-byte datagrams.
+fn udpResultOrError(result: i64) !i64 {
+    if (result < 0) return error.NetworkError;
+    return result;
+}
+
+test "UDP syscall failures are errors while empty datagrams remain valid" {
+    try std.testing.expectError(error.NetworkError, udpResultOrError(-1));
+    try std.testing.expectEqual(@as(i64, 0), try udpResultOrError(0));
+    try std.testing.expectEqual(@as(i64, 17), try udpResultOrError(17));
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
@@ -3933,8 +3946,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
         defer engine.allocator.free(resource);
         try checkCap(engine, @intCast(cap_lit.int), .net_sendto, resource);
-        const n = platform.net.sendtoUdp(fd, ip_str, port, data_str);
-        if (n < 0) return error.NetworkError;
+        const n = try udpResultOrError(platform.net.sendtoUdp(fd, ip_str, port, data_str));
         return try store.lit(.{ .int = n });
     }
 
@@ -3957,11 +3969,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
-        const n = platform.net.recvfromUdp(fd, &buf);
-        // Do not collapse socket errors into an empty datagram: callers must
-        // be able to distinguish a failed receive from a successful zero-byte
-        // payload. The platform wrapper reports failures as a negative length.
-        if (n < 0) return error.NetworkError;
+        const n = try udpResultOrError(platform.net.recvfromUdp(fd, &buf));
         const s_sym = try store.interner.intern(buf[0..@intCast(n)]);
         return try store.lit(.{ .str = s_sym });
     }
