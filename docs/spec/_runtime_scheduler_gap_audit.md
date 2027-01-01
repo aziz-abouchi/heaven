@@ -102,3 +102,25 @@ Après modification :
 ## 6. Statut
 
 Les observations ci-dessus sont des constats de lecture de sources au commit indiqué, pas des résultats d'exécution. Les propriétés de correction ne sont pas déclarées prouvées. Les performances ne sont pas mesurées. Le prochain audit doit confirmer que les sources n'ont pas changé sur le HEAD courant.
+
+
+## 7. Reconfirmation sur les sources de `main` (2027-01-01)
+
+Les fichiers ont été relus sur `main` après l'audit initial. Les constats suivants sont confirmés :
+
+- `src/runtime/green.zig` conserve le chemin `spawn` synchrone décrit plus haut : `eval_fn` est appelé dans `spawn`, puis le résultat est enregistré avec `thread = null`. Les tâches/hook restent des tableaux parcourus linéairement.
+- `src/runtime/scheduler/scheduler.zig` expose désormais des primitives plus riches : `beginWait`, `beginTimedWait`, `wakeWait`, `cancelWait`, `abortWait`, `expireTimedWaits`, leases de continuations et génération anti-rejeu. Ces primitives améliorent le contrat logique, mais ne constituent pas une boucle d'événements OS ni un scheduler concurrent.
+- Les commentaires de `restoreAndRequeueContinuation`, `beginWait` et `expireTimedWaits` exigent une coordination sérialisée par le runtime. Le fichier ne fournit pas lui-même de verrou, d'atomicité multi-thread ou de mécanisme de capture.
+- `next` parcourt toujours le tableau des tâches ; `expireTimedWaits` parcourt les tâches pour trouver les échéances. Leur coût est donc linéaire en nombre de tâches pour ces opérations. Aucun benchmark ne permet encore de dire si cela constitue un goulot réel.
+- `WaitKey` contient un index stable, un TaskId, un source_id et une génération. Le commentaire précise que cette clé n'est pas un secret ni une capability cryptographique. Elle doit rester un jeton de coordination interne, pas une frontière d'autorisation.
+- `src/platform/tls.zig` confirme toujours `SSL_connect` synchrone et le polling WANT_READ/WANT_WRITE avec sommeil de 1 ms dans `read`.
+
+### Conséquences actualisées
+
+1. Ne pas ajouter de primitives lock-free ni de work stealing avant de définir le propriétaire de la sérialisation, les transitions atomiques et la gestion des événements tardifs.
+2. Le prochain incrément runtime doit relier le scheduler logique à un adaptateur d'événements concret, sans confondre `WaitKey` avec une capability de sécurité.
+3. Évaluer les scans linéaires sur une baseline mesurée avant de choisir une structure de file, un timer wheel ou un index d'échéances.
+4. Sortir les opérations TLS bloquantes des workers CPU ou fournir une API non bloquante réellement pilotée par événements.
+5. Le constat est statique : aucune propriété de concurrence, de préemption effective, de latence ou de débit n'est prouvée par cette relecture.
+
+**Statut** : sources reconfirmées sur `main` au moment de la lecture ; audit statique uniquement. Les call sites complets, la sérialisation runtime et les mesures restent à établir.
