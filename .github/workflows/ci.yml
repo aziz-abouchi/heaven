@@ -238,6 +238,23 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Heaven-native parenthesis checker
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/heaven run tools/check-parens.hvn tests/fixtures/check-parens/valid.hvn | grep -F "tests/fixtures/check-parens/valid.hvn: OK"
+          set +e
+          ./zig-out/bin/heaven run tools/check-parens.hvn tests/fixtures/check-parens/unmatched-close.hvn > "$RUNNER_TEMP/check-parens-close.txt"
+          close_rc=$?
+          set -e
+          test "$close_rc" -ne 0
+          grep -F "tests/fixtures/check-parens/unmatched-close.hvn:1:13: ')' non appariée" "$RUNNER_TEMP/check-parens-close.txt"
+          set +e
+          ./zig-out/bin/heaven run tools/check-parens.hvn tests/fixtures/check-parens/unmatched-open.hvn > "$RUNNER_TEMP/check-parens-open.txt"
+          open_rc=$?
+          set -e
+          test "$open_rc" -ne 0
+          grep -F "tests/fixtures/check-parens/unmatched-open.hvn: déséquilibre — manque 1 ')'" "$RUNNER_TEMP/check-parens-open.txt"
+
       - name: Validate Heaven-native JSON doctor report
         run: |
           set -euo pipefail
