@@ -117,14 +117,14 @@ is reserved for a measured improvement that survives that gate. PR #912
 performance wins until their exact-head checks and before/after measurements
 succeed. PR #1136/#1138 improve evidence capture/validation, not execution speed.
 
-## Active implementation slices (2027-01-01)
+## Active implementation slices (2027-01-02)
 
 | Slice | Heaven implementation | Zig/bootstrap still responsible for | Acceptance state |
 |---|---|---|---|
 | STATUS generator | PR #1145: `tools/status_gen.hvn` and `tools/status_gen_lib.hvn` | Python generator remains the parity oracle and CI gate | CI failed: 2/11 new tests fail in `status_valid_document`; parity not established |
 | LSP framing policy | PR #1146: `lib/lsp/frame.hvn`, with strict framing tests | Zig still owns stdin transport, partial reads, writes, parser startup and the live LSP loop | Initial exact-head run failed 20 LSP tests; leading SP/HTAB parser fix committed as `ff2d02f0`; new CI run pending |
 | Math power preprocessing | PR #1147: `core/preprocess_power.hvn` | Zig implementation remains authoritative | CI failed: 8/9 tests; output parity not established |
-| Parenthesis checker | PR #1148: `tools/check-parens.hvn` | Python oracle and multi-file CLI remain active | CI failed with `ArityTooHigh` and `InvalidSyntax`; scanner state must be refactored before parity testing |
+| Parenthesis checker | PR #1148: `tools/check-parens.hvn` | Python oracle and multi-file CLI remain active | Initial run exposed `ArityTooHigh` and `InvalidSyntax`. Commit `0a911675` packs scanner state in `ScanState` to reduce helper arity. The tooling-tests workflow passed on this head; the full CI run `53212967370` was still in progress at the inventory refresh. Differential parity and multi-file CLI remain unvalidated |
 | Self-hosted parser failure handling | PR #1149: `parse_file_checked` in `lib/heaven_parse.hvn`; `heaven_eval.run` now uses typed `RunOk` / `RunErr` | Legacy `parse_file` remains for compatibility and other direct callers must migrate | CI differential fails on malformed trailing token: interpreter diverges from QBE/WASM |
 | Repository inventory | PR #1144: this migration ledger | Existing Python/Zig tools remain active | Documentation only, not implementation parity |
 
