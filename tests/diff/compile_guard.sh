@@ -30,7 +30,7 @@ diff_compile_backend() {
         rm -f -- "$output"
         return 1
     fi
-    if [[ "$kind" == executable && ! -x "$output" ]] || [[ "$kind" == file && ! -f "$output" ]]; then
+    if [[ "$kind" == executable && ( ! -x "$output" || ! -s "$output" ) ]] || [[ "$kind" == file && ( ! -f "$output" || ! -s "$output" ) ]]; then
         echo "DIFF $label: compiler produced no usable $kind artifact" >&2
         rm -f -- "$output"
         return 3
