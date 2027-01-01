@@ -21,6 +21,8 @@ set of lines can reject valid fragmented messages or lose message boundaries.
   including when its method is unknown.
 - A present request `id` must be a string or integer. `null`, booleans,
   fractional numbers, arrays, and objects are rejected as invalid request IDs.
+- Errors for a valid request with an unknown method preserve the original
+  request ID in the JSON-RPC error response.
 - A stdin read error is propagated. It is not treated as normal EOF, and a
   buffered partial frame is not dispatched after an input failure. Stdout may
 legally accept fewer bytes than requested; the server therefore loops until
@@ -46,7 +48,7 @@ exact capacity is allocator-dependent. No per-frame heap copy is required.
 Unit tests cover fragmented input across reads, multiple frames in one read,
 a final frame without LF at EOF, oversized complete and incomplete frames,
 partial stdout writes, a zero-length stdout write, invalid JSON-RPC versions,
-and invalid request-ID types. These tests
+invalid request-ID types, and unknown-method error ID preservation. These tests
 exercise the same buffer used by the stdio loop. A subprocess-level test with
 real fragmented stdin remains a separate integration gap.
 
