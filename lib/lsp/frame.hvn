@@ -97,7 +97,15 @@ parse_len_checked_start s line_end =
   else if (peek_byte (string_ptr s) line_end) != 13 then 0 - 1
   else if (peek_byte (string_ptr s) (line_end + 1)) != 10 then 0 - 1
   else if not (content_length_field_name_valid s 0) then 0 - 1
-  else parse_len_checked_digits s 15 line_end 0 0
+  else parse_len_checked_skip_ows s 15 line_end
+
+-- Accept bounded SP/HTAB before the decimal value; the digit parser
+-- remains strict and overflow-bounded.
+parse_len_checked_skip_ows s i sep =
+  if i >= sep then 0 - 1
+  else if (peek_byte (string_ptr s) i) == 32 then parse_len_checked_skip_ows s (i + 1) sep
+  else if (peek_byte (string_ptr s) i) == 9 then parse_len_checked_skip_ows s (i + 1) sep
+  else parse_len_checked_digits s i sep 0 0
 
 parse_len_checked_digits s i sep acc count =
   if i >= sep then
@@ -172,7 +180,7 @@ parse_len_from_sep s off sep =
 
 parse_len_from_line_bound s off sep line_end =
   if frame_header_line_valid s off line_end sep then
-    parse_len_checked_digits s (off + 15) line_end 0 0
+    parse_len_checked_skip_ows s (off + 15) line_end
   else 0 - 1
 
 parse_frame_from_checked s off =
