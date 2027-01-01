@@ -232,3 +232,26 @@ La prochaine campagne 101 échantillons reste bloquée jusqu'à ce qu'une
 optimisation soit intégrée, validée sur son HEAD exact, et qu'un protocole
 avant/après reproductible soit prêt. La campagne 501 échantillons reste
 réservée à une amélioration confirmée par le premier A/B.
+
+
+### Résultats CI postérieurs — 2027-01-02
+
+| PR | HEAD | Résultat actualisé |
+|---|---|---|
+| #1144 | `0e20febad69d7e9b38451972068de4ca1177cd29` | Documentation seule ; aucun workflow associé à ce commit n'a été retourné. |
+| #1145 | `1b50fd215e21ac538cba823225ab13076ad7c8df` | CI complète `53213546024` terminée en échec : 8/11 tests du générateur passent ; 3 échouent autour de `status_valid_document` (document valide, tableau vide et JSON malformé). Les jobs static-contracts et vfs-manifest sont verts. |
+| #1146 | `c34a23346fc37f054251f02c2f1f690b23185db3` | CI `53213871774` toujours en cours lors de la dernière lecture. |
+| #1148 | `93cba618749730c6e78874a7501a221291eff7f4` | Le job tooling est vert ; CI complète `53214233443` toujours en cours. La correction syntaxique a donc un contrôle lexical local, mais pas encore de validation par le compilateur Heaven. |
+| #1153 | `0ea8b88650a6da7ec6e0bfdf762e4e2a8456eaec` | PR draft sans workflow retourné, car elle dépend de la branche #912. Aucun test de cette PR n'est revendiqué. |
+
+Analyse #1145 : les deux tests de cardinalité échouent en sens inverse de l'attendu
+et le cas JSON malformé déclenche `InvalidSyntax`. Ne pas inverser les assertions
+pour faire passer la CI. Il faut déterminer si le défaut vient de la forme
+`JRes/JOk/JErr`, du contrat de retour du parseur ou de l'accès aux valeurs,
+puis ajouter des tests ciblés sur le résultat parseur et le curseur de fin.
+Le parseur doit retourner une erreur typée sur un document malformé ; le
+générateur ne doit ni paniquer ni accepter un document vide.
+
+Aucun de ces états ne justifie une fusion. La migration STATUS, LSP et checker
+reste en cours jusqu'à validation complète sur le HEAD exact et comparaison
+avec les sorties de référence.
