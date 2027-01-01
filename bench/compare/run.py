@@ -60,9 +60,12 @@ def parse_allocation_stats(stderr):
     parsed = {}
     for key in ALLOC_STATS_KEYS:
         value = values[key]
-        if not value.isascii() or not value.isdecimal():
+        if not value.isascii() or not value.isdecimal() or len(value) > 20:
             return {"status": "malformed", "reason": f"invalid integer for {key}"}
-        parsed[key] = int(value)
+        number = int(value)
+        if number > 18446744073709551615:
+            return {"status": "malformed", "reason": f"integer out of u64 range for {key}"}
+        parsed[key] = number
     if values["copied_bytes"] != "unavailable":
         return {"status": "malformed", "reason": "copied_bytes must remain unavailable"}
     parsed.update({
