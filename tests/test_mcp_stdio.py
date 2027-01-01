@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Subprocess-level MCP stdio framing and JSON-RPC correlation regression.
-
-The writes are deliberately separated by short delays: the child receives an
-incomplete first frame and must wait for the remaining bytes before parsing.
-This is an integration test, not a substitute for the in-memory frame tests.
-"""
+"""Subprocess-level MCP stdio framing and JSON-RPC correlation regression."""
 from __future__ import annotations
 
 import json
@@ -31,28 +26,35 @@ def main() -> int:
     )
     assert child.stdin is not None
 
-    # The first JSON-RPC frame is split across writes, with a pause while the
-    # server has only a syntactically incomplete prefix in its input buffer.
-    fragments = (
-        b'{"jsonrpc":"2.0","id":"init",',
-        b'"method":"initialize","params":',
-        b'{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"stdio-test","version":"1"}}}\\n',
-    )
     try:
-        for fragment in fragments:
-            child.stdin.write(fragment)
-            child.stdin.flush()
-            time.sleep(0.03)
+        # Split initialize and tools/list frames across writes to exercise the
+        # actual stdin loop rather than only the in-memory framing helper.
+        fragmented_frames = (
+            (
+                b'{"jsonrpc":"2.0","id":"init",',
+                b'"method":"initialize","params":',
+                b'{"protocolVersion":"2024-11-05","capabilities":{},'
+                b'"clientInfo":{"name":"stdio-test","version":"1"}}}\n',
+            ),
+            (
+                b'{"jsonrpc":"2.0","id":1,"method":"tools/',
+                b'list"}\n',
+            ),
+        )
+        for fragments in fragmented_frames:
+            for fragment in fragments:
+                child.stdin.write(fragment)
+                child.stdin.flush()
+                time.sleep(0.03)
 
-        # Multiple complete frames follow in the same process. The initialized
-        # notification must not produce a response.
+        # These complete frames share one write. The notification must not
+        # produce a response; errors must retain valid request IDs.
         child.stdin.write(
-            b'{"jsonrpc":"2.0","method":"notifications/initialized"}\\n'
-            b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n'
-            b'{"jsonrpc":"2.0","id":"second","method":"tools/list"}\\n'
-            b'{"jsonrpc":"2.0","id":"unknown-3","method":"unknown/method"}\\n'
-            b'{"jsonrpc":"1.0","id":"bad-version","method":"tools/list"}\\n'
-            b'{"jsonrpc":\\n'
+            b'{"jsonrpc":"2.0","id":"second","method":"tools/list"}\n'
+            b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+            b'{"jsonrpc":"2.0","id":"unknown-3","method":"unknown/method"}\n'
+            b'{"jsonrpc":"1.0","id":"bad-version","method":"tools/list"}\n'
+            b'{"jsonrpc":\n'
         )
         child.stdin.flush()
         child.stdin.close()
@@ -69,13 +71,13 @@ def main() -> int:
 
     lines = [line for line in stdout.splitlines() if line]
     responses = [json.loads(line) for line in lines]
-    if len(responses) != 6:
-        raise AssertionError(f"expected 6 responses (notification excluded), got {len(responses)}: {lines!r}")
-
-    ids = [response.get("id") for response in responses]
     expected_ids = ["init", 1, "second", "unknown-3", "bad-version", None]
+    ids = [response.get("id") for response in responses]
     if ids != expected_ids:
-        raise AssertionError(f"response IDs mismatch: expected {expected_ids!r}, got {ids!r}")
+        raise AssertionError(
+            f"response IDs mismatch: expected {expected_ids!r}, got {ids!r}; "
+            f"stdout={lines!r}"
+        )
 
     if responses[0].get("result", {}).get("protocolVersion") != "2024-11-05":
         raise AssertionError(f"initialize response is invalid: {responses[0]!r}")
