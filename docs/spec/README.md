@@ -77,6 +77,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Profiling et optimisation
 
+- [`_green_fast_campaign_2027-01-02.md`](./_green_fast_campaign_2027-01-02.md) — baseline native à 101 échantillons, IC bootstrap, RSS/CPU et limites d'observabilité.
+
+
 - [`_green_fast_optimization_followup.md`](./_green_fast_optimization_followup.md) — contrat de provenance, préconditions de passes, niveaux de validation et publication des résultats.
 - [`../benchmarks/green-fast-followup-2026-12-30.md`](../benchmarks/green-fast-followup-2026-12-30.md) — audit de suivi, données historiques, limites et chantiers TCO/SCC.
 
