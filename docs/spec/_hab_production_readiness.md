@@ -113,3 +113,11 @@ Une version Hab ne pourra être déclarée « production-ready » qu'après réu
 ## Limites de cet audit
 
 L'audit repose sur les fichiers et tests identifiés dans le dépôt à la date indiquée. Il ne prétend pas avoir exécuté les tests localement ni vérifié un déploiement. Les mentions « existant » décrivent la présence de code ou de tests, pas une garantie de conformité, de sécurité ou de performance.
+
+## Fiabilité de la propagation réactive
+
+Le runtime conserve désormais dans sa file un propagateur dont l'exécution échoue pendant un flush. L'échec est propagé à l'appelant, sans être présenté comme une livraison réussie ; le propagateur reste en attente et peut être retenté lors d'un flush ultérieur. Sa suppression explicite ou la destruction d'une cellule d'entrée reste nécessaire pour le détacher définitivement.
+
+Cette règle ne transforme pas les effets externes en opérations exactement-une-fois : un callback peut avoir produit un effet partiel avant de lever une erreur. Les propagateurs doivent donc privilégier les transformations pures et les écritures transactionnelles ; tout effet externe exige une clé d'idempotence ou un protocole de reprise propre à son domaine. Le test « failed propagations remain pending and recover on a later flush » couvre la conservation de la file et la reprise après une erreur transitoire.
+
+**Validation :** correction et test ajoutés au dépôt ; leur exécution CI sur le HEAD doit encore confirmer le comportement.
