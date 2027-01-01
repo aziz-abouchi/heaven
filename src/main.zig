@@ -830,13 +830,12 @@ pub fn main() !void {
     // HEAVEN_NO_REPL=1 (ou stdin non-TTY) -> skip REPL. Evite SIGTTOU
     // quand lance en arriere-plan (bash &, docker -d, systemd).
     // Le REPL interactif necessite un TTY foreground.
-    const no_repl_env = platform.hasEnvVar("HEAVEN_NO_REPL");
     const is_tty = platform.isatty();
     // 2026-11-16: HEAVEN_NO_REPL=0 forces REPL even on non-TTY stdin
-    // (used by scripts/doctest.py to pipe commands). =1 or any other
-    // non-empty value forces server mode. Absent = auto (TTY check).
-    const force_repl = if (no_repl_env) |v| std.mem.eql(u8, v, "0") else false;
-    const force_server = if (no_repl_env) |v| v.len > 0 and !std.mem.eql(u8, v, "0") else false;
+    // (used by scripts/doctest.py to pipe commands). Any other non-empty,
+    // non-zero value forces server mode. Absent/empty = auto (TTY check).
+    const force_repl = try platform.getenvEquals("HEAVEN_NO_REPL", "0");
+    const force_server = try platform.getenvFlagEnabled("HEAVEN_NO_REPL");
     const is_interactive = force_repl or (if (force_server) false else is_tty);
 
     if (is_interactive) {
