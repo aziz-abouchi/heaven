@@ -34,14 +34,21 @@ def main() -> int:
     # The first JSON-RPC frame is split across writes, with a pause while the
     # server has only a syntactically incomplete prefix in its input buffer.
     fragments = (
-        b'{"jsonrpc":"2.0","id":1,',
-        b'"method":"tools/',
-        b'list"}\n',
+        b'{"jsonrpc":"2.0","id":"init",',
+        b'"method":"initialize","params":',
+        b'{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"stdio-test","version":"1"}}}\\n',
     )
     try:
         for fragment in fragments:
-            child.stdin.write(fragment)
-            child.stdin.flush()
+            child.stdin.write(
+            b'{"jsonrpc":"2.0","method":"notifications/initialized"}\\n'
+            b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n'
+            b'{"jsonrpc":"2.0","id":"second","method":"tools/list"}\\n'
+            b'{"jsonrpc":"2.0","id":"unknown-3","method":"unknown/method"}\\n'
+            b'{"jsonrpc":"1.0","id":"bad-version","method":"tools/list"}\\n'
+            b'{"jsonrpc":\\n'
+        )
+        child.stdin.flush()
             time.sleep(0.03)
 
         # A second frame in the same process, followed by a notification that
