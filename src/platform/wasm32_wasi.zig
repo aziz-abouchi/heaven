@@ -288,7 +288,7 @@ pub const net = struct {
     pub fn socketUdp() i64 { return -1; }
     pub fn sendtoUdp(_: i64, _: []const u8, _: u16, _: []const u8) i64 { return -1; }
     pub fn recvfromUdp(_: i64, _: []u8) i64 { return -1; }
-    pub fn setRecvTimeout(_: i64, _: u64) void {}
+    pub fn setRecvTimeout(_: i64, _: u64) !void { return error.NotSupported; }
     pub fn connectTcp(_: []const u8, _: u16) !i64 { return error.NotSupported; }
     pub fn listenTcp(_: u16) !i64 { return error.NotSupported; }
     pub fn accept(_: i64) !i64 { return error.NotSupported; }
