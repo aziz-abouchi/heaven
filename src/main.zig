@@ -277,7 +277,7 @@ pub fn main() !void {
     }
     const args = std.process.argsAlloc(allocator) catch return error.OutOfMemory;
 
-    if (platform.getenv("HEAVEN_DEBUG_ARGS") != null) {
+    if (platform.hasEnvVar("HEAVEN_DEBUG_ARGS")) {
         std.debug.print("[args] len={d}\n", .{args.len});
         for (args, 0..) |a, i| std.debug.print("[args {d}]={s}\n", .{i, a});
     }
