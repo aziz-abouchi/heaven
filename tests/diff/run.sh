@@ -56,7 +56,7 @@ for f in "${selected_files[@]}"; do
     n=$(basename "$f" .hvn)
 
     # Reference : interpreteur AST.
-    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" run "$f" 2>&1)
+    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 diff_run_bounded 10 "$H" run "$f" 2>&1)
     a_rc=$?
     a=$(filter_output "$a_raw" 'error.ArityMismatch|✓ clause enregistrée|error(gpa)|Unable to print|MEMORY LEAK|Memory clean|^()$|^$')
     a_norm=$(printf '%s\n' "$a" | sed 's/^true$/1/; s/^false$/0/')
@@ -76,7 +76,7 @@ for f in "${selected_files[@]}"; do
         qbe_run_rc=1
         if diff_compile_backend "QBE" "/tmp/$n.q" executable "$H" compile-qbe "$f" -o "/tmp/$n.q"; then
             qbe_compiled=1
-            b_raw=$(timeout 5 "/tmp/$n.q" 2>/dev/null)
+            b_raw=$(diff_run_bounded 5 "/tmp/$n.q" 2>/dev/null)
             qbe_run_rc=$?
             b=$(filter_output "$b_raw" 'Memory clean|^\(\)$|^$')
         else
@@ -93,7 +93,7 @@ for f in "${selected_files[@]}"; do
     fi
 
     # Interpreteur MIR (E1).
-    m_raw=$(timeout 30 "$H" run-mir "$f" 2>/dev/null)
+    m_raw=$(diff_run_bounded 30 "$H" run-mir "$f" 2>/dev/null)
     mir_rc=$?
     if [ "$mir_rc" -ne 0 ]; then
         m="MIR_EXIT_$mir_rc"
@@ -122,7 +122,7 @@ for f in "${selected_files[@]}"; do
         fi
     else
         if diff_compile_backend "WASM" "/tmp/$n.wat" file "$H" compile-wasm "$f" -o "/tmp/$n.wat"; then
-            c_raw=$(timeout 5 wasmtime --invoke main "/tmp/$n.wat" 2>/dev/null)
+            c_raw=$(diff_run_bounded 5 wasmtime --invoke main "/tmp/$n.wat" 2>/dev/null)
             wasm_rc=$?
             c=$(filter_output "$c_raw" '✓ clause enregistrée|Memory clean|^\(\)$|^$')
             c_norm=$(printf '%s\n' "$c" | sed 's/^true$/1/; s/^false$/0/')
