@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const platform = @import("platform");
+const platform = @import("platform");
 
 const mir = @import("mir");
 
@@ -115,7 +116,7 @@ pub fn emitQbeLoop(
         const pairs = try detectTailPairs(root, allocator);
         defer allocator.free(pairs);
         for (pairs) |p| {
-            std.debug.print("[SCC] mutual pair a={d} b={d}\n", .{ p.a, p.b });
+            platform.debug.print("[SCC] mutual pair a={d} b={d}\n", .{ p.a, p.b });
         }
     }
 
@@ -631,7 +632,7 @@ fn checkBlocks(
                     if (!defs.contains(c.name)) {
                         const missing_name = resolveSymSafe(store_opt, c.name);
                         if (!@import("builtin").is_test) {
-                            std.debug.print(
+                            platform.debug.print(
                                 "[QBE] UnsupportedCall: caller={s}, missing={s}, symbol={d}\n",
                                 .{ caller_name, missing_name, c.name },
                             );
@@ -643,7 +644,7 @@ fn checkBlocks(
                     if (!defs.contains(c.name)) {
                         const missing_name = resolveSymSafe(store_opt, c.name);
                         if (!@import("builtin").is_test) {
-                            std.debug.print(
+                            platform.debug.print(
                                 "[QBE] UnsupportedCall: caller={s}, missing fn_ref={s}, symbol={d}\n",
                                 .{ caller_name, missing_name, c.name },
                             );
