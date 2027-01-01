@@ -148,3 +148,16 @@ La relecture de `bench/compare/run.py` et `bench/compare/README.md` confirme que
 - le diagnostic allocateur doit rester une passe distincte des mesures temps/énergie pour éviter que les atomiques et la sortie stderr contaminent les temps.
 
 Pour les comparaisons SCC/QBE, les rapports doivent relier les deux passes via les mêmes hashes de source, workload, binaire, flags et environnement. Toute donnée absente conserve son état et sa raison ; elle n'est jamais convertie en zéro.
+
+
+## 10. Échec DNS V1 : inventaire précis du run CI (2027-01-01)
+
+Le journal du run `53066105940` sur le HEAD `350f08eaf25c2fa4f0d1d0575cffcfa1974d694c` donne 26 assertions passées et 13 échouées dans `tests/test_dns_v1.hvn` (39 assertions au total). Les échecs ne se réduisent pas à une faute d'offset de fixture :
+
+- `dns_question_end` et `dns_question_end_safe` ne renvoient pas l'offset attendu 23 pour la question `a.com` ;
+- `dns_first_a_ip` ne renvoie pas l'adresse attendue pour la réponse nominale ;
+- les tests de rejet du RDLENGTH A non égal à quatre, des pointeurs de compression forward/non canoniques, d'un owner vers un suffixe différent et d'un owner non compressé acceptent des messages que la suite attend comme invalides ;
+- les deux tests de frontière QNAME (255 octets valides et 257 octets invalides) ne donnent pas les résultats attendus ;
+- le test `dns_mutated_qtype bytes` a aussi une incohérence propre : QTYPE occupe les octets 19-20, mais la mutation de l'octet 20 à 28 produit `0x011c` (284), pas 28.
+
+Le dernier point est une erreur de fixture/assertion, mais il n'explique pas les échecs du chemin nominal ni les rejets manquants. Il faut donc corriger séparément la fixture, les offsets, le parcours QNAME, les bornes RR et les contrôles d'owner. Ces résultats proviennent d'un log CI, pas d'une reproduction locale. Aucun changement de parseur n'est validé par cette observation.
