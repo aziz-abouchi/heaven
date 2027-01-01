@@ -770,7 +770,6 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             }
         }
     }
-    const string_owner: ?u32 = if (cur_sym != null and f.str_pool.items.len > 0) cur_sym else null;
     var closure_bases = std.AutoHashMap(Reg, void).init(f.allocator);
     defer closure_bases.deinit();
     var checked_closures = std.AutoHashMap(Reg, void).init(f.allocator);
