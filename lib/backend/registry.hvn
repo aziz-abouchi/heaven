@@ -61,18 +61,6 @@ backend_has_mir_emitter QBE = true
 backend_has_mir_emitter WASM = true
 backend_has_mir_emitter _ = false
 
-backend_is_executable QBE = true
-backend_is_executable WASM = true
-backend_is_executable C = false
-backend_is_executable JavaScript = false
-backend_is_executable LLVM = false
-backend_is_executable JVM = false
-backend_is_executable BEAM = false
-backend_is_executable X86_64 = false
-backend_is_executable ARM64 = false
-backend_is_executable RISCV64 = false
-backend_is_executable LaTeX = false
-
 backend_requires_target_ir QBE = false
 backend_requires_target_ir WASM = false
 backend_requires_target_ir JavaScript = true
@@ -97,7 +85,7 @@ profile_id BEAMOTP = "beam-otp"
 
 profile_matches QBE NativeSysV = true
 profile_matches QBE NativeApple = true
-profile_matches QBE NativeWindows = true
+profile_matches QBE NativeWindows = false
 profile_matches WASM WasmFreestanding = true
 profile_matches WASM WasiPreview1 = true
 profile_matches WASM WasiComponent = false
