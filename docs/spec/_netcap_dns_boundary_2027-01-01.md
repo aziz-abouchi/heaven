@@ -18,9 +18,13 @@ du suffixe autorisé par un point.
   caractère alphanumérique et ne contenir que des caractères alphanumériques
   ou des tirets internes.
 - La longueur maximale d'un nom est de 253 octets.
-- Les tokens de type IP/CIDR ne sont pas interprétés comme des plages réseau :
-  ils ne sont acceptés que par égalité, avec comparaison ASCII insensible à la
-  casse. Aucun calcul de sous-réseau n'est effectué.
+- Les adresses IPv4/IPv6 et les notations CIDR sont syntaxiquement validées
+  avant d'être conservées par égalité exacte, avec comparaison ASCII
+  insensible à la casse. Les préfixes CIDR ne sont pas interprétés comme des
+  plages réseau : aucun calcul de sous-réseau n'est effectué.
+- Toute forme contenant `/` ou `:` qui n'est pas une adresse IP/CIDR valide
+  est rejetée. Les chaînes numériques pointées invalides sont également
+  rejetées au lieu de retomber dans la grammaire des noms DNS.
 
 ## Limites
 
@@ -28,7 +32,7 @@ du suffixe autorisé par un point.
   couche.
 - Les préfixes CIDR ne sont pas analysés ; une adresse dans un préfixe n'est
   pas implicitement autorisée.
-- Les chaînes ressemblant à des IP/CIDR sont traitées comme des tokens opaques.
+- Les IP/CIDR valides sont exactes uniquement ; leur containment n'est pas implémenté.
 - La validation DNS ne remplace pas la résolution DNS ni les contrôles
   anti-rebinding au moment d'établir une connexion.
 
@@ -36,7 +40,8 @@ du suffixe autorisé par un point.
 
 La suite couvre les sous-domaines valides, les faux suffixes sans frontière,
 la casse, le point terminal, les labels vides, les labels mal formés, les
-labels trop longs, l'égalité exacte des adresses IPv4, des tokens CIDR et des adresses IPv6 (sans calcul de préfixe).
+labels trop longs, les adresses IPv4/IPv6 valides, les CIDR valides en égalité
+exacte, et le rejet des adresses/prefixes mal formés, chemins et tokens à deux-points non-IP.
 
 ## Statut épistémique
 
