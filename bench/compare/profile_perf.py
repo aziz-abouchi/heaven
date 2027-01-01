@@ -82,7 +82,6 @@ def perf_access_unavailable(stderr):
         "access to performance monitoring and observability operations is limited",
         "perf_event_paranoid setting",
         "permission to enable",
-        "operation not permitted",
     )
     return any(marker in message for marker in markers)
 
