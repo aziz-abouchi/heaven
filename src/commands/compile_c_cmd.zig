@@ -158,11 +158,13 @@ pub fn buildMirFunctionFromStore(
     }
 
     // This direct C compilation path bypasses mir_lower.compileRoot.
-    // Apply the same structural gate before exposing MIR to QBE/WAT.
+    // Apply structural and typed-contract gates before exposing MIR to QBE/WAT.
     try mir.mir_validate.validate(&mf);
+    try mf.validateTypedSsaMetadata();
     var fn_it = mf.fn_defs.iterator();
     while (fn_it.next()) |entry| {
         try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
+        try entry.value_ptr.fn_mir.validateTypedSsaMetadata();
     }
     return mf;
 }
