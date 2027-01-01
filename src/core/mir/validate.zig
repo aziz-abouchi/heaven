@@ -674,3 +674,41 @@ pub fn validateSsaWithTypedMetadata(
     try validateSsa(function, parameter_regs);
     try validateTypedMetadata(function);
 }
+
+
+test "typed direct-call validator rejects argument arity mismatch" {
+    const std = @import("std");
+    const expr_mod = @import("../expr.zig");
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const parameter_name = try store.interner.intern("value");
+    const parameters = [_]expr_mod.FunctionParamSignature{.{
+        .name = parameter_name,
+        .quantity = null,
+        .ty = null,
+    }};
+    try store.setFunctionSignature("one_arg", &parameters, null);
+    const function_name = store.interner.lookup("one_arg") orelse return error.TestUnexpectedResult;
+
+    var metadata = mir_typed.ValueMetadataTable{};
+    defer metadata.deinit(allocator);
+    const arguments = [_]Reg{0, 1};
+    const instructions = [_]Instr{.{ .call_user = .{
+        .dest = 2,
+        .name = function_name,
+        .args = &arguments,
+    } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .{ .ret = 2 } }};
+    const function = .{
+        .next_value = @as(u32, 3),
+        .typed_values = metadata,
+        .blocks = .{ .items = @constCast(&blocks) },
+    };
+
+    try std.testing.expectError(
+        error.CallArgumentArityMismatch,
+        validateTypedCallResults(function, &store),
+    );
+}
