@@ -146,9 +146,10 @@ pub const PortRange = struct {
 
 pub const NetCap = struct {
     protocols: ProtocolSet,
-    /// Destinations autorisees. Liste de suffixes de domaine ou
-    /// prefixes CIDR. Le matching exact est a preciser (voir spec
-    /// securite). Pour l'instant, un simple startsWith.
+    /// Destinations autorisees. Les noms DNS sont compares sur une
+    /// frontiere de label (domaine exact ou sous-domaine). Les adresses
+    /// et notations CIDR ne sont pas interpretees ici : elles ne peuvent
+    /// etre conservees que par egalite exacte jusqu'a l'ajout d'un parseur.
     destinations: []const []const u8,
     ports: PortRange,
 
@@ -160,6 +161,99 @@ pub const NetCap = struct {
             .destinations = destinations,
             .ports = .{ .min = 0, .max = 65535 },
         };
+    }
+
+    /// True when candidate is the same DNS name as allowed or a
+    /// subdomain separated by a DNS label boundary. IP/CIDR-like values
+    /// are exact-match only; this function does not parse network ranges.
+    fn destinationWithin(candidate: []const u8, allowed: []const u8) bool {
+        // IP and CIDR-like tokens are never interpreted as DNS suffixes.
+        // Their current contract is exact-match only, but malformed values
+        // must not be accepted as opaque strings.
+        if (isNetworkToken(candidate) or isNetworkToken(allowed)) {
+            if (!isValidNetworkToken(candidate) or !isValidNetworkToken(allowed)) return false;
+            return std.ascii.eqlIgnoreCase(candidate, allowed);
+        }
+
+        const candidate_name = withoutSingleTerminalDot(candidate) orelse return false;
+        const allowed_name = withoutSingleTerminalDot(allowed) orelse return false;
+        if (!isDnsName(candidate_name) or !isDnsName(allowed_name)) return false;
+        if (std.ascii.eqlIgnoreCase(candidate_name, allowed_name)) return true;
+
+        if (candidate_name.len <= allowed_name.len + 1) return false;
+        const suffix_start = candidate_name.len - allowed_name.len;
+        if (candidate_name[suffix_start - 1] != '.') return false;
+        return std.ascii.eqlIgnoreCase(candidate_name[suffix_start..], allowed_name);
+    }
+
+    fn withoutSingleTerminalDot(value: []const u8) ?[]const u8 {
+        if (!std.mem.endsWith(u8, value, ".")) return value;
+        const name = value[0 .. value.len - 1];
+        if (std.mem.endsWith(u8, name, ".")) return null;
+        return name;
+    }
+
+    /// Validate an ASCII DNS hostname: non-empty labels, 1..63 bytes
+    /// per label, alphanumeric edges, and hyphens only inside labels.
+    /// IDNA conversion is deliberately outside this comparison layer.
+    fn isDnsName(value: []const u8) bool {
+        if (value.len == 0 or value.len > 253) return false;
+        var label_len: usize = 0;
+        var previous: u8 = 0;
+        for (value) |byte| {
+            if (byte == '.') {
+                if (label_len == 0 or previous == '-') return false;
+                label_len = 0;
+                previous = byte;
+                continue;
+            }
+            if (!std.ascii.isAlphanumeric(byte) and byte != '-') return false;
+            if (label_len == 0 and byte == '-') return false;
+            label_len += 1;
+            if (label_len > 63) return false;
+            previous = byte;
+        }
+        return label_len != 0 and previous != '-';
+    }
+
+    fn isNetworkToken(value: []const u8) bool {
+        return std.mem.indexOfScalar(u8, value, '/') != null or
+            std.mem.indexOfScalar(u8, value, ':') != null or
+            isIpv4Like(value);
+    }
+
+    /// Classify dotted numeric spellings separately so invalid IPv4 cannot
+    /// fall through and be treated as an ordinary DNS hostname.
+    fn isIpv4Like(value: []const u8) bool {
+        var has_dot = false;
+        if (value.len == 0) return false;
+        for (value) |byte| {
+            if (byte == '.') {
+                has_dot = true;
+            } else if (!std.ascii.isDigit(byte)) {
+                return false;
+            }
+        }
+        return has_dot;
+    }
+
+    /// Validate exact IP or CIDR token syntax without implementing prefix
+    /// containment. Invalid slash/colon forms are rejected, never opaque.
+    fn isValidNetworkToken(value: []const u8) bool {
+        if (std.mem.indexOfScalar(u8, value, '/')) |slash| {
+            if (slash == 0 or slash + 1 >= value.len) return false;
+            if (std.mem.indexOfScalar(u8, value[slash + 1 ..], '/') != null) return false;
+            const host = value[0..slash];
+            const prefix = std.fmt.parseInt(u8, value[slash + 1 ..], 10) catch return false;
+            if (std.net.Address.parseIp4(host, 0)) |_| return prefix <= 32 else |_| {}
+            if (std.net.Address.parseIp6(host, 0)) |_| return prefix <= 128 else |_| {}
+            return false;
+        }
+        if (std.mem.indexOfScalar(u8, value, ':') != null)
+            return if (std.net.Address.parseIp6(value, 0)) |_| true else |_| false;
+        if (isIpv4Like(value))
+            return if (std.net.Address.parseIp4(value, 0)) |_| true else |_| false;
+        return false;
     }
 
     pub fn restrict(
@@ -177,7 +271,7 @@ pub const NetCap = struct {
         for (new_destinations) |nd| {
             var covered = false;
             for (self.destinations) |d| {
-                if (std.mem.endsWith(u8, nd, d)) {
+                if (destinationWithin(nd, d)) {
                     covered = true;
                     break;
                 }
@@ -362,4 +456,66 @@ test "EnergyCap : restrict ne peut pas augmenter le budget" {
     const lower = with_budget.restrict(only_rapl, .{ .joules = 50.0 }, null) orelse
         return error.RestrictionRefusee;
     try std.testing.expectEqual(@as(f64, 50.0), lower.budget.?.joules);
+}
+
+
+test "NetCap: restrict matches DNS label boundaries" {
+    const allowed = [_][]const u8{"example.com"};
+    const cap = NetCap.root_full(&allowed);
+    const child = [_][]const u8{"api.example.com"};
+    try std.testing.expect(cap.restrict(
+        ProtocolSet.initFull(), &child, .{ .min = 443, .max = 443 },
+    ) != null);
+    const deceptive = [_][]const u8{"evil-example.com"};
+    try std.testing.expectEqual(
+        @as(?NetCap, null),
+        cap.restrict(ProtocolSet.initFull(), &deceptive, .{ .min = 443, .max = 443 }),
+    );
+}
+
+test "NetCap: DNS matching is case-insensitive and permits one terminal dot" {
+    const allowed = [_][]const u8{"Example.COM."};
+    const cap = NetCap.root_full(&allowed);
+    const child = [_][]const u8{"API.example.com"};
+    try std.testing.expect(cap.restrict(
+        ProtocolSet.initFull(), &child, .{ .min = 443, .max = 443 },
+    ) != null);
+}
+
+test "NetCap: rejects malformed DNS labels" {
+    const allowed = [_][]const u8{"example.com"};
+    const cap = NetCap.root_full(&allowed);
+    const invalid = [_][]const u8{
+        "api..example.com", "api.example.com..", ".example.com",
+        "-api.example.com", "api-.example.com", "api_name.example.com",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.com",
+    };
+    for (invalid) |name| {
+        const candidate = [_][]const u8{name};
+        try std.testing.expectEqual(
+            @as(?NetCap, null),
+            cap.restrict(ProtocolSet.initFull(), &candidate, .{ .min = 443, .max = 443 }),
+        );
+    }
+}
+
+test "NetCap: IP and CIDR tokens are exact-match only" {
+    const cidr_allowed = [_][]const u8{"192.0.2.0/24"};
+    const cidr_cap = NetCap.root_full(&cidr_allowed);
+    const cidr_child = [_][]const u8{"192.0.2.128/25"};
+    try std.testing.expectEqual(
+        @as(?NetCap, null),
+        cidr_cap.restrict(ProtocolSet.initFull(), &cidr_child, .{ .min = 443, .max = 443 }),
+    );
+    const exact = [_][]const u8{"192.0.2.0/24"};
+    try std.testing.expect(cidr_cap.restrict(
+        ProtocolSet.initFull(), &exact, .{ .min = 443, .max = 443 },
+    ) != null);
+    const ip_allowed = [_][]const u8{"192.0.2.1"};
+    const ip_cap = NetCap.root_full(&ip_allowed);
+    const malformed = [_][]const u8{"999.999.999.999"};
+    try std.testing.expectEqual(
+        @as(?NetCap, null),
+        ip_cap.restrict(ProtocolSet.initFull(), &malformed, .{ .min = 443, .max = 443 }),
+    );
 }
