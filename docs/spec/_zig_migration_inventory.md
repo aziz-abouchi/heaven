@@ -265,7 +265,7 @@ This section supersedes earlier CI snapshots in the active-slice table above. St
 |---|---|---|---|
 | #1144 inventory | `e15cc5b65b4428bc98236de0425844cc59422499` | `build-and-test` still running; `static-contracts` and `vfs-manifest` passed | Documentation PR remains unmerged; wait for full CI. |
 | #1145 STATUS generator | `1b50fd215e21ac538cba823225ab13076ad7c8df` | Main CI run `53213546024` failed; three validation tests fail | Do not call the migration complete. JSON parser/result handling and malformed-input behavior need correction. |
-| #1146 LSP framing | `c34a23346fc37f054251f02c2f1f690b23185db3` | Run `53213871774` concluded failure | The optional-header whitespace fix did not establish the full framing contract. Inspect exact failing test logs before another change. |
+| #1146 LSP framing | `c34a23346fc37f054251f02c2f1f690b23185db3` | Run `53213871774` failed at `python3 scripts/docgen.py --check` because generated `README.md` facts are stale (`test_files=1863/1863`, `test_regression=97/97`, `tests_zig=1099`). LSP framing tests shown in the same job passed (34/34); this run does not demonstrate a framing regression. Regenerate the README from canonical sources and rerun the gate. |
 | #1147 math power preprocessing | `1e73aa4d357bd00a33e155cd71d77eb1b27e6e25` | Run `53209394924` failed | Not equivalent to the Zig reference; keep draft. |
 | #1148 parenthesis checker | `2bcbce997e7d1ea4da78f4852811a798c6fa83e4` | Tooling run `53215165951` passed; full run `53215165953` still running at refresh | The checker source delimiter was corrected in this head. Do not merge until the complete build/test run passes. It still accepts only one path because no supported argv-count primitive has been established. |
 | #1149 fail-closed parser | `dd26eafaac97b0eb5211aec84693b7ba7668016a` | Run `53210362005` failed | Interpreter/QBE/WASM error behavior still diverges. |
@@ -282,3 +282,10 @@ A repository snapshot audit found that the editorial metadata is not fully synch
 - The book build/link history does not prove that every technical claim, SVG or code sample is semantically correct. Preserve the audit caveats in `docs/STATUS.md` and track a separate chapter-by-chapter verification pass.
 
 The next documentation gate is to regenerate STATUS from its canonical input, run the v1 and v2 mdBook builds, validate internal/external links and code snippets where executable, and update the v2 changelog only for changes that passed those checks. No successful mdBook build or full editorial audit is claimed by this inventory update.
+
+
+### Follow-up log inspection
+
+The failed #1146 job log was inspected after the table above was written. Its LSP-specific suite reported **34/34 passing**. The build job later failed at the repository-wide documentation freshness gate: `scripts/docgen.py --check` reported stale generated values in `README.md`. This is a documentation synchronization failure, not evidence that the framing tests failed. Keep the PR unmerged until the generated README is refreshed and the full exact-head CI is green.
+
+The #1148 full CI run `53215165953` was still running at this follow-up; its `static-contracts` and `vfs-manifest` jobs had passed, and the separate `tooling-tests` run `53215165951` passed. The one-path CLI limitation remains documented above.
