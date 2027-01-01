@@ -10,7 +10,7 @@ Les huit tests d'intégration sont dans
 ## Périmètre exact
 
 V0 représente un petit graphe de contrôle avec :
-- un label d'entrée ;
+- un identifiant numérique de bloc d'entrée (`BlockId`) ;
 - une liste de blocs nommés ;
 - des terminators `Return`, `Jump` et `Branch`.
 
@@ -38,7 +38,7 @@ faire évoluer vers une représentation MIR partagée.
 
 ## Complexité et frugalité
 
-Avec la représentation en listes chaînées, `has_label` est linéaire et
+Avec la représentation en listes chaînées, `has_block` compare des `BlockId` numériques, est linéaire et
 est appelée pour chaque terminator et pour chaque label. Le coût total est
 quadratique dans le nombre de blocs au pire. Cette version privilégie la
 simplicité d'audit et la portabilité du bootstrap, pas la performance.
