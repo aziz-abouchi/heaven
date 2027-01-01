@@ -3,6 +3,7 @@ set -u
 
 H=./zig-out/bin/heaven
 QBE_OK=0; QBE_FAIL=0; QBE_SKIP=0
+RUN_OK=0; RUN_FAIL=0
 MIR_OK=0; MIR_FAIL=0
 WASM_OK=0; WASM_FAIL=0; WASM_SKIP=0
 BASE_FAIL=0
@@ -51,13 +52,25 @@ for f in "${selected_files[@]}"; do
     n=$(basename "$f" .hvn)
 
     # Reference : interpreteur AST.
-    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" run "$f" 2>&1)
+    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" --eval-file "$f" 2>&1)
     a_rc=$?
     a=$(filter_output "$a_raw" 'error.ArityMismatch|✓ clause enregistrée|error(gpa)|Unable to print|MEMORY LEAK|Memory clean|^()$|^$')
     a_norm=$(printf '%s\n' "$a" | sed 's/^true$/1/; s/^false$/0/')
     if [ "$a_rc" -ne 0 ]; then
-        echo "FAIL $n: interpreteur exit=$a_rc"
+        echo "FAIL $n: interpreteur AST oracle exit=$a_rc"
         BASE_FAIL=$((BASE_FAIL+1))
+    fi
+
+    # Commande publique : run execute MIR et doit rester equivalent a l'oracle AST.
+    run_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 30 "$H" run "$f" 2>&1)
+    run_rc=$?
+    run_out=$(filter_output "$run_raw" '✓ clause enregistrée|Memory clean')
+    run_norm=$(printf '%s\n' "$run_out" | sed '/^$/d; s/^true$/1/; s/^false$/0/')
+    if [ "$run_rc" -eq 0 ] && [ "$a_norm" = "$run_norm" ]; then
+        RUN_OK=$((RUN_OK+1))
+    else
+        echo "FAIL $n: run (MIR) exit=$run_rc ast='$a_norm' run='$run_norm'"
+        RUN_FAIL=$((RUN_FAIL+1))
     fi
 
     rm -f "/tmp/$n.q" "/tmp/$n.wat"
@@ -92,11 +105,11 @@ for f in "${selected_files[@]}"; do
     else
         m=$(filter_output "$m_raw" '✓ clause enregistrée|Memory clean|^\(\)$|^$')
     fi
-    if [ "$a_norm" = "$m" ] && [ "$mir_rc" -eq 0 ]; then
-        echo "  OK mir"
+    if [ "$run_norm" = "$m" ] && [ "$mir_rc" -eq 0 ]; then
+        echo "  OK run-mir alias"
         MIR_OK=$((MIR_OK+1))
     else
-        echo "  FAIL mir: i='$a' m='$m'"
+        echo "  FAIL run-mir alias: run='$run_norm' alias='$m'"
         MIR_FAIL=$((MIR_FAIL+1))
     fi
 
@@ -137,10 +150,11 @@ done
 echo ""
 echo "RESULT:"
 echo "  QBE : OK=$QBE_OK FAIL=$QBE_FAIL SKIP=$QBE_SKIP"
-echo "  MIR : OK=$MIR_OK FAIL=$MIR_FAIL"
+echo "  RUN : OK=$RUN_OK FAIL=$RUN_FAIL"
+echo "  MIR alias: OK=$MIR_OK FAIL=$MIR_FAIL"
 echo "  WASM: OK=$WASM_OK FAIL=$WASM_FAIL SKIP=$WASM_SKIP"
 echo "  INTERPRETEUR: FAIL=$BASE_FAIL"
 
-TOTAL_FAIL=$((QBE_FAIL + MIR_FAIL + WASM_FAIL + BASE_FAIL))
+TOTAL_FAIL=$((QBE_FAIL + RUN_FAIL + MIR_FAIL + WASM_FAIL + BASE_FAIL))
 echo "  TOTAL_FAIL=$TOTAL_FAIL"
 exit "$TOTAL_FAIL"

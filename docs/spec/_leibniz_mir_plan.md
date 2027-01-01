@@ -209,15 +209,16 @@ spéculatif / recherche longue.
 | **P0** | Ce document + annotation ROADMAP + `spec/README` | mergé |
 | ~~**P1**~~ ✅ | Unifier les 2 `compileRoot` → `mir_lower.zig` | **Fait** `3eef653` (2026-11-30) |
 | **P2a** | Etat d'exécution MIR persistant entre évaluations : globals + région guest stable | une valeur écrite par une Machine est relue par la suivante ; les adresses guest persistent jusqu'au deinit de l'état |
-| **P2b** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
+| **P2b** | Câbler le lowering MIR partagé et l'interpréteur sur la CLI | Livré : run exécute MIR par défaut ; --eval-file reste oracle AST privé |
 | **P3** | Absorber magics purement calculatoires en instructions MIR | magics `+`/`-`/`*`/`/`/`^`/`integrate`/`solve`/`expand` en MIR natif |
 | **P4** | `host_call` générique pour effets (`@net_*`, `@spawn`) | zéro `error.UnsupportedCall` sur fixtures |
-| **P5** | `heaven run` = MIR (retrait fallback) | test diff run ≡ qbe ≡ wasm en CI |
+| **P5** | run = MIR (retrait fallback) | Première bascule livrée ; parité différentielle et fonctionnalités MIR restantes toujours bloquantes |
 | **P6** | QTT → runtime (Perceus sur multiplicity 1) | si `usage(x) == .one`, réutilisation destructive |
 
-P1-P5 = MIR chemin unique. P6 = premier item du socle suivant. Pas de
-parallélisation : un seul chantier sur la voie critique, conformément à
-`_selfhosting_roadmap.md` § Session 49.
+P1-P5 établissent le chemin sémantique MIR unique. Les autres chantiers
+(OTP, HoTT, distribution, sécurité, Hab/River, self-hosting et FAST/GREEN)
+avancent en parallèle, sous réserve de leurs dépendances techniques. P6
+(QTT -> runtime) reste un chantier transversal du socle suivant.
 
 
 ### P2a — Etat MIR persistant (première tranche, 2026-12-26)
@@ -275,3 +276,23 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 `src/core/types.zig:84-199`, `src/core/semantic.zig:18`,
 `src/runtime/actor/mailbox.zig`, `src/core/mpst.zig`.
 
+
+## Checkpoint d'implementation — 2026-12-30
+
+La commande publique heaven run FILE est câblée sur le lowering MIR partagé et
+l'interpréteur MIR. run-mir reste uniquement un alias de compatibilité ; il ne
+désigne plus un deuxième moteur. --mir-interp est accepté comme ancien flag
+sans effet. L'évaluateur AST est isolé derrière --eval-file, réservé à l'oracle
+différentiel et aux tests de migration.
+
+La suite tests/diff/run.sh compare l'oracle AST à run, puis vérifie que run-mir
+est strictement le même chemin. Les écarts AST/MIR restent visibles et
+bloquants ; la bascule ne signifie pas que toutes les fonctionnalités du
+langage sont déjà abaissées en MIR.
+
+Reproduction fib du 2026-12-30 : examples/fib.hvn atteint 75025 avec
+l'interpréteur MIR alors que l'oracle AST dépasse sa limite de récursion pour
+fib(25). L'exemple QBE utilise désormais la forme S-expression déjà couverte
+par tests/diff/02-fib.hvn ; la forme conditionnelle infixe de l'ancien
+fib_qbe.hvn échouait dans le lowering de fonction. La compilation QBE reste
+soumise aux tests CI : aucune parité QBE n'est revendiquée avant leur succès.
