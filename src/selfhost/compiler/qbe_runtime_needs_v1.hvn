@@ -40,13 +40,10 @@ needs_for StrConcatUse = RuntimeNeeds true false false false false false false f
 needs_for IntToStringUse = RuntimeNeeds true false false false false false false false false false true false
 needs_for UnknownUse = all
 
--- Accumulator form keeps the empty identity explicit and avoids relying on
--- constructor-pattern reduction for the zero-use base case.
-analyze_uses uses = analyze_uses_from uses (RuntimeNeeds false false false false false false false false false false false false)
-
-analyze_uses_from UEmpty accumulated = accumulated
-analyze_uses_from (UCons use rest) accumulated =
-  analyze_uses_from rest (merge_needs accumulated (needs_for use))
+-- Use explicit constructor clauses. A catch-all argument clause here can
+-- shadow the structural cases in the current evaluator's clause dispatch.
+analyze_uses UEmpty = RuntimeNeeds false false false false false false false false false false false false
+analyze_uses (UCons use rest) = merge_needs (needs_for use) (analyze_uses rest)
 
 arena_required (RuntimeNeeds arena _ _ _ _ _ _ _ _ _ _ _) = arena
 byte_read_required (RuntimeNeeds _ value _ _ _ _ _ _ _ _ _ _) = value
