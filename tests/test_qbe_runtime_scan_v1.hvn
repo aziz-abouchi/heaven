@@ -1,0 +1,74 @@
+import "src/selfhost/compiler/qbe_runtime_scan_v1.hvn" as Scan
+import "src/selfhost/compiler/qbe_runtime_needs_v1.hvn" as Needs
+import "src/selfhost/compiler/mir_model_v0.hvn" as Mir
+
+test "MIR QBE scanner is exercised by the file test suite":
+  Needs.arena_required (Scan.program_needs (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons (Mir.MirAlloc 0 16) Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil))) == true
+
+test "MIR QBE scanner preserves unknown external conservatism":
+  Needs.conservative_required (Scan.program_needs (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "unclassified" (Mir.MRCons 1 Mir.MRNil))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil))) == true
+
+test "MIR QBE scanner keeps helper arity mismatches conservative":
+  Needs.conservative_required (Scan.program_needs (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "__peek_byte" (Mir.MRCons 1 Mir.MRNil))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil))) == true
+
+test "MIR QBE scanner requires host symbols for raw syscalls":
+  Scan.host_symbols_required (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "__raw_syscall6"
+            (Mir.MRCons 1 (Mir.MRCons 2 (Mir.MRCons 3 (Mir.MRCons 4 (Mir.MRCons 5 (Mir.MRCons 6 (Mir.MRCons 7 Mir.MRNil))))))))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil)) == true
+
+test "MIR QBE scanner requires host symbols for memset":
+  Scan.host_symbols_required (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "__memset" (Mir.MRCons 1 (Mir.MRCons 2 (Mir.MRCons 3 Mir.MRNil))))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil)) == true
+
+test "MIR QBE scanner keeps indexed poke inline":
+  Needs.poke_i64_required (Scan.program_needs (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "__poke_int64" (Mir.MRCons 1 (Mir.MRCons 2 (Mir.MRCons 3 Mir.MRNil))))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil))) == false
+
+test "MIR QBE scanner preserves unknown host dependency":
+  Scan.host_symbols_required (Scan.scan_program
+    (Mir.MirProgram
+      (Mir.MirFunction (Mir.MBLCons
+        (Mir.MirBlock (Mir.MILCons
+          (Mir.MirExternCall 0 "custom_external" (Mir.MRCons 1 Mir.MRNil))
+          Mir.MILNil)) Mir.MBLNil))
+      Mir.MFDNil)) == true
+
+test "MIR QBE scanner scans multiple emitted functions":
+  Needs.int_to_string_required (Scan.program_needs (Scan.scan_program
+    (Mir.MirProgram (Mir.MirFunction Mir.MBLNil)
+      (Mir.MFDCons (Mir.MirFnDef 42
+        (Mir.MirFunction (Mir.MBLCons
+          (Mir.MirBlock (Mir.MILCons
+            (Mir.MirExternCall 0 "__int_to_string" (Mir.MRCons 1 Mir.MRNil))
+            Mir.MILNil)) Mir.MBLNil)) Mir.MFDNil)))) == true

@@ -81,7 +81,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_qbe_runtime_footprint.md`](./_qbe_runtime_footprint.md) — audit du segment statique 16 Mio et des helpers QBE systématiques ; contrat de sélection future, sans gain mesuré ni implémentation de liveness revendiquée.
 
-- [`_qbe_runtime_needs_v1.md`](./_qbe_runtime_needs_v1.md) — première analyse pure Heaven-native des besoins runtime QBE ; collecte MIR et intégration à l'émetteur encore à réaliser.
+- [`_qbe_runtime_needs_v1.md`](./_qbe_runtime_needs_v1.md) — vocabulaire pur des besoins runtime QBE.
+- [`_qbe_runtime_scan_v1.md`](./_qbe_runtime_scan_v1.md) — scanner Heaven-native du modèle MIR, avec classification des externes par nom/arité et table de fonctions ; adaptateur depuis `MirFunction` de production non encore connecté.
 
 - [`_green_fast_optimization_followup.md`](./_green_fast_optimization_followup.md) — contrat de provenance, préconditions de passes, niveaux de validation et publication des résultats.
 - [`../benchmarks/green-fast-followup-2026-12-30.md`](../benchmarks/green-fast-followup-2026-12-30.md) — audit de suivi, données historiques, limites et chantiers TCO/SCC.
