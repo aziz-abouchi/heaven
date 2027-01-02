@@ -182,3 +182,19 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+
+## État vérifié au 2 janvier 2027 : natif et backends
+
+La campagne native corrigée #174 mesure Heaven/QBE à 3,422 ms sur somme de carrés, 6,387 ms sur accès mémoire et 5,925 ms sur Fibonacci récursif. Les meilleurs comparateurs mesurés sont Zig (1,601 ms), Zig (4,976 ms) et C (3,610 ms) respectivement. Heaven reste derrière ces meilleurs résultats sur les trois profils, mais devant Go sur Fibonacci. Les deux premiers workloads sont idiomatiques ; Fibonacci utilise désormais une condition de base alignée. Ce sont des résultats propres à ces fixtures, pas un classement universel.
+
+La campagne même-source #176 mesure QBE à 4,175 ms (IC bootstrap 95 % : 4,097–4,363) et WASM/Wasmtime à 14,199 ms (13,942–14,563) sur un seul workload, en processus frais. Le ratio apparié est 3,429 (IC 95 % : 3,336–3,585). Le test inclut le démarrage Wasmtime ; il ne mesure pas le steady-state. Le RSS direct-child médian est de 14 280 KiB pour QBE et 26 548 KiB pour WASM. Aucune mesure énergétique fiable n'est disponible.
+
+Le détail des limites, de la maturité des backends et du plan d'extension vers Pony, Carp, Haskell, Idris 2, Lys, Prolog et Erlang est publié dans [le snapshot GREEN & FAST du 2 janvier 2027](../../benchmarks/2027-01-02-green-fast-backend-snapshot.md). JVM, BEAM, LLVM, JavaScript MIR et la VM Heaven ne sont pas des backends complets livrés à ce jour.
+
+
+## Campagne native #180 — résultats et comparabilité
+
+La campagne #180 (run [53288852118](https://github.com/aziz-abouchi/heaven/actions/runs/53288852118), artefact `heaven-green-fast-180-1`) a terminé avec 101 processus frais par implémentation, 3 warmups et 4 000 itérations bootstrap. Sur l'hôte Intel Xeon Platinum 8573C, Heaven/QBE obtient 2,938 ms sur `sum_squares_3m`, 5,751 ms sur `memory_touch_1m` et 8,467 ms sur `fib_recursive_30`. Les meilleurs résultats du même hôte sont Zig à 1,396 ms, Zig à 5,238 ms et Zig à 3,866 ms respectivement. Heaven reste derrière ces meilleurs comparateurs sur les trois workloads.
+
+Le RSS médian de Heaven est 14 464, 15 056 et 15 544 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations runtime attribuées. L'énergie est indisponible et les compteurs perf sont bloqués par la politique du noyau. Surtout, #174 a été exécutée sur AMD EPYC 7763 alors que #180 utilise Intel Xeon Platinum 8573C : les deux campagnes ne permettent pas de conclure à un speedup temporel. #180 est une nouvelle ligne de base sur son hôte ; la transformation QBE #1187 doit encore passer un A/B apparié base/candidat sur le même runner avant toute revendication causale.
