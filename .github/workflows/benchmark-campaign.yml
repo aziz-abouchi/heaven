@@ -21,6 +21,7 @@ on:
     paths:
       - "bench/compare/*.py"
       - "bench/compare/manifest.json"
+      - "bench/compare/manifest-heaven-backends.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
       # Backend/MIR changes alter generated code and must trigger fresh evidence.
@@ -42,6 +43,8 @@ concurrency:
 
 env:
   ZIG_VERSION: 0.15.2
+  WASMTIME_VERSION: v52.0.1
+  WASMTIME_SHA256: d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b
 
 jobs:
   native-campaign:
@@ -187,3 +190,75 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+  wasm-backend-campaign:
+    name: Heaven QBE vs WASM campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Zig
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: 0.15.2
+          use-cache: true
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtree-sitter-dev tcc
+      - name: Install checksum-verified Wasmtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
+          curl -fsSL "https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${archive}" -o "$RUNNER_TEMP/${archive}"
+          echo "${WASMTIME_SHA256}  $RUNNER_TEMP/${archive}" | sha256sum --check -
+          tar -xJf "$RUNNER_TEMP/${archive}" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
+          wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
+      - name: Build Heaven with WASM support
+        run: |
+          set -euo pipefail
+          bash build.sh
+          test -x zig-out/bin/heaven
+          for path in README.md STATUS.md docs/STATUS.md; do
+            if git ls-files --error-unmatch "$path" >/dev/null 2>&1; then
+              git restore -- "$path"
+            elif [ -e "$path" ]; then
+              rm -- "$path"
+            fi
+          done
+          test -z "$(git status --porcelain)"
+      - name: Run paired QBE/WASM backend campaign
+        env:
+          HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heaven-backends"
+          RUNS="${{ inputs.runs || (github.event.schedule == '17 3 1 * *' && '501' || '101') }}"
+          python3 bench/compare/run.py \
+            --manifest bench/compare/manifest-heaven-backends.json \
+            --runs "$RUNS" --warmups 3 --bootstrap-iterations 4000 \
+            --seed "$GITHUB_RUN_NUMBER" --require-all --require-clean-tree \
+            --output "$RUNNER_TEMP/heaven-backends/qbe-wasm.json"
+          python3 - "$RUNNER_TEMP/heaven-backends/qbe-wasm.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text())
+          assert len(report["workloads"]) == 1
+          workload = report["workloads"][0]
+          assert len(workload["implementations"]) == 2
+          for impl in workload["implementations"]:
+              assert impl["status"] == "success", (impl["language"], impl["status"])
+              assert impl["invocations_effective"] >= 101
+              assert impl["wall_median_bootstrap_ci95_seconds"] is not None
+          assert workload["paired_comparisons"], "expected paired QBE/WASM comparison"
+          PY
+      - name: Upload raw backend campaign
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-qbe-wasm-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heaven-backends/
+          if-no-files-found: warn
+          retention-days: 90
