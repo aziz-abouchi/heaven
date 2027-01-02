@@ -125,3 +125,37 @@ La campagne #183 (run [53294520406](https://github.com/aziz-abouchi/heaven/actio
 Java et Node ont été exécutés sur les deux premiers workloads : Java 27,4866/33,6569 ms et Node 40,8954/49,5159 ms (somme/mémoire). RSS médian Heaven : 14 500/15 092/15 592 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations.
 
 **Interprétation stricte :** la campagne valide l'exécution du candidat et ses sorties, mais ne mesure pas le gain causal de la transformation. Le runner #183 n'est pas comparé à la base sur le même runner dans une séquence A/B appariée ; les chiffres #182/#183 ne doivent pas être soustraits pour conclure à une progression, car les hôtes diffèrent. Heaven reste derrière Zig sur somme et Fibonacci ; l'accès mémoire est quasiment à égalité avec Zig (écart médian d'environ 0,26 %), mais ce constat n'isole pas l'effet de l'optimisation QBE. Énergie package indisponible sur les échantillons ; aucune conclusion énergétique. Le vrai prochain test est un protocole base/candidat intercalé sur un runner identique.
+
+
+## Campagne native #185 — 2 janvier 2027 (candidat QBE #1198)
+
+La campagne [#185](https://github.com/aziz-abouchi/heaven/actions/runs/53297224784), artefact `heaven-green-fast-185-1` (1 833 950 octets), a terminé avec succès. Elle comprend 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Hôte : AMD EPYC 7763, Linux Azure, 4 vCPU. Le commit mesuré par le merge-ref CI est `cd53e4b6dee4d6fffefaeca648c4109b2d868638`.
+
+| Workload (médiane, ms) | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,3451 | 1,7987 | 3,4896 | 2,0902 | 2,4265 | 4,7712 | 40,8706 | 52,4875 |
+| memory_touch_1m | 6,7525 | 6,6479 | 6,9072 | 6,9387 | 7,1269 | 8,8362 | 48,9100 | 71,0048 |
+| fib_recursive_30 | 8,1724 | 4,3125 | 4,2579 | 4,2507 | 4,8855 | 7,5412 | — | — |
+
+Le RSS médian Heaven est de 14 528 / 15 120 / 15 616 KiB, dans l'ordre des workloads. Il s'agit du pic RSS du processus enfant direct, non des allocations attribuées. Les mesures d'énergie par échantillon sont nulles/indisponibles. Les compteurs d'allocations du CLI n'étaient pas activés ; les copies sémantiques ne sont pas instrumentées.
+
+**Interprétation :** sur cette machine et ces fixtures, Heaven est proche de Zig sur l'accès mémoire (6,7525 contre 6,6479 ms), mais reste derrière sur la somme et Fibonacci. C, C++ et Zig sont plus rapides sur Fibonacci. Cette campagne compare les langages dans des rounds contrebalancés ; elle ne compare pas la base et le candidat QBE #1198 entre eux. Elle ne démontre donc aucun gain causal de cette optimisation. Les valeurs #183 et #185 ne doivent pas être soustraites : les runners et environnements diffèrent.
+
+Pour le détail reproductible, consulter le JSON/CSV bruts de l'artefact #185 : les médianes, intervalles bootstrap, échantillons, commandes, versions et hashes y sont conservés.
+
+
+## Campagne native #186 — extension Java/Node.js et Fibonacci, 2 janvier 2027
+
+La campagne #186 (run [53298996838](https://github.com/aziz-abouchi/heaven/actions/runs/53298996838), artefact `heaven-green-fast-186-1`, SHA-256 `4bf99f33d8c9adcce76486464d6d3c88aef8c53a92761c999d5a1d4f18269bcf`) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Commit mesuré : `75904896f960b3963b13766e0afdef8dd67af8ab`, arbre `da8d05419d83edba90f233ccdb79faae1279699b`. Hôte : AMD EPYC 9V74, Linux Azure, 4 vCPU.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,5465 ms | 1,7565 ms | 2,1459 ms | 2,1849 ms | 2,1578 ms | 4,4482 ms | 34,4062 ms | 43,7417 ms |
+| memory_touch_1m | 6,8648 ms | 5,1701 ms | 5,6798 ms | 6,2242 ms | 6,6014 ms | 7,3235 ms | 42,4830 ms | 59,6537 ms |
+| fib_recursive_30 | 7,2439 ms | 4,1414 ms | 3,8831 ms | 4,1489 ms | 4,6138 ms | 6,7182 ms | 35,3070 ms | 29,3815 ms |
+
+Java/HotSpot et Node.js/V8 couvrent maintenant aussi Fibonacci ; la matrice des trois workloads comprend donc huit implémentations. Fibonacci utilise la même récursion naïve non terminale dans toutes les implémentations et constitue le profil de contrôle algorithmique le plus comparable. Somme et mémoire conservent des stratégies différentes : Heaven utilise la récursion (terminale pour la somme, récursive pour le remplissage/lecture mémoire), tandis que plusieurs références utilisent des boucles. Il faut donc lire ces deux charges comme comparaisons de stratégie, pas comme un classement isolant le compilateur.
+
+RSS médian Heaven : 14 448/15 040/15 604 KiB. Java et Node ont un RSS plus élevé sur ces processus, mais ce sont des pics RSS de processus enfant direct, pas des octets alloués ou vivants. Les compteurs énergie sont indisponibles sur les échantillons ; les diagnostics d'allocation sont désactivés. Aucun gain énergétique ni d'allocation n'est revendiqué. #186 s'exécute sur EPYC 9V74, différent de l'EPYC 7763 de #185 : ne pas soustraire les temps des deux campagnes pour conclure à une progression.
+
+**Résultat :** Heaven/QBE reste derrière Zig sur les trois fixtures et derrière C/C++/Rust sur Fibonacci. Cette campagne étend la couverture Java/Node, elle ne valide pas un gain de l'optimisation QBE. La prochaine campagne déclenchée par le candidat QBE #1206 doit être analysée séparément ; une paire base/candidat intercalée reste nécessaire pour établir la causalité.
