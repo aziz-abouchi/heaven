@@ -25,6 +25,9 @@ rand_bool s =
   let n = lcg_next s in
   abs_pos n % 2 == 0
 
+-- Prédicat pur partagé avec les tests : aucun résultat partiel n'est accepté.
+os_random_complete requested returned = requested == returned
+
 -- Linux x86_64 uniquement. Un appel getrandom(2) doit remplir exactement
 -- les 8 octets demandés. Les retours partiels et erreurs sont remontés.
 -- L'appelant doit traiter OsRandomError comme un échec, jamais comme une
@@ -32,7 +35,7 @@ rand_bool s =
 rand_os_linux _ =
   let b = raw_alloc 8 in
   let n = raw_syscall 318 b 8 0 in
-  let result = if n == 8
+  let result = if os_random_complete 8 n
     then OsRandomOk (peek_int64 b 0)
     else OsRandomError n in
   let _f = raw_free b 8 in
