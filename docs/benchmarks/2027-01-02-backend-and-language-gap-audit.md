@@ -4,17 +4,19 @@ This is an evidence-bounded planning snapshot. It does not replace a fresh bench
 
 ## Existing benchmark evidence
 
-The latest campaign that can currently be used as a comparative baseline is campaign #165. Its controlled workloads include Heaven/QBE, C, C++, Rust, Zig, Go, Java/HotSpot and JavaScript/Node.
+The latest completed statistical campaign is **#167** (101 fresh-process samples per implementation, 3 warmups, 4,000 bootstrap iterations). The native matrix contains Heaven/QBE, C, C++, Rust, Zig, Go, Java/HotSpot and JavaScript/Node for the first two workloads; Fibonacci currently has six implementations (Heaven, C, C++, Rust, Zig and Go).
 
-The only medians retained here as safe to quote are:
-
-| Workload | Heaven/QBE | Comparator | Comparator | Relative result |
+| Workload | Heaven/QBE | Best measured comparator | Comparator median | Heaven / comparator |
 |---|---:|---|---:|---:|
-| sum_squares_3m | 4.371 ms | Zig | 2.048 ms | Heaven 2.13x slower |
-| memory_touch_1m | 8.184 ms | Zig | 6.449 ms | Heaven 1.27x slower |
-| fib_recursive_30 | 8.814 ms | C | 4.288 ms | Heaven 2.05x slower |
+| sum_squares_3m | 3.556 ms | Zig | 1.755 ms | 2.03x slower |
+| memory_touch_1m | 6.259 ms | Zig | 4.827 ms | 1.30x slower |
+| fib_recursive_30 | 6.910 ms | C | 3.590 ms | 1.92x slower |
 
-These are workload-specific observations, not a language ranking. Do not extrapolate them to all programs or targets. There is no validated energy measurement in this campaign. Allocation and copy accounting is incomplete; host perf counters were unavailable in the recorded environment.
+For Fibonacci, the paired 101-sample comparison C/Heaven is 0.5197 (95% bootstrap CI 0.5181–0.5214), consistent with Heaven taking about 1.92x as long on this fixture. The other two workloads are explicitly idiomatic comparisons, not strict algorithmically controlled pairs.
+
+Campaigns #165, #166 and #167 used the same declared runner class (Ubuntu 24.04, AMD EPYC 9V74, 4 vCPU, Zig 0.15.2 and identical QBE binary hash), but absolute medians shifted across runs for all implementations. #167's lower absolute medians therefore must not be presented as a Heaven-only speedup. More importantly, #165 and #166 were already descendants of QBE optimization #1088. Their captured memory_touch.ssa and memory_touch.qbe.s SHA-256 values are identical to #167, and no __peek_int64/__poke_int64 callsites are present in the generated workload code. The campaign does not demonstrate a causal benefit from #1088.
+
+The direct-child peak RSS medians for Heaven are 14,580 KiB, 15,172 KiB and 15,668 KiB respectively. They do not establish a memory advantage: this is process RSS, not runtime allocation attribution. Energy is unavailable; allocation diagnostics were disabled; semantic copied bytes remain uninstrumented. Do not infer energy or allocations from missing counters. These are workload-specific observations, not a language ranking, and must not be extrapolated to all programs or targets.
 
 ## Required language expansion
 
