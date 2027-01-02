@@ -144,3 +144,20 @@ Les intervalles bootstrap à 95 % et les échantillons bruts sont conservés dan
 Le RSS médian du processus enfant direct pour Heaven est de 14 448 / 15 040 / 15 604 KiB, dans l'ordre des workloads. Ce n'est pas une attribution des allocations du runtime. L'énergie est `null` pour tous les échantillons : aucune conclusion énergétique n'est possible. Les compteurs d'allocations restent ceux du processus CLI de compilation, collectés séparément ; les octets copiés sémantiquement ne sont pas mesurés.
 
 **Interprétation et limites :** #186 valide une nouvelle ligne de base et l'extension de couverture Java/Node sur Fibonacci. Elle ne contient pas une paire base/candidat intercalée et ne démontre aucun gain de performance causé par une optimisation. Ne pas comparer directement les temps de #186 avec #182 ou #183 pour annoncer une progression : les hôtes et/ou conditions diffèrent. Les profils mémoire restent idiomatiques et ne constituent pas une comparaison d'allocateurs à stratégie identique.
+
+
+## Candidat QBE #1208 — campagne #188, 2 janvier 2027
+
+La campagne [#188](https://github.com/aziz-abouchi/heaven/actions/runs/53300555593), artefact `heaven-green-fast-188-1`, s'est terminée avec succès (101 processus frais par implémentation, 3 warmups exclus, ordre équilibré, sorties exactes). Elle mesure le candidat QBE du commit `750105c965c6d1c5b49cbbf1ebaa9e3c5e94c72f`, arbre propre. Les toolchains et le profil hôte rapportés sont les mêmes familles que #186 (Azure Linux, AMD EPYC 9V74, 4 vCPU), mais il s'agit d'une autre exécution GitHub Actions et non d'une paire base/candidat intercalée.
+
+| Workload | Heaven candidat | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 2,5997 ms | 1,5076 ms | 2,0261 ms | 2,0215 ms | 1,9464 ms | 4,2014 ms | 32,7156 ms | 42,2388 ms |
+| memory_touch_1m | 5,4312 ms | 4,8054 ms | 5,5358 ms | 5,5816 ms | 6,2670 ms | 6,8340 ms | 40,7330 ms | 57,7630 ms |
+| fib_recursive_30 | 6,3911 ms | 3,7271 ms | 3,8215 ms | 3,6916 ms | 4,2931 ms | 6,2237 ms | 33,5825 ms | 27,9053 ms |
+
+Le codegen conservé montre bien l'effet structurel attendu : dans la fonction Fibonacci, deux comparaisons exclusivement consommées par un branchement passent de `%t =w ceql ...` suivies de `%r =l extsw %t` et `jnz %r` à `%t =w ceql ...` suivi directement de `jnz %t`. L'extension de signe et le registre MIR i64 intermédiaire sont éliminés pour ces cas. Les usages supplémentaires conservent le chemin booléen i64 canonique, couvert par un test négatif.
+
+**Interprétation stricte :** #188 valide l'exécution, les sorties et la génération de code du candidat ; les médianes de Heaven sont inférieures à celles de #186 sur ces trois workloads, mais les autres implémentations ont également changé de temps entre les exécutions. Ces écarts inter-campagnes ne sont donc pas une mesure causale du gain QBE. Aucune fusion ni affirmation de gain ne doit reposer sur cette comparaison. Il faut une campagne A/B dédiée, base et candidat compilés sur le même runner, échantillons appariés/intercalés, ordre randomisé et au moins 101 paires valides.
+
+RSS médian du processus enfant direct pour Heaven : 14 532 / 15 128 / 15 692 KiB. Énergie indisponible pour tous les échantillons. Le diagnostic `perf stat` est également indisponible : la politique hôte expose `perf_event_paranoid=4` et refuse les compteurs matériels. Ces limites ne doivent pas être interprétées comme une consommation nulle.
