@@ -248,3 +248,10 @@ Comparer sur des sémantiques identiques : coût d'émission, temps de compilati
 ### Migration vers Heaven
 
 Le premier émetteur MIR-C peut être bootstrappé en Zig, mais son contrat, ses fixtures et son oracle différentiel doivent être conçus pour une réimplémentation Heaven. Le port Heaven devra être réellement invoqué par la commande de production derrière une option explicite, puis comparé octet-à-octet lorsque le format est déterministe et sémantiquement par exécution. Le bootstrap Zig ne sera retiré qu'après couverture et validation équivalentes.
+
+
+## 13. Registre Heaven-native des backends et admission des profils
+
+Le module `lib/backend/registry.hvn` classe les cibles selon leur chemin réellement implémenté, leur maturité et la présence d'un émetteur MIR. Il sépare les backends des profils d'hôte et refuse par défaut les couples non pris en charge.
+
+Cette tranche ne rend aucun backend supplémentaire opérationnel : QBE/WASM restent des émetteurs MIR partiels ; C/JavaScript restent des exporteurs Expr ; JVM/BEAM restent planifiés ; LLVM reste recherche/legacy. Le registre ne confère aucune permission hôte et ne prouve pas la couverture des opcodes. Voir [`_backend_registry_v1.md`](spec/_backend_registry_v1.md) et les tests `tests/test_backend_registry.hvn`.
