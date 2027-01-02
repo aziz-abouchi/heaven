@@ -90,6 +90,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Outils de validation
 
+- [`_heaven_doctor_v1.md`](./_heaven_doctor_v1.md) — contrat de diagnostic Heaven-native, agrégation exhaustive des contrôles de présence et limites explicites de la première tranche.
+
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)

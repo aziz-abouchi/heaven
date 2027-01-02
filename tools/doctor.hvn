@@ -1,41 +1,57 @@
 -- tools/doctor.hvn
 -- Premier diagnostic auto-heberge : controle la presence des entrees
 -- structurantes du depot. Les controles OS/outils externes restent
--- dans le doctor bootstrap jusqu'a portage des primitives processus/env.
+-- dans le doctor bootstrap jusqu'au portage des primitives processus/env.
 import io
 import stdio
 import "tools/doctor_common.hvn" as Common
 
 doctor_file label path =
-  (seq
-    (puts label)
-    (if (Common.file_present path)
-      (putsln " : ok")
-      (putsln " : absent")))
+  (if (Common.file_present path)
+    then (seq (puts label) (seq (putsln " : ok") true))
+    else (seq (puts label) (seq (putsln " : absent") false)))
+
+-- Evalue toujours les deux operandes : le diagnostic doit afficher tous
+-- les manquants, meme apres le premier echec.
+doctor_and_report left right =
+  (if left then right else (seq right false))
 
 doctor_core_checks =
-  (seq
+  (doctor_and_report
     (doctor_file "build.zig" "build.zig")
-    (doctor_file "build.zig.zon" "build.zig.zon")
-    (doctor_file "build.sh" "build.sh")
-    (doctor_file "Core test suite" "core/test_suite.hvn")
-    (doctor_file "CLI entry point" "src/main.zig")
-    (doctor_file "Kernel source" "src/kernel/kernel.zig")
-    (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json"))
+    (doctor_and_report
+      (doctor_file "build.zig.zon" "build.zig.zon")
+      (doctor_and_report
+        (doctor_file "build.sh" "build.sh")
+        (doctor_and_report
+          (doctor_file "Core test suite" "core/test_suite.hvn")
+          (doctor_and_report
+            (doctor_file "CLI entry point" "src/main.zig")
+            (doctor_and_report
+              (doctor_file "Kernel source" "src/kernel/kernel.zig")
+              (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json")))))))
 
 doctor_contract_checks =
-  (seq
+  (doctor_and_report
     (doctor_file "Diagnostic contract" "docs/spec/_diagnostic_contract.md")
-    (doctor_file "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
-    (doctor_file "Trust base" "docs/spec/_trust_base.md")
-    (doctor_file "Trust consistency check" "tests/trust_check.sh")
-    (doctor_file "Proof status implementation" "src/core/proof_status.zig")
-    (doctor_file "Security methodology" "docs/spec/_security_methodology.md"))
+    (doctor_and_report
+      (doctor_file "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
+      (doctor_and_report
+        (doctor_file "Trust base" "docs/spec/_trust_base.md")
+        (doctor_and_report
+          (doctor_file "Trust consistency check" "tests/trust_check.sh")
+          (doctor_and_report
+            (doctor_file "Proof status implementation" "src/core/proof_status.zig")
+            (doctor_file "Security methodology" "docs/spec/_security_methodology.md"))))))
 
 doctor =
   (seq
     (putsln "Heaven doctor (noyau de controle du depot)")
-    doctor_core_checks
-    doctor_contract_checks
-    (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
+    (if (doctor_and_report doctor_core_checks doctor_contract_checks)
+      then (seq
+        (putsln "Resultat : entrees structurelles presentes")
+        (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
+      else (seq
+        (putsln "Resultat : entrees structurelles manquantes")
+        (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))))
 doctor
