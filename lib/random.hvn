@@ -1,10 +1,10 @@
 -- lib/random.hvn -- PRNG (2026-10-20)
 -- Niveau 1 : LCG deterministe (portable partout, pas crypto).
--- Niveau 2 : urandom (Linux seulement, entropie OS reelle).
---
--- Le dispatch OS automatique est en attente du fix target_os
--- (bug symbol/string, voir _target_os_bug.md). En attendant :
--- appeler explicitement rand_os sur Linux, LCG ailleurs.
+-- Niveau 2 : entropie OS Linux. Le résultat est explicitement taggé :
+-- OsRandomOk(value) ou OsRandomError(raw_syscall_result).
+-- Un buffer partiellement rempli n'est jamais lu comme de l'entropie.
+
+data OsRandom = OsRandomOk Int | OsRandomError Int
 
 seed s = if s == 0 then 1 else s
 
@@ -25,14 +25,18 @@ rand_bool s =
   let n = lcg_next s in
   abs_pos n % 2 == 0
 
--- ─── Niveau 2 : OS random (Linux uniquement) ───
--- Retourne un int signe issu de 4 bytes d'entropie OS.
--- Necessite : import "lib/syscall/linux_x86_64.hvn" as S
--- Usage : rand_os_linux S
+-- Prédicat pur partagé avec les tests : aucun résultat partiel n'est accepté.
+os_random_complete requested returned = requested == returned
 
+-- Linux x86_64 uniquement. Un appel getrandom(2) doit remplir exactement
+-- les 8 octets demandés. Les retours partiels et erreurs sont remontés.
+-- L'appelant doit traiter OsRandomError comme un échec, jamais comme une
+-- valeur aléatoire. Pas de fallback vers le LCG.
 rand_os_linux _ =
   let b = raw_alloc 8 in
-  let _n = raw_syscall 318 b 8 0 in
-  let v = peek_int64 b 0 in
+  let n = raw_syscall 318 b 8 0 in
+  let result = if os_random_complete 8 n
+    then OsRandomOk (peek_int64 b 0)
+    else OsRandomError n in
   let _f = raw_free b 8 in
-  abs_pos v
+  result
