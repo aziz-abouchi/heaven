@@ -182,3 +182,21 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+
+### Reproductibilité du banc QBE/WASM
+
+Le premier essai du banc QBE/WASM a été arrêté avant mesure par le contrat de comparabilité du runner : les deux variantes doivent partager la même stratégie algorithmique déclarée. La PR [#1185](https://github.com/aziz-abouchi/heaven/pull/1185) corrige ce contrat sur le `main` courant. Le protocole vérifie la sortie de chaque échantillon, épingle Wasmtime par version et SHA-256, et conserve les données brutes. Il mesure le coût de processus frais, démarrage de Wasmtime inclus ; il ne constitue pas encore une mesure steady-state ou WASI.
+
+
+### Campagne native #174 : résultats après correction de Fibonacci
+
+La campagne #174 a terminé avec 101 échantillons par implémentation, 3 warmups et 4 000 rééchantillonnages bootstrap. Heaven obtient 3,422 ms sur la somme de carrés, 6,387 ms sur l'accès mémoire et 5,925 ms sur Fibonacci récursif. Sur Fibonacci, C, C++, Zig et Rust restent plus rapides (3,610 ; 3,621 ; 3,693 ; 4,143 ms), tandis que Go est à 6,185 ms. La fixture Heaven a été alignée sur la condition de base `n < 2`; cela corrige la comparabilité de source, sans effacer les différences de compilateur et de runtime. Le RSS observé reste proche des autres processus et aucune mesure énergétique fiable n'est disponible. Ces résultats ne démontrent donc pas encore de supériorité de Heaven en vitesse, mémoire ou énergie.
+
+
+Une optimisation QBE candidate issue de l'inspection de #174 est portée par [#1187](https://github.com/aziz-abouchi/heaven/pull/1187) : supprimer l'extension d'un booléen de comparaison uniquement lorsqu'une analyse globale prouve qu'il ne sert qu'à une branche. Tous les autres usages conservent le chemin i64. Aucun gain n'est revendiqué avant CI et benchmark A/B apparié.
+
+
+### QBE natif et WASM : première mesure #176
+
+Sur `sum_squares_3m`, la campagne #176 mesure 4,175 ms pour QBE natif contre 14,199 ms pour WASM/Wasmtime, soit un ratio apparié d'environ 3,43×. Le RSS médian direct-child est de 14 280 KiB contre 26 548 KiB. Ce protocole mesure des processus frais et inclut le démarrage de Wasmtime ; il ne sépare pas les phases de compilation, validation, instanciation et exécution steady-state. C'est un résultat sur un seul workload, pas une conclusion générale sur WASM. Aucune mesure énergétique fiable n'est disponible.
