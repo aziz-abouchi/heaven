@@ -1,18 +1,78 @@
--- hab/render/html.hvn — HTML renderer pour Tree Hab
--- Schéma de récursion : catamorphisme sur Tree.
---   leaf text        → text
---   node tag children → "<tag>" + concat(cata children) + "</tag>"
--- Loi du cata : html_render = cata alg, où alg remonte l'arbre.
+-- hab/render/html.hvn — HTML renderer pour Tree Hab.
+-- Les feuilles sont échappées ; les tags sont une allowlist stricte.
+-- Le Tree ne porte pas d'attributs. Pas de HTML brut dans cette API.
+-- Les tags inconnus sont omis, leurs enfants sont conservés.
 
--- cata sur la liste de children
+-- Echappement des cinq caractères HTML sensibles.
+html_escape_char c =
+  (if (c == 38) "&amp;"
+    (if (c == 60) "&lt;"
+      (if (c == 62) "&gt;"
+        (if (c == 34) "&quot;"
+          (if (c == 39) "&#39;" "")))))
+
+html_escape_prefix s start end =
+  (if (start == end) "" (string_substring s start (end - start)))
+
+html_escape_from s start i =
+  (if (i >= (string_length s))
+    (if (start == 0) s (string_substring s start (i - start)))
+    (let escaped = (html_escape_char (string_char_at s i)) in
+      (if (escaped == "")
+        (html_escape_from s start (i + 1))
+        (string_concat
+          (html_escape_prefix s start i)
+          (string_concat escaped (html_escape_from s (i + 1) (i + 1)))))))
+
+html_escape s = (html_escape_from s 0 0)
+
+-- Allowlist stricte de balises conteneurs sans attributs.
+html_tag_allowed "div" = true
+html_tag_allowed "span" = true
+html_tag_allowed "p" = true
+html_tag_allowed "section" = true
+html_tag_allowed "article" = true
+html_tag_allowed "main" = true
+html_tag_allowed "header" = true
+html_tag_allowed "footer" = true
+html_tag_allowed "button" = true
+html_tag_allowed "ul" = true
+html_tag_allowed "ol" = true
+html_tag_allowed "li" = true
+html_tag_allowed "strong" = true
+html_tag_allowed "em" = true
+html_tag_allowed "pre" = true
+html_tag_allowed "code" = true
+html_tag_allowed "h1" = true
+html_tag_allowed "h2" = true
+html_tag_allowed "h3" = true
+html_tag_allowed "h4" = true
+html_tag_allowed "h5" = true
+html_tag_allowed "h6" = true
+html_tag_allowed _ = false
+
 html_children nil = ""
 html_children (cons c rest) =
   (string_concat (html_render c) (html_children rest))
 
--- catamorphisme principal
-html_render (pair t p) =
-  (if (t == "leaf")
-    p
-    (string_concat "<" (string_concat t
-      (string_concat ">" (string_concat
-        (html_children p) (string_concat "</" (string_concat t ">")))))))
+-- Helpers distincts pour garder chaque branche if simple et explicite.
+html_render_allowed t p =
+  (string_concat "<"
+    (string_concat t
+      (string_concat ">"
+        (string_concat (html_children p)
+          (string_concat "</" (string_concat t ">"))))))
+
+html_render_rejected p = (html_children p)
+
+html_render_tag t p =
+  (if (html_tag_allowed t)
+    (html_render_allowed t p)
+    (html_render_rejected p))
+
+html_render_leaf p = (html_escape p)
+
+html_render_nonleaf t p = (html_render_tag t p)
+
+html_render (pair "leaf" p) = (html_render_leaf p)
+html_render (pair t p) = (html_render_nonleaf t p)
