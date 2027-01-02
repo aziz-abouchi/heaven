@@ -201,3 +201,18 @@ Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP sont des ajouts 
 Les comparaisons Heaven doivent aussi séparer les backends : QBE natif et WASM/WASI sur le sous-ensemble réellement commun ; JavaScript uniquement lorsque le lowering MIR existe ; JVM, BEAM et Heaven VM uniquement lorsqu'ils sont opérationnels. Il faut distinguer coût d'émission, compilation externe, startup, warmup/JIT, exécution steady-state, mémoire et énergie. Un backend planifié n'est pas un candidat benchmarkable.
 
 À ce jour, aucune mesure énergétique fiable n'est revendiquée pour la campagne de référence. Le RSS de processus n'est pas équivalent aux allocations vivantes ou cumulées. Les optimisations doivent être appliquées et validées avant de relancer une campagne statistique complète ; aucun gain n'est présumé.
+
+
+### Smoke CI du 2 janvier 2027 : diagnostic, pas nouvelle baseline
+
+Un artefact CI postérieur à la campagne #165 (run 53291097300, trois répétitions après trois warmups) donne les médianes suivantes :
+
+| Charge | Heaven/QBE | Comparateur le plus rapide présent |
+|---|---:|---:|
+| Somme de carrés | 3,057 ms | Zig 1,444 ms |
+| Accès mémoire | 6,465 ms | Zig 5,308 ms |
+| Fibonacci récursif | 5,523 ms | Zig 3,127 ms |
+
+Le smoke couvre aussi C, C++, Rust, Go, Java et Node selon la charge. Les échantillons ont des sorties correctes. Ces chiffres sont inférieurs aux médianes Heaven de #165, mais ils ne constituent pas une preuve d'amélioration : les deux campagnes ne forment pas une comparaison A/B appariée. La baseline #165 reste donc inchangée. Énergie indisponible ; RSS limité au processus enfant direct.
+
+Les diagnostics d'allocations collectés séparément comptent les allocations du CLI pendant la compilation QBE, pas celles du programme généré. Ils ne permettent pas de conclure sur la consommation mémoire runtime. La prochaine optimisation doit partir d'un profil QBE/assembleur de la récursion terminale et du chemin mémoire, puis être validée par différentiel avant une campagne appariée.
