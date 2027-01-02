@@ -192,3 +192,6 @@ Le premier essai du banc QBE/WASM a été arrêté avant mesure par le contrat d
 ### Campagne native #174 : résultats après correction de Fibonacci
 
 La campagne #174 a terminé avec 101 échantillons par implémentation, 3 warmups et 4 000 rééchantillonnages bootstrap. Heaven obtient 3,422 ms sur la somme de carrés, 6,387 ms sur l'accès mémoire et 5,925 ms sur Fibonacci récursif. Sur Fibonacci, C, C++, Zig et Rust restent plus rapides (3,610 ; 3,621 ; 3,693 ; 4,143 ms), tandis que Go est à 6,185 ms. La fixture Heaven a été alignée sur la condition de base `n < 2`; cela corrige la comparabilité de source, sans effacer les différences de compilateur et de runtime. Le RSS observé reste proche des autres processus et aucune mesure énergétique fiable n'est disponible. Ces résultats ne démontrent donc pas encore de supériorité de Heaven en vitesse, mémoire ou énergie.
+
+
+Une optimisation QBE candidate issue de l'inspection de #174 est portée par [#1187](https://github.com/aziz-abouchi/heaven/pull/1187) : supprimer l'extension d'un booléen de comparaison uniquement lorsqu'une analyse globale prouve qu'il ne sert qu'à une branche. Tous les autres usages conservent le chemin i64. Aucun gain n'est revendiqué avant CI et benchmark A/B apparié.
