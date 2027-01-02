@@ -234,3 +234,12 @@ CPU et pic RSS sont collectés avec `wait4` sur l'enfant direct. Énergie packag
 Le run séparé `--allocation-diagnostics` concerne le CLI Heaven pendant `compile_qbe`, pas le runtime généré : environ 11,853–12,123 allocations, 19.16–19.18 MB cumulés, 16.10 MB de pic live, zéro échec sur ces trois fixtures. Les copies sémantiques restent non instrumentées. Ces valeurs sont des diagnostics de compilation, pas un coût mémoire par exécution.
 
 Conclusion : nouveau signal de diagnostic, aucune optimisation runtime revendiquée. Le prochain travail est d'identifier le coût de la récursion terminale dans QBE, puis le chemin allocation/adressage mémoire, avec profils, IR/désassemblage et A/B apparié après modification. La campagne longue reste conditionnée à une optimisation sémantiquement validée.
+
+
+### Correction de l'audit QBE — récursion terminale et mémoire (2027-01-02)
+
+Ne pas présumer que la récursion terminale est non optimisée : l'émetteur QBE contient déjà une transformation des self-tail-calls en boucle et une fusion partielle des SCC terminales. Le profiling doit examiner le QBE IL et l'assembleur émis, puis identifier un coût mesuré dans les boucles résultantes. Les primitives `__peek_int64`/`__poke_int64` sont également déjà abaissées en accès mémoire QBE directs avec tests ; leur réécriture n'est pas une action justifiée sans nouveau hotspot observé.
+
+Le workload mémoire Heaven est idiomatique et non algorithmiquement contrôlé par rapport aux boucles C/Rust/Zig : il utilise deux parcours récursifs terminaux. Ajouter une fixture itérative Heaven distincte, conserver la fixture originale et vérifier les mêmes résultats. Le backend QBE utilise une région BSS statique de 16 MiB avec bump-pointer global et `raw_free` no-op ; ne pas présenter cette charge comme un test d'allocation/libération générale. Une stratégie avec restitution/réutilisation mémoire doit être évaluée séparément avec bornes, tests de sûreté et mesures runtime instrumentées.
+
+Aucun gain runtime n'est revendiqué tant qu'une transformation ciblée n'a pas passé les tests différentiels, les tests de sécurité/mémoire et un A/B apparié sur le même environnement.
