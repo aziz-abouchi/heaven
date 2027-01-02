@@ -187,3 +187,8 @@ Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `pol
 ### Reproductibilité du banc QBE/WASM
 
 Le premier essai du banc QBE/WASM a été arrêté avant mesure par le contrat de comparabilité du runner : les deux variantes doivent partager la même stratégie algorithmique déclarée. La PR [#1185](https://github.com/aziz-abouchi/heaven/pull/1185) corrige ce contrat sur le `main` courant. Le protocole vérifie la sortie de chaque échantillon, épingle Wasmtime par version et SHA-256, et conserve les données brutes. Il mesure le coût de processus frais, démarrage de Wasmtime inclus ; il ne constitue pas encore une mesure steady-state ou WASI.
+
+
+### Campagne native #174 : résultats après correction de Fibonacci
+
+La campagne #174 a terminé avec 101 échantillons par implémentation, 3 warmups et 4 000 rééchantillonnages bootstrap. Heaven obtient 3,422 ms sur la somme de carrés, 6,387 ms sur l'accès mémoire et 5,925 ms sur Fibonacci récursif. Sur Fibonacci, C, C++, Zig et Rust restent plus rapides (3,610 ; 3,621 ; 3,693 ; 4,143 ms), tandis que Go est à 6,185 ms. La fixture Heaven a été alignée sur la condition de base `n < 2`; cela corrige la comparabilité de source, sans effacer les différences de compilateur et de runtime. Le RSS observé reste proche des autres processus et aucune mesure énergétique fiable n'est disponible. Ces résultats ne démontrent donc pas encore de supériorité de Heaven en vitesse, mémoire ou énergie.
