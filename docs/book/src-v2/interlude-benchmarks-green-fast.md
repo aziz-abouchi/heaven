@@ -185,15 +185,17 @@ Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `pol
 
 ## État vérifié au 2027-01-02 — ne pas confondre avec les campagnes historiques
 
-Les tableaux précédents décrivent des campagnes historiques identifiées par leurs artefacts. Ils ne constituent pas la baseline actuelle à annoncer sans préciser leur date et leur commit. La dernière base comparative actuellement retenue pour le suivi courant est la campagne #165. Les seules médianes que nous conservons comme valeurs sûres dans le relevé de suivi sont :
+Les tableaux précédents décrivent des campagnes historiques identifiées par leurs artefacts. Ils ne constituent pas la baseline actuelle à annoncer sans préciser leur date et leur commit. La dernière campagne statistique terminée est #167 : 101 échantillons par implémentation, 3 warmups et 4 000 bootstrap. Les médianes Heaven/QBE sont :
 
 | Workload | Heaven/QBE | Comparateur | Médiane comparateur | Rapport |
 |---|---:|---|---:|---:|
-| `sum_squares_3m` | 4,371 ms | Zig | 2,048 ms | 2,13× |
-| `memory_touch_1m` | 8,184 ms | Zig | 6,449 ms | 1,27× |
-| `fib_recursive_30` | 8,814 ms | C | 4,288 ms | 2,05× |
+| `sum_squares_3m` | 3,556 ms | Zig | 1,755 ms | 2,03× |
+| `memory_touch_1m` | 6,259 ms | Zig | 4,827 ms | 1,30× |
+| `fib_recursive_30` | 6,910 ms | C | 3,590 ms | 1,92× |
 
-Ces chiffres sont spécifiques aux fixtures et à l'hôte de cette campagne. Heaven/QBE est derrière les références indiquées ; aucune supériorité générale n'est démontrée. Les valeurs d'énergie ne sont pas disponibles de façon exploitable et les allocations/copies ne sont pas intégralement comptabilisées. Ne pas remplacer ces absences par des estimations.
+Ces valeurs sont propres aux workloads. Les campagnes #165/#166/#167 sont toutes postérieures à #1088 ; les captures SSA et assembleur QBE de `memory_touch` sont identiques entre elles et ne contiennent aucun callsite vers `__peek_int64`/`__poke_int64`. La baisse des temps absolus dans #167 concerne également les comparateurs : elle ne prouve donc pas un gain causal de #1088. Sur Fibonacci, le ratio apparié C/Heaven est 0,5197 (IC bootstrap 95 % : 0,5181–0,5214).
+
+Heaven/QBE reste derrière les comparateurs indiqués. Le RSS direct-child Heaven est respectivement 14 580, 15 172 et 15 668 KiB ; ce n'est pas une mesure d'allocations runtime et cela ne démontre aucun avantage mémoire. Énergie indisponible, diagnostics d'allocation non activés et copies non attribuées. Ne pas remplacer ces absences par des estimations.
 
 La matrice courante inclut C, C++, Rust, Zig, Go, Java/HotSpot et JavaScript/Node en plus de Heaven/QBE, selon les workloads effectivement présents. Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP restent des ajouts à réaliser et qualifier. Une entrée dans une matrice ne vaut pas résultat : chaque toolchain doit compiler, passer les contrôles de sortie et publier ses échecs.
 
