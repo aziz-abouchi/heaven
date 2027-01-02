@@ -29,7 +29,7 @@ valid_blocks all (BCons (Block block_id term) rest) =
 
 mir_cfg_valid (MirFn entry blocks) =
   and_bool (has_block entry blocks)
-    (and_bool (unique_blocks blocks) (valid_blocks blocks))
+    (and_bool (unique_blocks blocks) (valid_blocks blocks blocks))
 
 -- Admission bornee : limite le nombre de blocs avant les parcours recursifs.
 -- Le validateur reste O(B^2), mais le cout et la profondeur sont plafonnes
