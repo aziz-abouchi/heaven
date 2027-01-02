@@ -15,16 +15,17 @@ data Check = CheckOk RegList | CheckBad
 
 not_bool value = if value then false else true
 and_bool left right = if left then right else false
+int_equal left right = and_bool (not_bool (left < right)) (not_bool (left > right))
 
 has_reg target RNil = false
 has_reg target (RCons value rest) =
-  if (target == value) then true else (has_reg target rest)
+  if (int_equal target value) then true else (has_reg target rest)
 
 reg_valid count reg = and_bool (reg >= 0) (reg < count)
 
 has_block target BNil = false
 has_block target (BCons (Block block_id _ _) rest) =
-  if (target == block_id) then true else (has_block target rest)
+  if (int_equal target block_id) then true else (has_block target rest)
 
 nonnegative_block_ids BNil = true
 nonnegative_block_ids (BCons (Block block_id _ _) rest) =
@@ -36,14 +37,14 @@ unique_blocks (BCons (Block block_id _ _) rest) =
 
 is_predecessor source target BNil = false
 is_predecessor source target (BCons (Block block_id _ term) rest) =
-  if (block_id == source)
+  if (int_equal block_id source)
     then (term_targets term target)
     else (is_predecessor source target rest)
 
 term_targets (Return _) target = false
-term_targets (Jump destination) target = destination == target
+term_targets (Jump destination) target = int_equal destination target
 term_targets (Branch _ yes no) target =
-  if (yes == target) then true else (no == target)
+  if (int_equal yes target) then true else (int_equal no target)
 
 valid_phi_inputs _ _ _ PNil = true
 valid_phi_inputs count current blocks (PCons value predecessor rest) =
@@ -52,9 +53,6 @@ valid_phi_inputs count current blocks (PCons value predecessor rest) =
       (and_bool (is_predecessor predecessor current blocks)
         (and_bool (not_bool (phi_has_predecessor predecessor rest))
           (valid_phi_inputs count current blocks rest))))
-
-int_equal left right =
-  and_bool (not_bool (left < right)) (not_bool (left > right))
 
 phi_has_predecessor target PNil = false
 phi_has_predecessor target (PCons _ predecessor rest) =
