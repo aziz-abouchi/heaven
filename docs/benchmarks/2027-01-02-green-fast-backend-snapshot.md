@@ -76,3 +76,20 @@ Campaign references:
 - QBE/WASM campaign #176: GitHub Actions run 53287650517, artifact `heaven-qbe-wasm-176-1`.
 - QBE branch-only comparison optimization: PR #1187 (candidate; no gain claimed).
 - Heaven-native runtime needs analysis: PR #1188 (not yet connected to production).
+
+
+## Nouvelle campagne #180 — 2 janvier 2027 (branche QBE #1187)
+
+La campagne #180 a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Commit mesuré : `28ddd3bf935a1f731d1981872925afd4634c7650`. L'artefact brut est `heaven-green-fast-180-1` (run 53288852118).
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 2,938 ms | 1,396 ms | 2,301 ms | 1,764 ms | 1,855 ms | 4,416 ms |
+| memory_touch_1m | 5,751 ms | 5,238 ms | 5,722 ms | 5,716 ms | 6,693 ms | 7,430 ms |
+| fib_recursive_30 | 8,467 ms | 3,866 ms | 3,977 ms | 3,977 ms | 4,468 ms | 6,531 ms |
+
+Java et Node sont également présents pour les deux premiers workloads ; leurs médianes sont respectivement 37,252/44,936 ms pour Java et les résultats Node sont conservés dans le JSON brut. RSS médian Heaven : 14 464 KiB, 15 056 KiB et 15 544 KiB dans l'ordre des workloads. Ces chiffres sont des pics RSS du processus enfant direct, non des allocations attribuées.
+
+**Comparabilité temporelle :** le précédent #174 s'est exécuté sur un hôte AMD EPYC 7763, tandis que #180 s'est exécuté sur Intel Xeon Platinum 8573C. Les chiffres #180 ne doivent donc pas être soustraits à #174 pour annoncer un speedup ou une régression. La campagne #180 confirme le niveau actuel sur son propre hôte, pas le gain causal de la transformation #1187. Le QBE capturé contient bien des comparaisons word-size consommées directement par `jnz` dans le code généré, mais il manque encore un A/B base-vs-candidat apparié sur le même runner pour isoler l'effet.
+
+L'énergie package est indisponible sur les 303 échantillons Heaven ; les compteurs perf sont bloqués par `perf_event_paranoid=4`. Pas de revendication énergétique ou de gain de cycles. La campagne reste utile comme nouvelle ligne de base multi-langages, avec les limites d'hôte explicitées.
