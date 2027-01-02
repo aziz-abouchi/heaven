@@ -218,3 +218,16 @@ Java et Node ont aussi été exécutés sur les deux premiers workloads : Java 3
 **Interprétation :** Heaven reste derrière Zig sur les trois workloads. Sur l'accès mémoire, l'écart de médiane est d'environ 5,1 %. Cela décrit cette fixture et cet hôte ; cela ne démontre pas un gain causal de la transformation #1187. Le run #182 mesure la branche candidate dans la CI PR, mais ne contient pas une paire base/candidat exécutée sur le même runner.
 
 **Limites :** aucune mesure `energy_package_uj` n'est disponible. Le profilage `perf stat` a été tenté mais refusé par `perf_event_paranoid=4`. Aucun gain énergétique ou de cycles n'est revendiqué. La campagne #180 utilisait un Intel Xeon Platinum 8573C ; #182 utilise un AMD EPYC 9V45. Les temps des deux campagnes ne doivent donc pas être soustraits pour annoncer une progression ou une régression.
+
+
+## Campagne native #183 : validation du candidat QBE
+
+Le run [53294520406](https://github.com/aziz-abouchi/heaven/actions/runs/53294520406) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et vérification exacte des sorties. Il mesure le candidat QBE, pas un A/B apparié avec la base.
+
+| Charge | Heaven/QBE | Zig | C | C++ | Rust | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| Somme de carrés | 2,4251 ms | 1,2260 ms | 1,9006 ms | 1,4945 ms | 1,7084 ms | 2,8734 ms |
+| Accès mémoire | 4,5372 ms | 4,5255 ms | 4,3636 ms | 4,5648 ms | 5,2228 ms | 5,5010 ms |
+| Fibonacci récursif | 6,5356 ms | 3,2084 ms | 2,9262 ms | 2,9325 ms | 3,6870 ms | 4,9079 ms |
+
+Hôte GitHub Actions Linux x86_64, 4 vCPU. Les chiffres ne doivent pas être comparés directement à #182 : hôtes différents. Heaven est presque à égalité avec Zig sur l'accès mémoire dans cette fixture, mais reste derrière sur somme et Fibonacci. Ce n'est pas une preuve du gain de l'optimisation. Énergie package indisponible ; RSS reste un pic de processus, non une mesure d'allocations. Le prochain test nécessaire est un A/B base/candidat intercalé sur le même runner.
