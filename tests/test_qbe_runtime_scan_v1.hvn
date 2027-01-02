@@ -1,0 +1,8 @@
+import "src/selfhost/compiler/qbe_runtime_scan_v1.hvn" as Scan
+import "src/selfhost/compiler/qbe_runtime_needs_v1.hvn" as Needs
+
+test "QBE runtime scanner is exercised by the file test suite":
+  Needs.arena_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons Scan.QbeAlloc Scan.QbeNil)) Scan.QbeFnsNil))) == true
+
+test "QBE runtime scanner preserves unknown external conservatism":
+  Needs.conservative_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "unclassified" 1) Scan.QbeNil)) Scan.QbeFnsNil))) == true
