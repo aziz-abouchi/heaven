@@ -18,6 +18,10 @@ const types = @import("types.zig");
 
 const Instr = types.Instr;
 
+fn checkedAdd(a: u64, b: u64) error{Overflow}!u64 {
+    return std.math.add(u64, a, b) catch return error.Overflow;
+}
+
 /// Cout temps d'une instruction (hors phis, comptes a l'entree de bloc).
 pub fn instrT(inst: Instr) u64 {
     return switch (inst) {
@@ -81,28 +85,42 @@ pub const CostStats = struct {
         const s = try self.slot(f);
         const t = instrT(inst);
         const a = instrA(inst);
-        s.t += t;
-        s.a += a;
-        self.total_t += t;
-        self.total_a += a;
-        if (isExtern(inst)) self.externs += 1;
+        // Compute all values before publishing any counter: overflow must not
+        // leave a partially updated measurement.
+        const next_fn_t = try checkedAdd(s.t, t);
+        const next_fn_a = try checkedAdd(s.a, a);
+        const next_total_t = try checkedAdd(self.total_t, t);
+        const next_total_a = try checkedAdd(self.total_a, a);
+        const next_externs = if (isExtern(inst)) try checkedAdd(self.externs, 1) else self.externs;
+        s.t = next_fn_t;
+        s.a = next_fn_a;
+        self.total_t = next_total_t;
+        self.total_a = next_total_a;
+        self.externs = next_externs;
     }
 
     pub fn onTerminator(self: *CostStats, f: *const anyopaque) !void {
         const s = try self.slot(f);
-        s.t += terminator_t;
-        self.total_t += terminator_t;
+        const next_fn_t = try checkedAdd(s.t, terminator_t);
+        const next_total_t = try checkedAdd(self.total_t, terminator_t);
+        s.t = next_fn_t;
+        self.total_t = next_total_t;
     }
 
     pub fn onPhis(self: *CostStats, f: *const anyopaque, n: usize) !void {
         const s = try self.slot(f);
-        s.t += phi_t * n;
-        self.total_t += phi_t * n;
+        if (n > std.math.maxInt(u64)) return error.Overflow;
+        const cost = std.math.mul(u64, phi_t, @intCast(n)) catch return error.Overflow;
+        const next_fn_t = try checkedAdd(s.t, cost);
+        const next_total_t = try checkedAdd(self.total_t, cost);
+        s.t = next_fn_t;
+        self.total_t = next_total_t;
     }
 
     pub fn onCall(self: *CostStats, f: *const anyopaque, depth: usize) !void {
         const s = try self.slot(f);
-        s.calls += 1;
+        const next_calls = try checkedAdd(s.calls, 1);
+        s.calls = next_calls;
         if (depth > self.max_depth) self.max_depth = depth;
     }
 };
@@ -133,4 +151,24 @@ test "stats : cumul par fonction et profondeur maximale" {
     try std.testing.expectEqual(@as(u64, 3), cs.total_a);
     try std.testing.expectEqual(@as(usize, 2), cs.max_depth);
     try std.testing.expectEqual(@as(u64, 4), cs.per_fn.get(&k2).?.t);
+}
+
+
+test "stats reject counter overflow atomically" {
+    var cs = CostStats.init(std.testing.allocator);
+    defer cs.deinit();
+    var key: u8 = 0;
+    try cs.onCall(&key, 1);
+    const stats = cs.per_fn.getPtr(&key).?;
+    stats.t = std.math.maxInt(u64);
+    cs.total_t = std.math.maxInt(u64);
+
+    try std.testing.expectError(error.Overflow, cs.onInstr(&key, .{ .const_int = .{ .dest = 0, .value = 1 } }));
+    try std.testing.expectEqual(std.math.maxInt(u64), stats.t);
+    try std.testing.expectEqual(std.math.maxInt(u64), cs.total_t);
+    try std.testing.expectEqual(@as(u64, 0), stats.a);
+    try std.testing.expectEqual(@as(u64, 0), cs.total_a);
+    try std.testing.expectError(error.Overflow, cs.onCall(&key, 2));
+    try std.testing.expectEqual(@as(u64, 1), stats.calls);
+    try std.testing.expectEqual(@as(usize, 1), cs.max_depth);
 }
