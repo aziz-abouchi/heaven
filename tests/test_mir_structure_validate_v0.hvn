@@ -1,0 +1,82 @@
+-- CI-executed tests for the Heaven-native MIR structure validator.
+import "src/selfhost/compiler/mir_structure_validate_v0.hvn" as V
+
+test "MIR structure: valid return":
+  V.mir_structure_valid (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == true
+
+test "MIR structure: duplicate definition":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) (V.ICons (V.Const 0) V.INil)) (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: duplicate definition across blocks":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1 (V.ICons (V.Const 0) V.INil) (V.Return 0)) V.BNil)))) == false
+
+test "MIR structure: invalid register":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 1) V.INil) (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: phi must be first":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0
+      (V.ICons (V.Const 0) (V.ICons (V.Phi 1 V.PNil) V.INil))
+      (V.Return 1)) V.BNil)) == false
+
+test "MIR structure: valid phi predecessor":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 0 V.PNil)) V.INil) (V.Return 1)) V.BNil)))
+
+test "MIR structure: non predecessor phi rejected":
+  V.not_bool (V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 7 V.PNil)) V.INil) (V.Return 1)) V.BNil))))
+
+test "MIR structure: duplicate phi predecessor rejected":
+  V.not_bool (V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1
+        (V.ICons (V.Phi 1 (V.PCons 0 0 (V.PCons 0 0 V.PNil))) V.INil)
+        (V.Return 1)) V.BNil))))
+
+test "MIR structure: branch targets accepted":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Branch 0 1 2))
+      (V.BCons (V.Block 1 V.INil (V.Return 0))
+        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil)))) == true
+
+test "MIR structure: bounded capacity":
+  V.mir_structure_valid_bounded 1
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == true
+
+test "MIR structure: zero bound rejects nonempty graph":
+  V.mir_structure_valid_bounded 0
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: bound rejects excess blocks":
+  V.mir_structure_valid_bounded 1
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Jump 1))
+      (V.BCons (V.Block 1 V.INil (V.Return 0)) V.BNil))) == false
+
+test "MIR structure: empty graph rejected":
+  V.mir_structure_valid (V.MirFn 0 0 V.BNil) == false
+
+test "MIR structure: negative block identifier rejected":
+  V.mir_structure_valid (V.MirFn 1 -1
+    (V.BCons (V.Block -1 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: missing entry rejected":
+  V.mir_structure_valid (V.MirFn 1 9
+    (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: branch condition out of range rejected":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 V.INil (V.Branch 1 1 2))
+      (V.BCons (V.Block 1 V.INil (V.Return 0))
+        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil)))) == false
+
+test "MIR structure: duplicate block identifier rejected":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 V.INil (V.Jump 0))
+      (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil))) == false

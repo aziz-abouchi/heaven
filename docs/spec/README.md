@@ -33,6 +33,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_qbe_loop_contract.md`](./_qbe_loop_contract.md) — contrat descriptif du wrapper QBE, compte effectif, stdout et code de sortie.
 
+- [`_mir_cfg_validator_v0.md`](./_mir_cfg_validator_v0.md) — validateur CFG Heaven-native borné, prototype non connecté au MIR de production.
+- [`_mir_structure_validator_v0.md`](./_mir_structure_validator_v0.md) — validateur structurel Heaven-native, définitions/phi/arêtes, sans garantie SSA.
+
 ## Exécution et machine virtuelle
 
 - [_heaven_vm_architecture.md](./_heaven_vm_architecture.md) : contrat proposé HVM/HBC, ISA SSA à registres, validation, sandbox de capacités, continuations et paliers d'exécution. Aucun moteur complet ni format stable revendiqué.
