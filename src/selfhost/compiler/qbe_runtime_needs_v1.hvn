@@ -40,7 +40,7 @@ needs_for StrConcatUse = RuntimeNeeds true false false false false false false f
 needs_for IntToStringUse = RuntimeNeeds true false false false false false false false false false true false
 needs_for UnknownUse = all
 
-analyze_uses UEmpty = none
+analyze_uses UEmpty = RuntimeNeeds false false false false false false false false false false false false
 analyze_uses (UCons use rest) = merge_needs (needs_for use) (analyze_uses rest)
 
 arena_required (RuntimeNeeds arena _ _ _ _ _ _ _ _ _ _ _) = arena
