@@ -201,3 +201,33 @@ Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP sont des ajouts 
 Les comparaisons Heaven doivent aussi séparer les backends : QBE natif et WASM/WASI sur le sous-ensemble réellement commun ; JavaScript uniquement lorsque le lowering MIR existe ; JVM, BEAM et Heaven VM uniquement lorsqu'ils sont opérationnels. Il faut distinguer coût d'émission, compilation externe, startup, warmup/JIT, exécution steady-state, mémoire et énergie. Un backend planifié n'est pas un candidat benchmarkable.
 
 À ce jour, aucune mesure énergétique fiable n'est revendiquée pour la campagne de référence. Le RSS de processus n'est pas équivalent aux allocations vivantes ou cumulées. Les optimisations doivent être appliquées et validées avant de relancer une campagne statistique complète ; aucun gain n'est présumé.
+
+
+## Campagne native #182 — 2 janvier 2027 (validation de la branche #1187)
+
+La campagne #182 (run [53290259958](https://github.com/aziz-abouchi/heaven/actions/runs/53290259958), artefact `heaven-green-fast-182-1`, SHA-256 `841653db5a98b4db60a5e059f9b8f30ae0a3d44a215b450047e0d258704a2849`) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. L'arbre mesuré est propre. Le commit de merge synthétique est `a7ebb054926b8acc6d152f448ae3cc17874ec12f`. Hôte : AMD EPYC 9V45, Linux Azure, 4 vCPU.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,2081 ms | 1,8599 ms | 2,4470 ms | 2,1363 ms | 2,5162 ms | 3,6977 ms |
+| memory_touch_1m | 5,8289 ms | 5,5472 ms | 6,0869 ms | 6,4307 ms | 6,0550 ms | 6,9687 ms |
+| fib_recursive_30 | 5,1689 ms | 3,3247 ms | 3,7110 ms | 3,6992 ms | 3,9726 ms | 5,6298 ms |
+
+Java et Node ont aussi été exécutés sur les deux premiers workloads : Java 33,4017/38,5495 ms et Node 36,7360/47,5607 ms (somme/mémoire). Le RSS médian Heaven est de 14 592/15 180/15 676 KiB, dans l'ordre des workloads. Il s'agit du pic RSS du processus enfant direct, non d'une mesure d'allocations attribuées.
+
+**Interprétation :** Heaven reste derrière Zig sur les trois workloads. Sur l'accès mémoire, l'écart de médiane est d'environ 5,1 %. Cela décrit cette fixture et cet hôte ; cela ne démontre pas un gain causal de la transformation #1187. Le run #182 mesure la branche candidate dans la CI PR, mais ne contient pas une paire base/candidat exécutée sur le même runner.
+
+**Limites :** aucune mesure `energy_package_uj` n'est disponible. Le profilage `perf stat` a été tenté mais refusé par `perf_event_paranoid=4`. Aucun gain énergétique ou de cycles n'est revendiqué. La campagne #180 utilisait un Intel Xeon Platinum 8573C ; #182 utilise un AMD EPYC 9V45. Les temps des deux campagnes ne doivent donc pas être soustraits pour annoncer une progression ou une régression.
+
+
+## Campagne native #183 : validation du candidat QBE
+
+Le run [53294520406](https://github.com/aziz-abouchi/heaven/actions/runs/53294520406) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et vérification exacte des sorties. Il mesure le candidat QBE, pas un A/B apparié avec la base.
+
+| Charge | Heaven/QBE | Zig | C | C++ | Rust | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| Somme de carrés | 2,4251 ms | 1,2260 ms | 1,9006 ms | 1,4945 ms | 1,7084 ms | 2,8734 ms |
+| Accès mémoire | 4,5372 ms | 4,5255 ms | 4,3636 ms | 4,5648 ms | 5,2228 ms | 5,5010 ms |
+| Fibonacci récursif | 6,5356 ms | 3,2084 ms | 2,9262 ms | 2,9325 ms | 3,6870 ms | 4,9079 ms |
+
+Hôte GitHub Actions Linux x86_64, 4 vCPU. Les chiffres ne doivent pas être comparés directement à #182 : hôtes différents. Heaven est presque à égalité avec Zig sur l'accès mémoire dans cette fixture, mais reste derrière sur somme et Fibonacci. Ce n'est pas une preuve du gain de l'optimisation. Énergie package indisponible ; RSS reste un pic de processus, non une mesure d'allocations. Le prochain test nécessaire est un A/B base/candidat intercalé sur le même runner.
