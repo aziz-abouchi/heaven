@@ -1,15 +1,16 @@
 import "lib/random.hvn" as R
 
--- rand_os_linux tire un nouveau random a chaque appel (par design).
--- Ne PAS tester `a 0 == a 0` (compare 2 appels independants).
--- On teste : valeurs dans une plage plausible + variabilite entre appels.
-
+-- Tests d'intégration Linux : un résultat doit être complet et taggé.
+-- Les erreurs système restent des erreurs explicites, jamais des données.
 a _ = R.rand_os_linux 0
 b _ = R.rand_os_linux 0
 
-different x y = not (x == y)
-positive x = gt x 0
+is_ok (R.OsRandomOk _) = true
+is_ok (R.OsRandomError _) = false
 
-test "os_positive_a": positive (a 0) == true
-test "os_positive_b": positive (b 0) == true
-test "os_var": different (a 0) (b 0) == true
+value_of (R.OsRandomOk value) = value
+value_of (R.OsRandomError _) = 0
+
+test "os_random_a_is_complete": is_ok (a 0) == true
+test "os_random_b_is_complete": is_ok (b 0) == true
+test "os_random_values_vary": value_of (a 0) != value_of (b 0)
