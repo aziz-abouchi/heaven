@@ -231,3 +231,29 @@ Le run [53294520406](https://github.com/aziz-abouchi/heaven/actions/runs/5329452
 | Fibonacci récursif | 6,5356 ms | 3,2084 ms | 2,9262 ms | 2,9325 ms | 3,6870 ms | 4,9079 ms |
 
 Hôte GitHub Actions Linux x86_64, 4 vCPU. Les chiffres ne doivent pas être comparés directement à #182 : hôtes différents. Heaven est presque à égalité avec Zig sur l'accès mémoire dans cette fixture, mais reste derrière sur somme et Fibonacci. Ce n'est pas une preuve du gain de l'optimisation. Énergie package indisponible ; RSS reste un pic de processus, non une mesure d'allocations. Le prochain test nécessaire est un A/B base/candidat intercalé sur le même runner.
+
+
+## Campagne native #185 — 2 janvier 2027
+
+Le run [53297224784](https://github.com/aziz-abouchi/heaven/actions/runs/53297224784), artefact `heaven-green-fast-185-1`, a terminé avec succès sur AMD EPYC 7763 (4 vCPU), avec 101 processus frais, 3 warmups exclus, 4 000 itérations bootstrap et vérification exacte des sorties.
+
+| Workload (médiane, ms) | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Somme de carrés | 3,3451 | 1,7987 | 3,4896 | 2,0902 | 2,4265 | 4,7712 | 40,8706 | 52,4875 |
+| Accès mémoire | 6,7525 | 6,6479 | 6,9072 | 6,9387 | 7,1269 | 8,8362 | 48,9100 | 71,0048 |
+| Fibonacci récursif | 8,1724 | 4,3125 | 4,2579 | 4,2507 | 4,8855 | 7,5412 | — | — |
+
+Heaven est proche de Zig sur l'accès mémoire, mais reste derrière sur les deux autres workloads. RSS médian Heaven : 14 528 / 15 120 / 15 616 KiB. Aucun compteur énergétique n'a fourni de mesure ; les allocations détaillées n'étaient pas activées. La campagne compare les langages avec des ordres contrebalancés, pas le candidat QBE contre la base. Elle ne permet donc pas de conclure à un gain causal de #1198.
+
+
+## Campagne #186 : Java/Node sur les trois charges
+
+Le run [53298996838](https://github.com/aziz-abouchi/heaven/actions/runs/53298996838) a terminé avec 101 processus frais par implémentation, 3 warmups exclus et validation exacte des sorties. Hôte : AMD EPYC 9V74, 4 vCPU. Les médianes (ms) sont :
+
+| Charge | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Somme de carrés | 3,5465 | 1,7565 | 2,1459 | 2,1849 | 2,1578 | 4,4482 | 34,4062 | 43,7417 |
+| Accès mémoire | 6,8648 | 5,1701 | 5,6798 | 6,2242 | 6,6014 | 7,3235 | 42,4830 | 59,6537 |
+| Fibonacci récursif | 7,2439 | 4,1414 | 3,8831 | 4,1489 | 4,6138 | 6,7182 | 35,3070 | 29,3815 |
+
+Java/HotSpot et Node.js/V8 couvrent maintenant Fibonacci. Cette fixture applique la même récursion naïve non terminale ; somme et mémoire restent des comparaisons de stratégies différentes (récursion Heaven, boucles pour plusieurs références). RSS médian Heaven : 14 448/15 040/15 604 KiB ; ce sont des pics RSS, pas des allocations. Énergie indisponible. Aucun gain énergétique ou causal QBE n'est revendiqué. Hôte différent de #185 : les temps ne sont pas directement soustractibles.
