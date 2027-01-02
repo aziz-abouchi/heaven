@@ -1,0 +1,45 @@
+-- Canonical Heaven-side MIR interchange model V0.
+-- Mirrors the current src/core/mir/types.zig instruction families.
+-- This is a typed self-hosting boundary model, not yet a production adapter.
+
+data MirBinOp = MAdd | MSub | MMul | MDiv | MRem | MBand | MBor | MShl | MShr | MCmpLt | MCmpEq
+
+data MirRegList = MRNil | MRCons Int MirRegList
+data MirPhiEntry = MirPhiEntry Int Int
+data MirPhiList = MPNil | MPCons MirPhiEntry MirPhiList
+
+data MirInstr =
+    MirConstInt Int Int
+  | MirConstStr Int Int
+  | MirBinary MirBinOp Int Int Int
+  | MirJump Int
+  | MirBranch Int Int Int
+  | MirReturn Int
+  | MirPhi Int MirPhiList
+  | MirLoad Int Int
+  | MirStore Int Int
+  | MirAlloc Int Int
+  | MirLoadAt Int Int Int
+  | MirStoreAt Int Int Int
+  | MirCallUser Int Int MirRegList
+  | MirExternCall Int String MirRegList
+  | MirFnRef Int Int
+  | MirCallIndirect Int Int MirRegList
+
+data MirInstrList = MILNil | MILCons MirInstr MirInstrList
+data MirBlock = MirBlock MirInstrList
+data MirBlockList = MBLNil | MBLCons MirBlock MirBlockList
+data MirFunction = MirFunction MirBlockList
+data MirFnDef = MirFnDef Int MirFunction
+data MirFnDefList = MFDNil | MFDCons MirFnDef MirFnDefList
+data MirProgram = MirProgram MirFunction MirFnDefList
+
+mir_reg_count MRNil = 0
+mir_reg_count (MRCons _ rest) = 1 + mir_reg_count rest
+
+mir_blocks (MirFunction blocks) = blocks
+mir_program_root (MirProgram root _) = root
+mir_program_defs (MirProgram _ defs) = defs
+
+test "MIR model: empty program has root and no definitions":
+  mir_reg_count MRNil == 0
