@@ -6,8 +6,7 @@ data RuntimeUse = ArenaUse | ByteReadUse | ByteWriteUse | MemsetUse | PeekI64Use
 
 data UseList = UEmpty | UCons RuntimeUse UseList
 
-data RuntimeNeeds = RuntimeNeeds
-  Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool
+data RuntimeNeeds = RuntimeNeeds Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool
 
 or_bool a b = if a then true else b
 
@@ -42,7 +41,9 @@ needs_for UnknownUse = all
 
 -- Explicit base and recursive clauses. Keep the empty identity visible
 -- at the public entry point: it is the zero-cost/no-helper case.
-analyze_uses UEmpty = RuntimeNeeds false false false false false false false false false false false false
+zero_needs = RuntimeNeeds false false false false false false false false false false false false
+
+analyze_uses UEmpty = zero_needs
 analyze_uses (UCons use rest) = merge_needs (needs_for use) (analyze_uses rest)
 
 arena_required (RuntimeNeeds arena _ _ _ _ _ _ _ _ _ _ _) = arena
