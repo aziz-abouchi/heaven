@@ -261,3 +261,87 @@ Le résultat distant est un artefact non fiable jusqu'à vérification de son di
 ### Statut et critères de sortie
 
 Cette section est une décision d'architecture et une trajectoire, pas une déclaration d'implémentation. La première tranche publique doit fournir un compilateur WASI exécutable, un hôte documenté, au moins une cible de sortie réellement validée, des tests de bootstrap et un manifeste de distribution. La compilation native multi-plateforme, le linker embarqué et la compilation distante restent des capacités distinctes jusqu'à validation de leurs chaînes complètes.
+
+
+## 14. Studio : plan de contrôle, pas runtime concurrent
+
+Studio est l'environnement de développement et d'exploitation de la suite. Il orchestre les outils et présente leurs résultats ; il ne redéfinit ni le modèle de processus River, ni les contrats du compilateur, ni les politiques de sécurité.
+
+### 14.1 Responsabilités
+
+- édition, navigation syntaxique, diagnostics et refactorisations via les interfaces Heaven/LSP ;
+- inspection des couches Core, MIR, preuves, QTT, effets, capacités et provenance ;
+- lancement de builds, tests, fuzzing, benchmarks et analyses de dépendances ;
+- visualisation des processus River, arbres de supervision, sessions MPST et budgets ;
+- gestion des projets Hab, environnements, modules et profils de déploiement ;
+- présentation des résultats de vérification avec leur statut exact, leur commit et leur périmètre.
+
+Studio consomme des API et des événements versionnés. Il ne doit pas importer les structures internes mutables du compilateur ou du runtime.
+
+### 14.2 Frontière de confiance
+
+Studio est un client, pas une autorité de sécurité. Toute action privilégiée est autorisée par le composant qui possède la ressource : le compilateur pour les artefacts de compilation, River pour les processus et capacités runtime, Hab pour les politiques applicatives, et l'hôte pour les accès OS.
+
+Un indicateur vert dans l'interface ne remplace jamais le reçu vérifiable correspondant. Les diagnostics affichent au minimum :
+- identifiant stable et version du contrat ;
+- composant et version qui ont produit le résultat ;
+- commit/source digest et configuration ;
+- statut (SPECIFIED, IMPLEMENTED, TESTED, DIFFERENTIALLY_VALIDATED, KERNEL_CHECKED, PROVED ou EXPERIMENTAL) ;
+- limites, avertissements et dépendances non vérifiées.
+
+### 14.3 Exécution des tâches
+
+Les builds, tests et benchmarks sont des tâches avec identité, entrée immuable, budget, état et sortie traçable. Une annulation doit être propagée au processus propriétaire ; une tâche interrompue n'est pas marquée réussie. Les tâches longues sont exécutées hors du thread d'interface et peuvent être reprises uniquement si leur contrat d'idempotence le permet.
+
+Les commandes sont passées sous forme structurée, jamais assemblées depuis une chaîne arbitraire. Les plugins et extensions s'exécutent avec des capacités minimales et des quotas explicites.
+
+## 15. Contrats transversaux de la suite
+
+Les composants Heaven, River, Hab et Studio partagent des contrats versionnés, mais ne partagent pas nécessairement leurs implémentations internes.
+
+| Contrat | Producteur de référence | Consommateurs | Invariant |
+|---|---|---|---|
+| Identité et version | registre de modules / manifeste | tous | identité stable, version explicite, digest vérifiable |
+| Types et schémas | Heaven Core | River, Hab, Studio | encodage canonique et compatibilité contrôlée |
+| Effets et capacités | checker Heaven + politique hôte | compilateur, River, Hab | aucun effet sans autorisation explicite |
+| Ownership/QTT | checker Heaven | MIR, River, Hab | transfert ou consommation traçable |
+| Diagnostic | protocole commun | tous, Studio | code stable, provenance, gravité et contexte |
+| Budget | politique d'exécution | compiler, River, Hab, Studio | limites mesurables, dépassement explicite |
+| Provenance | chaîne de build | tous | source, options, dépendances et digest liés |
+| Observabilité | compteurs producteurs | River, Hab, Studio | distinguer mesures, estimations et absences |
+
+### 15.1 Versionnement et compatibilité
+
+Chaque contrat expose un identifiant, une version majeure/mineure et une politique de compatibilité. Les changements incompatibles sont refusés à la frontière, pas devinés. Les codecs réseau sont canoniques, bornés et résistants aux entrées malformées. Une donnée inconnue peut être ignorée uniquement si le contrat le déclare explicitement comme champ extensible sans effet sémantique ; un opcode, une capability ou une transition inconnue est rejeté.
+
+### 15.2 Budgets et sécurité par défaut
+
+Les budgets couvrent au minimum temps CPU, mémoire, taille d'entrée/sortie, profondeur, nombre d'objets, allocations, copies, tâches concurrentes et trafic réseau. Ils sont propagés avec une politique explicite : un composant enfant ne peut pas augmenter le budget de son parent sans délégation autorisée.
+
+Les erreurs de budget sont distinguées des erreurs sémantiques et des pannes d'hôte. Les opérations sensibles sont fail-closed. Les journaux n'exposent pas de secrets et les identifiants de corrélation ne servent pas de preuve d'autorisation.
+
+### 15.3 Architecture sans dépendance circulaire
+
+Les dépendances de référence sont orientées ainsi :
+
+1. Heaven Core définit les types, effets, capacités, quantités et contrats de compilation.
+2. River consomme ces contrats pour l'exécution, les processus, continuations et transports.
+3. Hab consomme Heaven et River pour les applications et services.
+4. Studio consomme les interfaces publiques de Heaven, River et Hab.
+5. Les schémas de diagnostic, budget, provenance et version sont des contrats partagés de bas niveau, sans dépendance vers les interfaces utilisateur.
+
+Aucun composant ne dépend de Studio pour fonctionner. River ne dépend pas de Hab. Heaven Core ne dépend pas du runtime applicatif. Les intégrations optionnelles sont des adaptateurs au bord du graphe, pas des dépendances circulaires.
+
+### 15.4 Critères de conformité
+
+Un composant rejoint la suite lorsqu'il fournit :
+- un manifeste de contrat versionné et des dépendances explicites ;
+- des tests positifs, négatifs et de compatibilité ;
+- des limites d'entrée, de mémoire, de temps et de concurrence ;
+- des diagnostics structurés et une provenance vérifiable ;
+- des tests de panne pour les frontières runtime/réseau ;
+- des mesures reproductibles de coût lorsque la performance est revendiquée.
+
+La suite n'est pas déclarée homogène parce que ses composants partagent un nom ou une interface graphique. Elle l'est lorsque les mêmes invariants de types, ownership, capacités, budgets, versionnement et provenance sont effectivement vérifiés de part et d'autre des frontières.
+
+**Statut de cette section :** spécification proposée. Elle ne revendique pas l'existence d'API Studio, de manifests de conformité ni d'un mécanisme de budget transversal déjà implémentés.
