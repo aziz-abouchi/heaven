@@ -270,3 +270,6 @@ Le run [53300555593](https://github.com/aziz-abouchi/heaven/actions/runs/5330055
 | Fibonacci récursif | 6,3911 ms | 3,7271 | 3,8215 | 3,6916 | 4,2931 | 6,2237 | 33,5825 | 27,9053 |
 
 Heaven est proche de C/C++ sur l'accès mémoire dans cette campagne, mais reste derrière Zig sur les trois charges et derrière C/C++ sur Fibonacci. Le run porte le candidat QBE #1208, mais n'est pas un A/B apparié base/candidat : il ne prouve pas que le patch est la cause d'un éventuel changement. Énergie et compteurs `perf` indisponibles (politique hôte `perf_event_paranoid=4`). RSS médian Heaven : 14 532/15 128/15 692 KiB, sans équivalence avec les allocations vivantes.
+
+
+Par rapport aux médianes #186, les médianes Heaven #188 sont inférieures d'environ 26,7 % (somme), 20,9 % (mémoire) et 11,8 % (Fibonacci). Même modèle EPYC 9V74, mais runner distinct : c'est un signal descriptif, pas un A/B causal ni une preuve que le patch QBE explique l'écart.
