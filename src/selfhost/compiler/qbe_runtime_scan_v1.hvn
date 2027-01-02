@@ -8,15 +8,16 @@ data QbeInstrList = QbeNil | QbeCons QbeInstr QbeInstrList
 data QbeFunction = QbeFunction QbeInstrList
 data QbeFunctionList = QbeFnsNil | QbeFnsCons QbeFunction QbeFunctionList
 data QbeProgram = QbeProgram QbeFunction QbeFunctionList
-data ProgramNeeds = ProgramNeeds Needs.RuntimeNeeds Bool
+data ProgramNeeds = ProgramNeeds Needs.RuntimeNeeds Bool Bool
 
 or_bool a b = if a then true else b
 
-merge_program_needs (ProgramNeeds left table_left) (ProgramNeeds right table_right) =
-  ProgramNeeds (Needs.merge_needs left right) (or_bool table_left table_right)
+merge_program_needs (ProgramNeeds left table_left host_left) (ProgramNeeds right table_right host_right) =
+  ProgramNeeds (Needs.merge_needs left right) (or_bool table_left table_right) (or_bool host_left host_right)
 
-no_table needs = ProgramNeeds needs false
-with_table needs = ProgramNeeds needs true
+no_table needs = ProgramNeeds needs false false
+with_table needs = ProgramNeeds needs true false
+with_host needs = ProgramNeeds needs false true
 
 classify_extern name arity =
   if name == "__peek_byte" then
@@ -53,6 +54,14 @@ scan_extern name arity =
   else if name == "__poke_int64" then
     if arity == 3 then no_table (Needs.analyze_uses Needs.UEmpty)
     else no_table (Needs.needs_for Needs.PokeI64Use)
+  else if name == "__memset" then
+    with_host (Needs.needs_for (classify_extern name arity))
+  else if name == "__strcat" then
+    with_host (Needs.needs_for (classify_extern name arity))
+  else if name == "__raw_syscall6" then
+    with_host (Needs.needs_for (classify_extern name arity))
+  else if classify_extern name arity == Needs.UnknownUse then
+    with_host (Needs.needs_for Needs.UnknownUse)
   else no_table (Needs.needs_for (classify_extern name arity))
 
 scan_instr (QbeExtern name arity) = scan_extern name arity
@@ -74,7 +83,8 @@ scan_program (QbeProgram root functions) =
   merge_program_needs (scan_function root) (scan_functions functions)
 
 program_needs (ProgramNeeds needs _) = needs
-function_table_required (ProgramNeeds _ required) = required
+function_table_required (ProgramNeeds _ required _) = required
+host_symbols_required (ProgramNeeds _ _ required) = required
 
 test "QBE scan: allocation selects arena":
   Needs.arena_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons QbeAlloc QbeNil)) QbeFnsNil))) == true
@@ -96,6 +106,12 @@ test "QBE scan: indirect calls require function table":
 
 test "QBE scan: referenced functions require function table":
   function_table_required (scan_program (QbeProgram (QbeFunction (QbeCons QbeFnRef QbeNil)) QbeFnsNil)) == true
+
+test "QBE scan: libc-backed helpers require host symbols":
+  host_symbols_required (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__strcat" 2) QbeNil)) QbeFnsNil)) == true
+
+test "QBE scan: internal byte helper has no host dependency":
+  host_symbols_required (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_byte" 2) QbeNil)) QbeFnsNil)) == false
 
 test "QBE scan: all emitted function bodies are scanned":
   Needs.str_concat_required (program_needs (scan_program (QbeProgram (QbeFunction QbeNil) (QbeFnsCons (QbeFunction (QbeCons (QbeExtern "__strcat" 2) QbeNil)) QbeFnsNil)))) == true
