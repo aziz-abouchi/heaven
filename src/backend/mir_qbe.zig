@@ -618,6 +618,8 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         try w.writeAll("    ret 0\n");
         return;
     }
+    const branch_only_uses = try collectBranchOnlyUses(f, f.allocator);
+    defer f.allocator.free(branch_only_uses);
     var tco = try f.allocator.alloc(bool, f.blocks.items.len);
     defer f.allocator.free(tco);
     @memset(tco, false);
@@ -712,15 +714,118 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             try w.writeAll("    jmp @b0\n");
             continue;
         }
+        var branch_cmp_dest: ?Reg = null;
+        if (blk.terminator == .branch) {
+            const cond = blk.terminator.branch.cond;
+            const cond_index: usize = @intCast(cond);
+            if (cond_index < branch_only_uses.len and branch_only_uses[cond_index]) {
+                for (blk.instrs.items) |inst| {
+                    switch (inst) {
+                        .cmp_lt => |c| if (c.dest == cond) { branch_cmp_dest = cond; },
+                        .cmp_eq => |c| if (c.dest == cond) { branch_cmp_dest = cond; },
+                        else => {},
+                    }
+                }
+            }
+        }
+        var branch_cond_tmp: ?Reg = null;
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => {},
-                else => try emitInstr(w, inst, &tmp, f.store),
+                else => {
+                    var emitted_direct = false;
+                    if (branch_cmp_dest) |dest| {
+                        switch (inst) {
+                            .cmp_lt => |c| if (c.dest == dest) {
+                                try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp, c.lhs, c.rhs });
+                                branch_cond_tmp = tmp;
+                                tmp += 1;
+                                emitted_direct = true;
+                            },
+                            .cmp_eq => |c| if (c.dest == dest) {
+                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp, c.lhs, c.rhs });
+                                branch_cond_tmp = tmp;
+                                tmp += 1;
+                                emitted_direct = true;
+                            },
+                            else => {},
+                        }
+                    }
+                    if (!emitted_direct) try emitInstr(w, inst, &tmp, f.store);
+                },
             }
         }
-        try emitTerm(w, blk);
+        try emitTerm(w, blk, branch_cond_tmp);
     }
 }
+
+
+/// True only when a register is consumed exactly once, as a branch condition.
+/// Scan all operand classes so the word-sized result is never substituted
+/// where the canonical MIR i64 boolean is also observable.
+fn recordQbeUse(counts: []usize, reg: Reg) void {
+    const index: usize = @intCast(reg);
+    if (index < counts.len) counts[index] += 1;
+}
+
+/// Compute branch-only boolean uses in one whole-function scan. Register IDs
+/// are dense MIR indices, so compact arrays avoid per-branch hash lookups and
+/// prevent quadratic compile-time behavior on functions with many branches.
+fn collectBranchOnlyUses(f: *const MirFunction, allocator: std.mem.Allocator) ![]bool {
+    const reg_count: usize = @intCast(f.next_value);
+    const use_counts = try allocator.alloc(usize, reg_count);
+    defer allocator.free(use_counts);
+    const branch_uses = try allocator.alloc(bool, reg_count);
+    defer allocator.free(branch_uses);
+    const branch_only = try allocator.alloc(bool, reg_count);
+    @memset(use_counts, 0);
+    @memset(branch_uses, false);
+    @memset(branch_only, false);
+    errdefer allocator.free(branch_only);
+
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .add => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .sub => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .mul => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .div => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .rem => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .band => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .bor => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .shl => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .shr => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .cmp_lt => |c| { recordQbeUse(use_counts, c.lhs); recordQbeUse(use_counts, c.rhs); },
+                .cmp_eq => |c| { recordQbeUse(use_counts, c.lhs); recordQbeUse(use_counts, c.rhs); },
+                .phi => |p| { for (p.incoming) |incoming| recordQbeUse(use_counts, incoming.value); },
+                .store => |st| recordQbeUse(use_counts, st.src),
+                .load_at => |load| recordQbeUse(use_counts, load.base),
+                .store_at => |st| { recordQbeUse(use_counts, st.base); recordQbeUse(use_counts, st.src); },
+                .call_user => |call| { for (call.args) |arg| recordQbeUse(use_counts, arg); },
+                .extern_call => |call| { for (call.args) |arg| recordQbeUse(use_counts, arg); },
+                .call_indirect => |call| {
+                    recordQbeUse(use_counts, call.callee);
+                    for (call.args) |arg| recordQbeUse(use_counts, arg);
+                },
+                else => {},
+            }
+        }
+        switch (blk.terminator) {
+            .branch => |b| {
+                recordQbeUse(use_counts, b.cond);
+                const index: usize = @intCast(b.cond);
+                if (index < branch_uses.len) branch_uses[index] = true;
+            },
+            .ret => |value| recordQbeUse(use_counts, value),
+            else => {},
+        }
+    }
+    for (branch_only, 0..) |*is_only, index| {
+        is_only.* = branch_uses[index] and use_counts[index] == 1;
+    }
+    return branch_only;
+}
+
 
 fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
     switch (inst) {
@@ -831,10 +936,16 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
     }
 }
 
-fn emitTerm(w: anytype, blk: *const BasicBlock) !void {
+fn emitTerm(w: anytype, blk: *const BasicBlock, branch_cond_tmp: ?Reg) !void {
     switch (blk.terminator) {
         .jump => |t| try w.print("    jmp @b{d}\n", .{t}),
-        .branch => |b| try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block }),
+        .branch => |b| {
+            if (branch_cond_tmp) |tmp_reg| {
+                try w.print("    jnz %t{d}, @b{d}, @b{d}\n", .{ tmp_reg, b.then_block, b.else_block });
+            } else {
+                try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block });
+            }
+        },
         .ret => |rv| try w.print("    ret %r{d}\n", .{rv}),
         .fallthrough => return error.UnresolvedFallthrough,
     }
@@ -981,4 +1092,52 @@ test "QBE keeps indexed i64 calls generic when arity is invalid" {
     try emitInstr(writer, call, &tmp, @as(?*FakeStore, &fake_store));
     try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__peek_int64(l %r2)") != null);
     try std.testing.expectEqual(@as(Reg, 20), tmp);
+}
+
+test "QBE branches directly on a single-use comparison word" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    mf.next_value = 3;
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .cmp_lt = .{ .dest = 2, .lhs = 0, .rhs = 1 },
+    });
+    mf.blocks.items[0].terminator = .{ .branch = .{ .cond = 2, .then_block = 1, .else_block = 2 } };
+    mf.blocks.items[1].terminator = .{ .ret = 0 };
+    mf.blocks.items[2].terminator = .{ .ret = 1 };
+
+    const qbe = try emitQbe(allocator, &mf);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    %t3 =w csltl %r0, %r1\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    jnz %t3, @b1, @b2\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r2 =l extsw %t3") == null);
+}
+
+test "QBE keeps canonical i64 comparison when it has another use" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    mf.next_value = 4;
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .cmp_eq = .{ .dest = 2, .lhs = 0, .rhs = 1 },
+    });
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .add = .{ .dest = 3, .lhs = 2, .rhs = 0 },
+    });
+    mf.blocks.items[0].terminator = .{ .branch = .{ .cond = 2, .then_block = 1, .else_block = 2 } };
+    mf.blocks.items[1].terminator = .{ .ret = 3 };
+    mf.blocks.items[2].terminator = .{ .ret = 3 };
+
+    const qbe = try emitQbe(allocator, &mf);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r2 =l extsw %t4") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    jnz %r2, @b1, @b2\n") != null);
 }
