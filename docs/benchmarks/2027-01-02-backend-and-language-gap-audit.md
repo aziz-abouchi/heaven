@@ -63,3 +63,10 @@ Migrate pure, deterministic logic first: MIR cost model, diagnostics, scope/symb
 - Typed MIR validator and common gate: #1154
 - Documentation and Book v2 synchronization: #1157
 - Benchmark harness and protocol: #465
+
+
+## Mesure QBE natif vs WASM Core : campagne dédiée
+
+La PR [#1183](https://github.com/aziz-abouchi/heaven/pull/1183) ajoute un manifeste distinct qui compile **le même fichier Heaven** vers QBE natif et WAT/Core, puis vérifie la même sortie sur chaque warmup et chaque échantillon de processus frais. Elle réutilise le runner statistique (101/201/501 échantillons, 3 warmups, ordre contrebalancé, bootstrap et artefacts bruts). Le premier workload est `sum_squares_3m` uniquement.
+
+Cette mesure inclut le démarrage du processus et de Wasmtime ; elle ne sépare pas encore validation, instantiation, premier appel et steady-state. Elle ne représente pas WASI Preview 1 ni Component Model. Aucun résultat n'est disponible avant la fin du run #1183, et aucun avantage WASM/QBE n'est revendiqué.
