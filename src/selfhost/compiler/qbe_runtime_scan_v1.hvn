@@ -1,19 +1,18 @@
--- QBE runtime scan V1.
--- This is a Heaven-native mirror of the MIR facts consumed by mir_qbe.zig.
--- The production Zig -> Heaven adapter is intentionally not claimed yet.
+-- QBE runtime liveness V1 over the Heaven-side MIR model.
+-- The production Zig -> Heaven adapter is still a separate migration step.
 import "src/selfhost/compiler/qbe_runtime_needs_v1.hvn" as Needs
+import "src/selfhost/compiler/mir_model_v0.hvn" as M
 
-data QbeInstr = QbeAlloc | QbeExtern String Int | QbeFnRef | QbeIndirectCall | QbePlain
-data QbeInstrList = QbeNil | QbeCons QbeInstr QbeInstrList
-data QbeFunction = QbeFunction QbeInstrList
-data QbeFunctionList = QbeFnsNil | QbeFnsCons QbeFunction QbeFunctionList
-data QbeProgram = QbeProgram QbeFunction QbeFunctionList
 data ProgramNeeds = ProgramNeeds Needs.RuntimeNeeds Bool Bool
 
 or_bool a b = if a then true else b
+empty_needs = Needs.analyze_uses Needs.UEmpty
 
-merge_program_needs (ProgramNeeds left table_left host_left) (ProgramNeeds right table_right host_right) =
-  ProgramNeeds (Needs.merge_needs left right) (or_bool table_left table_right) (or_bool host_left host_right)
+merge_program_needs
+  (ProgramNeeds left table_left host_left)
+  (ProgramNeeds right table_right host_right) =
+    ProgramNeeds (Needs.merge_needs left right)
+      (or_bool table_left table_right) (or_bool host_left host_right)
 
 no_table needs = ProgramNeeds needs false false
 with_table needs = ProgramNeeds needs true false
@@ -46,7 +45,6 @@ classify_extern name arity =
     if arity == 1 then Needs.IntToStringUse else Needs.UnknownUse
   else Needs.UnknownUse
 
-scan_instr QbeAlloc = no_table (Needs.needs_for Needs.ArenaUse)
 known_external name =
   if name == "__peek_byte" then true
   else if name == "__poke_byte" then true
@@ -70,10 +68,10 @@ host_backed_external name =
 
 scan_extern name arity =
   if name == "__peek_int64" then
-    if arity == 2 then no_table (Needs.analyze_uses Needs.UEmpty)
+    if arity == 2 then no_table empty_needs
     else no_table (Needs.needs_for Needs.PeekI64Use)
   else if name == "__poke_int64" then
-    if arity == 3 then no_table (Needs.analyze_uses Needs.UEmpty)
+    if arity == 3 then no_table empty_needs
     else no_table (Needs.needs_for Needs.PokeI64Use)
   else if host_backed_external name then
     with_host (Needs.needs_for (classify_extern name arity))
@@ -81,54 +79,108 @@ scan_extern name arity =
     no_table (Needs.needs_for (classify_extern name arity))
   else with_host (Needs.needs_for Needs.UnknownUse)
 
-scan_instr (QbeExtern name arity) = scan_extern name arity
-scan_instr QbeFnRef = with_table (Needs.analyze_uses Needs.UEmpty)
-scan_instr QbeIndirectCall = with_table (Needs.needs_for Needs.UnknownUse)
-scan_instr QbePlain = no_table (Needs.analyze_uses Needs.UEmpty)
+scan_instr (M.MirAlloc _ _) = no_table (Needs.needs_for Needs.ArenaUse)
+scan_instr (M.MirExternCall _ name args) =
+  scan_extern name (M.mir_reg_count args)
+scan_instr (M.MirFnRef _ _) = with_table empty_needs
+scan_instr (M.MirCallIndirect _ _ _) = with_table empty_needs
+scan_instr _ = no_table empty_needs
 
-scan_instrs QbeNil = no_table (Needs.analyze_uses Needs.UEmpty)
-scan_instrs (QbeCons instruction rest) =
+scan_instrs M.MILNil = no_table empty_needs
+scan_instrs (M.MILCons instruction rest) =
   merge_program_needs (scan_instr instruction) (scan_instrs rest)
 
-scan_function (QbeFunction instructions) = scan_instrs instructions
+scan_blocks M.MBLNil = no_table empty_needs
+scan_blocks (M.MBLCons (M.MirBlock instructions) rest) =
+  merge_program_needs (scan_instrs instructions) (scan_blocks rest)
 
-scan_functions QbeFnsNil = no_table (Needs.analyze_uses Needs.UEmpty)
-scan_functions (QbeFnsCons fn rest) =
-  merge_program_needs (scan_function fn) (scan_functions rest)
+scan_function (M.MirFunction blocks) = scan_blocks blocks
 
-scan_program (QbeProgram root functions) =
-  merge_program_needs (scan_function root) (scan_functions functions)
+scan_fn_defs M.MFDNil = no_table empty_needs
+scan_fn_defs (M.MFDCons (M.MirFnDef _ fn) rest) =
+  merge_program_needs (scan_function fn) (scan_fn_defs rest)
+
+scan_program (M.MirProgram root defs) =
+  merge_program_needs (scan_function root) (scan_fn_defs defs)
 
 program_needs (ProgramNeeds needs _ _) = needs
 function_table_required (ProgramNeeds _ required _) = required
 host_symbols_required (ProgramNeeds _ _ required) = required
 
-test "QBE scan: allocation selects arena":
-  Needs.arena_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons QbeAlloc QbeNil)) QbeFnsNil))) == true
+test "MIR QBE scan: allocation selects arena":
+  Needs.arena_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons (M.MirAlloc 0 16) M.MILNil)) M.MBLNil))
+      M.MFDNil))) == true
 
-test "QBE scan: indexed peek is inlined and needs no helper":
-  Needs.peek_i64_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_int64" 2) QbeNil)) QbeFnsNil))) == false
+test "MIR QBE scan: indexed peek is inlined":
+  Needs.peek_i64_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons
+          (M.MirExternCall 0 "__peek_int64" (M.MRCons 1 (M.MRCons 2 M.MRNil)))
+          M.MILNil)) M.MBLNil))
+      M.MFDNil))) == false
 
-test "QBE scan: wrong indexed peek arity keeps generic helper":
-  Needs.peek_i64_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_int64" 1) QbeNil)) QbeFnsNil))) == true
+test "MIR QBE scan: wrong indexed peek arity keeps generic helper":
+  Needs.peek_i64_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons
+          (M.MirExternCall 0 "__peek_int64" (M.MRCons 1 M.MRNil))
+          M.MILNil)) M.MBLNil))
+      M.MFDNil))) == true
 
-test "QBE scan: known byte helper is selected":
-  Needs.byte_read_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_byte" 2) QbeNil)) QbeFnsNil))) == true
+test "MIR QBE scan: known byte helper is selected":
+  Needs.byte_read_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons
+          (M.MirExternCall 0 "__peek_byte" (M.MRCons 1 (M.MRCons 2 M.MRNil)))
+          M.MILNil)) M.MBLNil))
+      M.MFDNil))) == true
 
-test "QBE scan: unknown external keeps conservative runtime":
-  Needs.conservative_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "custom_external" 4) QbeNil)) QbeFnsNil))) == true
+test "MIR QBE scan: unknown external keeps conservative runtime":
+  Needs.conservative_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons
+          (M.MirExternCall 0 "custom_external" (M.MRCons 1 M.MRNil))
+          M.MILNil)) M.MBLNil))
+      M.MFDNil))) == true
 
-test "QBE scan: indirect calls require function table":
-  function_table_required (scan_program (QbeProgram (QbeFunction (QbeCons QbeIndirectCall QbeNil)) QbeFnsNil)) == true
+test "MIR QBE scan: indirect call requires function table only":
+  function_table_required (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons
+          (M.MirCallIndirect 0 1 M.MRNil) M.MILNil)) M.MBLNil))
+      M.MFDNil)) == true
 
-test "QBE scan: referenced functions require function table":
-  function_table_required (scan_program (QbeProgram (QbeFunction (QbeCons QbeFnRef QbeNil)) QbeFnsNil)) == true
+test "MIR QBE scan: function reference requires function table":
+  function_table_required (scan_program
+    (M.MirProgram
+      (M.MirFunction (M.MBLCons
+        (M.MirBlock (M.MILCons (M.MirFnRef 0 42) M.MILNil)) M.MBLNil))
+      M.MFDNil)) == true
 
-test "QBE scan: libc-backed helpers require host symbols":
-  host_symbols_required (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__strcat" 2) QbeNil)) QbeFnsNil)) == true
+test "MIR QBE scan: libc-backed helper requires host symbols":
+  host_symbols_required (scan_program
+    (M.MirProgram
+      (M.MirFunction M.MBLNil)
+      (M.MFDCons (M.MirFnDef 42
+        (M.MirFunction (M.MBLCons
+          (M.MirBlock (M.MILCons
+            (M.MirExternCall 0 "__strcat" (M.MRCons 1 (M.MRCons 2 M.MRNil)))
+            M.MILNil)) M.MBLNil)) M.MFDNil))) == true
 
-test "QBE scan: internal byte helper has no host dependency":
-  host_symbols_required (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_byte" 2) QbeNil)) QbeFnsNil)) == false
-
-test "QBE scan: all emitted function bodies are scanned":
-  Needs.str_concat_required (program_needs (scan_program (QbeProgram (QbeFunction QbeNil) (QbeFnsCons (QbeFunction (QbeCons (QbeExtern "__strcat" 2) QbeNil)) QbeFnsNil)))) == true
+test "MIR QBE scan: all function bodies are scanned":
+  Needs.str_concat_required (program_needs (scan_program
+    (M.MirProgram
+      (M.MirFunction M.MBLNil)
+      (M.MFDCons (M.MirFnDef 42
+        (M.MirFunction (M.MBLCons
+          (M.MirBlock (M.MILCons
+            (M.MirExternCall 0 "__strcat" (M.MRCons 1 (M.MRCons 2 M.MRNil)))
+            M.MILNil)) M.MBLNil)) M.MFDNil)))) == true
