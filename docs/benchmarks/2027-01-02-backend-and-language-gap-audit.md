@@ -75,3 +75,8 @@ Cette mesure inclut le démarrage du processus et de Wasmtime ; elle ne sépare 
 ## Mise à jour après le contrôle CI de la campagne WASM
 
 La première implémentation du job QBE/WASM (#1183) a été rejetée avant mesure : le manifeste déclarait des `algorithmic_strategy` différentes pour les deux backends, alors que le runner exige une stratégie identique pour un workload contrôlé. La CI a également détecté des champs DOCGEN périmés dans le README. La correction est portée par [#1185](https://github.com/aziz-abouchi/heaven/pull/1185), recréée sur le `main` courant avec une stratégie commune et des faits README actualisés. La campagne #1185 est en cours ; aucun résultat backend ne doit être publié avant validation.
+
+
+## Mise à jour après le contrôle CI de la campagne WASM
+
+La première implémentation du job QBE/WASM (#1183) a été rejetée avant mesure : le manifeste déclarait des `algorithmic_strategy` différentes pour les deux backends, alors que le runner exige une stratégie identique pour un workload contrôlé. La CI a également détecté des champs DOCGEN périmés dans le README. La correction est portée par [#1185](https://github.com/aziz-abouchi/heaven/pull/1185), recréée sur le `main` courant avec une stratégie commune et des faits README actualisés. La campagne #1185 est en cours ; aucun résultat backend ne doit être publié avant validation.
