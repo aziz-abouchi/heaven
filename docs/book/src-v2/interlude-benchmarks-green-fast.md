@@ -273,3 +273,6 @@ Heaven est proche de C/C++ sur l'accès mémoire dans cette campagne, mais reste
 
 
 Par rapport aux médianes #186, les médianes Heaven #188 sont inférieures d'environ 26,7 % (somme), 20,9 % (mémoire) et 11,8 % (Fibonacci). Même modèle EPYC 9V74, mais runner distinct : c'est un signal descriptif, pas un A/B causal ni une preuve que le patch QBE explique l'écart.
+
+
+**Inspection du codegen #188 :** le corps Fibonacci contient deux comparaisons utilisées uniquement comme conditions de branchement. Dans la sortie MIR/QBE de la base, elles produisent `%t =w ceql ...`, puis `%r =l extsw %t`, puis `jnz %r`. Dans le candidat, l'extension et le registre i64 intermédiaire disparaissent : `%t =w ceql ...` est directement consommé par `jnz %t`. Le test négatif conserve le résultat i64 canonique dès qu'une comparaison a un autre usage. Cette différence est confirmée par les fichiers SSA et l'assembleur conservés dans l'artefact #188 ; elle prouve une réduction de code généré sur ces chemins, pas à elle seule une amélioration mesurée du temps total.
