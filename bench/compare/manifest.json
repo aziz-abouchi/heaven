@@ -393,7 +393,7 @@
     },
     {
       "id": "fib_recursive_30",
-      "description": "Naive non-tail recursive Fibonacci with identical recurrence fib(n)=n for n<2 else fib(n-1)+fib(n-2), n=30. C/Rust/Zig mark the function noinline to retain recursive calls; Heaven uses the corresponding direct recursive definition. This is the first strategy-aligned recursion workload, not a complete cross-language ranking.",
+      "description": "Naive non-tail recursive Fibonacci with identical recurrence fib(n)=n for n<2 else fib(n-1)+fib(n-2), n=30. Every language fixture uses the same n < 2 base-case condition and a direct recursive definition; C/C++/Rust/Zig retain recursion with noinline where applicable. This is an algorithmically controlled recurrence, though machine-code equivalence is not assumed.",
       "expected_stdout": "832040",
       "unit": "one naive fib(30) evaluation",
       "work_unit_name": "recursive_calls",
@@ -413,7 +413,7 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "8a5ca2613c6f37b1a632bbf2fbc9b2d63ff3db60",
+          "source_git_blob_sha1": "c163fedc8775d640bdb0e8e085a908f2a1b13a95",
           "algorithmic_strategy": "non_tail_recursive"
         },
         {
