@@ -188,6 +188,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Sécurité
 
+- [`_random_os_entropy.md`](./_random_os_entropy.md) — contrat fail-closed de l'entropie système Linux, résultat taggé et limites de validation.
+
 - [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
 
 ## Architecture convergente
