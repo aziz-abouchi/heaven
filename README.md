@@ -191,7 +191,7 @@ python3 scripts/status_gen.py --check
 - Tests Heaven : <!-- DOCGEN:tests_heaven -->1960<!-- /DOCGEN --> au total.
 - Suite de régression : <!-- DOCGEN:test_regression -->97/97<!-- /DOCGEN -->.
 - Fichiers de tests : <!-- DOCGEN:test_files_count -->163<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1863/1863<!-- /DOCGEN -->.
-- Mesure générée le : <!-- DOCGEN:date -->2027-01-01<!-- /DOCGEN -->.
+- Mesure générée le : <!-- DOCGEN:date -->2027-01-02<!-- /DOCGEN -->.
 
 Ces nombres sont des résultats d'exécution datés, pas une garantie de
 correction, de couverture exhaustive ou de soundness formelle. Une suite
