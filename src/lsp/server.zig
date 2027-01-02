@@ -71,35 +71,56 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     }
 }
 
+const MAX_LSP_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_LSP_HEADER_LINE_BYTES: usize = 256;
+const MAX_LSP_HEADER_BYTES: usize = 8 * 1024;
+
+fn headerBudgetAllowsNextByte(consumed: usize) bool {
+    return consumed < MAX_LSP_HEADER_BYTES;
+}
+
+fn stripHeaderCarriageReturn(line: []const u8) ?[]const u8 {
+    if (line.len == 0 or line[line.len - 1] != '\r') return null;
+    return line[0 .. line.len - 1];
+}
+
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
-    var content_len: usize = 0;
-    var header_buf: [256]u8 = undefined;
+    var content_len: ?usize = null;
+    var header_buf: [MAX_LSP_HEADER_LINE_BYTES]u8 = undefined;
     var hi: usize = 0;
+    var header_bytes: usize = 0;
+    var header_overflow = false;
 
     while (true) {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
+        if (!headerBudgetAllowsNextByte(header_bytes)) return null;
+        header_bytes += 1;
+
         if (byte[0] == '\n') {
-            const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
-            if (trimmed.len == 0) break;
-            if (std.mem.startsWith(u8, trimmed, "Content-Length: ")) {
-                content_len = std.fmt.parseInt(usize, trimmed["Content-Length: ".len..], 10) catch 0;
-            }
+            if (header_overflow) return null;
+            const line = stripHeaderCarriageReturn(header_buf[0..hi]) orelse return null;
+            if (line.len == 0) break;
+
+            parseHeaderLine(line, &content_len) catch return null;
+
             hi = 0;
-        } else {
-            if (hi < header_buf.len) {
+            header_overflow = false;
+        } else if (!header_overflow) {
+            if (hi == header_buf.len) {
+                header_overflow = true;
+            } else {
                 header_buf[hi] = byte[0];
                 hi += 1;
             }
         }
     }
 
-    if (content_len == 0) return null;
-
-    const buf = allocator.alloc(u8, content_len) catch return null;
+    const body_len = content_len orelse return null;
+    const buf = allocator.alloc(u8, body_len) catch return null;
     var total: usize = 0;
-    while (total < content_len) {
+    while (total < body_len) {
         const n = platform.readStdin(buf[total..]) catch {
             allocator.free(buf);
             return null;
@@ -111,6 +132,27 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
         total += n;
     }
     return buf;
+}
+
+fn parseHeaderLine(line: []const u8, content_len: *?usize) error{MalformedHeader, DuplicateContentLength, InvalidContentLength, MessageTooLarge}!void {
+    const colon = std.mem.indexOfScalar(u8, line, ':') orelse return error.MalformedHeader;
+    const name = line[0..colon];
+    if (name.len == 0) return error.MalformedHeader;
+    for (name) |ch| {
+        if (ch <= 0x20 or ch >= 0x7f or ch == ':') return error.MalformedHeader;
+    }
+    if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return;
+
+    if (content_len.* != null) return error.DuplicateContentLength;
+    const value = std.mem.trim(u8, line[colon + 1 ..], &.{ ' ', '\t' });
+    if (value.len == 0) return error.InvalidContentLength;
+    for (value) |digit| {
+        if (digit < '0' or digit > '9') return error.InvalidContentLength;
+    }
+    const parsed = std.fmt.parseInt(usize, value, 10) catch return error.InvalidContentLength;
+    if (parsed == 0) return error.InvalidContentLength;
+    if (parsed > MAX_LSP_MESSAGE_BYTES) return error.MessageTooLarge;
+    content_len.* = parsed;
 }
 
 fn writeMessage(content: []const u8) void {
@@ -192,4 +234,46 @@ fn extractChar(json: []const u8) u32 {
     var end: usize = 0;
     while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
     return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
+}
+
+test "LSP framing requires CRLF header line endings" {
+    try std.testing.expectEqualStrings("Content-Length: 1", stripHeaderCarriageReturn("Content-Length: 1\r") orelse "");
+    try std.testing.expectEqualStrings("", stripHeaderCarriageReturn("\r") orelse "not-empty");
+    try std.testing.expect(stripHeaderCarriageReturn("Content-Length: 1") == null);
+}
+
+test "LSP header budget accepts the last byte and rejects overflow" {
+    try std.testing.expect(headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES - 1));
+    try std.testing.expect(!headerBudgetAllowsNextByte(MAX_LSP_HEADER_BYTES));
+}
+
+test "LSP Content-Length accepts case-insensitive header and surrounding whitespace" {
+    var content_len: ?usize = null;
+    try parseHeaderLine("cOnTeNt-LeNgTh:\t42 ", &content_len);
+    try std.testing.expectEqual(@as(?usize, 42), content_len);
+}
+
+test "LSP Content-Length rejects duplicate declarations" {
+    var content_len: ?usize = null;
+    try parseHeaderLine("Content-Length: 1", &content_len);
+    try std.testing.expectError(error.DuplicateContentLength, parseHeaderLine("content-length: 2", &content_len));
+}
+
+test "LSP Content-Length rejects malformed, empty, zero and non-decimal values" {
+    var content_len: ?usize = null;
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine("not-a-header", &content_len));
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine(": 2", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length:", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: 0", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: -1", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: +1", &content_len));
+    try std.testing.expectError(error.MalformedHeader, parseHeaderLine("Content-Length : 1", &content_len));
+    try std.testing.expectError(error.InvalidContentLength, parseHeaderLine("Content-Length: nope", &content_len));
+}
+
+test "LSP Content-Length rejects payloads above the allocation ceiling" {
+    var content_len: ?usize = null;
+    const oversized = try std.fmt.allocPrint(std.testing.allocator, "Content-Length: {d}", .{MAX_LSP_MESSAGE_BYTES + 1});
+    defer std.testing.allocator.free(oversized);
+    try std.testing.expectError(error.MessageTooLarge, parseHeaderLine(oversized, &content_len));
 }

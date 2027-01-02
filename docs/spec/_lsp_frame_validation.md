@@ -49,3 +49,21 @@ coalesced frames, malformed bytes before the header delimiter, and header
 scan-budget boundaries. CI results for the exact
 branch head remain the acceptance gate. No formal proof or performance gain
 is claimed.
+
+## Native stdio reader hardening
+
+The Zig stdio reader applies separate limits before allocating a body:
+
+- CRLF is required for every header line and for the terminating blank line; bare LF is rejected;
+- 256 bytes maximum per header line;
+- 8 KiB maximum for the complete header section, including line endings and the terminating blank line;
+- exactly one case-insensitive Content-Length field, with an unsigned decimal value greater than zero;
+- 16 MiB maximum for the declared body.
+
+The aggregate header budget prevents an unbounded sequence of individually
+short, valid extension headers from consuming unbounded input-processing time.
+The reader rejects a frame as soon as the next byte would exceed the budget.
+These checks bound memory and input work, but do not by themselves establish a
+wall-clock read deadline or a complete streaming LSP implementation. EOF and
+framing rejection still share the current nullable return path and remain a
+known diagnostic limitation.
