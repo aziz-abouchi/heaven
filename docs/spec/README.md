@@ -77,6 +77,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Profiling et optimisation
 
+- [`_green_fast_campaign_2027-01-02.md`](./_green_fast_campaign_2027-01-02.md) — baseline native à 101 échantillons, IC bootstrap, RSS/CPU et limites d'observabilité.
+
 - [`_qbe_runtime_footprint.md`](./_qbe_runtime_footprint.md) — audit du segment statique 16 Mio et des helpers QBE systématiques ; contrat de sélection future, sans gain mesuré ni implémentation de liveness revendiquée.
 
 - [`_qbe_runtime_needs_v1.md`](./_qbe_runtime_needs_v1.md) — première analyse pure Heaven-native des besoins runtime QBE ; collecte MIR et intégration à l'émetteur encore à réaliser.
