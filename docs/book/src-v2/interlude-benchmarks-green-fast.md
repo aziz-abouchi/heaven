@@ -182,3 +182,8 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+
+### Reproductibilité du banc QBE/WASM
+
+Le premier essai du banc QBE/WASM a été arrêté avant mesure par le contrat de comparabilité du runner : les deux variantes doivent partager la même stratégie algorithmique déclarée. La PR [#1185](https://github.com/aziz-abouchi/heaven/pull/1185) corrige ce contrat sur le `main` courant. Le protocole vérifie la sortie de chaque échantillon, épingle Wasmtime par version et SHA-256, et conserve les données brutes. Il mesure le coût de processus frais, démarrage de Wasmtime inclus ; il ne constitue pas encore une mesure steady-state ou WASI.
