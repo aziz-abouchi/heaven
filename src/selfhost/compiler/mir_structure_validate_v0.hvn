@@ -46,6 +46,10 @@ term_targets (Jump destination) target = int_equal destination target
 term_targets (Branch _ yes no) target =
   if (int_equal yes target) then true else (int_equal no target)
 
+phi_has_predecessor target PNil = false
+phi_has_predecessor target (PCons _ predecessor rest) =
+  if (int_equal target predecessor) then true else (phi_has_predecessor target rest)
+
 valid_phi_inputs _ _ _ PNil = true
 valid_phi_inputs count current blocks (PCons value predecessor rest) =
   and_bool (reg_valid count value)
@@ -53,10 +57,6 @@ valid_phi_inputs count current blocks (PCons value predecessor rest) =
       (and_bool (is_predecessor predecessor current blocks)
         (and_bool (not_bool (phi_has_predecessor predecessor rest))
           (valid_phi_inputs count current blocks rest))))
-
-phi_has_predecessor target PNil = false
-phi_has_predecessor target (PCons _ predecessor rest) =
-  if (int_equal target predecessor) then true else (phi_has_predecessor target rest)
 
 define_reg count reg definitions =
   and_bool (reg_valid count reg) (not_bool (has_reg reg definitions))
