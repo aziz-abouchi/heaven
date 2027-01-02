@@ -213,3 +213,24 @@ La campagne doit traiter chaque profil comme une configuration indépendante ave
 L'ajout du profil Preview 1 exige un runner qui construit et exécute explicitement le binaire WASI avec les préopens et droits minimaux, vérifie le résultat attendu et classe distinctement unavailable, failed, timeout et wrong_output. Le profil Component Model 0.3.3 ne pourra entrer dans la campagne qu'après génération d'un composant depuis MIR, validation WIT/Component Model et exécution avec un runtime dont le support 0.3.3 est confirmé. Les benchmarks de composants doivent isoler le coût Canonical ABI et des interfaces async/future/stream ; ils ne doivent pas être comparés directement à un module Core sans préciser le travail et les frontières mesurés.
 
 **État de cette mise à jour :** documentation du protocole et de la couverture, sans implémentation de runner WASI et sans résultat de performance nouveau.
+
+
+## Smoke CI postérieur à la baseline #165 — 2027-01-02
+
+L'artefact `green-fast-smoke` du run CI 53291097300 (commit testé `14f79820852d1501651cf4dfd58ccfa906b2b1aa`, Linux 7.0.0-1020-azure x86_64, 4 CPU visibles) apporte un diagnostic récent distinct de la baseline. Protocole : 3 warmups exclus, 3 processus frais par implémentation, ordre randomisé. Ce volume reste un smoke CI, pas une campagne statistique.
+
+Médianes observées en ms :
+
+| Workload | Heaven/QBE | Comparateurs présents |
+|---|---:|---|
+| `sum_squares_3m` | 3,057 | Zig 1,444 ; C++ 1,647 ; Rust 2,039 ; C 2,193 ; Go 3,849 ; Java 29,752 ; Node 35,765 |
+| `memory_touch_1m` | 6,465 | Zig 5,308 ; C 5,815 ; C++ 6,216 ; Rust 6,284 ; Go 7,191 ; Java 41,107 ; Node 47,668 |
+| `fib_recursive_30` | 5,523 | Zig 3,127 ; C 3,263 ; C++ 3,381 ; Rust 3,618 ; Go 5,677 |
+
+Les sorties attendues sont correctes pour les échantillons conservés. Comparées aux médianes #165, ces valeurs sont plus basses pour Heaven, mais ce constat n'établit pas un gain causal : les campagnes ne sont pas un A/B apparié sur le même état et le même protocole. Ne pas remplacer la baseline #165 ni publier un speedup à partir de ce smoke.
+
+CPU et pic RSS sont collectés avec `wait4` sur l'enfant direct. Énergie package indisponible (`null`). Le RSS n'est pas l'allocation cumulée ni le pic du process tree.
+
+Le run séparé `--allocation-diagnostics` concerne le CLI Heaven pendant `compile_qbe`, pas le runtime généré : environ 11,853–12,123 allocations, 19.16–19.18 MB cumulés, 16.10 MB de pic live, zéro échec sur ces trois fixtures. Les copies sémantiques restent non instrumentées. Ces valeurs sont des diagnostics de compilation, pas un coût mémoire par exécution.
+
+Conclusion : nouveau signal de diagnostic, aucune optimisation runtime revendiquée. Le prochain travail est d'identifier le coût de la récursion terminale dans QBE, puis le chemin allocation/adressage mémoire, avec profils, IR/désassemblage et A/B apparié après modification. La campagne longue reste conditionnée à une optimisation sémantiquement validée.
