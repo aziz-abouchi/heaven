@@ -231,6 +231,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
 - [`_mir_typed_values.md`](./_mir_typed_values.md) — décision retenue pour un MIR SSA typé, inspiré de Lys mais indépendant des backends ; implémentation à réaliser.
 - [`_mir_ssa_validation_v1.md`](./_mir_ssa_validation_v1.md) — contrat proposé pour dominance SSA, usages de registres, entrées de phi et validation progressive ; V1 non implémenté.
+- [`_mir_ssa_implementation_gap.md`](./_mir_ssa_implementation_gap.md) — audit de l'implémentation Zig, écart matrice/CHK et critères mesurables du portage Heaven-native.
 
 ## Motifs et sélection de clauses
 
