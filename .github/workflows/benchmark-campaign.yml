@@ -43,6 +43,8 @@ concurrency:
 
 env:
   ZIG_VERSION: 0.15.2
+  WASMTIME_VERSION: v52.0.1
+  WASMTIME_SHA256: d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b
 
 jobs:
   native-campaign:
