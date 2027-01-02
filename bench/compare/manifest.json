@@ -515,6 +515,66 @@
             "go",
             "version"
           ]
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "source": "bench/compare/programs/fib_recursive.java",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "FibRecursive"
+          ],
+          "source_git_blob_sha1": "29f99eff77e2035ed56640c4d04c647f2ff2ea86",
+          "algorithmic_strategy": "non_tail_recursive",
+          "compile_kind": "compile",
+          "runtime": "java",
+          "runtime_engine": "HotSpot JVM",
+          "version_command": [
+            "javac",
+            "--version"
+          ],
+          "numeric_representation": "signed long (64-bit)",
+          "memory_management": "primitive stack frames; JVM runtime",
+          "implementation_strategy": "naive non-tail recursion"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (syntax check; execution on V8)",
+          "source": "bench/compare/programs/fib_recursive.js",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "source_git_blob_sha1": "052585aa3f185d1ee96a01780e132e01d4101d43",
+          "algorithmic_strategy": "non_tail_recursive",
+          "compile_kind": "syntax_check_only",
+          "runtime": "node",
+          "runtime_engine": "V8",
+          "version_command": [
+            "node",
+            "--version"
+          ],
+          "engine_version_command": [
+            "node",
+            "-p",
+            "process.versions.v8"
+          ],
+          "numeric_representation": "Number (exact for fib(30))",
+          "memory_management": "Number values and call frames managed by V8",
+          "implementation_strategy": "naive non-tail recursion"
         }
       ],
       "comparison_profile": "algorithmically_controlled",
