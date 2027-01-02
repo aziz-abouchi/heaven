@@ -26,6 +26,10 @@ has_block target BNil = false
 has_block target (BCons (Block block_id _ _) rest) =
   if (target == block_id) then true else (has_block target rest)
 
+nonnegative_block_ids BNil = true
+nonnegative_block_ids (BCons (Block block_id _ _) rest) =
+  and_bool (block_id >= 0) (nonnegative_block_ids rest)
+
 unique_blocks BNil = true
 unique_blocks (BCons (Block block_id _ _) rest) =
   and_bool (not_bool (has_block block_id rest)) (unique_blocks rest)
@@ -104,8 +108,9 @@ case_block_check (CheckOk definitions) count all rest term =
 mir_structure_valid (MirFn register_count entry blocks) =
   and_bool (register_count >= 0)
     (and_bool (has_block entry blocks)
-      (and_bool (unique_blocks blocks)
-        (valid_blocks register_count blocks blocks)))
+      (and_bool (nonnegative_block_ids blocks)
+        (and_bool (unique_blocks blocks)
+          (valid_blocks register_count blocks blocks))))
 
 -- Limite d'admission avant les parcours recursifs.
 block_count_within _ BNil = true
