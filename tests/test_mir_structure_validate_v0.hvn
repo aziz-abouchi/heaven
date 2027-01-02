@@ -26,19 +26,19 @@ test "MIR structure: phi must be first":
 test "MIR structure: valid phi predecessor":
   V.mir_structure_valid (V.MirFn 2 0
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
-      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 0 V.PNil)) V.INil) (V.Return 1)) V.BNil)) == true
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 0 V.PNil)) V.INil) (V.Return 1)) V.BNil))
 
 test "MIR structure: non predecessor phi rejected":
-  V.mir_structure_valid (V.MirFn 2 0
+  not_bool (V.mir_structure_valid (V.MirFn 2 0
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
-      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 7 V.PNil)) V.INil) (V.Return 1)) V.BNil)) == false
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 7 V.PNil)) V.INil) (V.Return 1)) V.BNil)))
 
 test "MIR structure: duplicate phi predecessor rejected":
-  V.mir_structure_valid (V.MirFn 2 0
+  not_bool (V.mir_structure_valid (V.MirFn 2 0
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
       (V.BCons (V.Block 1
         (V.ICons (V.Phi 1 (V.PCons 0 0 (V.PCons 0 0 V.PNil))) V.INil)
-        (V.Return 1)) V.BNil)) == false
+        (V.Return 1)) V.BNil)))
 
 test "MIR structure: branch targets accepted":
   V.mir_structure_valid (V.MirFn 1 0
