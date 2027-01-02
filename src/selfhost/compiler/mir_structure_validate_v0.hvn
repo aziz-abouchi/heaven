@@ -1,0 +1,174 @@
+-- MIR structure V0 : validateur Heaven-native d'un sous-ensemble typé.
+-- Ce module est autonome et n'est pas encore connecté à MirFunction.
+-- Il vérifie registres, définitions uniques, placement des phi et arêtes CFG.
+-- Il ne vérifie pas la dominance ni la disponibilité SSA des valeurs.
+
+data RegList = RNil | RCons Int RegList
+data PhiInputs = PNil | PCons Int Int PhiInputs
+data Instr = Const Int | Binary Int Int Int | Phi Int PhiInputs | Store Int
+data InstrList = INil | ICons Instr InstrList
+data Terminator = Return Int | Jump Int | Branch Int Int Int
+data Block = Block Int InstrList Terminator
+data BlockList = BNil | BCons Block BlockList
+data MirFn = MirFn Int Int BlockList
+data Check = CheckOk RegList | CheckBad
+
+not_bool value = if value then false else true
+and_bool left right = if left then right else false
+
+has_reg target RNil = false
+has_reg target (RCons value rest) =
+  if (target == value) then true else (has_reg target rest)
+
+reg_valid count reg = and_bool (reg >= 0) (reg < count)
+
+has_block target BNil = false
+has_block target (BCons (Block block_id _ _) rest) =
+  if (target == block_id) then true else (has_block target rest)
+
+nonnegative_block_ids BNil = true
+nonnegative_block_ids (BCons (Block block_id _ _) rest) =
+  and_bool (block_id >= 0) (nonnegative_block_ids rest)
+
+unique_blocks BNil = true
+unique_blocks (BCons (Block block_id _ _) rest) =
+  and_bool (not_bool (has_block block_id rest)) (unique_blocks rest)
+
+is_predecessor source target BNil = false
+is_predecessor source target (BCons (Block block_id _ term) rest) =
+  if (block_id == source)
+    then (term_targets term target)
+    else (is_predecessor source target rest)
+
+term_targets (Return _) target = false
+term_targets (Jump destination) target = destination == target
+term_targets (Branch _ yes no) target =
+  if (yes == target) then true else (no == target)
+
+valid_phi_inputs _ _ _ PNil = true
+valid_phi_inputs count current blocks (PCons value predecessor rest) =
+  and_bool (reg_valid count value)
+    (and_bool (has_block predecessor blocks)
+      (and_bool (is_predecessor predecessor current blocks)
+        (and_bool (not_bool (phi_has_predecessor predecessor rest))
+          (valid_phi_inputs count current blocks rest))))
+
+phi_has_predecessor target PNil = false
+phi_has_predecessor target (PCons _ predecessor rest) =
+  if (target == predecessor) then true else (phi_has_predecessor target rest)
+
+define_reg count reg definitions =
+  and_bool (reg_valid count reg) (not_bool (has_reg reg definitions))
+
+check_instrs _ _ _ INil definitions _ = CheckOk definitions
+check_instrs count current blocks (ICons instruction rest) definitions saw_non_phi =
+  check_instruction count current blocks instruction definitions saw_non_phi rest
+
+check_instruction count current blocks (Const dest) definitions saw rest =
+  if (define_reg count dest definitions)
+    then (check_instrs count current blocks rest (RCons dest definitions) true)
+    else CheckBad
+
+check_instruction count current blocks (Binary dest lhs rhs) definitions saw rest =
+  if (and_bool (reg_valid count lhs)
+      (and_bool (reg_valid count rhs) (define_reg count dest definitions)))
+    then (check_instrs count current blocks rest (RCons dest definitions) true)
+    else CheckBad
+
+check_instruction count current blocks (Store source) definitions saw rest =
+  if (reg_valid count source)
+    then (check_instrs count current blocks rest definitions true)
+    else CheckBad
+
+check_instruction count current blocks (Phi dest incoming) definitions saw rest =
+  if (and_bool (not_bool saw)
+      (and_bool (define_reg count dest definitions)
+        (valid_phi_inputs count current blocks incoming)))
+    then (check_instrs count current blocks rest (RCons dest definitions) false)
+    else CheckBad
+
+valid_terminator count blocks (Return value) = reg_valid count value
+valid_terminator count blocks (Jump target) = has_block target blocks
+valid_terminator count blocks (Branch condition yes no) =
+  and_bool (reg_valid count condition)
+    (and_bool (has_block yes blocks) (has_block no blocks))
+
+valid_blocks count all blocks = valid_blocks_from count all blocks RNil
+
+valid_blocks_from _ _ BNil _ = true
+valid_blocks_from count all (BCons (Block block_id instructions term) rest) definitions =
+  case_block_check (check_instrs count block_id all instructions definitions false)
+    count all rest term
+
+case_block_check CheckBad _ _ _ _ = false
+case_block_check (CheckOk definitions) count all rest term =
+  and_bool (valid_terminator count all term)
+    (valid_blocks_from count all rest definitions)
+
+mir_structure_valid (MirFn register_count entry blocks) =
+  and_bool (register_count >= 0)
+    (and_bool (has_block entry blocks)
+      (and_bool (nonnegative_block_ids blocks)
+        (and_bool (unique_blocks blocks)
+          (valid_blocks register_count blocks blocks))))
+
+-- Limite d'admission avant les parcours recursifs.
+block_count_within _ BNil = true
+block_count_within limit (BCons _ rest) =
+  if (limit <= 0) then false else (block_count_within (limit - 1) rest)
+
+mir_structure_valid_bounded max_blocks fn =
+  if (block_count_within max_blocks (mir_blocks fn))
+    then (mir_structure_valid fn)
+    else false
+
+mir_blocks (MirFn _ _ blocks) = blocks
+
+test "MIR structure V0: one return": 
+  mir_structure_valid (MirFn 1 0 (BCons (Block 0 INil (Return 0)) BNil)) == true
+
+test "MIR structure V0: valid binary operands":
+  mir_structure_valid (MirFn 3 0
+    (BCons (Block 0
+      (ICons (Const 0) (ICons (Const 1) (ICons (Binary 2 0 1) INil)))
+      (Return 2)) BNil)) == true
+
+test "MIR structure V0: out of range definition":
+  mir_structure_valid (MirFn 1 0
+    (BCons (Block 0 (ICons (Const 1) INil) (Return 0)) BNil)) == false
+
+test "MIR structure V0: duplicate definition":
+  mir_structure_valid (MirFn 1 0
+    (BCons (Block 0 (ICons (Const 0) (ICons (Const 0) INil)) (Return 0)) BNil)) == false
+
+test "MIR structure V0: invalid binary operand":
+  mir_structure_valid (MirFn 2 0
+    (BCons (Block 0 (ICons (Binary 1 0 2) INil) (Return 1)) BNil)) == false
+
+test "MIR structure V0: duplicate definition across blocks":
+  mir_structure_valid (MirFn 1 0
+    (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
+      (BCons (Block 1 (ICons (Const 0) INil) (Return 0)) BNil))) == false
+
+test "MIR structure V0: missing jump target":
+  mir_structure_valid (MirFn 1 0
+    (BCons (Block 0 INil (Jump 7)) BNil)) == false
+
+test "MIR structure V0: phi after ordinary instruction":
+  mir_structure_valid (MirFn 2 0
+    (BCons (Block 0
+      (ICons (Const 0) (ICons (Phi 1 PNil) INil)) (Return 1)) BNil)) == false
+
+test "MIR structure V0: phi predecessor accepted":
+  mir_structure_valid (MirFn 2 0
+    (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
+      (BCons (Block 1 (ICons (Phi 1 (PCons 0 0 PNil)) INil) (Return 1)) BNil)) == true
+
+test "MIR structure V0: phi non predecessor rejected":
+  mir_structure_valid (MirFn 2 0
+    (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
+      (BCons (Block 1 (ICons (Phi 1 (PCons 0 9 PNil)) INil) (Return 1)) BNil)) == false
+
+test "MIR structure V0: bounded admission":
+  mir_structure_valid_bounded 1 (MirFn 1 0
+    (BCons (Block 0 INil (Return 0)) BNil)) == true
