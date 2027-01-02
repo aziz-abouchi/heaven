@@ -1,0 +1,92 @@
+-- QBE runtime scan V1.
+-- This is a Heaven-native mirror of the MIR facts consumed by mir_qbe.zig.
+-- The production Zig -> Heaven adapter is intentionally not claimed yet.
+import "src/selfhost/compiler/qbe_runtime_needs_v1.hvn" as Needs
+
+data QbeInstr = QbeAlloc | QbeExtern String Int | QbeFnRef | QbeIndirectCall | QbePlain
+data QbeInstrList = QbeNil | QbeCons QbeInstr QbeInstrList
+data QbeFunction = QbeFunction QbeInstrList
+data QbeFunctionList = QbeFnsNil | QbeFnsCons QbeFunction QbeFunctionList
+data QbeProgram = QbeProgram QbeFunction QbeFunctionList
+data ProgramNeeds = ProgramNeeds Needs.RuntimeNeeds Bool
+
+or_bool a b = if a then true else b
+
+merge_program_needs (ProgramNeeds left table_left) (ProgramNeeds right table_right) =
+  ProgramNeeds (Needs.merge_needs left right) (or_bool table_left table_right)
+
+no_table needs = ProgramNeeds needs false
+with_table needs = ProgramNeeds needs true
+
+classify_extern name arity =
+  if name == "__peek_byte" then
+    if arity == 2 then Needs.ByteReadUse else Needs.UnknownUse
+  else if name == "__poke_byte" then
+    if arity == 3 then Needs.ByteWriteUse else Needs.UnknownUse
+  else if name == "__memset" then
+    if arity == 3 then Needs.MemsetUse else Needs.UnknownUse
+  else if name == "__peek_int64" then
+    if arity == 2 then Needs.UnknownUse else Needs.PeekI64Use
+  else if name == "__poke_int64" then
+    if arity == 3 then Needs.UnknownUse else Needs.PokeI64Use
+  else if name == "__streq" then
+    if arity == 2 then Needs.StringEqUse else Needs.UnknownUse
+  else if name == "__raw_alloc" then
+    if arity == 1 then Needs.RawAllocUse else Needs.UnknownUse
+  else if name == "__raw_free" then
+    if arity == 2 then Needs.RawFreeUse else Needs.UnknownUse
+  else if name == "__raw_syscall6" then
+    if arity == 7 then Needs.RawSyscallUse else Needs.UnknownUse
+  else if name == "__str_of_bytes" then
+    if arity == 2 then Needs.StrOfBytesUse else Needs.UnknownUse
+  else if name == "__strcat" then
+    if arity == 2 then Needs.StrConcatUse else Needs.UnknownUse
+  else if name == "__int_to_string" then
+    if arity == 1 then Needs.IntToStringUse else Needs.UnknownUse
+  else Needs.UnknownUse
+
+scan_instr QbeAlloc = no_table (Needs.needs_for Needs.ArenaUse)
+scan_instr (QbeExtern name arity) = no_table (Needs.needs_for (classify_extern name arity))
+scan_instr QbeFnRef = with_table (Needs.needs_for Needs.ArenaUse)
+scan_instr QbeIndirectCall = with_table (Needs.needs_for Needs.UnknownUse)
+scan_instr QbePlain = no_table (Needs.analyze_uses Needs.UEmpty)
+
+scan_instrs QbeNil = no_table (Needs.analyze_uses Needs.UEmpty)
+scan_instrs (QbeCons instruction rest) =
+  merge_program_needs (scan_instr instruction) (scan_instrs rest)
+
+scan_function (QbeFunction instructions) = scan_instrs instructions
+
+scan_functions QbeFnsNil = no_table (Needs.analyze_uses Needs.UEmpty)
+scan_functions (QbeFnsCons fn rest) =
+  merge_program_needs (scan_function fn) (scan_functions rest)
+
+scan_program (QbeProgram root functions) =
+  merge_program_needs (scan_function root) (scan_functions functions)
+
+program_needs (ProgramNeeds needs _) = needs
+function_table_required (ProgramNeeds _ required) = required
+
+test "QBE scan: allocation selects arena":
+  Needs.arena_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons QbeAlloc QbeNil)) QbeFnsNil))) == true
+
+test "QBE scan: indexed peek is inlined and needs no helper":
+  Needs.peek_i64_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_int64" 2) QbeNil)) QbeFnsNil))) == false
+
+test "QBE scan: wrong indexed peek arity keeps generic helper":
+  Needs.peek_i64_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_int64" 1) QbeNil)) QbeFnsNil))) == true
+
+test "QBE scan: known byte helper is selected":
+  Needs.byte_read_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "__peek_byte" 2) QbeNil)) QbeFnsNil))) == true
+
+test "QBE scan: unknown external keeps conservative runtime":
+  Needs.conservative_required (program_needs (scan_program (QbeProgram (QbeFunction (QbeCons (QbeExtern "custom_external" 4) QbeNil)) QbeFnsNil))) == true
+
+test "QBE scan: indirect calls require function table":
+  function_table_required (scan_program (QbeProgram (QbeFunction (QbeCons QbeIndirectCall QbeNil)) QbeFnsNil)) == true
+
+test "QBE scan: referenced functions require function table":
+  function_table_required (scan_program (QbeProgram (QbeFunction (QbeCons QbeFnRef QbeNil)) QbeFnsNil)) == true
+
+test "QBE scan: all emitted function bodies are scanned":
+  Needs.str_concat_required (program_needs (scan_program (QbeProgram (QbeFunction QbeNil) (QbeFnsCons (QbeFunction (QbeCons (QbeExtern "__strcat" 2) QbeNil)) QbeFnsNil)))) == true
