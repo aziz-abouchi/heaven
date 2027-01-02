@@ -53,9 +53,12 @@ valid_phi_inputs count current blocks (PCons value predecessor rest) =
         (and_bool (not_bool (phi_has_predecessor predecessor rest))
           (valid_phi_inputs count current blocks rest))))
 
+int_equal left right =
+  and_bool (not_bool (left < right)) (not_bool (left > right))
+
 phi_has_predecessor target PNil = false
 phi_has_predecessor target (PCons _ predecessor rest) =
-  if (target == predecessor) then true else (phi_has_predecessor target rest)
+  if (int_equal target predecessor) then true else (phi_has_predecessor target rest)
 
 define_reg count reg definitions =
   and_bool (reg_valid count reg) (not_bool (has_reg reg definitions))
