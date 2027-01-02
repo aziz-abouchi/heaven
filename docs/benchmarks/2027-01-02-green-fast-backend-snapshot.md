@@ -125,3 +125,20 @@ La campagne #183 (run [53294520406](https://github.com/aziz-abouchi/heaven/actio
 Java et Node ont été exécutés sur les deux premiers workloads : Java 27,4866/33,6569 ms et Node 40,8954/49,5159 ms (somme/mémoire). RSS médian Heaven : 14 500/15 092/15 592 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations.
 
 **Interprétation stricte :** la campagne valide l'exécution du candidat et ses sorties, mais ne mesure pas le gain causal de la transformation. Le runner #183 n'est pas comparé à la base sur le même runner dans une séquence A/B appariée ; les chiffres #182/#183 ne doivent pas être soustraits pour conclure à une progression, car les hôtes diffèrent. Heaven reste derrière Zig sur somme et Fibonacci ; l'accès mémoire est quasiment à égalité avec Zig (écart médian d'environ 0,26 %), mais ce constat n'isole pas l'effet de l'optimisation QBE. Énergie package indisponible sur les échantillons ; aucune conclusion énergétique. Le vrai prochain test est un protocole base/candidat intercalé sur un runner identique.
+
+
+## Campagne native #185 — 2 janvier 2027 (candidat QBE #1198)
+
+La campagne [#185](https://github.com/aziz-abouchi/heaven/actions/runs/53297224784), artefact `heaven-green-fast-185-1` (1 833 950 octets), a terminé avec succès. Elle comprend 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Hôte : AMD EPYC 7763, Linux Azure, 4 vCPU. Le commit mesuré par le merge-ref CI est `cd53e4b6dee4d6fffefaeca648c4109b2d868638`.
+
+| Workload (médiane, ms) | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,3451 | 1,7987 | 3,4896 | 2,0902 | 2,4265 | 4,7712 | 40,8706 | 52,4875 |
+| memory_touch_1m | 6,7525 | 6,6479 | 6,9072 | 6,9387 | 7,1269 | 8,8362 | 48,9100 | 71,0048 |
+| fib_recursive_30 | 8,1724 | 4,3125 | 4,2579 | 4,2507 | 4,8855 | 7,5412 | — | — |
+
+Le RSS médian Heaven est de 14 528 / 15 120 / 15 616 KiB, dans l'ordre des workloads. Il s'agit du pic RSS du processus enfant direct, non des allocations attribuées. Les mesures d'énergie par échantillon sont nulles/indisponibles. Les compteurs d'allocations du CLI n'étaient pas activés ; les copies sémantiques ne sont pas instrumentées.
+
+**Interprétation :** sur cette machine et ces fixtures, Heaven est proche de Zig sur l'accès mémoire (6,7525 contre 6,6479 ms), mais reste derrière sur la somme et Fibonacci. C, C++ et Zig sont plus rapides sur Fibonacci. Cette campagne compare les langages dans des rounds contrebalancés ; elle ne compare pas la base et le candidat QBE #1198 entre eux. Elle ne démontre donc aucun gain causal de cette optimisation. Les valeurs #183 et #185 ne doivent pas être soustraites : les runners et environnements diffèrent.
+
+Pour le détail reproductible, consulter le JSON/CSV bruts de l'artefact #185 : les médianes, intervalles bootstrap, échantillons, commandes, versions et hashes y sont conservés.
