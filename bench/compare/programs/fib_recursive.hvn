@@ -1,6 +1,4 @@
 -- Matched recursive Fibonacci workload for cross-language comparison.
--- The same naive recurrence is used by C, Rust and Zig fixtures.
-fib 0 = 0
-fib 1 = 1
-fib n = fib (n - 1) + fib (n - 2)
+-- Use the same n < 2 base-case condition as C, C++, Rust, Zig and Go.
+fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 fib 30
