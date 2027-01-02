@@ -88,6 +88,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Outils de validation
 
+- [`_mir_structure_validator_v0.md`](./_mir_structure_validator_v0.md) — prototype Heaven-native de validation structurelle MIR, périmètre, limites SSA et trajectoire de portage.
+
+
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)
