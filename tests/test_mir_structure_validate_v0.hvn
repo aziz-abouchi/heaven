@@ -33,6 +33,28 @@ test "MIR structure: non predecessor phi rejected":
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
       (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 7 V.PNil)) V.INil) (V.Return 1)) V.BNil)) == false
 
+test "MIR structure: duplicate phi predecessor rejected":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (ICons (Const 0) INil) (Jump 1))
+      (V.BCons (V.Block 1
+        (V.ICons (V.Phi 1 (V.PCons 0 0 (V.PCons 0 0 V.PNil))) V.INil)
+        (V.Return 1)) V.BNil)) == false
+
+test "MIR structure: branch targets accepted":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Branch 0 1 2))
+      (V.BCons (V.Block 1 V.INil (V.Return 0))
+        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil)))) == true
+
 test "MIR structure: bounded capacity":
   V.mir_structure_valid_bounded 1
     (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == true
+
+test "MIR structure: zero bound rejects nonempty graph":
+  V.mir_structure_valid_bounded 0
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: bound rejects excess blocks":
+  V.mir_structure_valid_bounded 1
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Jump 1))
+      (V.BCons (V.Block 1 V.INil (V.Return 0)) V.BNil))) == false
