@@ -1,0 +1,18 @@
+import "core/preprocess_power.hvn" as Power
+
+test "power preprocessing converts a simple exponent":
+  (Power.pp_preprocess "x^2") == "(^ x 2)"
+test "power preprocessing preserves additive suffix":
+  (Power.pp_preprocess "x^2 + 1") == "(^ x 2) + 1"
+test "power preprocessing converts exponent inside outer parentheses":
+  (Power.pp_preprocess "(x^2)") == "((^ x 2))"
+test "power preprocessing keeps already prefix expression":
+  (Power.pp_preprocess "(^ x 2)") == "(^ x 2)"
+test "power preprocessing handles parenthesized base":
+  (Power.pp_preprocess "(x + 1)^2") == "(^ (x + 1) 2)"
+test "power preprocessing handles parenthesized exponent":
+  (Power.pp_preprocess "x^(2 + 1)") == "(^ x (2 + 1))"
+test "power preprocessing converts independent powers":
+  (Power.pp_preprocess "x^2 + y^3") == "(^ x 2) + (^ y 3)"
+test "power preprocessing leaves expression without exponent unchanged":
+  (Power.pp_preprocess "x + 1") == "x + 1"

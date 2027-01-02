@@ -1,0 +1,122 @@
+-- Heaven port of the pure syntax-normalization helper in src/core/math.zig.
+-- This is a staged port: ASCII operator scanning only, matching the current
+-- Zig helper's behavior and limitations. It does not parse quoted strings.
+
+pp_char s i = (string_char_at s i)
+pp_len s = (string_length s)
+pp_sub s start finish = (string_substring s start (- finish start))
+pp_cat3 a b c = (string_concat a (string_concat b c))
+pp_cat5 a b c d e =
+  (string_concat a (string_concat b (string_concat c (string_concat d e))))
+
+pp_ltrim s i =
+  if (>= i (pp_len s)) then i
+  else if (or (= (pp_char s i) 32) (= (pp_char s i) 9))
+    (pp_ltrim s (+ i 1))
+    i
+
+pp_rtrim s i =
+  if (< i 0) then 0
+  else if (or (= (pp_char s i) 32) (= (pp_char s i) 9))
+    (pp_rtrim s (- i 1))
+    (+ i 1)
+
+pp_outer_balanced s i depth =
+  if (>= i (- (pp_len s) 1)) then (= depth 0)
+  else if (= (pp_char s i) 40)
+    (pp_outer_balanced s (+ i 1) (+ depth 1))
+  else if (= (pp_char s i) 41)
+    (if (= depth 0) false
+      (pp_outer_balanced s (+ i 1) (- depth 1)))
+  else (pp_outer_balanced s (+ i 1) depth)
+
+pp_lhs_open s i depth =
+  if (< i 0) then 0
+  else if (= (pp_char s i) 41)
+    (pp_lhs_open s (- i 1) (+ depth 1))
+  else if (= (pp_char s i) 40)
+    (if (= depth 1) i (pp_lhs_open s (- i 1) (- depth 1)))
+  else (pp_lhs_open s (- i 1) depth)
+
+pp_lhs_atom_start s i =
+  if (< i 0) then 0
+  else if (or (= (pp_char s i) 32)
+      (or (= (pp_char s i) 40) (= (pp_char s i) 41)))
+    (+ i 1)
+  else (pp_lhs_atom_start s (- i 1))
+
+pp_lhs_start s lhs_end =
+  if (<= lhs_end 0) then 0
+  else if (= (pp_char s (- lhs_end 1)) 41)
+    (pp_lhs_open s (- lhs_end 1) 0)
+  else (pp_lhs_atom_start s (- lhs_end 1))
+
+pp_rhs_close s i depth =
+  if (>= i (pp_len s)) then (pp_len s)
+  else if (= (pp_char s i) 40)
+    (pp_rhs_close s (+ i 1) (+ depth 1))
+  else if (= (pp_char s i) 41)
+    (if (= depth 1) (+ i 1)
+      (pp_rhs_close s (+ i 1) (- depth 1)))
+  else (pp_rhs_close s (+ i 1) depth)
+
+pp_rhs_atom_end s i =
+  if (>= i (pp_len s)) then i
+  else if (or (= (pp_char s i) 32)
+      (or (= (pp_char s i) 43)
+        (or (= (pp_char s i) 45)
+          (or (= (pp_char s i) 42)
+            (or (= (pp_char s i) 47) (= (pp_char s i) 41))))))
+    i
+  else (pp_rhs_atom_end s (+ i 1))
+
+pp_skip_spaces s i =
+  if (and (< i (pp_len s)) (= (pp_char s i) 32))
+    (pp_skip_spaces s (+ i 1))
+    i
+
+pp_scan s i depth =
+  if (>= i (pp_len s)) then s
+  else if (= (pp_char s i) 40)
+    (pp_scan s (+ i 1) (+ depth 1))
+  else if (= (pp_char s i) 41)
+    (pp_scan s (+ i 1) (if (> depth 0) (- depth 1) 0))
+  else if (and (= (pp_char s i) 94) (= depth 0))
+    (pp_rewrite s i)
+  else (pp_scan s (+ i 1) depth)
+
+pp_rewrite s caret =
+  (let lhs_end (pp_lhs_end s caret) in
+    (let lhs_start (pp_lhs_start s lhs_end) in
+      (let rhs_start (pp_skip_spaces s (+ caret 1)) in
+        (let rhs_end
+          (if (and (< rhs_start (pp_len s)) (= (pp_char s rhs_start) 40))
+            (pp_rhs_close s rhs_start 0)
+            (pp_rhs_atom_end s rhs_start)) in
+          (if (and (> lhs_end lhs_start) (> rhs_end rhs_start))
+            (let rewritten
+              (pp_cat3 (pp_sub s 0 lhs_start)
+                (pp_cat5 "(^ " (pp_sub s lhs_start lhs_end) " "
+                  (pp_sub s rhs_start rhs_end) ")")
+                (pp_sub s rhs_end (pp_len s))) in
+              (pp_preprocess rewritten))
+            s)))))
+
+pp_lhs_end s caret =
+  if (and (> caret 0) (= (pp_char s (- caret 1)) 32))
+    (pp_lhs_end s (- caret 1))
+    caret
+
+pp_preprocess input =
+  (let trimmed_start (pp_ltrim input 0) in
+    (let trimmed_end (pp_rtrim input (- (pp_len input) 1)) in
+      (let trimmed (pp_sub input trimmed_start trimmed_end) in
+        (if (and (> (pp_len trimmed) 2)
+            (and (= (pp_char trimmed 0) 40)
+              (= (pp_char trimmed (- (pp_len trimmed) 1)) 41)))
+          (if (pp_outer_balanced trimmed 1 0)
+            (pp_cat3 "("
+              (pp_preprocess (pp_sub trimmed 1 (- (pp_len trimmed) 1)))
+              ")")
+            (pp_scan input 0 0))
+          (pp_scan input 0 0)))))
