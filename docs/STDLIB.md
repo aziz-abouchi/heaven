@@ -357,9 +357,8 @@ Magic `mpst_trace(pid)`. 10+3 tests (`tests/test_mpst.hvn`,
 
 ## `lib/random.hvn`
 
-LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`).
-`rand_os_linux` : entropie OS via `raw_syscall 318` (Linux only).
-8/8 tests.
+LCG deterministe portable (`lcg_next`, `rand_range`, `rand_bool`), non cryptographique.
+`rand_os_linux` (Linux x86_64) retourne `OsRandomOk(value)` uniquement si `getrandom(2)` a rempli exactement les 8 octets demandés, sinon `OsRandomError(raw_result)`. Aucun buffer partiel n'est lu et aucun fallback PRNG n'est effectué. L'appelant doit propager l'erreur. Ce n'est pas une API cryptographique portable.
 
 ## `lib/syscall/linux_x86_64.hvn`
 
