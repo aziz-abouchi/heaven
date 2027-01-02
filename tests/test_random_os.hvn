@@ -7,3 +7,15 @@ is_ok (R.OsRandomError _) = false
 
 test "os_random_returns_complete_tagged_result":
   is_ok (R.rand_os_linux 0) == true
+
+test "os_random_accepts_exact_eight_byte_result":
+  R.os_random_complete 8 8 == true
+
+test "os_random_rejects_partial_result":
+  R.os_random_complete 8 7 == false
+
+test "os_random_rejects_zero_result":
+  R.os_random_complete 8 0 == false
+
+test "os_random_rejects_negative_syscall_error":
+  R.os_random_complete 8 (0 - 5) == false
