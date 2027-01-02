@@ -195,3 +195,8 @@ La campagne #174 a terminé avec 101 échantillons par implémentation, 3 warmup
 
 
 Une optimisation QBE candidate issue de l'inspection de #174 est portée par [#1187](https://github.com/aziz-abouchi/heaven/pull/1187) : supprimer l'extension d'un booléen de comparaison uniquement lorsqu'une analyse globale prouve qu'il ne sert qu'à une branche. Tous les autres usages conservent le chemin i64. Aucun gain n'est revendiqué avant CI et benchmark A/B apparié.
+
+
+### QBE natif et WASM : première mesure #176
+
+Sur `sum_squares_3m`, la campagne #176 mesure 4,175 ms pour QBE natif contre 14,199 ms pour WASM/Wasmtime, soit un ratio apparié d'environ 3,43×. Le RSS médian direct-child est de 14 280 KiB contre 26 548 KiB. Ce protocole mesure des processus frais et inclut le démarrage de Wasmtime ; il ne sépare pas les phases de compilation, validation, instanciation et exécution steady-state. C'est un résultat sur un seul workload, pas une conclusion générale sur WASM. Aucune mesure énergétique fiable n'est disponible.
