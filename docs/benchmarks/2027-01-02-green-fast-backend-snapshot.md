@@ -179,3 +179,6 @@ RSS médian Heaven : 14 532/15 128/15 692 KiB. Énergie : aucun échantillon exp
 
 
 Comparaison descriptive avec #186 (même modèle CPU déclaré, EPYC 9V74, mais runner/exécution distincts) : les médianes Heaven observées en #188 sont inférieures d'environ 26,7 % sur somme, 20,9 % sur mémoire et 11,8 % sur Fibonacci. Ce signal justifie une investigation, mais ne constitue pas un résultat A/B : charge hôte, fréquence, état thermique, cache et révision diffèrent. Ne pas attribuer ces écarts à la seule transformation QBE.
+
+
+**Inspection du codegen #188 :** le corps Fibonacci contient deux comparaisons utilisées uniquement comme conditions de branchement. Dans la sortie MIR/QBE de la base, elles produisent `%t =w ceql ...`, puis `%r =l extsw %t`, puis `jnz %r`. Dans le candidat, l'extension et le registre i64 intermédiaire disparaissent : `%t =w ceql ...` est directement consommé par `jnz %t`. Le test négatif conserve le résultat i64 canonique dès qu'une comparaison a un autre usage. Cette différence est confirmée par les fichiers SSA et l'assembleur conservés dans l'artefact #188 ; elle prouve une réduction de code généré sur ces chemins, pas à elle seule une amélioration mesurée du temps total.
