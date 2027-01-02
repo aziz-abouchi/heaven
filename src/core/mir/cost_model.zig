@@ -171,4 +171,25 @@ test "stats reject counter overflow atomically" {
     try std.testing.expectError(error.Overflow, cs.onCall(&key, 2));
     try std.testing.expectEqual(@as(u64, 1), stats.calls);
     try std.testing.expectEqual(@as(usize, 1), cs.max_depth);
+
+    // Phi and terminator costs must reject overflow without partial writes.
+    stats.t = std.math.maxInt(u64);
+    cs.total_t = std.math.maxInt(u64);
+    try std.testing.expectError(error.Overflow, cs.onPhis(&key, 1));
+    try std.testing.expectEqual(std.math.maxInt(u64), stats.t);
+    try std.testing.expectEqual(std.math.maxInt(u64), cs.total_t);
+    try std.testing.expectError(error.Overflow, cs.onTerminator(&key));
+    try std.testing.expectEqual(std.math.maxInt(u64), stats.t);
+    try std.testing.expectEqual(std.math.maxInt(u64), cs.total_t);
+
+    // The extern counter is part of the same atomic measurement.
+    stats.t = 0;
+    cs.total_t = 0;
+    cs.externs = std.math.maxInt(u64);
+    try std.testing.expectError(
+        error.Overflow,
+        cs.onInstr(&key, .{ .extern_call = .{ .dest = 0, .name = 0, .args = &.{} } }),
+    );
+    try std.testing.expectEqual(@as(u64, 0), stats.t);
+    try std.testing.expectEqual(std.math.maxInt(u64), cs.externs);
 }
