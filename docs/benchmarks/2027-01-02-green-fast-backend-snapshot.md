@@ -125,3 +125,22 @@ La campagne #183 (run [53294520406](https://github.com/aziz-abouchi/heaven/actio
 Java et Node ont été exécutés sur les deux premiers workloads : Java 27,4866/33,6569 ms et Node 40,8954/49,5159 ms (somme/mémoire). RSS médian Heaven : 14 500/15 092/15 592 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations.
 
 **Interprétation stricte :** la campagne valide l'exécution du candidat et ses sorties, mais ne mesure pas le gain causal de la transformation. Le runner #183 n'est pas comparé à la base sur le même runner dans une séquence A/B appariée ; les chiffres #182/#183 ne doivent pas être soustraits pour conclure à une progression, car les hôtes diffèrent. Heaven reste derrière Zig sur somme et Fibonacci ; l'accès mémoire est quasiment à égalité avec Zig (écart médian d'environ 0,26 %), mais ce constat n'isole pas l'effet de l'optimisation QBE. Énergie package indisponible sur les échantillons ; aucune conclusion énergétique. Le vrai prochain test est un protocole base/candidat intercalé sur un runner identique.
+
+
+## Campagne native #186 — baseline étendue, 2 janvier 2027
+
+La campagne #186 (run [53298996838](https://github.com/aziz-abouchi/heaven/actions/runs/53298996838), artefact `heaven-green-fast-186-1`) a terminé avec succès sur le commit mesuré `75904896f960b3963b13766e0afdef8dd67af8ab`. L'arbre était propre avant et après la campagne (`dirty=false`). Protocole : 101 processus frais par implémentation, 3 warmups exclus, ordre d'exécution randomisé, 4 000 itérations bootstrap et validation exacte de stdout. Hôte : Linux Azure x86_64, noyau 7.0.0-1020-azure, 4 vCPU.
+
+Cette campagne complète la fixture Fibonacci avec Java/HotSpot et JavaScript/Node.js. Les trois workloads disposent désormais de huit implémentations chacun.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,5465 ms | 1,7565 ms | 2,1459 ms | 2,1849 ms | 2,1578 ms | 4,4482 ms | 34,4062 ms | 43,7417 ms |
+| memory_touch_1m | 6,8648 ms | 5,1701 ms | 5,6798 ms | 6,2242 ms | 6,6014 ms | 7,3235 ms | 42,4830 ms | 59,6537 ms |
+| fib_recursive_30 | 7,2439 ms | 4,1414 ms | 3,8831 ms | 4,1489 ms | 4,6138 ms | 6,7182 ms | 35,3070 ms | 29,3815 ms |
+
+Les intervalles bootstrap à 95 % et les échantillons bruts sont conservés dans le JSON/CSV de l'artefact. Heaven reste derrière les meilleurs comparateurs sur les trois fixtures : environ 2,02× le temps de Zig sur somme, 1,33× sur mémoire, et 1,87× le temps de C sur Fibonacci. Ces ratios sont des rapports de médianes propres à cette campagne, pas des ratios universels ni une mesure A/B de l'effet d'une optimisation.
+
+Le RSS médian du processus enfant direct pour Heaven est de 14 448 / 15 040 / 15 604 KiB, dans l'ordre des workloads. Ce n'est pas une attribution des allocations du runtime. L'énergie est `null` pour tous les échantillons : aucune conclusion énergétique n'est possible. Les compteurs d'allocations restent ceux du processus CLI de compilation, collectés séparément ; les octets copiés sémantiquement ne sont pas mesurés.
+
+**Interprétation et limites :** #186 valide une nouvelle ligne de base et l'extension de couverture Java/Node sur Fibonacci. Elle ne contient pas une paire base/candidat intercalée et ne démontre aucun gain de performance causé par une optimisation. Ne pas comparer directement les temps de #186 avec #182 ou #183 pour annoncer une progression : les hôtes et/ou conditions diffèrent. Les profils mémoire restent idiomatiques et ne constituent pas une comparaison d'allocateurs à stratégie identique.
