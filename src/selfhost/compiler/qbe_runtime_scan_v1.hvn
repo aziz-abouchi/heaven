@@ -47,6 +47,12 @@ classify_extern name arity =
   else Needs.UnknownUse
 
 scan_instr QbeAlloc = no_table (Needs.needs_for Needs.ArenaUse)
+known_external name =
+  name == "__peek_byte" || name == "__poke_byte" || name == "__memset" ||
+  name == "__peek_int64" || name == "__poke_int64" || name == "__streq" ||
+  name == "__raw_alloc" || name == "__raw_free" || name == "__raw_syscall6" ||
+  name == "__str_of_bytes" || name == "__strcat" || name == "__int_to_string"
+
 scan_extern name arity =
   if name == "__peek_int64" then
     if arity == 2 then no_table (Needs.analyze_uses Needs.UEmpty)
@@ -54,15 +60,11 @@ scan_extern name arity =
   else if name == "__poke_int64" then
     if arity == 3 then no_table (Needs.analyze_uses Needs.UEmpty)
     else no_table (Needs.needs_for Needs.PokeI64Use)
-  else if name == "__memset" then
+  else if name == "__memset" || name == "__strcat" || name == "__raw_syscall6" then
     with_host (Needs.needs_for (classify_extern name arity))
-  else if name == "__strcat" then
-    with_host (Needs.needs_for (classify_extern name arity))
-  else if name == "__raw_syscall6" then
-    with_host (Needs.needs_for (classify_extern name arity))
-  else if classify_extern name arity == Needs.UnknownUse then
-    with_host (Needs.needs_for Needs.UnknownUse)
-  else no_table (Needs.needs_for (classify_extern name arity))
+  else if known_external name then
+    no_table (Needs.needs_for (classify_extern name arity))
+  else with_host (Needs.needs_for Needs.UnknownUse)
 
 scan_instr (QbeExtern name arity) = scan_extern name arity
 scan_instr QbeFnRef = with_table (Needs.analyze_uses Needs.UEmpty)
