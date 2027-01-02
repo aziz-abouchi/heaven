@@ -69,6 +69,8 @@ data MirProgramV1 = MirProgramV1 MirFunctionV1 MirFnDefListV1
 -- typed/QTT metadata and closure/capture information.
 mir_v1_root (MirProgramV1 root _) = root
 mir_v1_defs (MirProgramV1 _ defs) = defs
+mir_v1_has_no_defs (MirProgramV1 _ M1FnNil) = true
+mir_v1_has_no_defs _ = false
 mir_v1_block_id (MirBlockV1 block_id _ _) = block_id
 mir_v1_block_instrs (MirBlockV1 _ instructions _) = instructions
 mir_v1_block_terminator (MirBlockV1 _ _ terminator) = terminator
@@ -82,6 +84,6 @@ test "MIR production V1: fallthrough is represented explicitly":
   mir_v1_block_terminator (MirBlockV1 3 M1INil M1Fallthrough) == M1Fallthrough
 
 test "MIR production V1: root and function definitions are retained":
-  mir_v1_defs (MirProgramV1
+  mir_v1_has_no_defs (MirProgramV1
     (MirFunctionV1 1 1 M1BNil M1FnNil M1StringPoolNil M1None M1MetaNil M1ClosureNil M1CaptureNil 0 0)
-    M1FnNil) == M1FnNil
+    M1FnNil)
