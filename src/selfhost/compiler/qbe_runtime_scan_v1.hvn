@@ -48,10 +48,19 @@ classify_extern name arity =
 
 scan_instr QbeAlloc = no_table (Needs.needs_for Needs.ArenaUse)
 known_external name =
-  name == "__peek_byte" || name == "__poke_byte" || name == "__memset" ||
-  name == "__peek_int64" || name == "__poke_int64" || name == "__streq" ||
-  name == "__raw_alloc" || name == "__raw_free" || name == "__raw_syscall6" ||
-  name == "__str_of_bytes" || name == "__strcat" || name == "__int_to_string"
+  if name == "__peek_byte" then true
+  else if name == "__poke_byte" then true
+  else if name == "__memset" then true
+  else if name == "__peek_int64" then true
+  else if name == "__poke_int64" then true
+  else if name == "__streq" then true
+  else if name == "__raw_alloc" then true
+  else if name == "__raw_free" then true
+  else if name == "__raw_syscall6" then true
+  else if name == "__str_of_bytes" then true
+  else if name == "__strcat" then true
+  else if name == "__int_to_string" then true
+  else false
 
 scan_extern name arity =
   if name == "__peek_int64" then
