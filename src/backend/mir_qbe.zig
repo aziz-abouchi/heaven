@@ -487,7 +487,7 @@ pub fn emitQbeLoop(
         try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
-    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
+    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
 }
 
@@ -738,13 +738,13 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
                     if (branch_cmp_dest) |dest| {
                         switch (inst) {
                             .cmp_lt => |c| if (c.dest == dest) {
-                                try w.print("    %t{d} =w csltl %r{d}, %r{d}\\n", .{ tmp.*, c.lhs, c.rhs });
+                                try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp, c.lhs, c.rhs });
                                 branch_cond_tmp = tmp.*;
                                 tmp.* += 1;
                                 emitted_direct = true;
                             },
                             .cmp_eq => |c| if (c.dest == dest) {
-                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\\n", .{ tmp.*, c.lhs, c.rhs });
+                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp.*, c.lhs, c.rhs });
                                 branch_cond_tmp = tmp.*;
                                 tmp.* += 1;
                                 emitted_direct = true;
@@ -932,7 +932,13 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
 fn emitTerm(w: anytype, blk: *const BasicBlock, branch_cond_tmp: ?Reg) !void {
     switch (blk.terminator) {
         .jump => |t| try w.print("    jmp @b{d}\n", .{t}),
-        .branch => |b| try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block }),
+        .branch => |b| {
+            if (branch_cond_tmp) |tmp_reg| {
+                try w.print("    jnz %t{d}, @b{d}, @b{d}\n", .{ tmp_reg, b.then_block, b.else_block });
+            } else {
+                try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block });
+            }
+        },
         .ret => |rv| try w.print("    ret %r{d}\n", .{rv}),
         .fallthrough => return error.UnresolvedFallthrough,
     }
