@@ -26,9 +26,9 @@ classify_extern name arity =
   else if str_eq name "__memset" then
     if int_eq arity 3 then Needs.MemsetUse else Needs.UnknownUse
   else if str_eq name "__peek_int64" then
-    if int_eq arity 2 then Needs.UnknownUse else Needs.PeekI64Use
+    if int_eq arity 2 then Needs.PeekI64Use else Needs.UnknownUse
   else if str_eq name "__poke_int64" then
-    if int_eq arity 3 then Needs.UnknownUse else Needs.PokeI64Use
+    if int_eq arity 3 then Needs.PokeI64Use else Needs.UnknownUse
   else if str_eq name "__streq" then
     if int_eq arity 2 then Needs.StringEqUse else Needs.UnknownUse
   else if str_eq name "__raw_alloc" then
