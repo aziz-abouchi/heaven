@@ -6,3 +6,21 @@ test "QBE runtime scanner is exercised by the file test suite":
 
 test "QBE runtime scanner preserves unknown external conservatism":
   Needs.conservative_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "unclassified" 1) Scan.QbeNil)) Scan.QbeFnsNil))) == true
+
+test "QBE runtime scanner keeps helper arity mismatches conservative":
+  Needs.conservative_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "__peek_byte" 1) Scan.QbeNil)) Scan.QbeFnsNil))) == true
+
+test "QBE runtime scanner requires host symbols for raw syscalls":
+  Scan.host_symbols_required (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "__raw_syscall6" 7) Scan.QbeNil)) Scan.QbeFnsNil)) == true
+
+test "QBE runtime scanner requires host symbols for memset":
+  Scan.host_symbols_required (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "__memset" 3) Scan.QbeNil)) Scan.QbeFnsNil)) == true
+
+test "QBE runtime scanner keeps indexed poke inline":
+  Needs.poke_i64_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "__poke_int64" 3) Scan.QbeNil)) Scan.QbeFnsNil))) == false
+
+test "QBE runtime scanner preserves unknown host dependency":
+  Scan.host_symbols_required (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "custom_external" 4) Scan.QbeNil)) Scan.QbeFnsNil)) == true
+
+test "QBE runtime scanner scans multiple emitted functions":
+  Needs.int_to_string_required (Scan.program_needs (Scan.scan_program (Scan.QbeProgram (Scan.QbeFunction Scan.QbeNil) (Scan.QbeFnsCons (Scan.QbeFunction (Scan.QbeCons (Scan.QbeExtern "__int_to_string" 1) Scan.QbeNil)) Scan.QbeFnsNil)))) == true
