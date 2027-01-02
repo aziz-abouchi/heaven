@@ -201,3 +201,21 @@ Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP sont des ajouts 
 Les comparaisons Heaven doivent aussi séparer les backends : QBE natif et WASM/WASI sur le sous-ensemble réellement commun ; JavaScript uniquement lorsque le lowering MIR existe ; JVM, BEAM et Heaven VM uniquement lorsqu'ils sont opérationnels. Il faut distinguer coût d'émission, compilation externe, startup, warmup/JIT, exécution steady-state, mémoire et énergie. Un backend planifié n'est pas un candidat benchmarkable.
 
 À ce jour, aucune mesure énergétique fiable n'est revendiquée pour la campagne de référence. Le RSS de processus n'est pas équivalent aux allocations vivantes ou cumulées. Les optimisations doivent être appliquées et validées avant de relancer une campagne statistique complète ; aucun gain n'est présumé.
+
+## Smoke CI du 2 janvier 2027 : ce que les chiffres disent (et ne disent pas)
+
+Le run CI `53291097300` a exécuté trois mesures par implémentation après trois warmups, dans des processus frais et avec ordre randomisé. C'est un smoke test, pas une campagne statistique et pas une nouvelle baseline officielle.
+
+| Workload | Heaven/QBE | Zig ou C le plus rapide | Rapport Heaven |
+|---|---:|---:|---:|
+| Somme de carrés | 3,057 ms | Zig 1,444 ms | 2,12× plus lent |
+| Accès mémoire | 6,465 ms | Zig 5,308 ms | 1,22× plus lent |
+| Fibonacci récursif | 5,523 ms | C 3,263 ms | 1,69× plus lent |
+
+La baseline officielle #165 reste distincte. Ces résultats plus bas ne démontrent pas un gain causal : les mesures ne sont pas une comparaison A/B sur le même état et le même hôte. Java et Node.js n'ont pas de résultat pour Fibonacci dans ce run.
+
+Le RSS de Heaven (environ 14,2 MiB) mesure le processus enfant direct, pas tout l'arbre. L'énergie n'est pas disponible. Les compteurs d'allocations concernent le CLI Heaven pendant la compilation QBE, pas le runtime généré. Les copies sémantiques ne sont pas encore comptabilisées.
+
+L'audit du backend corrige aussi deux fausses pistes : les self-tail-calls sont déjà transformés en boucles dans QBE, et `__peek_int64`/`__poke_int64` sont déjà abaissés en accès mémoire directs. La charge mémoire Heaven actuelle est récursive, contrairement aux boucles de plusieurs comparateurs : une fixture itérative équivalente doit être ajoutée sans supprimer la variante récursive. Enfin, l'allocateur QBE actuel s'appuie sur une zone BSS statique de 16 MiB et un bump-pointer ; `raw_free` ne restitue pas la mémoire. Il faut donc un benchmark distinct de réutilisation/libération mémoire avant de tirer des conclusions sur l'allocateur.
+
+**Conclusion :** aucun gain runtime n'est revendiqué. La prochaine campagne statistique attend une optimisation ciblée, des tests différentiels, des mesures runtime (allocations, mémoire vivante/pic, copies) et un protocole A/B apparié.
