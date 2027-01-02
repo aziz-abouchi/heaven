@@ -162,12 +162,12 @@ test "MIR structure V0: phi after ordinary instruction":
 test "MIR structure V0: phi predecessor accepted":
   mir_structure_valid (MirFn 2 0
     (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
-      (BCons (Block 1 (ICons (Phi 1 (PCons 0 0 PNil)) INil) (Return 1)) BNil)) == true
+      (BCons (Block 1 (ICons (Phi 1 (PCons 0 0 PNil)) INil) (Return 1)) BNil))) == true
 
 test "MIR structure V0: phi non predecessor rejected":
   mir_structure_valid (MirFn 2 0
     (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
-      (BCons (Block 1 (ICons (Phi 1 (PCons 0 9 PNil)) INil) (Return 1)) BNil)) == false
+      (BCons (Block 1 (ICons (Phi 1 (PCons 0 9 PNil)) INil) (Return 1)) BNil))) == false
 
 test "MIR structure V0: bounded admission":
   mir_structure_valid_bounded 1 (MirFn 1 0
