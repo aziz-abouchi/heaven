@@ -1,0 +1,33 @@
+-- CI-executed tests for the Heaven-native MIR structure validator.
+import "src/selfhost/compiler/mir_structure_validate_v0.hvn" as V
+
+test "MIR structure: valid return":
+  V.mir_structure_valid (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == true
+
+test "MIR structure: duplicate definition":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) (V.ICons (V.Const 0) V.INil)) (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: invalid register":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 1) V.INil) (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: phi must be first":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0
+      (V.ICons (V.Const 0) (V.ICons (V.Phi 1 V.PNil) V.INil))
+      (V.Return 1)) V.BNil)) == false
+
+test "MIR structure: valid phi predecessor":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 0 V.PNil)) V.INil) (V.Return 1)) V.BNil)) == true
+
+test "MIR structure: non predecessor phi rejected":
+  V.mir_structure_valid (V.MirFn 2 0
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
+      (V.BCons (V.Block 1 (V.ICons (V.Phi 1 (V.PCons 0 7 V.PNil)) V.INil) (V.Return 1)) V.BNil)) == false
+
+test "MIR structure: bounded capacity":
+  V.mir_structure_valid_bounded 1
+    (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == true
