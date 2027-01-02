@@ -182,3 +182,24 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+## État vérifié au 2027-01-02 — ne pas confondre avec les campagnes historiques
+
+Les tableaux précédents décrivent des campagnes historiques identifiées par leurs artefacts. Ils ne constituent pas la baseline actuelle à annoncer sans préciser leur date et leur commit. La dernière campagne statistique terminée est #167 : 101 échantillons par implémentation, 3 warmups et 4 000 bootstrap. Les médianes Heaven/QBE sont :
+
+| Workload | Heaven/QBE | Comparateur | Médiane comparateur | Rapport |
+|---|---:|---|---:|---:|
+| `sum_squares_3m` | 3,556 ms | Zig | 1,755 ms | 2,03× |
+| `memory_touch_1m` | 6,259 ms | Zig | 4,827 ms | 1,30× |
+| `fib_recursive_30` | 6,910 ms (brut) | — | — | Non comparable |
+
+Ces valeurs sont propres aux workloads. Les campagnes #165/#166/#167 sont toutes postérieures à #1088 ; les captures SSA et assembleur QBE de `memory_touch` sont identiques entre elles et ne contiennent aucun callsite vers `__peek_int64`/`__poke_int64`. La baisse des temps absolus dans #167 concerne également les comparateurs : elle ne prouve donc pas un gain causal de #1088. Le résultat Fibonacci de #167 est conservé comme observation brute uniquement : la fixture Heaven utilisait deux clauses de motifs (`fib 0`, `fib 1`), tandis que C/C++/Rust/Zig/Go utilisaient une condition unique `n < 2`. Le contrôle de flot source n'était donc pas identique. La PR #1178 aligne la condition de base, mais le premier essai #168 a échoué car la forme `fn fib(n)` n'était pas acceptée. La fixture est maintenant en syntaxe Heaven native `fib n = if ...` et une nouvelle campagne est en cours ; ne pas publier de ratio Fibonacci avant sa réussite.
+
+Heaven/QBE reste derrière les comparateurs indiqués. Le RSS direct-child Heaven est respectivement 14 580, 15 172 et 15 668 KiB ; ce n'est pas une mesure d'allocations runtime et cela ne démontre aucun avantage mémoire. Énergie indisponible, diagnostics d'allocation non activés et copies non attribuées. Ne pas remplacer ces absences par des estimations.
+
+La matrice courante inclut C, C++, Rust, Zig, Go, Java/HotSpot et JavaScript/Node en plus de Heaven/QBE, selon les workloads effectivement présents. Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP restent des ajouts à réaliser et qualifier. Une entrée dans une matrice ne vaut pas résultat : chaque toolchain doit compiler, passer les contrôles de sortie et publier ses échecs.
+
+La campagne statistique élargie est volontairement différée jusqu'à ce que des optimisations soient implémentées et validées. La prochaine publication devra conserver les échantillons bruts, versions, flags, warmups, ordre randomisé/contrebalancé, mesures mémoire et provenance des compteurs énergétiques. Voir [l'audit des backends et de la matrice du 2027-01-02](../../benchmarks/2027-01-02-backend-and-language-gap-audit.md).
+
+
+Une campagne distincte QBE natif vs WASM Core est en préparation dans la PR [#1183](https://github.com/aziz-abouchi/heaven/pull/1183). Elle utilise le même source Heaven, valide la sortie à chaque échantillon et mesure des processus frais. Son premier workload inclut le coût de démarrage Wasmtime ; ce n'est ni un benchmark WASI ni une mesure steady-state. Aucun résultat n'est encore publié.

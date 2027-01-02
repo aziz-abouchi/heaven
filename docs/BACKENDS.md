@@ -4,6 +4,23 @@
 > prospectif. Ce document distingue les composants opérationnels,
 > les limitations connues et les objectifs architecturaux.
 
+## 0.1 État de maturité des cibles au 2027-01-02
+
+Le tableau historique ci-dessus ne doit pas être lu comme une preuve de complétude. L'état opérationnel reste :
+
+| Cible | État vérifiable |
+|---|---|
+| QBE natif | Opérationnel sur un sous-ensemble MIR ; couverture incomplète. |
+| WASM/WAT | Émetteur MIR partiel ; profils freestanding/WASI et imports à compléter. |
+| JavaScript | Exporteur historique depuis Expr ; pas encore un backend MIR validé. |
+| C | Exporteur historique depuis Expr ; pas encore un backend MIR complet. |
+| JVM | Pas de backend classfile opérationnel. |
+| BEAM | Pas de backend BEAM opérationnel ni intégration OTP compilée depuis MIR. |
+| Heaven VM/HBC | Architecture proposée ; moteur et format bytecode stables absents. |
+| LLVM | Recherche/vestige ; pas un backend de production. |
+
+La cible d'architecture est une MIR commune typée et validée, puis des IR de lowering par cible et des profils hôtes explicites. Le registre d'admission doit refuser les couples backend/profil non implémentés. Toute capacité annoncée doit être reliée à un émetteur, un validateur, des tests de conformité et des tests d'exécution indépendants. Voir [l'audit 2027-01-02](benchmarks/2027-01-02-backend-and-language-gap-audit.md) et les issues #1151, #1152 et #1154.
+
 ## 1. Vision
 
                     Heaven Core
