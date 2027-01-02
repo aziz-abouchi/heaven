@@ -46,8 +46,17 @@ classify_extern name arity =
   else Needs.UnknownUse
 
 scan_instr QbeAlloc = no_table (Needs.needs_for Needs.ArenaUse)
-scan_instr (QbeExtern name arity) = no_table (Needs.needs_for (classify_extern name arity))
-scan_instr QbeFnRef = with_table (Needs.needs_for Needs.ArenaUse)
+scan_extern name arity =
+  if name == "__peek_int64" then
+    if arity == 2 then no_table (Needs.analyze_uses Needs.UEmpty)
+    else no_table (Needs.needs_for Needs.PeekI64Use)
+  else if name == "__poke_int64" then
+    if arity == 3 then no_table (Needs.analyze_uses Needs.UEmpty)
+    else no_table (Needs.needs_for Needs.PokeI64Use)
+  else no_table (Needs.needs_for (classify_extern name arity))
+
+scan_instr (QbeExtern name arity) = scan_extern name arity
+scan_instr QbeFnRef = with_table (Needs.analyze_uses Needs.UEmpty)
 scan_instr QbeIndirectCall = with_table (Needs.needs_for Needs.UnknownUse)
 scan_instr QbePlain = no_table (Needs.analyze_uses Needs.UEmpty)
 
