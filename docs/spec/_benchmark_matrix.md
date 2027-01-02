@@ -213,3 +213,23 @@ La campagne doit traiter chaque profil comme une configuration indépendante ave
 L'ajout du profil Preview 1 exige un runner qui construit et exécute explicitement le binaire WASI avec les préopens et droits minimaux, vérifie le résultat attendu et classe distinctement unavailable, failed, timeout et wrong_output. Le profil Component Model 0.3.3 ne pourra entrer dans la campagne qu'après génération d'un composant depuis MIR, validation WIT/Component Model et exécution avec un runtime dont le support 0.3.3 est confirmé. Les benchmarks de composants doivent isoler le coût Canonical ABI et des interfaces async/future/stream ; ils ne doivent pas être comparés directement à un module Core sans préciser le travail et les frontières mesurés.
 
 **État de cette mise à jour :** documentation du protocole et de la couverture, sans implémentation de runner WASI et sans résultat de performance nouveau.
+
+### Smoke CI du 2027-01-02 — résultats descriptifs, non officiels
+
+Le run CI `53291097300` a exécuté trois mesures par implémentation après trois warmups, dans des processus frais et avec ordre randomisé. Ce volume est un smoke test, pas une campagne statistique : il ne remplace pas la baseline officielle #165 et ne permet pas d'attribuer causalement un gain à une optimisation.
+
+Médianes observées (ms) :
+
+| Workload | Heaven/QBE | C | C++ | Rust | Zig | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3.057 | 2.193 | 1.647 | 2.039 | 1.444 | 3.849 | 29.752 | 35.765 |
+| memory_touch_1m | 6.465 | 5.815 | 6.216 | 6.284 | 5.308 | 7.191 | 41.107 | 47.668 |
+| fib_recursive_30 | 5.523 | 3.263 | 3.381 | 3.618 | 3.127 | 5.677 | n/a | n/a |
+
+Le RSS Heaven rapporté est d'environ 14 156 à 14 284 KiB pour le processus enfant direct, pas l'arbre de processus. L'énergie est indisponible (valeurs nulles). Les diagnostics d'allocations rapportent la compilation QBE du CLI Heaven, pas les allocations runtime du binaire généré ; les octets de copies sémantiques ne sont pas instrumentés. Les compteurs matériels perf sont indisponibles dans cet environnement (`perf_event_paranoid=4`).
+
+Ces chiffres sont inférieurs à ceux de #165, mais les hôtes/protocoles ne sont pas appariés : aucun speedup ne peut être affirmé. La campagne #165 reste la référence comparative officielle jusqu'à une campagne A/B contrôlée.
+
+### Correction de l'audit QBE
+
+L'émetteur QBE transforme déjà les self-tail-calls en boucles et fusionne une partie des SCC terminales ; les primitives `__peek_int64`/`__poke_int64` sont déjà abaissées en accès mémoire directs. Le workload mémoire Heaven actuel utilise deux parcours récursifs terminaux alors que les références C/Rust/Zig utilisent des boucles : ajouter une fixture Heaven itérative, conserver l'originale et vérifier les résultats équivalents. Le backend QBE utilise une région BSS statique de 16 MiB, un bump-pointer et un `raw_free` no-op ; ce benchmark ne démontre donc pas une restitution mémoire générale. Toute optimisation doit partir d'un profil QBE IL/assembleur, de compteurs runtime et de tests différentiels, puis être évaluée en A/B apparié.
