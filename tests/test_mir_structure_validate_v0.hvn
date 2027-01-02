@@ -58,3 +58,25 @@ test "MIR structure: bound rejects excess blocks":
   V.mir_structure_valid_bounded 1
     (V.MirFn 1 0 (V.BCons (V.Block 0 V.INil (V.Jump 1))
       (V.BCons (V.Block 1 V.INil (V.Return 0)) V.BNil))) == false
+
+test "MIR structure: empty graph rejected":
+  V.mir_structure_valid (V.MirFn 0 0 V.BNil) == false
+
+test "MIR structure: negative block identifier rejected":
+  V.mir_structure_valid (V.MirFn 1 -1
+    (V.BCons (V.Block -1 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: missing entry rejected":
+  V.mir_structure_valid (V.MirFn 1 9
+    (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil)) == false
+
+test "MIR structure: branch condition out of range rejected":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 V.INil (V.Branch 1 1 2))
+      (V.BCons (V.Block 1 V.INil (V.Return 0))
+        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil)))) == false
+
+test "MIR structure: duplicate block identifier rejected":
+  V.mir_structure_valid (V.MirFn 1 0
+    (V.BCons (V.Block 0 V.INil (V.Jump 0))
+      (V.BCons (V.Block 0 V.INil (V.Return 0)) V.BNil))) == false
