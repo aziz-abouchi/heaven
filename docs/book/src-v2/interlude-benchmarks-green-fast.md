@@ -191,9 +191,9 @@ Les tableaux précédents décrivent des campagnes historiques identifiées par 
 |---|---:|---|---:|---:|
 | `sum_squares_3m` | 3,556 ms | Zig | 1,755 ms | 2,03× |
 | `memory_touch_1m` | 6,259 ms | Zig | 4,827 ms | 1,30× |
-| `fib_recursive_30` | 6,910 ms | C | 3,590 ms | 1,92× |
+| `fib_recursive_30` | 6,910 ms (brut) | — | — | Non comparable |
 
-Ces valeurs sont propres aux workloads. Les campagnes #165/#166/#167 sont toutes postérieures à #1088 ; les captures SSA et assembleur QBE de `memory_touch` sont identiques entre elles et ne contiennent aucun callsite vers `__peek_int64`/`__poke_int64`. La baisse des temps absolus dans #167 concerne également les comparateurs : elle ne prouve donc pas un gain causal de #1088. Sur Fibonacci, le ratio apparié C/Heaven est 0,5197 (IC bootstrap 95 % : 0,5181–0,5214).
+Ces valeurs sont propres aux workloads. Les campagnes #165/#166/#167 sont toutes postérieures à #1088 ; les captures SSA et assembleur QBE de `memory_touch` sont identiques entre elles et ne contiennent aucun callsite vers `__peek_int64`/`__poke_int64`. La baisse des temps absolus dans #167 concerne également les comparateurs : elle ne prouve donc pas un gain causal de #1088. Le résultat Fibonacci de #167 est conservé comme observation brute uniquement : la fixture Heaven utilisait deux clauses de motifs (`fib 0`, `fib 1`), tandis que C/C++/Rust/Zig/Go utilisaient une condition unique `n < 2`. Le contrôle de flot source n'était donc pas identique. La PR #1178 corrige la fixture et déclenche la campagne #168 ; ne pas utiliser le ratio Fibonacci #167 comme revendication comparative.
 
 Heaven/QBE reste derrière les comparateurs indiqués. Le RSS direct-child Heaven est respectivement 14 580, 15 172 et 15 668 KiB ; ce n'est pas une mesure d'allocations runtime et cela ne démontre aucun avantage mémoire. Énergie indisponible, diagnostics d'allocation non activés et copies non attribuées. Ne pas remplacer ces absences par des estimations.
 
