@@ -712,14 +712,114 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             try w.writeAll("    jmp @b0\n");
             continue;
         }
+        var branch_cmp_dest: ?Reg = null;
+        if (blk.terminator == .branch) {
+            const cond = blk.terminator.branch.cond;
+            if (isBranchOnlyUse(f, cond)) {
+                for (blk.instrs.items) |inst| {
+                    switch (inst) {
+                        .cmp_lt => |c| if (c.dest == cond) {
+                            branch_cmp_dest = cond;
+                        },
+                        .cmp_eq => |c| if (c.dest == cond) {
+                            branch_cmp_dest = cond;
+                        },
+                        else => {},
+                    }
+                }
+            }
+        }
+        var branch_cond_tmp: ?Reg = null;
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => {},
-                else => try emitInstr(w, inst, &tmp, f.store),
+                else => {
+                    var emitted_direct = false;
+                    if (branch_cmp_dest) |dest| {
+                        switch (inst) {
+                            .cmp_lt => |c| if (c.dest == dest) {
+                                try w.print("    %t{d} =w csltl %r{d}, %r{d}\\n", .{ tmp.*, c.lhs, c.rhs });
+                                branch_cond_tmp = tmp.*;
+                                tmp.* += 1;
+                                emitted_direct = true;
+                            },
+                            .cmp_eq => |c| if (c.dest == dest) {
+                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\\n", .{ tmp.*, c.lhs, c.rhs });
+                                branch_cond_tmp = tmp.*;
+                                tmp.* += 1;
+                                emitted_direct = true;
+                            },
+                            else => {},
+                        }
+                    }
+                    if (!emitted_direct) try emitInstr(w, inst, &tmp, f.store);
+                },
             }
         }
-        try emitTerm(w, blk);
+        try emitTerm(w, blk, branch_cond_tmp);
     }
+}
+
+
+/// True only when a register is consumed exactly once, as a branch condition.
+/// This deliberately scans every operand class, including phi inputs and call
+/// arguments, so the QBE word-sized compare result is never substituted where
+/// the MIR's canonical i64 boolean value is also observable.
+fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
+    var uses: usize = 0;
+    var branch_uses: usize = 0;
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .add, .sub, .mul, .div, .rem, .band, .bor, .shl, .shr => |a| {
+                    if (a.lhs == reg) uses += 1;
+                    if (a.rhs == reg) uses += 1;
+                },
+                .cmp_lt, .cmp_eq => |c| {
+                    if (c.lhs == reg) uses += 1;
+                    if (c.rhs == reg) uses += 1;
+                },
+                .phi => |p| {
+                    for (p.incoming) |incoming| if (incoming.value == reg) {
+                        uses += 1;
+                    };
+                },
+                .store => |st| if (st.src == reg) {
+                    uses += 1;
+                },
+                .load_at => |load| if (load.base == reg) {
+                    uses += 1;
+                },
+                .store_at => |st| {
+                    if (st.base == reg) uses += 1;
+                    if (st.src == reg) uses += 1;
+                },
+                .call_user, .extern_call => |call| {
+                    for (call.args) |arg| if (arg == reg) {
+                        uses += 1;
+                    };
+                },
+                .call_indirect => |call| {
+                    if (call.callee == reg) uses += 1;
+                    for (call.args) |arg| if (arg == reg) {
+                        uses += 1;
+                    };
+                },
+                else => {},
+            }
+        }
+        switch (blk.terminator) {
+            .branch => |b| if (b.cond == reg) {
+                uses += 1;
+                branch_uses += 1;
+            },
+            .ret => |value| if (value == reg) {
+                uses += 1;
+            },
+            else => {},
+        }
+    }
+    return uses == 1 and branch_uses == 1;
 }
 
 fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
@@ -831,7 +931,7 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
     }
 }
 
-fn emitTerm(w: anytype, blk: *const BasicBlock) !void {
+fn emitTerm(w: anytype, blk: *const BasicBlock, branch_cond_tmp: ?Reg) !void {
     switch (blk.terminator) {
         .jump => |t| try w.print("    jmp @b{d}\n", .{t}),
         .branch => |b| try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block }),
@@ -981,4 +1081,60 @@ test "QBE keeps indexed i64 calls generic when arity is invalid" {
     try emitInstr(writer, call, &tmp, @as(?*FakeStore, &fake_store));
     try std.testing.expect(std.mem.indexOf(u8, output.items, "call $__peek_int64(l %r2)") != null);
     try std.testing.expectEqual(@as(Reg, 20), tmp);
+}
+
+test "QBE branches directly on a single-use comparison word" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    mf.next_value = 3;
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .cmp_lt = .{ .dest = 2, .lhs = 0, .rhs = 1 },
+    });
+    mf.blocks.items[0].terminator = .{ .branch = .{
+        .cond = 2,
+        .then_block = 1,
+        .else_block = 2,
+    } };
+    mf.blocks.items[1].terminator = .{ .ret = 0 };
+    mf.blocks.items[2].terminator = .{ .ret = 1 };
+
+    const qbe = try emitQbe(allocator, &mf);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    %t3 =w csltl %r0, %r1\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    jnz %t3, @b1, @b2\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r2 =l extsw %t3") == null);
+}
+
+test "QBE keeps canonical i64 comparison when it has another use" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    _ = try mf.newBlock();
+    mf.next_value = 4;
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .cmp_eq = .{ .dest = 2, .lhs = 0, .rhs = 1 },
+    });
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .add = .{ .dest = 3, .lhs = 2, .rhs = 0 },
+    });
+    mf.blocks.items[0].terminator = .{ .branch = .{
+        .cond = 2,
+        .then_block = 1,
+        .else_block = 2,
+    } };
+    mf.blocks.items[1].terminator = .{ .ret = 3 };
+    mf.blocks.items[2].terminator = .{ .ret = 3 };
+
+    const qbe = try emitQbe(allocator, &mf);
+    defer allocator.free(qbe);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r2 =l extsw %t4") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "    jnz %r2, @b1, @b2\n") != null);
 }
