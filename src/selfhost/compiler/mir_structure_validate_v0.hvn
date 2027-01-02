@@ -89,14 +89,17 @@ valid_terminator count blocks (Branch condition yes no) =
   and_bool (reg_valid count condition)
     (and_bool (has_block yes blocks) (has_block no blocks))
 
-valid_blocks _ _ BNil = true
-valid_blocks count all (BCons (Block block_id instructions term) rest) =
-  case_check (check_instrs count block_id all instructions RNil false)
-    (valid_terminator count all term)
-    (valid_blocks count all rest)
+valid_blocks count all blocks = valid_blocks_from count all blocks RNil
 
-case_check CheckBad _ _ = false
-case_check (CheckOk _) term_ok rest_ok = and_bool term_ok rest_ok
+valid_blocks_from _ _ BNil _ = true
+valid_blocks_from count all (BCons (Block block_id instructions term) rest) definitions =
+  case_block_check (check_instrs count block_id all instructions definitions false)
+    count all rest term
+
+case_block_check CheckBad _ _ _ _ = false
+case_block_check (CheckOk definitions) count all rest term =
+  and_bool (valid_terminator count all term)
+    (valid_blocks_from count all rest definitions)
 
 mir_structure_valid (MirFn register_count entry blocks) =
   and_bool (register_count >= 0)
@@ -136,6 +139,11 @@ test "MIR structure V0: duplicate definition":
 test "MIR structure V0: invalid binary operand":
   mir_structure_valid (MirFn 2 0
     (BCons (Block 0 (ICons (Binary 1 0 2) INil) (Return 1)) BNil)) == false
+
+test "MIR structure V0: duplicate definition across blocks":
+  mir_structure_valid (MirFn 1 0
+    (BCons (Block 0 (ICons (Const 0) INil) (Jump 1))
+      (BCons (Block 1 (ICons (Const 0) INil) (Return 0)) BNil))) == false
 
 test "MIR structure V0: missing jump target":
   mir_structure_valid (MirFn 1 0
