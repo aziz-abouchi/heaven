@@ -1,78 +1,68 @@
 -- QBE runtime liveness, tranche Heaven-native pure.
 -- Entree abstraite : le collecteur MIR fournit les usages apres scan whole-program.
 -- UnknownUse conserve tous les helpers jusqu'a classification exhaustive.
+-- Split du produit en deux constructeurs pour garder une arite moderee.
 
 data RuntimeUse = ArenaUse | ByteReadUse | ByteWriteUse | MemsetUse | PeekI64Use | PokeI64Use | StringEqUse | RawAllocUse | RawFreeUse | RawSyscallUse | StrOfBytesUse | StrConcatUse | IntToStringUse | UnknownUse
-
 data UseList = UEmpty | UCons RuntimeUse UseList
-
-data RuntimeNeeds = RuntimeNeeds
-  Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool Bool
+data RuntimeNeeds = RuntimeNeeds Bool Bool Bool Bool Bool Bool RuntimeNeedsMore
+data RuntimeNeedsMore = RuntimeNeedsMore Bool Bool Bool Bool Bool Bool
 
 or_bool a b = if a then true else b
 
 merge_needs
-  (RuntimeNeeds a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 u1)
-  (RuntimeNeeds a2 b2 c2 d2 e2 f2 g2 h2 i2 j2 k2 u2) =
+  (RuntimeNeeds a1 b1 c1 d1 e1 f1 (RuntimeNeedsMore g1 h1 i1 j1 k1 u1))
+  (RuntimeNeeds a2 b2 c2 d2 e2 f2 (RuntimeNeedsMore g2 h2 i2 j2 k2 u2)) =
     RuntimeNeeds
       (or_bool a1 a2) (or_bool b1 b2) (or_bool c1 c2)
       (or_bool d1 d2) (or_bool e1 e2) (or_bool f1 f2)
-      (or_bool g1 g2) (or_bool h1 h2) (or_bool i1 i2)
-      (or_bool j1 j2) (or_bool k1 k2) (or_bool u1 u2)
+      (RuntimeNeedsMore
+        (or_bool g1 g2) (or_bool h1 h2) (or_bool i1 i2)
+        (or_bool j1 j2) (or_bool k1 k2) (or_bool u1 u2))
 
-all = RuntimeNeeds true true true true true true true true true true true true
-
--- Champs : arena, byte-read, byte-write, memset, peek-i64, poke-i64,
--- string-eq, raw-syscall, str-of-bytes, str-concat, int-to-string,
--- conservative/unknown.
-needs_for ArenaUse = RuntimeNeeds true false false false false false false false false false false false
-needs_for ByteReadUse = RuntimeNeeds false true false false false false false false false false false false
-needs_for ByteWriteUse = RuntimeNeeds false false true false false false false false false false false false
-needs_for MemsetUse = RuntimeNeeds false false false true false false false false false false false false
-needs_for PeekI64Use = RuntimeNeeds false false false false true false false false false false false false
-needs_for PokeI64Use = RuntimeNeeds false false false false false true false false false false false false
-needs_for StringEqUse = RuntimeNeeds false false false false false false true false false false false false
-needs_for RawAllocUse = RuntimeNeeds true false false false false false false false false false false false
-needs_for RawFreeUse = RuntimeNeeds true false false false false false false false false false false false
-needs_for RawSyscallUse = RuntimeNeeds false false false false false false false true false false false false
-needs_for StrOfBytesUse = RuntimeNeeds true false false false false false false false true false false false
-needs_for StrConcatUse = RuntimeNeeds true false false false false false false false false true false false
-needs_for IntToStringUse = RuntimeNeeds true false false false false false false false false false true false
+all = RuntimeNeeds true true true true true true (RuntimeNeedsMore true true true true true true)
+needs_for ArenaUse = RuntimeNeeds true false false false false false (RuntimeNeedsMore false false false false false false)
+needs_for ByteReadUse = RuntimeNeeds false true false false false false (RuntimeNeedsMore false false false false false false)
+needs_for ByteWriteUse = RuntimeNeeds false false true false false false (RuntimeNeedsMore false false false false false false)
+needs_for MemsetUse = RuntimeNeeds false false false true false false (RuntimeNeedsMore false false false false false false)
+needs_for PeekI64Use = RuntimeNeeds false false false false true false (RuntimeNeedsMore false false false false false false)
+needs_for PokeI64Use = RuntimeNeeds false false false false false true (RuntimeNeedsMore false false false false false false)
+needs_for StringEqUse = RuntimeNeeds false false false false false false (RuntimeNeedsMore true false false false false false)
+needs_for RawAllocUse = needs_for ArenaUse
+needs_for RawFreeUse = needs_for ArenaUse
+needs_for RawSyscallUse = RuntimeNeeds false false false false false false (RuntimeNeedsMore false true false false false false)
+needs_for StrOfBytesUse = RuntimeNeeds true false false false false false (RuntimeNeedsMore false false true false false false)
+needs_for StrConcatUse = RuntimeNeeds true false false false false false (RuntimeNeedsMore false false false true false false)
+needs_for IntToStringUse = RuntimeNeeds true false false false false false (RuntimeNeedsMore false false false false true false)
 needs_for UnknownUse = all
 
-analyze_uses UEmpty = none
+analyze_uses UEmpty = RuntimeNeeds false false false false false false (RuntimeNeedsMore false false false false false false)
 analyze_uses (UCons use rest) = merge_needs (needs_for use) (analyze_uses rest)
 
-arena_required (RuntimeNeeds arena _ _ _ _ _ _ _ _ _ _ _) = arena
-byte_read_required (RuntimeNeeds _ value _ _ _ _ _ _ _ _ _ _) = value
-byte_write_required (RuntimeNeeds _ _ value _ _ _ _ _ _ _ _ _) = value
-memset_required (RuntimeNeeds _ _ _ value _ _ _ _ _ _ _ _) = value
-peek_i64_required (RuntimeNeeds _ _ _ _ value _ _ _ _ _ _ _) = value
-poke_i64_required (RuntimeNeeds _ _ _ _ _ value _ _ _ _ _ _) = value
-string_eq_required (RuntimeNeeds _ _ _ _ _ _ value _ _ _ _ _) = value
-raw_syscall_required (RuntimeNeeds _ _ _ _ _ _ _ value _ _ _ _) = value
-str_of_bytes_required (RuntimeNeeds _ _ _ _ _ _ _ _ value _ _ _) = value
-str_concat_required (RuntimeNeeds _ _ _ _ _ _ _ _ _ value _ _) = value
-int_to_string_required (RuntimeNeeds _ _ _ _ _ _ _ _ _ _ value _) = value
-conservative_required (RuntimeNeeds _ _ _ _ _ _ _ _ _ _ _ value) = value
+arena_required (RuntimeNeeds arena _ _ _ _ _ _) = arena
+byte_read_required (RuntimeNeeds _ value _ _ _ _ _) = value
+byte_write_required (RuntimeNeeds _ _ value _ _ _ _) = value
+memset_required (RuntimeNeeds _ _ _ value _ _ _) = value
+peek_i64_required (RuntimeNeeds _ _ _ _ value _ _) = value
+poke_i64_required (RuntimeNeeds _ _ _ _ _ value _) = value
+string_eq_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore value _ _ _ _ _)) = value
+raw_syscall_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore _ value _ _ _ _)) = value
+str_of_bytes_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore _ _ value _ _ _)) = value
+str_concat_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore _ _ _ value _ _)) = value
+int_to_string_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore _ _ _ _ value _)) = value
+conservative_required (RuntimeNeeds _ _ _ _ _ _ (RuntimeNeedsMore _ _ _ _ _ value)) = value
 
 test "empty QBE runtime use emits no optional facility":
   (arena_required (analyze_uses UEmpty)) == false
-
 test "allocation requires the shared arena":
   (arena_required (analyze_uses (UCons RawAllocUse UEmpty))) == true
-
 test "string conversion closes over the arena dependency":
   (arena_required (analyze_uses (UCons StrOfBytesUse UEmpty))) == true
-
 test "byte read helper is selected independently":
   (byte_read_required (analyze_uses (UCons ByteReadUse UEmpty))) == true
-
 test "byte read does not select string equality":
   (string_eq_required (analyze_uses (UCons ByteReadUse UEmpty))) == false
-
 test "unknown external use retains conservative runtime":
   (conservative_required (analyze_uses (UCons UnknownUse UEmpty))) == true
-
 test "unknown external use retains integer conversion":
   (int_to_string_required (analyze_uses (UCons UnknownUse UEmpty))) == true
