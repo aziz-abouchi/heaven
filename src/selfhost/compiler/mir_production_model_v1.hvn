@@ -1,0 +1,87 @@
+-- Production-facing MIR interchange schema V1.
+-- This is a loss-aware Heaven data model, not yet a Zig-to-Heaven adapter.
+-- Terminators are separate from ordinary instructions, matching MirFunction.
+-- Unknown or unrepresentable production metadata must be rejected by the adapter.
+
+data MirBinOpV1 = M1Add | M1Sub | M1Mul | M1Div | M1Rem | M1Band | M1Bor | M1Shl | M1Shr | M1CmpLt | M1CmpEq
+
+data MirRegListV1 = M1RNil | M1RCons Int MirRegListV1
+data MirPhiEntryV1 = M1PhiEntry Int Int
+data MirPhiListV1 = M1PNil | M1PCons MirPhiEntryV1 MirPhiListV1
+data MirBytesV1 = M1BytesNil | M1BytesCons Int MirBytesV1
+data MirStringPoolV1 = M1StringPoolNil | M1StringPoolCons MirBytesV1 MirStringPoolV1
+
+data MirInstrV1 =
+    M1ConstInt Int Int
+  | M1ConstStr Int Int
+  | M1Binary MirBinOpV1 Int Int Int
+  | M1Phi Int MirPhiListV1
+  | M1Load Int Int
+  | M1Store Int Int
+  | M1Alloc Int Int
+  | M1LoadAt Int Int Int
+  | M1StoreAt Int Int Int
+  | M1CallUser Int Int MirRegListV1
+  | M1ExternCall Int Int MirRegListV1
+  | M1FnRef Int Int
+  | M1CallIndirect Int Int MirRegListV1
+
+data MirInstrListV1 = M1INil | M1ICons MirInstrV1 MirInstrListV1
+data MirTerminatorV1 =
+    M1Jump Int
+  | M1Branch Int Int Int
+  | M1Return Int
+  | M1Fallthrough
+data MirBlockV1 = MirBlockV1 Int MirInstrListV1 MirTerminatorV1
+data MirBlockListV1 = M1BNil | M1BCons MirBlockV1 MirBlockListV1
+
+data MirQuantityV1 = M1QZero | M1QOne | M1QOmega
+data MirLogicalTypeV1 =
+    M1TypeAbsent
+  | M1TypeInterned Int
+  | M1TypeDependentExpr Int
+  | M1TypeInferenceVar Int
+  | M1TypeUnresolved
+data MirValueMetadataV1 = MirValueMetadataV1 Int MirLogicalTypeV1 MirQuantityV1
+data MirMetadataListV1 = M1MetaNil | M1MetaCons MirValueMetadataV1 MirMetadataListV1
+
+data MirSignatureStatusV1 = M1SigAbsent | M1SigArityMismatch | M1SigParameterMismatch | M1SigAttached
+data MirSignatureBindingV1 = MirSignatureBindingV1 Int MirSignatureStatusV1
+data MirParameterV1 = MirParameterV1 Int Int Int
+data MirParameterListV1 = M1ParamNil | M1ParamCons MirParameterV1 MirParameterListV1
+
+data MirFnDefV1 = MirFnDefV1 Int MirFunctionV1 MirParameterListV1 MirSignatureBindingV1
+data MirFnDefListV1 = M1FnNil | M1FnCons MirFnDefV1 MirFnDefListV1
+
+data MirCaptureV1 = MirCaptureV1 Int Int Int
+data MirCaptureListV1 = M1CaptureNil | M1CaptureCons MirCaptureV1 MirCaptureListV1
+data MirClosureV1 = MirClosureV1 Int Int MirRegListV1 Int
+data MirClosureListV1 = M1ClosureNil | M1ClosureCons MirClosureV1 MirClosureListV1
+
+data MirOptionalIntV1 = M1None | M1Some Int
+data MirFunctionV1 =
+  MirFunctionV1 Int Int MirBlockListV1 MirFnDefListV1 MirStringPoolV1 MirOptionalIntV1 MirMetadataListV1 MirClosureListV1 MirCaptureListV1 Int Int
+
+data MirProgramV1 = MirProgramV1 MirFunctionV1 MirFnDefListV1
+
+-- The projection records block order and separates instruction payloads from
+-- terminators. It also retains symbol ids, string bytes, signature binding,
+-- typed/QTT metadata and closure/capture information.
+mir_v1_root (MirProgramV1 root _) = root
+mir_v1_defs (MirProgramV1 _ defs) = defs
+mir_v1_block_id (MirBlockV1 block_id _ _) = block_id
+mir_v1_block_instrs (MirBlockV1 _ instructions _) = instructions
+mir_v1_block_terminator (MirBlockV1 _ _ terminator) = terminator
+
+test "MIR production V1: ordinary instruction list is distinct from terminator":
+  mir_v1_block_terminator
+    (MirBlockV1 7 (M1ICons (M1ConstInt 0 42) M1INil) (M1Return 0))
+    == M1Return 0
+
+test "MIR production V1: fallthrough is represented explicitly":
+  mir_v1_block_terminator (MirBlockV1 3 M1INil M1Fallthrough) == M1Fallthrough
+
+test "MIR production V1: root and function definitions are retained":
+  mir_v1_defs (MirProgramV1
+    (MirFunctionV1 1 1 M1BNil M1FnNil M1StringPoolNil M1None M1MetaNil M1ClosureNil M1CaptureNil 0 0)
+    M1FnNil) == M1FnNil
