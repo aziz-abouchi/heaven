@@ -100,3 +100,15 @@ Le prochain travail de performance doit donc cibler le coût d'exécution natif 
 ## Optimisation QBE candidate after #174
 
 The captured `fib_recursive` codegen shows a `w` comparison result extended to the canonical MIR `l` boolean and then consumed only by `jnz`. PR [#1187](https://github.com/aziz-abouchi/heaven/pull/1187) adds a conservative same-block optimization: retain the word-sized result only when a whole-function use scan proves it is consumed exactly once, solely as a branch condition. Additional uses (including phi inputs, calls, stores, returns and arithmetic) retain the original i64 path. Positive and negative emitter tests are included. This is a candidate optimization, not a measured improvement; CI and a paired before/after campaign are still required.
+
+
+## Résultat QBE natif vs WASM Core — campagne #176
+
+La campagne dédiée #176 (run 53287650517, artefact `heaven-qbe-wasm-176-1`) a réussi avec 101 échantillons par backend, 3 warmups et 4 000 rééchantillonnages bootstrap. Sur le même source Heaven `sum_squares_3m` :
+
+| Backend | Médiane processus frais | IC bootstrap 95 % | RSS médian |
+|---|---:|---:|---:|
+| Heaven/QBE | 4,175 ms | 4,097–4,363 ms | 14 280 KiB |
+| Heaven/WASM + Wasmtime | 14,199 ms | 13,942–14,563 ms | 26 548 KiB |
+
+Le ratio apparié WASM/QBE est de 3,43 (IC bootstrap 95 % : 3,34–3,58). Sur ce workload, le profil WASM mesuré est donc environ 3,43× plus lent et utilise environ 1,86× le RSS direct-child de QBE. Cette campagne inclut le démarrage du processus et de Wasmtime ; elle ne sépare pas compilation, validation, instanciation, premier appel et steady-state. Elle ne représente pas WASI Preview 1 ni le Component Model. Les mesures d'énergie et les allocations runtime détaillées ne sont pas disponibles. Ne pas généraliser à d'autres workloads.
