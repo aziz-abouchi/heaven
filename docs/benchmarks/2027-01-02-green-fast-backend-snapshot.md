@@ -176,3 +176,6 @@ Heaven est à environ 1,72× Zig sur somme, 1,13× Zig sur mémoire et 1,73× C+
 La campagne est déclenchée par le candidat QBE #1208 et son code mesuré inclut cette branche. Elle n'est toutefois pas un A/B apparié base/candidat : les résultats #186 et #188 ne doivent pas être interprétés comme preuve causale du gain de la transformation, même si les hôtes rapportent le même modèle EPYC 9V74. Il faut un protocole intercalé sur le même runner pour isoler l'effet du patch.
 
 RSS médian Heaven : 14 532/15 128/15 692 KiB. Énergie : aucun échantillon exploitable. Les diagnostics d'allocation sont désactivés. Le diagnostic Linux `perf stat` est également indisponible : la politique hôte fixe `perf_event_paranoid=4` et refuse les compteurs. Aucun gain énergétique, IPC ou cache n'est revendiqué.
+
+
+Comparaison descriptive avec #186 (même modèle CPU déclaré, EPYC 9V74, mais runner/exécution distincts) : les médianes Heaven observées en #188 sont inférieures d'environ 26,7 % sur somme, 20,9 % sur mémoire et 11,8 % sur Fibonacci. Ce signal justifie une investigation, mais ne constitue pas un résultat A/B : charge hôte, fréquence, état thermique, cache et révision diffèrent. Ne pas attribuer ces écarts à la seule transformation QBE.
