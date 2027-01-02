@@ -191,3 +191,10 @@ La campagne native corrigée #174 mesure Heaven/QBE à 3,422 ms sur somme de car
 La campagne même-source #176 mesure QBE à 4,175 ms (IC bootstrap 95 % : 4,097–4,363) et WASM/Wasmtime à 14,199 ms (13,942–14,563) sur un seul workload, en processus frais. Le ratio apparié est 3,429 (IC 95 % : 3,336–3,585). Le test inclut le démarrage Wasmtime ; il ne mesure pas le steady-state. Le RSS direct-child médian est de 14 280 KiB pour QBE et 26 548 KiB pour WASM. Aucune mesure énergétique fiable n'est disponible.
 
 Le détail des limites, de la maturité des backends et du plan d'extension vers Pony, Carp, Haskell, Idris 2, Lys, Prolog et Erlang est publié dans [le snapshot GREEN & FAST du 2 janvier 2027](../../benchmarks/2027-01-02-green-fast-backend-snapshot.md). JVM, BEAM, LLVM, JavaScript MIR et la VM Heaven ne sont pas des backends complets livrés à ce jour.
+
+
+## Campagne native #180 — résultats et comparabilité
+
+La campagne #180 (run [53288852118](https://github.com/aziz-abouchi/heaven/actions/runs/53288852118), artefact `heaven-green-fast-180-1`) a terminé avec 101 processus frais par implémentation, 3 warmups et 4 000 itérations bootstrap. Sur l'hôte Intel Xeon Platinum 8573C, Heaven/QBE obtient 2,938 ms sur `sum_squares_3m`, 5,751 ms sur `memory_touch_1m` et 8,467 ms sur `fib_recursive_30`. Les meilleurs résultats du même hôte sont Zig à 1,396 ms, Zig à 5,238 ms et Zig à 3,866 ms respectivement. Heaven reste derrière ces meilleurs comparateurs sur les trois workloads.
+
+Le RSS médian de Heaven est 14 464, 15 056 et 15 544 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations runtime attribuées. L'énergie est indisponible et les compteurs perf sont bloqués par la politique du noyau. Surtout, #174 a été exécutée sur AMD EPYC 7763 alors que #180 utilise Intel Xeon Platinum 8573C : les deux campagnes ne permettent pas de conclure à un speedup temporel. #180 est une nouvelle ligne de base sur son hôte ; la transformation QBE #1187 doit encore passer un A/B apparié base/candidat sur le même runner avant toute revendication causale.
