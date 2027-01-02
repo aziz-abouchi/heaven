@@ -62,6 +62,12 @@ known_external name =
   else if name == "__int_to_string" then true
   else false
 
+host_backed_external name =
+  if name == "__memset" then true
+  else if name == "__strcat" then true
+  else if name == "__raw_syscall6" then true
+  else false
+
 scan_extern name arity =
   if name == "__peek_int64" then
     if arity == 2 then no_table (Needs.analyze_uses Needs.UEmpty)
@@ -69,7 +75,7 @@ scan_extern name arity =
   else if name == "__poke_int64" then
     if arity == 3 then no_table (Needs.analyze_uses Needs.UEmpty)
     else no_table (Needs.needs_for Needs.PokeI64Use)
-  else if name == "__memset" || name == "__strcat" || name == "__raw_syscall6" then
+  else if host_backed_external name then
     with_host (Needs.needs_for (classify_extern name arity))
   else if known_external name then
     no_table (Needs.needs_for (classify_extern name arity))
