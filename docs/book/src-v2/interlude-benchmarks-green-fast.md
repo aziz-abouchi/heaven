@@ -257,3 +257,16 @@ Le run [53298996838](https://github.com/aziz-abouchi/heaven/actions/runs/5329899
 | Fibonacci récursif | 7,2439 | 4,1414 | 3,8831 | 4,1489 | 4,6138 | 6,7182 | 35,3070 | 29,3815 |
 
 Java/HotSpot et Node.js/V8 couvrent maintenant Fibonacci. Cette fixture applique la même récursion naïve non terminale ; somme et mémoire restent des comparaisons de stratégies différentes (récursion Heaven, boucles pour plusieurs références). RSS médian Heaven : 14 448/15 040/15 604 KiB ; ce sont des pics RSS, pas des allocations. Énergie indisponible. Aucun gain énergétique ou causal QBE n'est revendiqué. Hôte différent de #185 : les temps ne sont pas directement soustractibles.
+
+
+## Campagne #188 — candidat QBE #1208
+
+Le run [53300555593](https://github.com/aziz-abouchi/heaven/actions/runs/53300555593) a terminé avec 101 processus frais par implémentation, 3 warmups exclus, ordre randomisé et validation exacte des sorties. Hôte : AMD EPYC 9V74, 4 vCPU.
+
+| Charge | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Somme de carrés | 2,5997 ms | 1,5076 | 2,0261 | 2,0215 | 1,9464 | 4,2014 | 32,7156 | 42,2388 |
+| Accès mémoire | 5,4312 ms | 4,8054 | 5,5358 | 5,5816 | 6,2670 | 6,8340 | 40,7330 | 57,7630 |
+| Fibonacci récursif | 6,3911 ms | 3,7271 | 3,8215 | 3,6916 | 4,2931 | 6,2237 | 33,5825 | 27,9053 |
+
+Heaven est proche de C/C++ sur l'accès mémoire dans cette campagne, mais reste derrière Zig sur les trois charges et derrière C/C++ sur Fibonacci. Le run porte le candidat QBE #1208, mais n'est pas un A/B apparié base/candidat : il ne prouve pas que le patch est la cause d'un éventuel changement. Énergie et compteurs `perf` indisponibles (politique hôte `perf_event_paranoid=4`). RSS médian Heaven : 14 532/15 128/15 692 KiB, sans équivalence avec les allocations vivantes.
