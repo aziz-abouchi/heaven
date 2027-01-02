@@ -156,6 +156,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
+- [`_backend_registry_v1.md`](./_backend_registry_v1.md) — registre Heaven-native des cibles, maturité réelle, profils d'hôte et admission fail-closed ; première tranche de classification, pas implémentation des émetteurs.
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 - [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — planner déterministe BCE, exigences de capacités, fidélité et sélection déclarative d'un provider ; première tranche pure à provider unique.
 
