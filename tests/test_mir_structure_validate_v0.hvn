@@ -35,7 +35,7 @@ test "MIR structure: non predecessor phi rejected":
 
 test "MIR structure: duplicate phi predecessor rejected":
   V.mir_structure_valid (V.MirFn 2 0
-    (V.BCons (V.Block 0 (ICons (Const 0) INil) (Jump 1))
+    (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
       (V.BCons (V.Block 1
         (V.ICons (V.Phi 1 (V.PCons 0 0 (V.PCons 0 0 V.PNil))) V.INil)
         (V.Return 1)) V.BNil)) == false
