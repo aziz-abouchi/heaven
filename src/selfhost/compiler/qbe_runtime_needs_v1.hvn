@@ -42,8 +42,12 @@ needs_for UnknownUse = all
 
 -- Use explicit constructor clauses. A catch-all argument clause here can
 -- shadow the structural cases in the current evaluator's clause dispatch.
-analyze_uses UEmpty = RuntimeNeeds false false false false false false false false false false false false
-analyze_uses (UCons use rest) = merge_needs (needs_for use) (analyze_uses rest)
+-- Accumulator form preserves the empty identity without depending on
+-- recursive constructor-clause reduction in the current evaluator.
+analyze_uses uses = analyze_uses_from uses (RuntimeNeeds false false false false false false false false false false false false)
+analyze_uses_from UEmpty accumulated = accumulated
+analyze_uses_from (UCons use rest) accumulated =
+  analyze_uses_from rest (merge_needs accumulated (needs_for use))
 
 arena_required (RuntimeNeeds arena _ _ _ _ _ _ _ _ _ _ _) = arena
 byte_read_required (RuntimeNeeds _ value _ _ _ _ _ _ _ _ _ _) = value
