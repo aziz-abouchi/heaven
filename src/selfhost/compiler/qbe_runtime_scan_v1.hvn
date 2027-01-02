@@ -84,7 +84,19 @@ scan_instr (M.MirExternCall _ name args) =
   scan_extern name (M.mir_reg_count args)
 scan_instr (M.MirFnRef _ _) = with_table empty_needs
 scan_instr (M.MirCallIndirect _ _ _) = with_table empty_needs
-scan_instr _ = no_table empty_needs
+-- Explicit non-runtime cases: keep the inventory reviewable when MirInstr grows.
+scan_instr (M.MirConstInt _ _) = no_table empty_needs
+scan_instr (M.MirConstStr _ _) = no_table empty_needs
+scan_instr (M.MirBinary _ _ _ _) = no_table empty_needs
+scan_instr (M.MirJump _) = no_table empty_needs
+scan_instr (M.MirBranch _ _ _) = no_table empty_needs
+scan_instr (M.MirReturn _) = no_table empty_needs
+scan_instr (M.MirPhi _ _) = no_table empty_needs
+scan_instr (M.MirLoad _ _) = no_table empty_needs
+scan_instr (M.MirStore _ _) = no_table empty_needs
+scan_instr (M.MirLoadAt _ _ _) = no_table empty_needs
+scan_instr (M.MirStoreAt _ _ _) = no_table empty_needs
+scan_instr (M.MirCallUser _ _ _) = no_table empty_needs
 
 scan_instrs M.MILNil = no_table empty_needs
 scan_instrs (M.MILCons instruction rest) =
