@@ -182,3 +182,12 @@ Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique
 ### Attente sans polling du processus enfant
 
 Sur Linux, le runner peut attendre la fin d'un échantillon via un pidfd et `poll`, puis appeler `wait4` pour collecter les ressources du processus enfant direct. Cela évite les réveils périodiques du parent pendant les exécutions courtes. Les systèmes sans pidfd conservent le fallback borné `wait4(WNOHANG)`/polling. Ce changement réduit le bruit et le travail du processus de mesure ; il ne change ni la portée CPU/RSS ni la portée matérielle des compteurs d'énergie.
+
+
+## État vérifié au 2 janvier 2027 : natif et backends
+
+La campagne native corrigée #174 mesure Heaven/QBE à 3,422 ms sur somme de carrés, 6,387 ms sur accès mémoire et 5,925 ms sur Fibonacci récursif. Les meilleurs comparateurs mesurés sont Zig (1,601 ms), Zig (4,976 ms) et C (3,610 ms) respectivement. Heaven reste derrière ces meilleurs résultats sur les trois profils, mais devant Go sur Fibonacci. Les deux premiers workloads sont idiomatiques ; Fibonacci utilise désormais une condition de base alignée. Ce sont des résultats propres à ces fixtures, pas un classement universel.
+
+La campagne même-source #176 mesure QBE à 4,175 ms (IC bootstrap 95 % : 4,097–4,363) et WASM/Wasmtime à 14,199 ms (13,942–14,563) sur un seul workload, en processus frais. Le ratio apparié est 3,429 (IC 95 % : 3,336–3,585). Le test inclut le démarrage Wasmtime ; il ne mesure pas le steady-state. Le RSS direct-child médian est de 14 280 KiB pour QBE et 26 548 KiB pour WASM. Aucune mesure énergétique fiable n'est disponible.
+
+Le détail des limites, de la maturité des backends et du plan d'extension vers Pony, Carp, Haskell, Idris 2, Lys, Prolog et Erlang est publié dans [le snapshot GREEN & FAST du 2 janvier 2027](../../benchmarks/2027-01-02-green-fast-backend-snapshot.md). JVM, BEAM, LLVM, JavaScript MIR et la VM Heaven ne sont pas des backends complets livrés à ce jour.
