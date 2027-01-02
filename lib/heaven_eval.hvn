@@ -8,6 +8,7 @@ import "lib/heaven_parse.hvn" as HP
 
 data Value = VInt Int | VStr Str | VCon Str | VClosure Str Expr Env | VRecClosure Str Str Expr Env | VPrim Str | VPrim1 Str Int | VIf1 Expr | VIf2 Expr Expr | VErr Str | VListNil | VListCons Value Value | VPrim1V Str Value | VLam1 Expr
 data Env = EnvNil | EnvCons Str Value Env
+data RunRes = RunOk Env | RunErr Str
 
 eval (HP.ELitI n) env = (VInt n)
 eval (HP.ELitS s) env = (VStr s)
@@ -86,8 +87,14 @@ eval_top_data HP.ENil env = env
 eval_top_data (HP.ECons (HP.ESym s) rest) env = (eval_top_data rest (EnvCons s (VCon s) env))
 eval_top_data (HP.ECons _ rest) env = (eval_top_data rest env)
 
-run src = (eval_file (HP.parse_file (HP.lex src)) EnvNil)
-run_expr src expr = (eval (HP.pok_expr (HP.parse_one (HP.lex expr))) (run src))
+-- Public evaluation path uses the checked parser and fails closed.
+run src = (run_parsed (HP.parse_file_checked (HP.lex src)))
+run_parsed (HP.FileOk es) = (RunOk (eval_file es EnvNil))
+run_parsed (HP.FileErr e) = (RunErr e)
+run_expr src expr = (run_expr_result (run src) (HP.parse_one (HP.lex expr)))
+run_expr_result (RunErr e) _ = (VErr (string_concat "parse: " e))
+run_expr_result (RunOk env) (HP.POk e _) = (eval e env)
+run_expr_result (RunOk _) (HP.PErr e) = (VErr (string_concat "parse: " e))
 
 vint_of (VInt n) = n
 vint_of v = (- 0 1)

@@ -13,3 +13,5 @@ test "MOMENT D — fac": (E.vint_of (E.run_expr "fac n = (if (= n 0) 1 (* n (fac
 test "fac 6": (E.vint_of (E.run_expr "fac n = (if (= n 0) 1 (* n (fac (- n 1))))" "(fac 6)")) == 720
 test "symbole non lie": (E.vint_of (E.run_expr "" "zz")) == (- 0 1)
 test "string value": (let q (let b (raw_alloc 1) (let z (poke_byte b 0 34) (string_of_bytes b 1))) (E.vstr_of (E.run_expr "" (string_concat (string_concat q "ab") q)))) == "ab"
+test "malformed source after valid prefix is rejected": (E.vint_of (E.run_expr "f x = 1 )" "(f 0)")) == (- 0 1)
+test "valid source still evaluates": (E.vint_of (E.run_expr "f x = (+ x 1)" "(f 4)")) == 5

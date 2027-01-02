@@ -21,6 +21,8 @@ exprs_size ENil = 0
 exprs_size (ECons e r) = (+ (expr_size e) (exprs_size r))
 pres_size (POk e _) = (expr_size e)
 pres_size (PErr _) = (- 0 1)
+file_result_size (FileOk es) = (exprs_size es)
+file_result_size (FileErr _) = (- 0 1)
 HVN
 while IFS= read -r expr; do
   [ -z "$expr" ] && continue
@@ -40,6 +42,9 @@ done <<'INPUTS'
 (exprs_size (parse_file (lex "f (Cons a b) = a g y = (g y)")))
 (exprs_size (parse_file (lex "test \"t\" : (+ 1 2) == 3 import \"m\" as M")))
 (exprs_size (parse_file (lex "f x = if (< x 1) then 1 else 2")))
+(file_result_size (parse_file_checked (lex "f x = (+ x 1)")))
+(file_result_size (parse_file_checked (lex "f x = (+ x 1) )")))
+(file_result_size (parse_file_checked_go (lex "x") ENil 5000))
 (if (expr_eq (pok_expr (parse "(f x 1)")) (pok_expr (parse "(f x 1)"))) 1 0)
 (if (expr_eq (pok_expr (parse "(f x 1)")) (pok_expr (parse "(f x 2)"))) 1 0)
 INPUTS
