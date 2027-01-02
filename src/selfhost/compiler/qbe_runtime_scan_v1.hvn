@@ -99,7 +99,7 @@ scan_functions (QbeFnsCons fn rest) =
 scan_program (QbeProgram root functions) =
   merge_program_needs (scan_function root) (scan_functions functions)
 
-program_needs (ProgramNeeds needs _) = needs
+program_needs (ProgramNeeds needs _ _) = needs
 function_table_required (ProgramNeeds _ required _) = required
 host_symbols_required (ProgramNeeds _ _ required) = required
 
