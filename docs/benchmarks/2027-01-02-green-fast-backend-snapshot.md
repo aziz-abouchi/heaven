@@ -159,3 +159,20 @@ Java/HotSpot et Node.js/V8 couvrent maintenant aussi Fibonacci ; la matrice des 
 RSS médian Heaven : 14 448/15 040/15 604 KiB. Java et Node ont un RSS plus élevé sur ces processus, mais ce sont des pics RSS de processus enfant direct, pas des octets alloués ou vivants. Les compteurs énergie sont indisponibles sur les échantillons ; les diagnostics d'allocation sont désactivés. Aucun gain énergétique ni d'allocation n'est revendiqué. #186 s'exécute sur EPYC 9V74, différent de l'EPYC 7763 de #185 : ne pas soustraire les temps des deux campagnes pour conclure à une progression.
 
 **Résultat :** Heaven/QBE reste derrière Zig sur les trois fixtures et derrière C/C++/Rust sur Fibonacci. Cette campagne étend la couverture Java/Node, elle ne valide pas un gain de l'optimisation QBE. La prochaine campagne déclenchée par le candidat QBE #1206 doit être analysée séparément ; une paire base/candidat intercalée reste nécessaire pour établir la causalité.
+
+
+## Campagne native #188 — branche candidate QBE #1208, 2 janvier 2027
+
+Run [53300555593](https://github.com/aziz-abouchi/heaven/actions/runs/53300555593), artefact `heaven-green-fast-188-1`, SHA-256 `153203ecfc7e8f4d5898fea50dd692774bd0e5d40b063471bb850009eadd2370`. La campagne a terminé avec succès. Commit mesuré : `750105c965c6d1c5b49cbbf1ebaa9e3c5e94c72f`, arbre `8cab4b1579325bd6251af8d23abe792c12e235c9`. Hôte : AMD EPYC 9V74, Linux Azure, 4 vCPU. 101 processus frais par implémentation, 3 warmups exclus, 4 000 bootstrap iterations, ordre randomisé et stdout exact vérifié.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 2,5997 ms | 1,5076 | 2,0261 | 2,0215 | 1,9464 | 4,2014 | 32,7156 | 42,2388 |
+| memory_touch_1m | 5,4312 ms | 4,8054 | 5,5358 | 5,5816 | 6,2670 | 6,8340 | 40,7330 | 57,7630 |
+| fib_recursive_30 | 6,3911 ms | 3,7271 | 3,8215 | 3,6916 | 4,2931 | 6,2237 | 33,5825 | 27,9053 |
+
+Heaven est à environ 1,72× Zig sur somme, 1,13× Zig sur mémoire et 1,73× C++ sur Fibonacci. Sur mémoire, Heaven devance légèrement C/C++ dans cette campagne. Cela reste une comparaison idiomatique avec des stratégies différentes sur les charges somme/mémoire ; Fibonacci est la fixture récursive alignée.
+
+La campagne est déclenchée par le candidat QBE #1208 et son code mesuré inclut cette branche. Elle n'est toutefois pas un A/B apparié base/candidat : les résultats #186 et #188 ne doivent pas être interprétés comme preuve causale du gain de la transformation, même si les hôtes rapportent le même modèle EPYC 9V74. Il faut un protocole intercalé sur le même runner pour isoler l'effet du patch.
+
+RSS médian Heaven : 14 532/15 128/15 692 KiB. Énergie : aucun échantillon exploitable. Les diagnostics d'allocation sont désactivés. Le diagnostic Linux `perf stat` est également indisponible : la politique hôte fixe `perf_event_paranoid=4` et refuse les compteurs. Aucun gain énergétique, IPC ou cache n'est revendiqué.
