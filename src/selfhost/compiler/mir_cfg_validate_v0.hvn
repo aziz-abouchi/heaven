@@ -1,0 +1,80 @@
+-- MIR-CFG V0 : validateur Heaven-native d'un sous-ensemble structurel.
+-- Prototype de self-hosting, pas encore connecté à MirFunction production.
+-- Les BlockId sont numériques, comme dans le MIR de production.
+
+data BlockList = BNil | BCons Block BlockList
+data Terminator = Return | Jump Int | Branch Int Int
+data Block = Block Int Terminator
+data MirFn = MirFn Int BlockList
+
+has_block target BNil = false
+has_block target (BCons (Block block_id _) rest) =
+  if (target == block_id) then true else (has_block target rest)
+
+not_bool value = if value then false else true
+and_bool left right = if left then right else false
+
+unique_blocks BNil = true
+unique_blocks (BCons (Block block_id _) rest) =
+  and_bool (not_bool (has_block block_id rest)) (unique_blocks rest)
+
+valid_terminator Return blocks = true
+valid_terminator (Jump target) blocks = has_block target blocks
+valid_terminator (Branch yes no) blocks =
+  and_bool (has_block yes blocks) (has_block no blocks)
+
+valid_blocks all BNil = true
+valid_blocks all (BCons (Block block_id term) rest) =
+  and_bool (valid_terminator term all) (valid_blocks all rest)
+
+mir_cfg_valid (MirFn entry blocks) =
+  and_bool (has_block entry blocks)
+    (and_bool (unique_blocks blocks) (valid_blocks blocks blocks))
+
+-- Admission bornee : limite le nombre de blocs avant les parcours recursifs.
+-- Le validateur reste O(B^2), mais le cout et la profondeur sont plafonnes
+-- par max_blocks. Un budget negatif est refuse comme un budget nul.
+block_count_within _ BNil = true
+block_count_within limit (BCons _ rest) =
+  if (limit <= 0) then false else (block_count_within (limit - 1) rest)
+
+mir_cfg_valid_bounded max_blocks (MirFn entry blocks) =
+  if (block_count_within max_blocks blocks)
+    then (mir_cfg_valid (MirFn entry blocks))
+    else false
+
+-- Tests de base également repris dans tests/test_mir_cfg_validate_v0.hvn.
+test "MIR CFG: single entry return":
+  (mir_cfg_valid (MirFn 0 (BCons (Block 0 Return) BNil))) == true
+
+test "MIR CFG: forward jump":
+  (mir_cfg_valid (MirFn 0
+    (BCons (Block 0 (Jump 1))
+      (BCons (Block 1 Return) BNil)))) == true
+
+test "MIR CFG: branch targets":
+  (mir_cfg_valid (MirFn 0
+    (BCons (Block 0 (Branch 1 2))
+      (BCons (Block 1 Return)
+        (BCons (Block 2 Return) BNil))))) == true
+
+test "MIR CFG: backward jump target":
+  (mir_cfg_valid (MirFn 0
+    (BCons (Block 0 Return)
+      (BCons (Block 1 (Jump 0)) BNil)))) == true
+
+test "MIR CFG: missing entry":
+  (mir_cfg_valid (MirFn 9 (BCons (Block 0 Return) BNil))) == false
+
+test "MIR CFG: missing jump target":
+  (mir_cfg_valid (MirFn 0 (BCons (Block 0 (Jump 9)) BNil))) == false
+
+test "MIR CFG: duplicate labels":
+  (mir_cfg_valid (MirFn 0
+    (BCons (Block 0 Return)
+      (BCons (Block 0 Return) BNil)))) == false
+
+test "MIR CFG: missing branch target":
+  (mir_cfg_valid (MirFn 0
+    (BCons (Block 0 (Branch 1 9))
+      (BCons (Block 1 Return) BNil)))) == false

@@ -132,6 +132,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
+## Validation MIR Heaven-native
+
+- [`_mir_cfg_validator_v0.md`](./_mir_cfg_validator_v0.md) — prototype Heaven-native de validation CFG avec admission bornée ; non connecté au MIR de production et non équivalent au validateur SSA Zig.
+
 ## Bootstrap et auto-hébergement
 
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
