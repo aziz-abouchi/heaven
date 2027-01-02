@@ -200,3 +200,6 @@ Heaven/QBE reste derrière les comparateurs indiqués. Le RSS direct-child Heave
 La matrice courante inclut C, C++, Rust, Zig, Go, Java/HotSpot et JavaScript/Node en plus de Heaven/QBE, selon les workloads effectivement présents. Pony, Carp, Haskell/GHC, Idris 2, Lys, SWI-Prolog et Erlang/OTP restent des ajouts à réaliser et qualifier. Une entrée dans une matrice ne vaut pas résultat : chaque toolchain doit compiler, passer les contrôles de sortie et publier ses échecs.
 
 La campagne statistique élargie est volontairement différée jusqu'à ce que des optimisations soient implémentées et validées. La prochaine publication devra conserver les échantillons bruts, versions, flags, warmups, ordre randomisé/contrebalancé, mesures mémoire et provenance des compteurs énergétiques. Voir [l'audit des backends et de la matrice du 2027-01-02](../../benchmarks/2027-01-02-backend-and-language-gap-audit.md).
+
+
+Une campagne distincte QBE natif vs WASM Core est en préparation dans la PR [#1183](https://github.com/aziz-abouchi/heaven/pull/1183). Elle utilise le même source Heaven, valide la sortie à chaque échantillon et mesure des processus frais. Son premier workload inclut le coût de démarrage Wasmtime ; ce n'est ni un benchmark WASI ni une mesure steady-state. Aucun résultat n'est encore publié.
