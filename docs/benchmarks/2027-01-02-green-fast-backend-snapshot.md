@@ -110,3 +110,18 @@ Java et Node ont aussi été exécutés sur les deux premiers workloads : Java 3
 **Interprétation :** Heaven reste derrière Zig sur les trois workloads. Sur l'accès mémoire, l'écart de médiane est d'environ 5,1 %. Cela décrit cette fixture et cet hôte ; cela ne démontre pas un gain causal de la transformation #1187. Le run #182 mesure la branche candidate dans la CI PR, mais ne contient pas une paire base/candidat exécutée sur le même runner.
 
 **Limites :** aucune mesure `energy_package_uj` n'est disponible. Le profilage `perf stat` a été tenté mais refusé par `perf_event_paranoid=4`. Aucun gain énergétique ou de cycles n'est revendiqué. La campagne #180 utilisait un Intel Xeon Platinum 8573C ; #182 utilise un AMD EPYC 9V45. Les temps des deux campagnes ne doivent donc pas être soustraits pour annoncer une progression ou une régression.
+
+
+## Campagne native #183 — candidat QBE #1197, 2 janvier 2027
+
+La campagne #183 (run [53294520406](https://github.com/aziz-abouchi/heaven/actions/runs/53294520406), artefact `heaven-green-fast-183-1`, SHA-256 `5411c2d6fbf703ab4ad588777d5af08cb870178030c8ad9403e4f5d234a5b101`) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Commit mesuré : `5d8188b787cc657c413bd05712366b2ed252f8c8`, arbre `a6876caf21d15aafa723840ae56b488c9b235148`. Hôte : runner GitHub Actions Linux x86_64, 4 vCPU.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 2,4251 ms | 1,2260 ms | 1,9006 ms | 1,4945 ms | 1,7084 ms | 2,8734 ms |
+| memory_touch_1m | 4,5372 ms | 4,5255 ms | 4,3636 ms | 4,5648 ms | 5,2228 ms | 5,5010 ms |
+| fib_recursive_30 | 6,5356 ms | 3,2084 ms | 2,9262 ms | 2,9325 ms | 3,6870 ms | 4,9079 ms |
+
+Java et Node ont été exécutés sur les deux premiers workloads : Java 27,4866/33,6569 ms et Node 40,8954/49,5159 ms (somme/mémoire). RSS médian Heaven : 14 500/15 092/15 592 KiB. Ce sont des pics RSS du processus enfant direct, pas des allocations.
+
+**Interprétation stricte :** la campagne valide l'exécution du candidat et ses sorties, mais ne mesure pas le gain causal de la transformation. Le runner #183 n'est pas comparé à la base sur le même runner dans une séquence A/B appariée ; les chiffres #182/#183 ne doivent pas être soustraits pour conclure à une progression, car les hôtes diffèrent. Heaven reste derrière Zig sur somme et Fibonacci ; l'accès mémoire est quasiment à égalité avec Zig (écart médian d'environ 0,26 %), mais ce constat n'isole pas l'effet de l'optimisation QBE. Énergie package indisponible sur les échantillons ; aucune conclusion énergétique. Le vrai prochain test est un protocole base/candidat intercalé sur un runner identique.
