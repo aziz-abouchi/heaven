@@ -142,3 +142,20 @@ Le RSS médian Heaven est de 14 528 / 15 120 / 15 616 KiB, dans l'ordre des work
 **Interprétation :** sur cette machine et ces fixtures, Heaven est proche de Zig sur l'accès mémoire (6,7525 contre 6,6479 ms), mais reste derrière sur la somme et Fibonacci. C, C++ et Zig sont plus rapides sur Fibonacci. Cette campagne compare les langages dans des rounds contrebalancés ; elle ne compare pas la base et le candidat QBE #1198 entre eux. Elle ne démontre donc aucun gain causal de cette optimisation. Les valeurs #183 et #185 ne doivent pas être soustraites : les runners et environnements diffèrent.
 
 Pour le détail reproductible, consulter le JSON/CSV bruts de l'artefact #185 : les médianes, intervalles bootstrap, échantillons, commandes, versions et hashes y sont conservés.
+
+
+## Campagne native #186 — extension Java/Node.js et Fibonacci, 2 janvier 2027
+
+La campagne #186 (run [53298996838](https://github.com/aziz-abouchi/heaven/actions/runs/53298996838), artefact `heaven-green-fast-186-1`, SHA-256 `4bf99f33d8c9adcce76486464d6d3c88aef8c53a92761c999d5a1d4f18269bcf`) a terminé avec succès : 101 processus frais par implémentation, 3 warmups exclus, 4 000 itérations bootstrap et validation exacte de stdout. Commit mesuré : `75904896f960b3963b13766e0afdef8dd67af8ab`, arbre `da8d05419d83edba90f233ccdb79faae1279699b`. Hôte : AMD EPYC 9V74, Linux Azure, 4 vCPU.
+
+| Workload | Heaven/QBE | Zig | C | C++ | Rust | Go | Java | Node.js |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,5465 ms | 1,7565 ms | 2,1459 ms | 2,1849 ms | 2,1578 ms | 4,4482 ms | 34,4062 ms | 43,7417 ms |
+| memory_touch_1m | 6,8648 ms | 5,1701 ms | 5,6798 ms | 6,2242 ms | 6,6014 ms | 7,3235 ms | 42,4830 ms | 59,6537 ms |
+| fib_recursive_30 | 7,2439 ms | 4,1414 ms | 3,8831 ms | 4,1489 ms | 4,6138 ms | 6,7182 ms | 35,3070 ms | 29,3815 ms |
+
+Java/HotSpot et Node.js/V8 couvrent maintenant aussi Fibonacci ; la matrice des trois workloads comprend donc huit implémentations. Fibonacci utilise la même récursion naïve non terminale dans toutes les implémentations et constitue le profil de contrôle algorithmique le plus comparable. Somme et mémoire conservent des stratégies différentes : Heaven utilise la récursion (terminale pour la somme, récursive pour le remplissage/lecture mémoire), tandis que plusieurs références utilisent des boucles. Il faut donc lire ces deux charges comme comparaisons de stratégie, pas comme un classement isolant le compilateur.
+
+RSS médian Heaven : 14 448/15 040/15 604 KiB. Java et Node ont un RSS plus élevé sur ces processus, mais ce sont des pics RSS de processus enfant direct, pas des octets alloués ou vivants. Les compteurs énergie sont indisponibles sur les échantillons ; les diagnostics d'allocation sont désactivés. Aucun gain énergétique ni d'allocation n'est revendiqué. #186 s'exécute sur EPYC 9V74, différent de l'EPYC 7763 de #185 : ne pas soustraire les temps des deux campagnes pour conclure à une progression.
+
+**Résultat :** Heaven/QBE reste derrière Zig sur les trois fixtures et derrière C/C++/Rust sur Fibonacci. Cette campagne étend la couverture Java/Node, elle ne valide pas un gain de l'optimisation QBE. La prochaine campagne déclenchée par le candidat QBE #1206 doit être analysée séparément ; une paire base/candidat intercalée reste nécessaire pour établir la causalité.
