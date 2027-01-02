@@ -80,3 +80,18 @@ La première implémentation du job QBE/WASM (#1183) a été rejetée avant mesu
 ## Mise à jour après le contrôle CI de la campagne WASM
 
 La première implémentation du job QBE/WASM (#1183) a été rejetée avant mesure : le manifeste déclarait des `algorithmic_strategy` différentes pour les deux backends, alors que le runner exige une stratégie identique pour un workload contrôlé. La CI a également détecté des champs DOCGEN périmés dans le README. La correction est portée par [#1185](https://github.com/aziz-abouchi/heaven/pull/1185), recréée sur le `main` courant avec une stratégie commune et des faits README actualisés. La campagne #1185 est en cours ; aucun résultat backend ne doit être publié avant validation.
+
+
+## Résultats campagne native #174 — fixture Fibonacci corrigée
+
+La campagne #174 (run GitHub Actions 53221976237, artefact `heaven-green-fast-174-1`) a terminé avec succès : 101 échantillons par implémentation, 3 warmups et 4 000 itérations bootstrap. La fixture Heaven utilise maintenant la même condition de base `n < 2` que les autres implémentations. Les médianes ci-dessous sont en millisecondes ; les mesures sont des processus frais et les intervalles sont des IC bootstrap 95 %.
+
+| Workload | Heaven | Comparateurs pertinents | Lecture |
+|---|---:|---:|---|
+| `sum_squares_3m` | 3,422 (3,410–3,432) | Zig 1,601 ; C++ 1,713 ; C 1,947 ; Rust 2,006 | Heaven est 2,14× plus lent que Zig. Profil idiomatique, pas preuve d'un écart algorithmique pur. |
+| `memory_touch_1m` | 6,387 (6,245–6,458) | Zig 4,976 ; C 5,780 ; C++ 5,973 ; Rust 6,033 | Heaven est 1,28× plus lent que Zig et environ 1,06–1,11× plus lent que C/C++/Rust. Les modèles mémoire diffèrent. |
+| `fib_recursive_30` | 5,925 (5,914–5,935) | C 3,610 ; C++ 3,621 ; Zig 3,693 ; Rust 4,143 ; Go 6,185 | Heaven est 1,60–1,64× plus lent que C/C++/Zig, 1,43× que Rust, et environ 4 % plus rapide que Go. Contrôle de flot de base aligné. |
+
+Ces chiffres corrigent l'invalidité de la fixture #167 : Fibonacci est maintenant comparable au niveau de la condition de base et du calcul récursif, sans prétendre que les compilateurs, conventions ABI et runtimes sont identiques. Les workloads somme et mémoire restent des profils idiomatiques. Les RSS directs observés sont du même ordre de grandeur (environ 14–16 Mio selon le workload) et ne prouvent aucun avantage d'allocations runtime. Aucun compteur énergétique exploitable n'est fourni.
+
+Le prochain travail de performance doit donc cibler le coût d'exécution natif de Heaven sur les trois profils, en commençant par l'inspection du code QBE émis, les appels runtime et les compteurs d'instructions disponibles sur un runner autorisé. Il faut établir un A/B apparié avant de revendiquer un gain.
