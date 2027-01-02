@@ -1,0 +1,99 @@
+-- tools/check-parens.hvn
+-- Read-only first self-hosted slice. One path per invocation until argv_count exists.
+-- Scan state is packed in an ADT to keep every helper within the language arity limit.
+-- Python remains the differential oracle until the shared fixture gate passes.
+import io
+import stdio
+import "tools/doctor_common.hvn" as Common
+
+data ScanFlags = ScanFlags Bool Bool Bool
+data ScanState = ScanState Int Int Int Int ScanFlags
+
+check_parens_eof path depth quoted =
+  (if (quoted)
+    then (seq (putsln (string_concat path ": erreur: chaîne non terminée")) false)
+    else (if (= depth 0)
+      then (seq (putsln (string_concat path ": OK")) true)
+      else (seq
+        (putsln (string_concat path
+          (string_concat ": déséquilibre — manque "
+            (string_concat (int_to_string depth) " ')'"))))
+        false)))
+
+check_parens_next path source (ScanState i line col depth (ScanFlags quoted escaped comment)) =
+  (check_parens_scan path source
+    (ScanState (+ i 1) line (+ col 1) depth (ScanFlags quoted false false)))
+
+check_parens_newline path source (ScanState i line col depth (ScanFlags quoted escaped comment)) =
+  (check_parens_scan path source
+    (ScanState (+ i 1) (+ line 1) 1 depth (ScanFlags quoted false false)))
+
+check_parens_scan path source (ScanState i line col depth (ScanFlags quoted escaped comment)) =
+  (if (>= i (string_length source))
+    then (check_parens_eof path depth quoted)
+    else (check_parens_step path source
+      (ScanState i line col depth (ScanFlags quoted escaped comment))
+      (peek_byte (string_ptr source) i)))
+
+check_parens_step path source state byte =
+  (check_parens_step_state path source state byte)
+
+check_parens_step_state path source (ScanState i line col depth (ScanFlags quoted escaped comment)) byte =
+  (if (comment)
+    then (if (= byte 10)
+      then (check_parens_newline path source (ScanState i line col depth (ScanFlags false false false)))
+      else (check_parens_next path source (ScanState i line col depth (ScanFlags false false true))))
+    else (if (quoted)
+      then (check_parens_string_step path source (ScanState i line col depth (ScanFlags quoted escaped false)) byte)
+      else (check_parens_code_step path source (ScanState i line col depth (ScanFlags quoted escaped comment)) byte)))
+
+check_parens_string_step path source (ScanState i line col depth (ScanFlags quoted escaped comment)) byte =
+  (if (escaped)
+    then (if (= byte 10)
+      then (check_parens_newline path source (ScanState i line col depth (ScanFlags true false false)))
+      else (check_parens_next path source (ScanState i line col depth (ScanFlags true false false))))
+    else (if (= byte 92)
+      then (check_parens_next path source (ScanState i line col depth (ScanFlags true true false)))
+      else (if (= byte 34)
+        then (check_parens_next path source (ScanState i line col depth (ScanFlags false false false)))
+        else (if (= byte 10)
+          then (check_parens_newline path source (ScanState i line col depth (ScanFlags true false false)))
+          else (check_parens_next path source (ScanState i line col depth (ScanFlags true false false)))))))
+
+check_parens_code_step path source (ScanState i line col depth (ScanFlags quoted escaped comment)) byte =
+  (if (= byte 45)
+    then (check_parens_dash_step path source (ScanState i line col depth (ScanFlags false false false)))
+    else (if (= byte 34)
+      then (check_parens_next path source (ScanState i line col depth (ScanFlags true false false)))
+      else (if (= byte 40)
+        then (check_parens_scan path source (ScanState (+ i 1) line (+ col 1) (+ depth 1) (ScanFlags false false false)))
+        else (if (= byte 41)
+          then (check_parens_close_step path source (ScanState i line col depth (ScanFlags false false false)))
+          else (if (= byte 10)
+            then (check_parens_newline path source (ScanState i line col depth (ScanFlags false false false)))
+            else (check_parens_next path source (ScanState i line col depth (ScanFlags false false false))))))))
+
+check_parens_dash_step path source (ScanState i line col depth (ScanFlags quoted escaped comment)) =
+  (if (< (+ i 1) (string_length source))
+    then (if (= (peek_byte (string_ptr source) (+ i 1)) 45)
+      then (check_parens_scan path source (ScanState (+ i 2) line (+ col 2) depth (ScanFlags false false true)))
+      else (check_parens_next path source (ScanState i line col depth (ScanFlags false false false))))
+    else (check_parens_next path source (ScanState i line col depth (ScanFlags false false false))))
+
+check_parens_close_step path source (ScanState i line col depth (ScanFlags quoted escaped comment)) =
+  (if (= depth 0)
+    then (seq
+      (putsln (string_concat path
+        (string_concat ":" (string_concat (int_to_string line)
+          (string_concat ":" (string_concat (int_to_string col) ": ')' non appariée")))))
+      false)
+    else (check_parens_scan path source
+      (ScanState (+ i 1) line (+ col 1) (- depth 1) (ScanFlags false false false))))
+
+check_parens_file path =
+  (let source (readFile path)
+    (if (Common.file_readable source)
+      then (check_parens_scan path source (ScanState 0 1 1 0 (ScanFlags false false false)))
+      else (seq (putsln (string_concat path ": erreur: fichier absent ou illisible")) false)))
+
+main = (if (check_parens_file (@argv 1)) then 0 else 1)
