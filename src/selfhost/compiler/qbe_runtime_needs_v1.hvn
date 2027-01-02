@@ -2,21 +2,7 @@
 -- Entree abstraite : le collecteur MIR fournit les usages apres scan whole-program.
 -- UnknownUse conserve tous les helpers jusqu'a classification exhaustive.
 
-data RuntimeUse =
-    ArenaUse
-  | ByteReadUse
-  | ByteWriteUse
-  | MemsetUse
-  | PeekI64Use
-  | PokeI64Use
-  | StringEqUse
-  | RawAllocUse
-  | RawFreeUse
-  | RawSyscallUse
-  | StrOfBytesUse
-  | StrConcatUse
-  | IntToStringUse
-  | UnknownUse
+data RuntimeUse = ArenaUse | ByteReadUse | ByteWriteUse | MemsetUse | PeekI64Use | PokeI64Use | StringEqUse | RawAllocUse | RawFreeUse | RawSyscallUse | StrOfBytesUse | StrConcatUse | IntToStringUse | UnknownUse
 
 data UseList = UEmpty | UCons RuntimeUse UseList
 
@@ -34,7 +20,6 @@ merge_needs
       (or_bool g1 g2) (or_bool h1 h2) (or_bool i1 i2)
       (or_bool j1 j2) (or_bool k1 k2) (or_bool u1 u2)
 
-none = RuntimeNeeds false false false false false false false false false false false false
 all = RuntimeNeeds true true true true true true true true true true true true
 
 -- Champs : arena, byte-read, byte-write, memset, peek-i64, poke-i64,
@@ -80,10 +65,14 @@ test "allocation requires the shared arena":
 test "string conversion closes over the arena dependency":
   (arena_required (analyze_uses (UCons StrOfBytesUse UEmpty))) == true
 
-test "independent helpers remain independently selectable":
+test "byte read helper is selected independently":
   (byte_read_required (analyze_uses (UCons ByteReadUse UEmpty))) == true
+
+test "byte read does not select string equality":
   (string_eq_required (analyze_uses (UCons ByteReadUse UEmpty))) == false
 
 test "unknown external use retains conservative runtime":
   (conservative_required (analyze_uses (UCons UnknownUse UEmpty))) == true
+
+test "unknown external use retains integer conversion":
   (int_to_string_required (analyze_uses (UCons UnknownUse UEmpty))) == true
