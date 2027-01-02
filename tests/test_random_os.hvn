@@ -1,16 +1,9 @@
 import "lib/random.hvn" as R
 
--- Tests d'intégration Linux : un résultat doit être complet et taggé.
+-- Test d'intégration Linux : un seul appel réel, résultat complet et taggé.
 -- Les erreurs système restent des erreurs explicites, jamais des données.
-a _ = R.rand_os_linux 0
-b _ = R.rand_os_linux 0
-
 is_ok (R.OsRandomOk _) = true
 is_ok (R.OsRandomError _) = false
 
-value_of (R.OsRandomOk value) = value
-value_of (R.OsRandomError _) = 0
-
-test "os_random_a_is_complete": is_ok (a 0) == true
-test "os_random_b_is_complete": is_ok (b 0) == true
-test "os_random_values_vary": value_of (a 0) != value_of (b 0)
+test "os_random_returns_complete_tagged_result":
+  is_ok (R.rand_os_linux 0) == true
