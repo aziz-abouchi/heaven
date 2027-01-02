@@ -1,0 +1,28 @@
+import "lib/backend/registry.hvn" as B
+
+test "QBE is a MIR backend": B.backend_kind B.QBE == B.MIRBackend
+test "WASM is a MIR backend": B.backend_kind B.WASM == B.MIRBackend
+test "C remains an expression exporter": B.backend_kind B.C == B.ExprExporter
+test "JavaScript remains an expression exporter": B.backend_kind B.JavaScript == B.ExprExporter
+test "LLVM is research only": B.backend_kind B.LLVM == B.ResearchBackend
+test "JVM is planned": B.backend_kind B.JVM == B.PlannedBackend
+test "BEAM is planned": B.backend_kind B.BEAM == B.PlannedBackend
+test "x86 is a QBE architecture target": B.backend_kind B.X86_64 == B.QBEArchitectureTarget
+test "LaTeX is not executable": B.backend_kind B.LaTeX == B.RenderExporter
+test "QBE has MIR emitter": B.backend_has_mir_emitter B.QBE == true
+test "WASM has MIR emitter": B.backend_has_mir_emitter B.WASM == true
+test "JavaScript has no MIR emitter": B.backend_has_mir_emitter B.JavaScript == false
+test "native QBE profile accepted": B.backend_profile_allowed B.QBE B.NativeSysV == true
+test "WASM freestanding profile accepted": B.backend_profile_allowed B.WASM B.WasmFreestanding == true
+test "WASI preview1 accepted": B.backend_profile_allowed B.WASM B.WasiPreview1 == true
+test "WASI component not falsely enabled": B.backend_profile_allowed B.WASM B.WasiComponent == false
+test "browser JavaScript rejected until MIR emitter exists": B.backend_profile_allowed B.JavaScript B.JSBrowser == false
+test "standalone JavaScript rejected until MIR emitter exists": B.backend_profile_allowed B.JavaScript B.JSStandalone == false
+test "Node JavaScript rejected until MIR emitter exists": B.backend_profile_allowed B.JavaScript B.JSNode == false
+test "JVM rejected until MIR emitter exists": B.backend_profile_allowed B.JVM B.JVMHost == false
+test "BEAM rejected until MIR emitter exists": B.backend_profile_allowed B.BEAM B.BEAMOTP == false
+test "C expression exporter cannot be selected as MIR backend": B.backend_profile_allowed B.C B.NativeSysV == false
+test "browser is not an implicit QBE host": B.backend_profile_allowed B.QBE B.JSBrowser == false
+test "JavaScript backend identifier stable": B.backend_id B.JavaScript == "javascript"
+test "BEAM backend identifier stable": B.backend_id B.BEAM == "beam"
+test "native Windows QBE profile not assumed": B.backend_profile_allowed B.QBE B.NativeWindows == false
