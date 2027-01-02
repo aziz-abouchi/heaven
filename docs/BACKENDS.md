@@ -248,3 +248,31 @@ Comparer sur des sémantiques identiques : coût d'émission, temps de compilati
 ### Migration vers Heaven
 
 Le premier émetteur MIR-C peut être bootstrappé en Zig, mais son contrat, ses fixtures et son oracle différentiel doivent être conçus pour une réimplémentation Heaven. Le port Heaven devra être réellement invoqué par la commande de production derrière une option explicite, puis comparé octet-à-octet lorsque le format est déterministe et sémantiquement par exécution. Le bootstrap Zig ne sera retiré qu'après couverture et validation équivalentes.
+
+
+## 13. Audit de couverture vérifié — 2027-01-02
+
+Cette section prévaut sur les statuts historiques datés plus haut lorsqu'ils se contredisent. Elle décrit les capacités observées, pas les objectifs.
+
+| Cible | État vérifié | Limite à ne pas masquer |
+|---|---|---|
+| QBE natif | Émetteur MIR opérationnel sur un sous-ensemble | Couverture MIR partielle ; validation et contrats ABI/externes à compléter |
+| WASM/WAT | Émetteur MIR opérationnel sur un sous-ensemble | WASI Preview1 partiel ; Component Model non livré |
+| JavaScript | Exporteur depuis Expr | Pas encore de backend depuis MIR |
+| C | Exporteur depuis Expr | Pas encore de backend C depuis MIR ; le chemin nommé compile-c doit être audité séparément |
+| LLVM | Recherche/prototype historique | Pas de backend de production |
+| JVM | Planifié | Pas d'émetteur classfile opérationnel |
+| BEAM | Planifié | Pas d'émetteur BEAM/OTP opérationnel |
+| Heaven VM / HBC | Architecture cible | Pas de bytecode VM ni d'interpréteur opérationnel |
+
+Le registre de sélection doit être fail-closed : une cible absente ou un couple backend/profil non validé est refusé avant émission. Les noms de cible, les entrées CLI et les documents d'architecture ne prouvent pas qu'un backend existe.
+
+### Ordre de livraison
+
+1. Rendre la validation MIR typée obligatoire sur tous les chemins de compilation et rejeter les appels mal formés avant émission.
+2. Achever le sous-ensemble QBE et WASM avec couverture explicite, limites de ressources, ABI, tests négatifs et validation indépendante.
+3. Développer JavaScript depuis MIR ; conserver l'exporteur Expr comme outil distinct jusqu'à parité.
+4. Définir les contrats JVMIR et BEAMIR (types, mémoire, exceptions, capacités, ABI, concurrence) avant les émetteurs.
+5. Construire Heaven VM/HBC avec format versionné, interpréteur à registres et vérificateur indépendant. Le JIT est hors périmètre avant stabilisation de ce socle.
+
+La migration des émetteurs Zig vers Heaven suit `docs/spec/_heaven_native_backend_migration.md`. Une tranche n'est « migrée » que lorsqu'elle est branchée au chemin de production, différentiellement validée, fuzzée et mesurée ; un prototype isolé ne compte pas.
