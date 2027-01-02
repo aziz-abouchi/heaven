@@ -771,51 +771,49 @@ fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
     for (f.blocks.items) |*blk| {
         for (blk.instrs.items) |inst| {
             switch (inst) {
-                .add, .sub, .mul, .div, .rem, .band, .bor, .shl, .shr => |a| {
-                    if (a.lhs == reg) uses += 1;
-                    if (a.rhs == reg) uses += 1;
-                },
-                .cmp_lt, .cmp_eq => |c| {
-                    if (c.lhs == reg) uses += 1;
-                    if (c.rhs == reg) uses += 1;
-                },
+                .add => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .sub => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .mul => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .div => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .rem => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .band => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .bor => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .shl => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .shr => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
+                .cmp_lt => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
+                .cmp_eq => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
                 .phi => |p| {
-                    for (p.incoming) |incoming| if (incoming.value == reg) {
-                        uses += 1;
-                    };
+                    for (p.incoming) |incoming| {
+                        if (incoming.value == reg) uses += 1;
+                    }
                 },
-                .store => |st| if (st.src == reg) {
-                    uses += 1;
-                },
-                .load_at => |load| if (load.base == reg) {
-                    uses += 1;
-                },
+                .store => |st| { if (st.src == reg) uses += 1; },
+                .load_at => |load| { if (load.base == reg) uses += 1; },
                 .store_at => |st| {
                     if (st.base == reg) uses += 1;
                     if (st.src == reg) uses += 1;
                 },
-                .call_user, .extern_call => |call| {
-                    for (call.args) |arg| if (arg == reg) {
-                        uses += 1;
-                    };
+                .call_user => |call| {
+                    for (call.args) |arg| { if (arg == reg) uses += 1; }
+                },
+                .extern_call => |call| {
+                    for (call.args) |arg| { if (arg == reg) uses += 1; }
                 },
                 .call_indirect => |call| {
                     if (call.callee == reg) uses += 1;
-                    for (call.args) |arg| if (arg == reg) {
-                        uses += 1;
-                    };
+                    for (call.args) |arg| { if (arg == reg) uses += 1; }
                 },
                 else => {},
             }
         }
         switch (blk.terminator) {
-            .branch => |b| if (b.cond == reg) {
-                uses += 1;
-                branch_uses += 1;
+            .branch => |b| {
+                if (b.cond == reg) {
+                    uses += 1;
+                    branch_uses += 1;
+                }
             },
-            .ret => |value| if (value == reg) {
-                uses += 1;
-            },
+            .ret => |value| { if (value == reg) uses += 1; },
             else => {},
         }
     }
