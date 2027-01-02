@@ -95,3 +95,8 @@ La campagne #174 (run GitHub Actions 53221976237, artefact `heaven-green-fast-17
 Ces chiffres corrigent l'invalidité de la fixture #167 : Fibonacci est maintenant comparable au niveau de la condition de base et du calcul récursif, sans prétendre que les compilateurs, conventions ABI et runtimes sont identiques. Les workloads somme et mémoire restent des profils idiomatiques. Les RSS directs observés sont du même ordre de grandeur (environ 14–16 Mio selon le workload) et ne prouvent aucun avantage d'allocations runtime. Aucun compteur énergétique exploitable n'est fourni.
 
 Le prochain travail de performance doit donc cibler le coût d'exécution natif de Heaven sur les trois profils, en commençant par l'inspection du code QBE émis, les appels runtime et les compteurs d'instructions disponibles sur un runner autorisé. Il faut établir un A/B apparié avant de revendiquer un gain.
+
+
+## Optimisation QBE candidate after #174
+
+The captured `fib_recursive` codegen shows a `w` comparison result extended to the canonical MIR `l` boolean and then consumed only by `jnz`. PR [#1187](https://github.com/aziz-abouchi/heaven/pull/1187) adds a conservative same-block optimization: retain the word-sized result only when a whole-function use scan proves it is consumed exactly once, solely as a branch condition. Additional uses (including phi inputs, calls, stores, returns and arithmetic) retain the original i64 path. Positive and negative emitter tests are included. This is a candidate optimization, not a measured improvement; CI and a paired before/after campaign are still required.
