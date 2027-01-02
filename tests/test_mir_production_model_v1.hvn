@@ -5,8 +5,8 @@ test "MIR production V1: binary op families include comparisons and shifts":
   M.M1CmpEq == M.M1CmpEq
 
 test "MIR production V1: typed metadata preserves quantity":
-  M.MirValueMetadataV1 9 M.M1TypeDependentExpr 42 M.M1QOne
-    == M.MirValueMetadataV1 9 M.M1TypeDependentExpr 42 M.M1QOne
+  M.MirValueMetadataV1 9 (M.M1TypeDependentExpr 42) M.M1QOne
+    == M.MirValueMetadataV1 9 (M.M1TypeDependentExpr 42) M.M1QOne
 
 test "MIR production V1: closure and capture lists have empty identities":
   M.M1ClosureNil == M.M1ClosureNil
