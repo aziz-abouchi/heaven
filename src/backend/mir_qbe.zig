@@ -618,6 +618,8 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         try w.writeAll("    ret 0\n");
         return;
     }
+    const branch_only_uses = try collectBranchOnlyUses(f, f.allocator);
+    defer f.allocator.free(branch_only_uses);
     var tco = try f.allocator.alloc(bool, f.blocks.items.len);
     defer f.allocator.free(tco);
     @memset(tco, false);
@@ -715,7 +717,8 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
         var branch_cmp_dest: ?Reg = null;
         if (blk.terminator == .branch) {
             const cond = blk.terminator.branch.cond;
-            if (isBranchOnlyUse(f, cond)) {
+            const cond_index: usize = @intCast(cond);
+            if (cond_index < branch_only_uses.len and branch_only_uses[cond_index]) {
                 for (blk.instrs.items) |inst| {
                     switch (inst) {
                         .cmp_lt => |c| if (c.dest == cond) { branch_cmp_dest = cond; },
@@ -760,44 +763,69 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
 /// True only when a register is consumed exactly once, as a branch condition.
 /// Scan all operand classes so the word-sized result is never substituted
 /// where the canonical MIR i64 boolean is also observable.
-fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
-    var uses: usize = 0;
-    var branch_uses: usize = 0;
+fn recordQbeUse(counts: []usize, reg: Reg) void {
+    const index: usize = @intCast(reg);
+    if (index < counts.len) counts[index] += 1;
+}
+
+/// Compute branch-only boolean uses in one whole-function scan. Register IDs
+/// are dense MIR indices, so compact arrays avoid per-branch hash lookups and
+/// prevent quadratic compile-time behavior on functions with many branches.
+fn collectBranchOnlyUses(f: *const MirFunction, allocator: std.mem.Allocator) ![]bool {
+    const reg_count: usize = @intCast(f.next_value);
+    const use_counts = try allocator.alloc(usize, reg_count);
+    defer allocator.free(use_counts);
+    const branch_uses = try allocator.alloc(bool, reg_count);
+    defer allocator.free(branch_uses);
+    const branch_only = try allocator.alloc(bool, reg_count);
+    @memset(use_counts, 0);
+    @memset(branch_uses, false);
+    @memset(branch_only, false);
+    errdefer allocator.free(branch_only);
+
     for (f.blocks.items) |*blk| {
         for (blk.instrs.items) |inst| {
             switch (inst) {
-                .add => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .sub => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .mul => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .div => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .rem => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .band => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .bor => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .shl => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .shr => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
-                .cmp_lt => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
-                .cmp_eq => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
-                .phi => |p| { for (p.incoming) |incoming| { if (incoming.value == reg) uses += 1; } },
-                .store => |st| { if (st.src == reg) uses += 1; },
-                .load_at => |load| { if (load.base == reg) uses += 1; },
-                .store_at => |st| { if (st.base == reg) uses += 1; if (st.src == reg) uses += 1; },
-                .call_user => |call| { for (call.args) |arg| { if (arg == reg) uses += 1; } },
-                .extern_call => |call| { for (call.args) |arg| { if (arg == reg) uses += 1; } },
+                .add => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .sub => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .mul => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .div => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .rem => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .band => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .bor => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .shl => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .shr => |a| { recordQbeUse(use_counts, a.lhs); recordQbeUse(use_counts, a.rhs); },
+                .cmp_lt => |c| { recordQbeUse(use_counts, c.lhs); recordQbeUse(use_counts, c.rhs); },
+                .cmp_eq => |c| { recordQbeUse(use_counts, c.lhs); recordQbeUse(use_counts, c.rhs); },
+                .phi => |p| { for (p.incoming) |incoming| recordQbeUse(use_counts, incoming.value); },
+                .store => |st| recordQbeUse(use_counts, st.src),
+                .load_at => |load| recordQbeUse(use_counts, load.base),
+                .store_at => |st| { recordQbeUse(use_counts, st.base); recordQbeUse(use_counts, st.src); },
+                .call_user => |call| { for (call.args) |arg| recordQbeUse(use_counts, arg); },
+                .extern_call => |call| { for (call.args) |arg| recordQbeUse(use_counts, arg); },
                 .call_indirect => |call| {
-                    if (call.callee == reg) uses += 1;
-                    for (call.args) |arg| { if (arg == reg) uses += 1; }
+                    recordQbeUse(use_counts, call.callee);
+                    for (call.args) |arg| recordQbeUse(use_counts, arg);
                 },
                 else => {},
             }
         }
         switch (blk.terminator) {
-            .branch => |b| { if (b.cond == reg) { uses += 1; branch_uses += 1; } },
-            .ret => |value| { if (value == reg) uses += 1; },
+            .branch => |b| {
+                recordQbeUse(use_counts, b.cond);
+                const index: usize = @intCast(b.cond);
+                if (index < branch_uses.len) branch_uses[index] = true;
+            },
+            .ret => |value| recordQbeUse(use_counts, value),
             else => {},
         }
     }
-    return uses == 1 and branch_uses == 1;
+    for (branch_only, 0..) |*is_only, index| {
+        is_only.* = branch_uses[index] and use_counts[index] == 1;
+    }
+    return branch_only;
 }
+
 
 fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
     switch (inst) {
