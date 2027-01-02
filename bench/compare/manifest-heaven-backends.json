@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "suite": "heaven-qbe-vs-wasm-same-source",
+  "description": "Same pinned Heaven source compiled through QBE native and WebAssembly Core/WAT. This is a backend comparison, not a language comparison. Each sample is a fresh direct-child process; process startup is included.",
+  "workloads": [
+    {
+      "id": "sum_squares_3m_qbe_vs_wasm",
+      "description": "Exact same pinned Heaven source and input, compiled by QBE and WAT emitters; expected output checked on every warmup and timed invocation.",
+      "expected_stdout": "9000004500000500000",
+      "unit": "one sum_squares(3_000_000) invocation",
+      "work_unit_name": "terms",
+      "work_units_per_invocation": 3000000,
+      "comparison_profile": "algorithmically_controlled",
+      "algorithm_profile_id": "heaven_same_source_qbe_wasm_v1",
+      "profile": "cold_process_backend_comparison",
+      "comparison_class": "same_source_different_backend_and_runtime",
+      "comparability_notes": "Same source, input and expected output. Includes process and Wasmtime startup; does not separate validation, instantiation, first call or steady-state.",
+      "implementations": [
+        {
+          "language": "Heaven/QBE",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/sum_squares.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "737c4e4683bbff3abdf251d07d02caa004122186",
+          "algorithmic_strategy": "same_heaven_source_backend"
+        },
+        {
+          "language": "Heaven/WASM",
+          "compiler": "Heaven compile-wasm -> WAT",
+          "source": "bench/compare/programs/sum_squares.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-wasm",
+            "{source}",
+            "-o",
+            "{binary}.wat"
+          ],
+          "run": [
+            "wasmtime",
+            "run",
+            "-W",
+            "max-wasm-stack=67108864",
+            "--invoke",
+            "main",
+            "{binary}.wat"
+          ],
+          "source_git_blob_sha1": "737c4e4683bbff3abdf251d07d02caa004122186",
+          "algorithmic_strategy": "same_heaven_source_backend",
+          "runtime": "wasmtime",
+          "runtime_engine": "Wasmtime",
+          "memory_management": "WASM linear memory / module-defined runtime",
+          "access_semantics": "WebAssembly Core module execution",
+          "implementation_strategy": "same Heaven source lowered through MIR to WAT and executed by Wasmtime"
+        }
+      ]
+    }
+  ]
+}
