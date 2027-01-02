@@ -11,7 +11,7 @@ test "MIR structure: duplicate definition":
 test "MIR structure: duplicate definition across blocks":
   V.mir_structure_valid (V.MirFn 1 0
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Jump 1))
-      (V.BCons (V.Block 1 (V.ICons (V.Const 0) V.INil) (V.Return 0)) V.BNil))) == false
+      (V.BCons (V.Block 1 (V.ICons (V.Const 0) V.INil) (V.Return 0)) V.BNil)))) == false
 
 test "MIR structure: invalid register":
   V.mir_structure_valid (V.MirFn 1 0
@@ -44,7 +44,7 @@ test "MIR structure: branch targets accepted":
   V.mir_structure_valid (V.MirFn 1 0
     (V.BCons (V.Block 0 (V.ICons (V.Const 0) V.INil) (V.Branch 0 1 2))
       (V.BCons (V.Block 1 V.INil (V.Return 0))
-        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil))) == true
+        (V.BCons (V.Block 2 V.INil (V.Return 0)) V.BNil)))) == true
 
 test "MIR structure: bounded capacity":
   V.mir_structure_valid_bounded 1
