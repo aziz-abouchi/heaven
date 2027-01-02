@@ -487,7 +487,7 @@ pub fn emitQbeLoop(
         try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
-    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\n\", b 0 }\n");
+    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
 }
 
@@ -718,12 +718,8 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             if (isBranchOnlyUse(f, cond)) {
                 for (blk.instrs.items) |inst| {
                     switch (inst) {
-                        .cmp_lt => |c| if (c.dest == cond) {
-                            branch_cmp_dest = cond;
-                        },
-                        .cmp_eq => |c| if (c.dest == cond) {
-                            branch_cmp_dest = cond;
-                        },
+                        .cmp_lt => |c| if (c.dest == cond) { branch_cmp_dest = cond; },
+                        .cmp_eq => |c| if (c.dest == cond) { branch_cmp_dest = cond; },
                         else => {},
                     }
                 }
@@ -739,14 +735,14 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
                         switch (inst) {
                             .cmp_lt => |c| if (c.dest == dest) {
                                 try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp, c.lhs, c.rhs });
-                                branch_cond_tmp = tmp.*;
-                                tmp.* += 1;
+                                branch_cond_tmp = tmp;
+                                tmp += 1;
                                 emitted_direct = true;
                             },
                             .cmp_eq => |c| if (c.dest == dest) {
-                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp.*, c.lhs, c.rhs });
-                                branch_cond_tmp = tmp.*;
-                                tmp.* += 1;
+                                try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp, c.lhs, c.rhs });
+                                branch_cond_tmp = tmp;
+                                tmp += 1;
                                 emitted_direct = true;
                             },
                             else => {},
@@ -762,9 +758,8 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
 
 
 /// True only when a register is consumed exactly once, as a branch condition.
-/// This deliberately scans every operand class, including phi inputs and call
-/// arguments, so the QBE word-sized compare result is never substituted where
-/// the MIR's canonical i64 boolean value is also observable.
+/// Scan all operand classes so the word-sized result is never substituted
+/// where the canonical MIR i64 boolean is also observable.
 fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
     var uses: usize = 0;
     var branch_uses: usize = 0;
@@ -782,23 +777,12 @@ fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
                 .shr => |a| { if (a.lhs == reg) uses += 1; if (a.rhs == reg) uses += 1; },
                 .cmp_lt => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
                 .cmp_eq => |c| { if (c.lhs == reg) uses += 1; if (c.rhs == reg) uses += 1; },
-                .phi => |p| {
-                    for (p.incoming) |incoming| {
-                        if (incoming.value == reg) uses += 1;
-                    }
-                },
+                .phi => |p| { for (p.incoming) |incoming| { if (incoming.value == reg) uses += 1; } },
                 .store => |st| { if (st.src == reg) uses += 1; },
                 .load_at => |load| { if (load.base == reg) uses += 1; },
-                .store_at => |st| {
-                    if (st.base == reg) uses += 1;
-                    if (st.src == reg) uses += 1;
-                },
-                .call_user => |call| {
-                    for (call.args) |arg| { if (arg == reg) uses += 1; }
-                },
-                .extern_call => |call| {
-                    for (call.args) |arg| { if (arg == reg) uses += 1; }
-                },
+                .store_at => |st| { if (st.base == reg) uses += 1; if (st.src == reg) uses += 1; },
+                .call_user => |call| { for (call.args) |arg| { if (arg == reg) uses += 1; } },
+                .extern_call => |call| { for (call.args) |arg| { if (arg == reg) uses += 1; } },
                 .call_indirect => |call| {
                     if (call.callee == reg) uses += 1;
                     for (call.args) |arg| { if (arg == reg) uses += 1; }
@@ -807,12 +791,7 @@ fn isBranchOnlyUse(f: *const MirFunction, reg: Reg) bool {
             }
         }
         switch (blk.terminator) {
-            .branch => |b| {
-                if (b.cond == reg) {
-                    uses += 1;
-                    branch_uses += 1;
-                }
-            },
+            .branch => |b| { if (b.cond == reg) { uses += 1; branch_uses += 1; } },
             .ret => |value| { if (value == reg) uses += 1; },
             else => {},
         }
@@ -1099,11 +1078,7 @@ test "QBE branches directly on a single-use comparison word" {
     try mf.blocks.items[0].instrs.append(allocator, .{
         .cmp_lt = .{ .dest = 2, .lhs = 0, .rhs = 1 },
     });
-    mf.blocks.items[0].terminator = .{ .branch = .{
-        .cond = 2,
-        .then_block = 1,
-        .else_block = 2,
-    } };
+    mf.blocks.items[0].terminator = .{ .branch = .{ .cond = 2, .then_block = 1, .else_block = 2 } };
     mf.blocks.items[1].terminator = .{ .ret = 0 };
     mf.blocks.items[2].terminator = .{ .ret = 1 };
 
@@ -1129,11 +1104,7 @@ test "QBE keeps canonical i64 comparison when it has another use" {
     try mf.blocks.items[0].instrs.append(allocator, .{
         .add = .{ .dest = 3, .lhs = 2, .rhs = 0 },
     });
-    mf.blocks.items[0].terminator = .{ .branch = .{
-        .cond = 2,
-        .then_block = 1,
-        .else_block = 2,
-    } };
+    mf.blocks.items[0].terminator = .{ .branch = .{ .cond = 2, .then_block = 1, .else_block = 2 } };
     mf.blocks.items[1].terminator = .{ .ret = 3 };
     mf.blocks.items[2].terminator = .{ .ret = 3 };
 
